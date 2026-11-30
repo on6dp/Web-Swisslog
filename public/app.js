@@ -245,7 +245,12 @@ const MENUS = () => ({
     ['Diplômes des Châteaux', null, { sub: [['Mise à jour...', NA]] }],
     ['Définir DME de DCE, DEE, DEFE, DMVE, DMVEA, DVGE et EA PUENTES', NA],
     ['Définir TPEA et Région de DME', NA], SEP,
-    ['Séquencer à nouveau les QSOs', NA],
+    ['Séquencer à nouveau les QSOs', () => confirmWin(`Renuméroter les ${(S.info.qsos || 0).toLocaleString('fr-BE')} QSO du carnet ${S.info.db} dans l’ordre chronologique : le plus ancien devient le n° 1, le plus récent le n° ${(S.info.qsos || 0).toLocaleString('fr-BE')}. Une sauvegarde du carnet est faite juste avant (Fichier › Restaure).`, 'Séquencer', async () => {
+      $('#st-left').textContent = 'Sauvegarde puis renumérotation des QSO…';
+      const r = await jpost('/api/resequence', {});
+      alertWin(r.changed ? `${r.changed.toLocaleString('fr-BE')} QSO renumérotés : n° 1 = le QSO le plus ancien. Sauvegarde faite avant : ${r.backup}.` : `Les QSO étaient déjà dans l’ordre chronologique (sauvegarde ${r.backup}).`);
+      S.page = 0; load();
+    })],
     ['Mise à zéro du compteur de BD', NA],
     ['Rafraîchit la connexion de la base de données', () => reconnect()],
     ['Simulation Date / Heure', NA], SEP,
@@ -2945,6 +2950,9 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.8'),
+    el('ul', {}, ['Outils › Séquencer à nouveau les QSOs : renumérotation chronologique (n° 1 = le plus ancien), avec sauvegarde automatique avant',
+      'Import ADIF : les QSO sont ajoutés dans l’ordre chronologique, même si le fichier va du plus récent au plus ancien'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.7'),
     el('ul', {}, ['Rapports en bandes (entête de page, entêtes et pieds de groupe, détail répété, pied de page) : par ex. « Nr of QSOs worked, confirmed by year, Band, mode »',
       'Regroupements et totaux (Show = Group, Sum, Count, Avg, Min, Max) calculés sur le serveur, expressions YEAR / MONTH / DAY, champs @PageNo et @Date',

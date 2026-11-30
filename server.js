@@ -18,7 +18,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '0.7'; // à augmenter à chaque mise à jour publiée
+const VERSION = '0.8'; // à augmenter à chaque mise à jour publiée
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -533,10 +533,12 @@ const server = http.createServer(async (req, res) => {
         have.set([r.call, r.qso_date, r.t || '', r.b, r.m].join('|'), r.n);
       const seen = new Map();
       let nAdded = 0, nDup = 0, nBad = 0, nMulti = 0;
+      // ordre chronologique : le QSO le plus ancien reçoit le plus petit numéro, quel que soit l'ordre du fichier
+      const T = (q) => `${q.qso_date || ''} ${q.time_on ? (q.time_on.length === 5 ? q.time_on + ':00' : q.time_on) : ''}`;
+      const rows = recs.map(adifToRow).map((q, i) => ({ q, i, k: T(q) })).sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : a.i - b.i)).map((x) => x.q);
       db.exec('BEGIN');
       try {
-        for (const r of recs) {
-          const q = adifToRow(r);
+        for (const q of rows) {
           if (!q.call || !q.qso_date) { nBad++; continue; }
           if (skipDup) {
             const t6 = q.time_on ? (q.time_on.length === 5 ? q.time_on + ':00' : q.time_on) : '';
@@ -875,6 +877,30 @@ const server = http.createServer(async (req, res) => {
         Object.assign(job, { phase: 'terminé', pct: 100, text: '' });
       })().catch((e) => { job.phase = 'erreur'; job.error = e.message; }).finally(() => fs.rm(dir, { recursive: true, force: true }, () => {}));
       return send(res, 200, { ok: true });
+    }
+
+    // ---------- Outils › Séquencer à nouveau les QSOs : n° 1 = le plus ancien (sauvegarde automatique avant)
+    if (p === '/api/resequence' && req.method === 'POST') {
+      const ts = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
+      const name = `${dbName}-avant-resequencage-${ts}.zip`;
+      const job = { id: 'rs' + Date.now().toString(36), phase: 'copie', pct: 0 };
+      await runBackup(job, { carnet: dbName, name, format: 'zip', description: 'Sauvegarde automatique avant « Séquencer à nouveau les QSOs »', segMo: 0 });
+      const T6 = "(CASE WHEN length(time_on)=5 THEN time_on||':00' ELSE IFNULL(time_on,'') END)";
+      db.exec('BEGIN');
+      try {
+        db.exec(`CREATE TEMP TABLE rs AS SELECT id AS old, ROW_NUMBER() OVER (ORDER BY qso_date, ${T6}, id) AS nw FROM qso`);
+        db.exec('CREATE UNIQUE INDEX temp.rs_old ON rs(old)');
+        const changed = db.prepare('SELECT COUNT(*) n FROM rs WHERE old <> nw').get().n;
+        if (changed) {
+          db.exec('UPDATE qso SET id = -id');
+          db.exec('UPDATE qso SET id = (SELECT nw FROM rs WHERE rs.old = -qso.id)');
+          try { db.exec("UPDATE sqlite_sequence SET seq = (SELECT IFNULL(MAX(id), 0) FROM qso) WHERE name = 'qso'"); } catch (_) {}
+        }
+        db.exec('DROP TABLE temp.rs');
+        db.exec('COMMIT');
+        const n = db.prepare('SELECT COUNT(*) n FROM qso').get().n;
+        return send(res, 200, { n, changed, backup: name });
+      } catch (e) { db.exec('ROLLBACK'); try { db.exec('DROP TABLE IF EXISTS temp.rs'); } catch (_) {} throw e; }
     }
 
     // ---------- requête regroupée d'un rapport (Show = Group / Sum / Count…) : calculée par SQLite
