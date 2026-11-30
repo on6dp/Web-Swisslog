@@ -2,10 +2,13 @@
 // Serveur sans dépendance externe : Node.js >= 22.5 (module node:sqlite intégré).
 'use strict';
 const http = require('node:http');
+const zlib = require('node:zlib');
+const { pipeline } = require('node:stream/promises');
 const fs = require('node:fs');
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
 const { SCHEMA, FIELDS, parseCty, lookupIn } = require('./lib/common');
+const { zipFile, unzipFirst } = require('./lib/zip');
 
 const PORT = parseInt(process.env.PORT || '9100', 10);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -171,6 +174,66 @@ function listDbs() {
     .map((f) => { const st = fs.statSync(path.join(DATA, f)); return { name: f.slice(0, -3), size: st.size, mtime: st.mtime }; })
     .sort((a, b) => a.name.localeCompare(b.name));
 }
+// ---------------------------------------------------------------- sauvegardes compressées (dossier data/sauvegardes)
+const BACKUP_DIR = path.join(DATA, 'sauvegardes');
+fs.mkdirSync(BACKUP_DIR, { recursive: true });
+const BK_RE = /^[\w.-]{1,120}$/;
+const jobs = new Map();
+function backupFiles(base) {
+  if (fs.existsSync(path.join(BACKUP_DIR, base))) return [base];
+  return fs.readdirSync(BACKUP_DIR).filter((x) => x.startsWith(base + '.') && /\.\d{3}$/.test(x) && x.slice(0, -4) === base).sort();
+}
+const backupExists = (base) => backupFiles(base).length > 0;
+function listBackups() {
+  const names = new Set();
+  for (const x of fs.readdirSync(BACKUP_DIR)) {
+    if (x.startsWith('.') || x.endsWith('.json') || x.endsWith('.part')) continue;
+    names.add(/\.\d{3}$/.test(x) ? x.slice(0, -4) : x);
+  }
+  return [...names].map((base) => {
+    const files = backupFiles(base);
+    let meta = {}; try { meta = JSON.parse(fs.readFileSync(path.join(BACKUP_DIR, base + '.json'), 'utf8')); } catch (_) {}
+    const st = files.map((f) => fs.statSync(path.join(BACKUP_DIR, f)));
+    return { name: base, files, size: st.reduce((a, b) => a + b.size, 0), mtime: st.length ? st[0].mtime : null, ...meta };
+  }).sort((a, b) => String(b.mtime).localeCompare(String(a.mtime)));
+}
+async function runBackup(job, { carnet, name, format, description, segMo }) {
+  const tmp = path.join(DATA, `.bk-${job.id}.db`);
+  // 1. copie cohérente du carnet (même pendant l'utilisation)
+  const src = carnet === dbName ? db : new DatabaseSync(dbFile(carnet));
+  try { src.exec(`VACUUM INTO '${tmp.replace(/'/g, "''")}'`); } finally { if (src !== db) src.close(); }
+  const t = new DatabaseSync(tmp, { readOnly: true }); const qsos = t.prepare('SELECT COUNT(*) n FROM qso').get().n; t.close();
+  // 2. compression gzip avec progression
+  job.phase = 'compression'; job.pct = 10;
+  const total = fs.statSync(tmp).size; let done = 0;
+  const target = path.join(BACKUP_DIR, name);
+  for (const f of backupFiles(name)) fs.rmSync(path.join(BACKUP_DIR, f), { force: true });
+  if (format === 'zip') {
+    // ZIP : s'ouvre d'un double-clic sous Windows comme sous Linux ; contient <carnet>.db tel quel
+    await zipFile(tmp, target + '.part', carnet + '.db', (r, tot) => { job.pct = 10 + Math.round((r / tot) * 85); });
+  } else {
+    const rd = fs.createReadStream(tmp, { highWaterMark: 1 << 20 });
+    rd.on('data', (c) => { done += c.length; job.pct = 10 + Math.round((done / total) * 85); });
+    await pipeline(rd, zlib.createGzip({ level: 6 }), fs.createWriteStream(target + '.part'));
+  }
+  fs.rmSync(tmp, { force: true });
+  fs.renameSync(target + '.part', target);
+  // 3. découpage éventuel en segments
+  let files = [name];
+  if (segMo) {
+    job.phase = 'découpage';
+    const buf = fs.readFileSync(target), seg = segMo * 1048576;
+    if (buf.length > seg) {
+      files = [];
+      for (let i = 0, k = 1; i < buf.length; i += seg, k++) { const fn = `${name}.${String(k).padStart(3, '0')}`; fs.writeFileSync(path.join(BACKUP_DIR, fn), buf.subarray(i, i + seg)); files.push(fn); }
+      fs.rmSync(target);
+    }
+  }
+  const meta = { carnet, description, format, created: new Date().toISOString(), qsos, dbSize: total, segmented: files.length > 1 };
+  fs.writeFileSync(path.join(BACKUP_DIR, name + '.json'), JSON.stringify(meta, null, 1));
+  Object.assign(job, { phase: 'terminé', pct: 100, files, qsos, size: files.reduce((a, f) => a + fs.statSync(path.join(BACKUP_DIR, f)).size, 0), dbSize: total });
+  setTimeout(() => jobs.delete(job.id), 3600e3);
+}
 const fileSize = (f) => { try { return fs.statSync(f).size; } catch (_) { return 0; } };
 const dbSize = (n) => fileSize(dbFile(n)) + fileSize(dbFile(n) + '-wal');
 {
@@ -331,21 +394,58 @@ const server = http.createServer(async (req, res) => {
       if (fs.existsSync(dbFile(name))) return send(res, 400, { error: 'Un carnet de ce nom existe déjà' });
       openDb(name); return send(res, 200, { ok: true, current: dbName });
     }
-    if (p === '/api/backup' && req.method === 'GET') {
-      const tmp = path.join(DATA, `.backup-${Date.now()}.db`);
-      db.exec(`VACUUM INTO '${tmp.replace(/'/g, "''")}'`);
-      const stamp = new Date().toISOString().slice(0, 16).replace(/[-:]/g, '').replace('T', '-');
-      res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': fs.statSync(tmp).size,
-        'Content-Disposition': `attachment; filename="${dbName}-${stamp}.db"` });
-      const st = fs.createReadStream(tmp); st.pipe(res);
-      st.on('close', () => fs.rm(tmp, () => {}));
-      return;
+    // ---------- sauvegardes (Fichier > Sauvegarde... / Restaure...)
+    if (p === '/api/backups' && req.method === 'GET') return send(res, 200, { dir: BACKUP_DIR, list: listBackups() });
+    if (p === '/api/backups' && req.method === 'POST') {
+      const b = JSON.parse((await readBody(req)).toString('utf8'));
+      const carnet = b.carnet || dbName;
+      if (!NAME_RE.test(carnet) || !fs.existsSync(dbFile(carnet))) return send(res, 404, { error: 'Carnet introuvable' });
+      const format = b.format === 'gz' ? 'gz' : 'zip';
+      let name = String(b.name || '').trim().replace(/\.(db\.gz|gz|zip|db|lzh)$/i, '') + (format === 'zip' ? '.zip' : '.db.gz');
+      if (!BK_RE.test(name) || name.startsWith('.')) return send(res, 400, { error: 'Nom de fichier invalide (lettres, chiffres, point, tiret et soulignement)' });
+      if (backupExists(name) && !b.overwrite) return send(res, 409, { error: `Le fichier ${name} existe déjà`, exists: true });
+      const segMo = b.segmented ? Math.max(1, Math.min(2000, +b.segMo || 25)) : 0;
+      const job = { id: String(Date.now()) + Math.random().toString(36).slice(2, 6), phase: 'copie', pct: 0, name };
+      jobs.set(job.id, job);
+      runBackup(job, { carnet, name, format, description: String(b.description || '').slice(0, 2000), segMo }).catch((e) => { job.phase = 'erreur'; job.error = e.message; console.error(e); });
+      return send(res, 200, { job: job.id, name });
+    }
+    let jm = p.match(/^\/api\/backups\/job\/(\w+)$/);
+    if (jm && req.method === 'GET') { const j = jobs.get(jm[1]); return j ? send(res, 200, j) : send(res, 404, { error: 'Tâche inconnue' }); }
+    jm = p.match(/^\/api\/backups\/file\/([^/]+)$/);
+    if (jm) {
+      const f = decodeURIComponent(jm[1]);
+      if (!BK_RE.test(f) || f.startsWith('.') || f.endsWith('.json')) return send(res, 400, { error: 'Nom invalide' });
+      const full = path.join(BACKUP_DIR, f);
+      if (req.method === 'GET') {
+        if (!fs.existsSync(full)) return send(res, 404, { error: 'Fichier introuvable' });
+        res.writeHead(200, { 'Content-Type': f.endsWith('.zip') ? 'application/zip' : 'application/octet-stream', 'Content-Length': fs.statSync(full).size, 'Content-Disposition': `attachment; filename="${f}"` });
+        return fs.createReadStream(full).pipe(res);
+      }
+      if (req.method === 'DELETE') {
+        const base = f.replace(/\.\d{3}$/, '');
+        for (const x of fs.readdirSync(BACKUP_DIR)) if (x === base || x === base + '.json' || x.startsWith(base + '.') && /\.\d{3}$/.test(x)) fs.rmSync(path.join(BACKUP_DIR, x), { force: true });
+        return send(res, 200, { ok: true });
+      }
     }
     if (p === '/api/restore' && req.method === 'POST') {
       const name = u.searchParams.get('name') || dbName;
       if (!NAME_RE.test(name)) return send(res, 400, { error: 'Nom de carnet invalide' });
-      const buf = await readBody(req);
-      if (buf.subarray(0, 16).toString('latin1') !== 'SQLite format 3\0') return send(res, 400, { error: "Ce fichier n'est pas une sauvegarde de carnet (.db)" });
+      let buf;
+      const srvFile = u.searchParams.get('file');
+      if (srvFile) {
+        const base = srvFile.replace(/\.\d{3}$/, '');
+        if (!BK_RE.test(base) || base.startsWith('.')) return send(res, 400, { error: 'Nom de sauvegarde invalide' });
+        const parts = backupFiles(base);
+        if (!parts.length) return send(res, 404, { error: 'Sauvegarde introuvable' });
+        buf = Buffer.concat(parts.map((x) => fs.readFileSync(path.join(BACKUP_DIR, x))));
+      } else buf = await readBody(req);
+      if (buf.length > 4 && buf.readUInt32LE(0) === 0x04034b50) {
+        try { buf = unzipFirst(buf).data; } catch (e) { return send(res, 400, { error: 'Sauvegarde ZIP illisible : ' + e.message }); }
+      } else if (buf[0] === 0x1f && buf[1] === 0x8b) {
+        try { buf = zlib.gunzipSync(buf); } catch (e) { return send(res, 400, { error: 'Sauvegarde compressée abîmée ou incomplète : ' + e.message }); }
+      }
+      if (buf.subarray(0, 16).toString('latin1') !== 'SQLite format 3\0') return send(res, 400, { error: "Ce fichier n'est pas une sauvegarde de carnet (.zip, .db.gz ou .db)" });
       const tmp = path.join(DATA, `.restore-${Date.now()}.db`);
       fs.writeFileSync(tmp, buf);
       let n;

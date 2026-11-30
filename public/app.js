@@ -105,7 +105,7 @@ const sel1 = () => (S.selId ? { ids: [S.selId] } : null);
 const MENUS = () => ({
   'Fichier': [
     ['Ouvre la base de données du Carnet de trafic', () => winDbs()],
-    ['Sauvegarde...', () => doBackup()],
+    ['Sauvegarde...', () => winBackup()],
     ['Restaure...', () => winRestore()],
     ['Crée une nouvelle base de données carnet de trafic', () => winDbs(true)],
     ['Compresse la base de données', () => doCompact()], SEP,
@@ -383,7 +383,7 @@ const TB2 = [
   ['🧭', 'Indicateur de direction (Azimut)', () => winCompass()],
   ['🌍', 'Table des pays', () => winCty()],
   ['▤', 'Colonnes affichées', () => winFields()],
-  ['💾', 'Sauvegarde de la base', () => doBackup()],
+  ['💾', 'Sauvegarde de la base', () => winBackup()],
   ['🗜', 'Compresse la base de données', () => doCompact()],
   ['✎', 'Edite le QSO sélectionné', () => editSel()],
 ];
@@ -611,7 +611,9 @@ function saveDesk(announce) {
 }
 function restoreDesk(announce) {
   const d = store.get('desk', {});
-  if (d.add?.open) winAdd(); if (d.stats?.open) winStats(); if (d.compass?.open) winCompass();
+  // la fenêtre Ajout de QSOs ne s'ouvre jamais d'office au chargement de la page (F2, +QSO ou Affiche › Ajout de QSOs)
+  if (announce && d.add?.open) winAdd();
+  if (d.stats?.open) winStats(); if (d.compass?.open) winCompass();
   if (announce && !wins.size) alertWin('Aucun bureau sauvegardé.');
 }
 function alertWin(text) {
@@ -870,11 +872,87 @@ async function winDbs(createMode) {
     el('div', { class: 'wbtns' }, el('button', { onclick: () => closeWin('dbs') }, 'Ferme'))), { w: 620, x: 160, y: 30 });
   if (createMode) name.focus();
 }
-function doBackup() { location.href = '/api/backup'; alertWin(`Sauvegarde du carnet « ${S.info.db} » en cours de téléchargement (fichier .db).`); }
+// Fichier > Sauvegarde... (même disposition que Swisslog : base de donnée / fichier de sauvegarde / progression)
+async function winBackup() {
+  if (wins.has('backup')) return makeWin('backup');
+  const dbs = await api('/api/dbs');
+  const bk = await api('/api/backups').catch(() => ({ dir: '', list: [] }));
+  const stamp = (withTime) => { const d = new Date(); const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}` + (withTime ? `_${p(d.getHours())}${p(d.getMinutes())}` : ''); };
+  const ext = () => (fmtZip.checked ? '.zip' : '.db.gz');
+  const carnet = el('select', { 'aria-label': 'Base de donnée' }, dbs.list.map((d) => el('option', { value: d.name, selected: d.name === dbs.current }, `${d.name}   —   ${S.info.dbFile ? S.info.dbFile.replace(/[^/]+\.db$/, d.name + '.db') : d.name + '.db'}`)));
+  const desc = el('textarea', { rows: 3, 'aria-label': 'Description', placeholder: 'ex. avant import du log 2026, avant contest…' });
+  const name = el('input', { 'aria-label': 'Nom du fichier de sauvegarde', class: 'mono' });
+  let nameTouched = false;
+  name.addEventListener('input', () => { nameTouched = true; });
+  const single = el('input', { type: 'radio', name: 'bktype', checked: true }), segm = el('input', { type: 'radio', name: 'bktype' });
+  const segMo = el('select', { 'aria-label': 'Taille des segments', disabled: true }, [5, 10, 25, 50, 100].map((n) => el('option', { value: n, selected: n === 25 }, `${n} Mo`)));
+  const fmtZip = el('input', { type: 'radio', name: 'bkfmt', checked: true }), fmtGz = el('input', { type: 'radio', name: 'bkfmt' });
+  const dl = el('input', { type: 'checkbox', checked: true });
+  const setName = (withTime) => { name.value = `${carnet.value}_${stamp(withTime)}${ext()}`; nameTouched = false; };
+  setName(false);
+  carnet.addEventListener('change', () => { if (!nameTouched) setName(false); });
+  [fmtZip, fmtGz].forEach((r) => r.addEventListener('change', () => { name.value = name.value.replace(/\.(db\.gz|gz|zip)$/i, '') + ext(); }));
+  [single, segm].forEach((r) => r.addEventListener('change', () => { segMo.disabled = !segm.checked; }));
+  const pfill = el('div', { class: 'pfill' }), ptxt = el('span', { class: 'ptxt' }, '0%');
+  const pbar = el('div', { class: 'pbar big' }, pfill, ptxt);
+  const setP = (p, t) => { pfill.style.width = p + '%'; ptxt.textContent = t || p + '%'; };
+  const out = el('div', { class: 'msg', 'aria-live': 'polite' });
+  const listBox = el('div', { class: 'bklist span2', hidden: true });
+  const showList = async () => {
+    const r = await api('/api/backups');
+    listBox.hidden = !listBox.hidden;
+    listBox.replaceChildren(r.list.length ? el('table', { class: 'mini-table' }, el('tr', {}, ['Fichier', 'Carnet', 'QSO', 'Taille', 'Date', 'Description'].map((h) => el('th', {}, h))),
+      r.list.map((b) => el('tr', { class: 'clk', title: 'Clic : reprendre ce nom', onclick: () => { name.value = b.name; nameTouched = true; listBox.hidden = true; } },
+        el('td', { class: 'mono' }, b.name + (b.files.length > 1 ? ` (${b.files.length} segments)` : '')), el('td', {}, b.carnet || ''), el('td', {}, b.qsos != null ? b.qsos.toLocaleString('fr-BE') : ''),
+        el('td', {}, fmtSize(b.size)), el('td', {}, b.mtime ? new Date(b.mtime).toLocaleString('fr-BE') : ''), el('td', {}, b.description || '')))) : el('div', { class: 'msg' }, 'Aucune sauvegarde sur le serveur pour l’instant.'));
+  };
+  const download = (files) => files.forEach((f, k) => setTimeout(() => { const a = el('a', { href: '/api/backups/file/' + encodeURIComponent(f), download: f }); document.body.append(a); a.click(); a.remove(); }, k * 900));
+  const go = el('button', { class: 'ok', onclick: () => start(false) }, 'Sauvegarde...');
+  const start = async (overwrite) => {
+    out.replaceChildren(); setP(0);
+    const body = { carnet: carnet.value, name: name.value.trim(), description: desc.value.trim(), segmented: segm.checked, segMo: +segMo.value, format: fmtZip.checked ? 'zip' : 'gz', overwrite };
+    const r = await fetch('/api/backups', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 409) return confirmWin(`Le fichier ${j.error ? j.error.replace(/^Le fichier | existe déjà$/g, '') : name.value} existe déjà sur le serveur. Le remplacer ?`, 'Oui, remplacer', () => start(true));
+    if (!r.ok) { out.textContent = 'Erreur : ' + (j.error || r.status); return; }
+    go.disabled = true; setP(1, 'Copie du carnet…');
+    const poll = async () => {
+      const s = await api('/api/backups/job/' + j.job).catch((e) => ({ phase: 'erreur', error: e.message }));
+      if (s.phase === 'erreur') { go.disabled = false; setP(0, 'Erreur'); out.textContent = 'Erreur : ' + s.error; return; }
+      if (s.phase !== 'terminé') { setP(s.pct, `${s.phase === 'copie' ? 'Copie du carnet' : s.phase === 'compression' ? 'Compression' : 'Découpage'} : ${s.pct}%`); return setTimeout(poll, 300); }
+      setP(100, '100%'); go.disabled = false;
+      out.replaceChildren(el('div', {}, el('strong', {}, 'Sauvegarde terminée : '), `${s.qsos.toLocaleString('fr-BE')} QSO, ${fmtSize(s.dbSize)} compressés en ${fmtSize(s.size)}.`),
+        el('div', {}, `Rangée sur le serveur dans ${bk.dir}.`),
+        el('div', { class: 'dlinks' }, 'Télécharger : ', s.files.map((f) => el('a', { href: '/api/backups/file/' + encodeURIComponent(f), download: f }, f))));
+      if (dl.checked) download(s.files);
+    };
+    poll();
+  };
+  const help = () => alertWin('La sauvegarde est une copie complète et cohérente du carnet (fichier SQLite .db, identique sous Linux et Windows), compressée. ' +
+    'ZIP : double-clic sous Windows ou « unzip » sous Linux, on obtient ' + carnet.value + '.db, lisible aussi par « DB Browser for SQLite ». ' +
+    'Segmenté : pour recoller les morceaux, sous Windows « copy /b nom.zip.001 + nom.zip.002 nom.zip » (7-Zip ouvre aussi directement le .001), sous Linux « cat nom.zip.0* > nom.zip ». ' +
+    'Fichier › Restaure... accepte les fichiers .zip, .db.gz et .db.');
+  const L = (t) => el('span', { class: 'lbl' }, t);
+  const body = el('div', { class: 'bkwin' },
+    el('div', { class: 'sect' }, 'Base de donnée'),
+    el('div', { class: 'sectbox grid2' }, L('Base de donnée:'), el('div', { class: 'pair' }, carnet, el('button', { onclick: () => { try { carnet.showPicker(); } catch (_) { carnet.focus(); } } }, 'Recherche...')),
+      L('Description:'), desc),
+    el('div', { class: 'sect' }, 'Fichier de sauvegarde'),
+    el('div', { class: 'sectbox grid2' }, L('Nom:'), el('div', { class: 'pair' }, name, el('button', { onclick: showList }, 'Recherche...')),
+      listBox,
+      L('Type de fichier:'), el('div', { class: 'radios' }, el('label', {}, single, ' Fichier unique'), el('label', {}, segm, ' Segmenté'), segMo),
+      L('Format:'), el('div', { class: 'radios' }, el('label', {}, fmtZip, ' ZIP (Windows et Linux)'), el('label', {}, fmtGz, ' GZIP (.db.gz)')),
+      el('span'), el('label', { class: 'chk' }, dl, ' Télécharger aussi la sauvegarde sur ce PC'),
+      L('Dossier serveur:'), el('span', { class: 'mono hint' }, bk.dir || '')),
+    el('div', { class: 'sectbox grid2 prog' }, L('Progression:'), pbar), out,
+    el('div', { class: 'wbtns left' }, go, el('button', { onclick: () => { setName(true); setP(0); out.replaceChildren(); } }, 'Nouveau fichier'),
+      el('button', { class: 'danger', onclick: () => closeWin('backup') }, 'Fermer'), el('button', { onclick: help }, 'Aide')));
+  makeWin('backup', 'Sauvegarde la base de données', body, { w: 640, x: 160, y: 30 });
+}
 function winRestore() {
-  const file = el('input', { type: 'file', accept: '.db' });
+  const file = el('input', { type: 'file', accept: '.zip,.gz,.db' });
   const target = el('input', { value: S.info.db || '', maxlength: 40 });
-  const out = el('div', { class: 'msg' }, 'Choisissez un fichier .db créé par Fichier › Sauvegarde. Si le carnet cible existe, il est remplacé ; l’ancien fichier est conservé sur le serveur.');
+  const out = el('div', { class: 'msg' }, 'Choisissez un fichier .zip, .db.gz ou .db créé par Fichier › Sauvegarde. Si le carnet cible existe, il est remplacé ; l’ancien fichier est conservé sur le serveur.');
   const go = el('button', { class: 'danger', onclick: async () => {
     if (!file.files[0]) { out.textContent = 'Choisissez un fichier.'; return; }
     go.disabled = true; out.textContent = 'Restauration…';
@@ -1162,4 +1240,4 @@ setInterval(() => { const u = $('#utc'); if (u) u.textContent = utcNow().slice(1
 applyPrefs();
 buildMenus();
 buildToolbars();
-loadConfig().then(load).then(() => { restoreDesk(); if (!wins.size) winAdd(); });
+loadConfig().then(load).then(() => restoreDesk());

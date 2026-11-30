@@ -179,3 +179,20 @@ td.call{color:#1d4ed8;font-weight:700}
 .pbar.busy .pfill{background:repeating-linear-gradient(45deg,#1d4ed8 0 12px,#3b82f6 12px 24px);background-size:34px 34px;animation:pmove 1s linear infinite}
 @keyframes pmove{to{background-position:34px 0}}
 button:disabled{opacity:.55;cursor:default}
+
+/* fenêtre Sauvegarde */
+.bkwin{padding-bottom:4px}
+.sect{margin:10px 12px 0;padding:4px 8px;text-align:center;font-weight:800;font-size:1.08em;background:#dbeafe;border:1px solid #94a3b8;border-radius:10px 10px 0 0}
+.sectbox{margin:0 12px;padding:10px 12px;border:1px solid #94a3b8;border-top:0;border-radius:0 0 10px 10px;background:#f8fafc}
+.sectbox.prog{margin-top:10px;border-top:1px solid #94a3b8;border-radius:10px}
+.grid2{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 10px;align-items:center}
+.grid2 textarea{width:100%;resize:vertical}
+.radios{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center}
+.radios label,.chk{display:inline-flex;gap:6px;align-items:center;font-weight:700}
+.bklist{max-height:180px;overflow:auto;border:1px solid #94a3b8;border-radius:10px;background:#fff}
+.pbar.big{position:relative;height:22px;margin:0}
+.pbar.big .ptxt{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;color:#0f172a;mix-blend-mode:normal}
+.dlinks{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:4px}.dlinks a{color:#1d4ed8;font-weight:700}
+.wbtns.left{justify-content:flex-start}
+.grid2 .span2{grid-column:1 / -1}
+.bklist[hidden]{display:none}
