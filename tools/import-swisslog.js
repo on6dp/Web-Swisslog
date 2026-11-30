@@ -30,6 +30,7 @@ for (let i = 0; i < args.length; i++) {
 }
 if (!opt.src) { console.error('Usage : node tools/import-swisslog.js <on6dp.sqlite> [--carnet ON6DP] [--ctry Swlctry.sqlite] [--remplace] [--essai]'); process.exit(2); }
 if (!/^[A-Za-z0-9_-]{1,40}$/.test(opt.carnet)) { console.error('Nom de carnet invalide : ' + opt.carnet); process.exit(2); }
+const fmt = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 const die = (m) => { console.error('ERREUR : ' + m); process.exit(1); };
 
 // ---------------------------------------------------------------- source Swisslog
@@ -71,8 +72,6 @@ const yes = (v) => v === 1 || v === '1' || v === true || v === -1 || v === '-1' 
 const datePart = (v) => (empty(v) ? null : String(v).slice(0, 10));
 const timePart = (v) => { if (empty(v)) return null; const m = String(v).match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/); return m ? `${m[1].padStart(2, '0')}:${m[2]}:${m[3] || '00'}` : null; };
 const adifDate = (v) => { const d = datePart(v); return d && !d.startsWith('1899') && !d.startsWith('1900') ? d.replace(/-/g, '') : null; };
-const secs = (t) => { const m = t && t.match(/(\d+):(\d+):(\d+)/); return m ? +m[1] * 3600 + +m[2] * 60 + +m[3] : 0; };
-const addSecs = (t, d) => { const x = (secs(t) + d) % 86400; return [Math.floor(x / 3600), Math.floor(x / 60) % 60, x % 60].map((n) => String(n).padStart(2, '0')).join(':'); };
 const rst = (str, num) => s(str) || (empty(num) || +num === 0 ? null : String(num));
 const VIA = { BURO: 'B', BUREAU: 'B', DIRECT: 'D', ELECTRONIC: 'E', EQSL: 'E', LOTW: 'E', MANAGER: 'M' };
 const UP = (v) => (empty(v) ? null : yes(v) ? 'Y' : String(v).trim() === '0' ? 'N' : String(v).trim());
@@ -94,17 +93,25 @@ function convert(r) {
   const call = s(r.L_CALL); if (!call) return null;
   const date = datePart(r.L_DATE); if (!date) return null;
   const t0 = timePart(r.L_TIME);
-  const dur = secs(timePart(r.L_DURATION));
+  // Swisslog range l'heure de FIN dans L_DURATION (00:00:00 = pas d'heure de fin)
+  const tEnd = timePart(r.L_DURATION);
   const my = myqth.get(r.L_MyQTHID) || firstMy;
   const pfx = s(r.P_DXCC) ? String(r.P_DXCC).toUpperCase() : null;
   const ent = (pfx && entByPfx.get(pfx)) || lookupIn(cty, call);
-  const sat = s(r.L_SAT_NAME);
+  // mode prop. / satellite : Swisslog garde la valeur par défaut de la fiche, même en HF ; on ne la garde qu'au-dessus de 144 MHz
+  const qrg = empty(r.L_QRG) ? 0 : +r.L_QRG;
+  const vhf = qrg >= 144000 || ['2m', '70cm', '23cm', '13cm', '9cm', '6cm', '3cm'].includes(String(bands.get(r.L_BANDID) || '').toLowerCase());
+  const satRaw = s(r.L_SAT_NAME), propRaw = s(r.L_SAT_MODE);
+  const sat = vhf ? satRaw : null;
+  const prop = vhf ? (propRaw || (satRaw ? 'SAT' : null)) : (propRaw && propRaw.toUpperCase() !== 'SAT' ? propRaw : null);
+  const pw = String(r.L_NOTE || '').match(/TX\s*Power\s*:?\s*(\d+(?:[.,]\d+)?)/i);
   const lotwSent = yes(r.L_LOTW_SENT) || /upload|sent|accept|confirm/i.test(r.L_LOTW_Status || '');
   const eqslSent = yes(r.L_eQSL_SENT) || /upload|sent|accept|confirm/i.test(r.L_eQSL_Status || '');
   const x = {
     stx: !empty(r.L_RSTSNR) && +r.L_RSTSNR > 0 ? String(r.L_RSTSNR) : null,
     srx: !empty(r.L_RSTRNR) && +r.L_RSTRNR > 0 ? String(r.L_RSTRNR) : null,
-    state: s(r.P_REGION), cnty: s(r.P_SUB_REGION), sat_mode: s(r.L_SAT_MODE), sfi: !empty(r.L_SFI) && +r.L_SFI > 0 ? String(r.L_SFI) : null,
+    state: s(r.P_REGION), cnty: s(r.P_SUB_REGION), tx_pwr: pw ? pw[1].replace(',', '.') : null,
+    app_swisslog_l_sat_mode: propRaw, app_swisslog_l_sat_name: satRaw, sfi: !empty(r.L_SFI) && +r.L_SFI > 0 ? String(r.L_SFI) : null,
     qsl_sent_via: s(r.L_QSL_ACTION) ? VIA[String(r.L_QSL_ACTION).trim().toUpperCase()] || null : null,
     qslsdate: adifDate(r.L_QSL_Send_date), qslrdate: adifDate(r.L_QSL_RECEIVED_date),
     lotw_qslsdate: adifDate(r.L_LOTW_Send_date), lotw_qslrdate: adifDate(r.L_LOTW_RECEIVED_date),
@@ -126,12 +133,12 @@ function convert(r) {
   for (const k of Object.keys(x)) if (x[k] === null || x[k] === undefined) delete x[k];
   return {
     id: +r.L_QSONR,
-    qso_date: date, time_on: t0, time_off: t0 && dur > 0 ? addSecs(t0, dur) : null,
+    qso_date: date, time_on: t0, time_off: tEnd && tEnd !== '00:00:00' ? tEnd : null,
     call: call.toUpperCase(), band: bands.get(r.L_BANDID) || null, freq: empty(r.L_QRG) || +r.L_QRG === 0 ? null : +r.L_QRG,
     mode: modes.has(r.L_MODEID) ? String(modes.get(r.L_MODEID)).toUpperCase() : null,
     rst_sent: rst(r.L_RSTSSTR, r.L_RSTS), rst_rcvd: rst(r.L_RSTRSTR, r.L_RSTR),
     name: s(r.L_OPERATOR), qth: s(r.P_QTH), gridsquare: s(r.P_QTHLOCATOR) ? String(r.P_QTHLOCATOR).trim().toUpperCase() : null,
-    prop_mode: sat ? 'SAT' : null, sat_name: sat,
+    prop_mode: prop ? String(prop).toUpperCase() : null, sat_name: sat,
     cont: s(r.P_CONTINENT) || (ent ? ent.cont : null), dxcc: pfx ? dxccCode.get(pfx) || null : null,
     country: ent ? ent.country : null,
     cqz: !empty(r.P_WAZ) && +r.P_WAZ > 0 ? +r.P_WAZ : ent ? ent.cqz : null,
@@ -149,14 +156,19 @@ function convert(r) {
 // ---------------------------------------------------------------- lecture
 const t0 = Date.now();
 const total = src.prepare(`SELECT COUNT(*) n FROM [${LOG}]`).get().n;
-console.log(`Carnet Swisslog : ${opt.src} — ${total.toLocaleString('fr-BE')} QSO dans LOGBOOK, ${bands.size} bandes, ${modes.size} modes, ${myqth.size} QTH station${dxccCode.size ? `, ${dxccCode.size} numéros DXCC` : ''}`);
-const sql = PQTH ? `SELECT L.*, P.* FROM [${LOG}] L LEFT JOIN [${PQTH}] P ON P.P_QTHID = L.L_QTHID ORDER BY L.L_QSONR` : `SELECT * FROM [${LOG}] ORDER BY L_QSONR`;
+console.log(`Carnet Swisslog : ${opt.src} — ${fmt(total)} QSO dans LOGBOOK, ${bands.size} bandes, ${modes.size} modes, ${myqth.size} QTH station${dxccCode.size ? `, ${dxccCode.size} numéros DXCC` : ''}`);
+// les tables converties par mdbtools n'ont pas d'index : les QTH sont chargés en mémoire plutôt que joints
+const pqth = new Map();
+if (PQTH) for (const p of src.prepare(`SELECT * FROM [${PQTH}]`).iterate()) pqth.set(p.P_QTHID, p);
+console.log(`${fmt(pqth.size)} QTH de correspondants chargés`);
+const sql = `SELECT * FROM [${LOG}]`;
+const rowsOf = function* () { for (const l of src.prepare(sql).iterate()) yield Object.assign({}, pqth.get(l.L_QTHID) || {}, l); };
 
 if (opt.essai) {
-  let n = 0, bad = 0; const sample = [];
-  for (const r of src.prepare(sql).iterate()) { const q = convert(r); if (!q) { bad++; continue; } n++; if (sample.length < 3 || n === total) sample.push(q); }
+  let n = 0, bad = 0, last = null; const sample = [];
+  for (const r of rowsOf()) { const q = convert(r); if (!q) { bad++; continue; } n++; if (sample.length < 3) sample.push(q); last = q; if (n % 20000 === 0 && process.stdout.isTTY) process.stdout.write(`  ${fmt(n)} QSO…\r`); }
   console.log(`Essai : ${n} QSO convertis, ${bad} lignes ignorées (sans indicatif ou sans date). Exemples :`);
-  for (const q of sample.slice(0, 3).concat(sample.slice(-1))) console.log(JSON.stringify(q, null, 1));
+  for (const q of sample.concat(last ? [last] : [])) console.log(JSON.stringify(q, null, 1));
   process.exit(0);
 }
 
@@ -177,19 +189,19 @@ const ins = db.prepare(`INSERT INTO qso (id, ${FIELDS.join(',')}) VALUES (:id, $
 let n = 0, bad = 0, dup = 0;
 db.exec('BEGIN');
 try {
-  for (const r of src.prepare(sql).iterate()) {
+  for (const r of rowsOf()) {
     const q = convert(r);
     if (!q) { bad++; continue; }
     const o = { id: q.id }; for (const f of FIELDS) o[f] = q[f] ?? null;
     try { ins.run(o); n++; } catch (e) { if (/UNIQUE|PRIMARY/.test(e.message)) { o.id = null; ins.run(o); dup++; n++; } else throw e; }
-    if (n % 20000 === 0) process.stdout.write(`  ${n.toLocaleString('fr-BE')} QSO…\r`);
+    if (n % 20000 === 0 && process.stdout.isTTY) process.stdout.write(`  ${fmt(n)} QSO…\r`);
   }
   db.exec('COMMIT');
 } catch (e) { db.exec('ROLLBACK'); die(e.message); }
 db.exec('ANALYZE');
 const after = db.prepare('SELECT COUNT(*) n, MAX(id) m, COUNT(DISTINCT call) c, COUNT(country) k FROM qso').get();
 db.close();
-console.log(`Import terminé en ${((Date.now() - t0) / 1000).toFixed(1)} s : ${n.toLocaleString('fr-BE')} QSO importés dans le carnet ${opt.carnet}` +
+console.log(`Import terminé en ${((Date.now() - t0) / 1000).toFixed(1)} s : ${fmt(n)} QSO importés dans le carnet ${opt.carnet}` +
   `${bad ? `, ${bad} lignes ignorées (sans indicatif ou date)` : ''}${dup ? `, ${dup} numéros en double renumérotés` : ''}.`);
-console.log(`Carnet ${opt.carnet} : ${after.n.toLocaleString('fr-BE')} QSO, ${after.c.toLocaleString('fr-BE')} indicatifs, dernier N° record ${after.m}, pays connus pour ${after.k.toLocaleString('fr-BE')} QSO.`);
+console.log(`Carnet ${opt.carnet} : ${fmt(after.n)} QSO, ${fmt(after.c)} indicatifs, dernier N° record ${after.m}, pays connus pour ${fmt(after.k)} QSO.`);
 console.log(`Fichier : ${dst}`);
