@@ -949,23 +949,114 @@ async function winBackup() {
       el('button', { class: 'danger', onclick: () => closeWin('backup') }, 'Fermer'), el('button', { onclick: help }, 'Aide')));
   makeWin('backup', 'Sauvegarde la base de données', body, { w: 640, x: 160, y: 30 });
 }
-function winRestore() {
-  const file = el('input', { type: 'file', accept: '.zip,.gz,.db' });
-  const target = el('input', { value: S.info.db || '', maxlength: 40 });
-  const out = el('div', { class: 'msg' }, 'Choisissez un fichier .zip, .db.gz ou .db créé par Fichier › Sauvegarde. Si le carnet cible existe, il est remplacé ; l’ancien fichier est conservé sur le serveur.');
-  const go = el('button', { class: 'danger', onclick: async () => {
-    if (!file.files[0]) { out.textContent = 'Choisissez un fichier.'; return; }
-    go.disabled = true; out.textContent = 'Restauration…';
-    try {
-      const r = await api('/api/restore?name=' + encodeURIComponent(target.value.trim()), { method: 'POST', body: file.files[0] });
-      out.textContent = `Restauration terminée : ${r.qsos} QSO dans le carnet « ${r.current} ».` + (r.kept ? ` Ancien fichier conservé : ${r.kept}` : '');
-      S.page = 0; S.filters = {}; load();
-    } catch (e) { out.textContent = 'Erreur : ' + e.message; }
-    go.disabled = false;
+// Fichier > Restaure... (même disposition que Swisslog : gestion des sauvegardes / base cible / fichier / progression)
+async function winRestore() {
+  if (wins.has('restore')) return makeWin('restore');
+  const L = (t) => el('span', { class: 'lbl' }, t);
+  const listBox = el('div', { class: 'rslist', role: 'listbox', 'aria-label': 'Fichiers sauvegardés' });
+  const target = el('select', { 'aria-label': 'Base de données cible' });
+  const newName = el('input', { placeholder: 'nom du nouveau carnet', maxlength: 40, hidden: true, 'aria-label': 'Nom du nouveau carnet' });
+  const desc = el('textarea', { rows: 3, readonly: true, 'aria-label': 'Description' });
+  const fname = el('input', { readonly: true, class: 'mono', 'aria-label': 'Fichier de sauvegarde' });
+  const pick = el('input', { type: 'file', accept: '.zip,.gz,.db,.001,.002,.003,.004,.005,.006,.007,.008,.009', multiple: true, hidden: true });
+  const single = el('input', { type: 'radio', name: 'rstype', checked: true }), segm = el('input', { type: 'radio', name: 'rstype' });
+  const pfill = el('div', { class: 'pfill' }), ptxt = el('span', { class: 'ptxt' }, '0%');
+  const pbar = el('div', { class: 'pbar big' }, pfill, ptxt);
+  const setP = (p, t, busy) => { pfill.style.width = p + '%'; ptxt.textContent = t || p + '%'; pbar.classList.toggle('busy', !!busy); };
+  const out = el('div', { class: 'msg', 'aria-live': 'polite' });
+  let list = [], sel = null, local = null, dbs = { list: [] };
+  const fillTargets = (want) => {
+    target.replaceChildren(...dbs.list.map((d) => el('option', { value: d.name }, `${d.name}   —   ${d.qsos != null ? d.qsos.toLocaleString('fr-BE') + ' QSO' : fmtSize(d.size)}`)),
+      el('option', { value: '__new' }, '(nouveau carnet…)'));
+    target.value = dbs.list.some((d) => d.name === want) ? want : want ? '__new' : (dbs.current || '');
+    newName.hidden = target.value !== '__new'; if (target.value === '__new' && want) newName.value = want;
+  };
+  target.addEventListener('change', () => { newName.hidden = target.value !== '__new'; if (!newName.hidden) newName.focus(); });
+  const day = (b) => { const d = new Date(b.created || b.mtime); const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}/${p(d.getMonth() + 1)}/${p(d.getDate())}`; };
+  const drawList = () => {
+    const seen = {};
+    listBox.replaceChildren(...(list.length ? list.slice().sort((a, b) => String(a.created || a.mtime).localeCompare(String(b.created || b.mtime))).map((b) => {
+      const d = day(b); seen[d] = (seen[d] || 0) + 1;
+      const lab = `${d}${seen[d] > 1 ? ' / ' + (seen[d] - 1) : ''}`;
+      const row = el('div', { class: 'rsrow' + (sel === b ? ' on' : ''), role: 'option', tabindex: 0, 'aria-selected': sel === b ? 'true' : 'false',
+        onclick: () => choose(b), onkeydown: (e) => { if (e.key === 'Enter') choose(b); } },
+        el('span', { class: 'rsd' }, lab), el('span', { class: 'mono' }, `DB=${b.carnet || '?'}  File=${S.info.dbFile ? S.info.dbFile.replace(/[^/]+$/, '') : ''}sauvegardes/${b.name}`),
+        el('span', { class: 'rsq' }, b.qsos != null ? `${b.qsos.toLocaleString('fr-BE')} QSO` : ''));
+      return row;
+    }) : [el('div', { class: 'msg' }, 'Aucune sauvegarde sur le serveur. Utilisez Recherche... pour prendre un fichier sur ce PC.')]));
+  };
+  const choose = (b) => {
+    sel = b; local = null; pick.value = '';
+    fname.value = b.files.length > 1 ? `${b.files[0]} … ${b.files[b.files.length - 1]}` : b.name;
+    desc.value = b.description || '';
+    (b.files.length > 1 ? segm : single).checked = true;
+    fillTargets(b.carnet || S.info.db); drawList(); setP(0); out.replaceChildren();
+  };
+  pick.addEventListener('change', () => {
+    const fs_ = [...pick.files].sort((a, b) => a.name.localeCompare(b.name));
+    if (!fs_.length) return;
+    local = fs_; sel = null;
+    fname.value = fs_.length > 1 ? `${fs_[0].name} … ${fs_[fs_.length - 1].name} (${fs_.length} morceaux, sur ce PC)` : `${fs_[0].name} (sur ce PC)`;
+    (fs_.length > 1 ? segm : single).checked = true;
+    desc.value = '';
+    const guess = fs_[0].name.replace(/(_\d{8}(_\d{4,6})?)?\.(zip|db\.gz|gz|db)(\.\d{3})?$/i, '');
+    fillTargets(/^[A-Za-z0-9_-]{1,40}$/.test(guess) ? guess : S.info.db); drawList(); setP(0); out.replaceChildren();
+  });
+  const refresh = async () => { [dbs, { list }] = await Promise.all([api('/api/dbs'), api('/api/backups')]).then(([d, b]) => [d, b]); fillTargets(sel ? sel.carnet : S.info.db); drawList(); };
+  const del = () => {
+    if (!sel) return alertWin('Sélectionnez d’abord une sauvegarde dans la liste.');
+    const b = sel;
+    confirmWin(`Supprimer définitivement la sauvegarde ${b.name}${b.files.length > 1 ? ` (${b.files.length} morceaux)` : ''} du serveur ?`, 'Oui, supprimer', async () => {
+      await api('/api/backups/file/' + encodeURIComponent(b.files[0]), { method: 'DELETE' }); sel = null; fname.value = ''; desc.value = ''; await refresh();
+    });
+  };
+  const go = el('button', { class: 'ok', onclick: () => {
+    const name = target.value === '__new' ? newName.value.trim() : target.value;
+    if (!sel && !local) return alertWin('Choisissez une sauvegarde dans la liste ou un fichier avec Recherche...');
+    if (!/^[A-Za-z0-9_-]{1,40}$/.test(name)) return alertWin('Nom du carnet cible invalide : lettres, chiffres, - et _ seulement.');
+    const cur = dbs.list.find((d) => d.name === name);
+    const src = sel ? `la sauvegarde ${sel.name}${sel.qsos != null ? ` (${sel.qsos.toLocaleString('fr-BE')} QSO)` : ''}` : `le fichier ${local[0].name}${local.length > 1 ? ` et ses ${local.length - 1} morceaux suivants` : ''}`;
+    const msg = cur ? `Remplacer le carnet ${name}${cur.qsos != null ? ` (${cur.qsos.toLocaleString('fr-BE')} QSO actuellement)` : ''} par ${src} ? L’ancien carnet est conservé sur le serveur.`
+      : `Créer le carnet ${name} à partir de ${src} ?`;
+    confirmWin(msg, cur ? 'Oui, restaurer' : 'Oui, créer', () => run(name));
   } }, 'Restaure');
-  makeWin('restore', 'Restaure', el('div', {}, el('div', { class: 'form' }, el('label', { style: 'grid-column:span 4' }, 'Fichier de sauvegarde', file),
-    el('label', { style: 'grid-column:span 2' }, 'Restaurer dans le carnet', target)), out,
-    el('div', { class: 'wbtns' }, go, el('button', { onclick: () => closeWin('restore') }, 'Annule'))), { w: 560, x: 200, y: 60 });
+  const run = (name) => new Promise((resolve) => {
+    go.disabled = true; out.replaceChildren();
+    const x = new XMLHttpRequest();
+    const done = () => { go.disabled = false; resolve(); };
+    if (sel) { x.open('POST', `/api/restore?name=${encodeURIComponent(name)}&file=${encodeURIComponent(sel.files[0])}`); setP(50, 'Décompression et vérification…', true); }
+    else {
+      x.open('POST', `/api/restore?name=${encodeURIComponent(name)}`);
+      x.upload.onprogress = (e) => { if (e.lengthComputable) setP(Math.round((e.loaded / e.total) * 90), `Envoi : ${Math.round((e.loaded / e.total) * 100)}%`); };
+      x.upload.onload = () => setP(95, 'Décompression et vérification…', true);
+    }
+    x.onload = async () => {
+      let r = {}; try { r = JSON.parse(x.responseText); } catch (_) {}
+      if (x.status !== 200) { setP(0, 'Erreur'); out.textContent = 'Erreur : ' + (r.error || x.status); return done(); }
+      setP(100, '100%');
+      out.replaceChildren(el('div', {}, el('strong', {}, 'Restauration terminée : '), `${r.qsos.toLocaleString('fr-BE')} QSO dans le carnet ${r.current}, maintenant ouvert.`),
+        ...(r.kept ? [el('div', { class: 'hint' }, `Ancien carnet conservé sur le serveur : ${r.kept}`)] : []));
+      S.page = 0; S.filters = {}; S.source = { label: 'Tous les QSO' }; await load(); await refresh(); done();
+    };
+    x.onerror = () => { setP(0, 'Erreur'); out.textContent = 'Erreur réseau : réessayez.'; done(); };
+    x.send(sel ? null : new Blob(local));
+  });
+  const help = () => alertWin('Choisissez une sauvegarde dans la liste (rangées sur le serveur par Fichier › Sauvegarde...) ou, avec Recherche..., un fichier sur ce PC : .zip, .db.gz ou .db. ' +
+    'Pour une sauvegarde segmentée venant du PC, sélectionnez tous les morceaux .001, .002… en une fois. La base cible est remplacée après confirmation ; l’ancienne est gardée sur le serveur sous le nom « carnet.db.avant-restauration-… ».');
+  const body = el('div', { class: 'bkwin' },
+    el('div', { class: 'sect' }, 'Gestion des fichiers sauvegardés'),
+    el('div', { class: 'sectbox' }, listBox, el('div', { class: 'wbtns', style: 'justify-content:center;border:0;padding:8px 0 0' }, el('button', { class: 'danger', onclick: del }, 'Supprime l’enreg. sauvé'))),
+    el('div', { class: 'sect' }, 'Base de données cible'),
+    el('div', { class: 'sectbox grid2' }, L('Base de donnée:'), el('div', { class: 'pair' }, target, newName, el('button', { onclick: () => { try { target.showPicker(); } catch (_) { target.focus(); } } }, 'Recherche...')),
+      L('Description:'), desc),
+    el('div', { class: 'sect' }, 'Fichier de sauvegarde'),
+    el('div', { class: 'sectbox grid2' }, L('Nom:'), el('div', { class: 'pair' }, fname, el('button', { onclick: () => pick.click() }, 'Recherche...'), pick),
+      L('Type de fichier:'), el('div', { class: 'radios' }, el('label', {}, single, ' Fichier unique'), el('label', {}, segm, ' Segmenté'))),
+    el('div', { class: 'sectbox grid2 prog' }, L('Progression:'), pbar), out,
+    el('div', { class: 'wbtns left' }, go, el('button', { class: 'danger', onclick: () => closeWin('restore') }, 'Fermer'), el('button', { onclick: help }, 'Aide')));
+  makeWin('restore', 'Restaure la base de données', body, { w: 700, x: 150, y: 20 });
+  await refresh();
+  if (list.length) choose(list[0]);
 }
 async function doCompact() {
   try { const r = await api('/api/compact', { method: 'POST' }); alertWin(`Base de données compressée : ${fmtSize(r.before)} → ${fmtSize(r.after)}.`); }

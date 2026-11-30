@@ -171,7 +171,12 @@ function openDb(name) {
 }
 function listDbs() {
   return fs.readdirSync(DATA).filter((f) => f.endsWith('.db') && NAME_RE.test(f.slice(0, -3)))
-    .map((f) => { const st = fs.statSync(path.join(DATA, f)); return { name: f.slice(0, -3), size: st.size, mtime: st.mtime }; })
+    .map((f) => {
+      const st = fs.statSync(path.join(DATA, f)), name = f.slice(0, -3);
+      let qsos = null;
+      try { if (name === dbName && db) qsos = db.prepare('SELECT COUNT(*) n FROM qso').get().n; else { const t = new DatabaseSync(path.join(DATA, f), { readOnly: true }); qsos = t.prepare('SELECT COUNT(*) n FROM qso').get().n; t.close(); } } catch (_) {}
+      return { name, size: st.size, mtime: st.mtime, qsos, file: path.join(DATA, f) };
+    })
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 // ---------------------------------------------------------------- sauvegardes compressées (dossier data/sauvegardes)

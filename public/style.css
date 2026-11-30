@@ -196,3 +196,8 @@ button:disabled{opacity:.55;cursor:default}
 .wbtns.left{justify-content:flex-start}
 .grid2 .span2{grid-column:1 / -1}
 .bklist[hidden]{display:none}
+.rslist{max-height:150px;overflow:auto;border:1px solid #94a3b8;border-radius:10px;background:#fff}
+.rsrow{display:grid;grid-template-columns:110px minmax(0,1fr) auto;gap:10px;padding:3px 10px;cursor:pointer;white-space:nowrap}
+.rsrow .mono{overflow:hidden;text-overflow:ellipsis;font-size:12px}
+.rsrow:hover{background:#eff6ff}.rsrow.on{background:#1d4ed8;color:#fff}.rsrow.on .hint{color:#fff}
+.rsq{color:#475569}.rsrow.on .rsq{color:#e0e7ff}
