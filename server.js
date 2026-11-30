@@ -49,7 +49,15 @@ const DEFAULT_PLAN = [
 const CONFIG_FILE = path.join(DATA, 'config.json');
 let config = { bands: BANDS, modes: DEFAULT_MODES, bandplan: DEFAULT_PLAN };
 try { config = { ...config, ...JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')) }; } catch (_) {}
-const bandOf = (khz) => { for (const [b, lo, hi] of config.bands) if (khz >= lo && khz <= hi) return b; return ''; };
+// bandes, modes et plan de bande : propres à chaque carnet (table meta), comme dans Swisslog ; config.json = valeurs par défaut
+let cfgCache = null;
+function cfg() {
+  if (cfgCache && cfgCache.db === dbName) return cfgCache.v;
+  const j = (k) => { try { const v = getMeta('cfg_' + k); return v ? JSON.parse(v) : null; } catch (_) { return null; } };
+  const v = { bands: j('bands') || config.bands, modes: j('modes') || config.modes, bandplan: j('bandplan') || config.bandplan };
+  cfgCache = { db: dbName, v }; return v;
+}
+const bandOf = (khz) => { for (const [b, lo, hi] of cfg().bands) if (khz >= lo && khz <= hi) return b; return ''; };
 
 // ---------------------------------------------------------------- géographie
 function gridToLatLon(g) {
@@ -170,7 +178,7 @@ function openDb(name) {
   const d = new DatabaseSync(dbFile(name));
   d.exec(SCHEMA);
   if (db) try { db.close(); } catch (_) {}
-  db = d; dbName = name;
+  db = d; dbName = name; cfgCache = null;
   insertStmt = db.prepare(`INSERT INTO qso (${cols}) VALUES (${FIELDS.map((f) => ':' + f).join(',')})`);
   fs.writeFileSync(CURRENT, name);
 }
@@ -406,16 +414,33 @@ const server = http.createServer(async (req, res) => {
       openDb(name); return send(res, 200, { ok: true, current: dbName });
     }
     if (p === '/api/dbs/create' && req.method === 'POST') {
-      const { name, call, grid, open } = JSON.parse((await readBody(req)).toString('utf8'));
+      // assistant « Crée une nouvelle base de données » : copie au choix des éléments du carnet ouvert
+      const { name, call, grid, open, copy = {} } = JSON.parse((await readBody(req)).toString('utf8'));
       if (!NAME_RE.test(name || '')) return send(res, 400, { error: 'Nom invalide : lettres, chiffres, - et _ seulement (40 max.)' });
       if (call && !/^[A-Z0-9/]{3,15}$/i.test(call)) return send(res, 400, { error: 'Indicatif de la station invalide' });
       if (grid && !/^[A-R]{2}[0-9]{2}([A-X]{2}([0-9]{2})?)?$/i.test(grid)) return send(res, 400, { error: 'Locator invalide (ex. JO20SM)' });
       if (fs.existsSync(dbFile(name))) return send(res, 400, { error: 'Un carnet de ce nom existe déjà' });
       const nd = new DatabaseSync(dbFile(name)); nd.exec(SCHEMA);
-      setMeta(nd, 'station_call', String(call || MY_CALL).toUpperCase()); setMeta(nd, 'station_grid', String(grid || MY_GRID).toUpperCase());
-      setMeta(nd, 'created', new Date().toISOString()); nd.close();
+      const copied = [];
+      try {
+        const c = cfg();
+        if (copy.bands) { setMeta(nd, 'cfg_bands', JSON.stringify(c.bands)); copied.push('bandes'); }
+        if (copy.bandplan) { setMeta(nd, 'cfg_bandplan', JSON.stringify(c.bandplan)); copied.push('plan de bande'); }
+        if (copy.modes) { setMeta(nd, 'cfg_modes', JSON.stringify(c.modes)); copied.push('modes'); }
+        if (copy.station) { setMeta(nd, 'station_call', stationCall()); setMeta(nd, 'station_grid', stationGrid()); copied.push('station'); }
+        else { setMeta(nd, 'station_call', String(call || MY_CALL).toUpperCase()); setMeta(nd, 'station_grid', String(grid || MY_GRID).toUpperCase()); }
+        if (copy.qso) {
+          db.exec('PRAGMA wal_checkpoint(PASSIVE)');
+          nd.exec(`ATTACH '${dbFile(dbName).replace(/'/g, "''")}' AS src`);
+          nd.exec('BEGIN'); nd.exec(`INSERT INTO qso SELECT * FROM src.qso`); nd.exec('COMMIT');
+          nd.exec('DETACH src');
+          copied.push(nd.prepare('SELECT COUNT(*) n FROM qso').get().n + ' QSO');
+        }
+        setMeta(nd, 'created', new Date().toISOString()); setMeta(nd, 'created_from', dbName);
+      } catch (e) { nd.close(); fs.rmSync(dbFile(name), { force: true }); for (const x of ['-wal', '-shm']) fs.rmSync(dbFile(name) + x, { force: true }); throw e; }
+      nd.close();
       if (open !== false) openDb(name);
-      return send(res, 200, { ok: true, current: dbName, file: dbFile(name) });
+      return send(res, 200, { ok: true, current: dbName, file: dbFile(name), copied });
     }
     // ---------- sauvegardes (Fichier > Sauvegarde... / Restaure...)
     if (p === '/api/backups' && req.method === 'GET') return send(res, 200, { dir: BACKUP_DIR, list: listBackups() });
@@ -539,15 +564,16 @@ const server = http.createServer(async (req, res) => {
     }
 
     // ---------- réglages (Edite > Bandes, Modes, Plan de bande)
-    if (p === '/api/config' && req.method === 'GET') return send(res, 200, config);
+    if (p === '/api/config' && req.method === 'GET') return send(res, 200, { ...cfg(), carnet: dbName });
     if (p === '/api/config' && req.method === 'PUT') {
       const b = JSON.parse((await readBody(req)).toString('utf8'));
-      const next = { ...config };
+      const next = { ...cfg() };
       if (Array.isArray(b.bands)) next.bands = b.bands.filter((r) => r[0] && +r[1] < +r[2]).map((r) => [String(r[0]).trim(), +r[1], +r[2]]);
       if (Array.isArray(b.modes)) next.modes = b.modes.filter((r) => r[0]).map((r) => [String(r[0]).trim().toUpperCase(), String(r[1] || ''), String(r[2] || '')]);
       if (Array.isArray(b.bandplan)) next.bandplan = b.bandplan.filter((r) => r[0] && +r[1] < +r[2]).map((r) => [String(r[0]).trim(), +r[1], +r[2], String(r[3] || '').trim()]);
-      config = next; fs.writeFileSync(CONFIG_FILE, JSON.stringify(config, null, 1));
-      return send(res, 200, config);
+      for (const k of ['bands', 'modes', 'bandplan']) if (Array.isArray(b[k])) setMeta(db, 'cfg_' + k, JSON.stringify(next[k]));
+      cfgCache = null;
+      return send(res, 200, { ...cfg(), carnet: dbName });
     }
 
     // ---------- table des pays

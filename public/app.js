@@ -502,6 +502,7 @@ async function load() {
     const r = await api('/api/qso?' + p);
     S.rows = r.rows; S.total = r.total;
     buildHead(); renderGroupBar(); renderRows(); await loadInfo();
+    if (!CONFIG || CONFIG.carnet !== S.info.db) await loadConfig();
   } catch (e) { $('#st-left').textContent = 'Erreur : ' + e.message; }
 }
 async function loadInfo() {
@@ -853,7 +854,9 @@ async function winEdit(id) {
 async function winCreate() {
   closeWin('create');
   const dbs = await api('/api/dbs');
+  const cur = dbs.list.find((d) => d.name === dbs.current) || { name: dbs.current, qsos: null };
   const exists = (n) => dbs.list.some((d) => d.name.toLowerCase() === n.toLowerCase());
+  // ---- étape 1 : nom
   const name = el('input', { 'aria-label': 'Nom de la base de données', maxlength: 40, autocomplete: 'off', spellcheck: 'false' });
   const err = el('div', { class: 'errline', 'aria-live': 'polite' });
   const listBox = el('div', { class: 'bklist', hidden: true });
@@ -862,9 +865,6 @@ async function winCreate() {
     listBox.replaceChildren(el('table', { class: 'mini-table' }, el('tr', {}, el('th', {}, 'Carnets existants (dossier ' + dbs.dir + ')'), el('th', {}, 'QSO')),
       dbs.list.map((d) => el('tr', {}, el('td', { class: 'mono' }, d.name + '.db'), el('td', {}, d.qsos != null ? d.qsos.toLocaleString('fr-BE') : '')))));
   } }, el('span', { 'aria-hidden': 'true' }, '📂'));
-  const call = el('input', { class: 'up mono', 'aria-label': 'Indicatif de la station', maxlength: 15 });
-  const grid = el('input', { class: 'up mono', 'aria-label': 'Locator de la station', maxlength: 8, value: S.info.myGrid || S.info.defaultGrid || '' });
-  const openIt = el('input', { type: 'checkbox', checked: true });
   const check1 = () => {
     const n = name.value.trim();
     if (!n) return 'Entrez un nom.';
@@ -874,37 +874,88 @@ async function winCreate() {
   };
   name.addEventListener('input', () => { err.textContent = name.value.trim() ? check1() : ''; });
   const step1 = el('div', { class: 'wiz' }, el('p', { class: 'wizq' }, 'Entrez le nom de la base de données que vous voulez créer'),
-    el('label', { class: 'lblblock' }, 'Nom de la base de données:', el('div', { class: 'pair' }, name, browse)), err, listBox,
-    el('p', { class: 'hint' }, 'Exemples : OP0P, ON6DP-portable, Contest-2027. Le fichier sera créé dans ' + dbs.dir + '.'));
-  const sum = el('p', { class: 'hint' });
-  const step2 = el('div', { class: 'wiz', hidden: true }, el('p', { class: 'wizq' }, 'Station de ce carnet de trafic'),
-    el('div', { class: 'grid2' }, el('span', { class: 'lbl' }, 'Indicatif de la station:'), call, el('span', { class: 'lbl' }, 'QTH-Locator:'), grid,
-      el('span'), el('label', { class: 'chk' }, openIt, ' Ouvrir ce carnet après la création')), sum,
-    el('p', { class: 'hint' }, 'L’indicatif est mis d’office dans chaque nouveau QSO de ce carnet ; distances et azimuts sont calculés depuis ce locator.'));
-  const back = el('button', { hidden: true, onclick: () => { step2.hidden = true; step1.hidden = false; back.hidden = true; next.replaceChildren('Continue ', el('span', { 'aria-hidden': 'true' }, '➜')); name.focus(); } }, '← Retour');
+    el('label', { class: 'lblblock' }, 'Nom de la base de données:', el('div', { class: 'pair' }, name, browse)), err, listBox);
+  // ---- étape 2 : éléments à copier du carnet ouvert (groupes à gauche, tables à droite)
+  // tables de Swisslog, dans le même ordre ; key = élément réellement copié par ON6DP Log (null = prochainement)
+  const SWT = [['ACTIVEAWARD', null], ['ADDRESS', 'station'], ['AWARD_CTRL', null], ['AWD_DXCC5BANDMODEMIXED', null], ['AWD_DXCCFULL', null], ['BANDPLAN', 'bandplan'],
+    ['BANDS', 'bands'], ['BANDXREF', 'bands'], ['CALLBOOK', 'qso'], ['DERESP', null], ['DIGSTAT', null], ['DOKSTAT', null], ['DXCCSTAT', null], ['EVENTS', 'station'],
+    ['GRPNAME', null], ['INF_CDM', null], ['INF_DXCCE', null], ['JCC', null], ['LOGBOOK', 'qso'], ['MODES', 'modes'], ['MODEXREF', 'modes'], ['MYQTH', 'station'],
+    ['PQTH', 'qso'], ['PRIV_STAT', null], ['QSLINFO', 'qso'], ['QSL-MANAGER', null], ['QSLTEXT', null], ['QSOGRP', null], ['REPBAND', null], ['REPBNAME', null],
+    ['REPMNAME', null], ['REPMODE', null], ['RNDNAME', null], ['RNDQSO', null], ['SCHEDULE', null], ['SORTRULE', null], ['STATIOTAEU', null], ['STATREP', null],
+    ['TABLE DES ERREURS', null], ['WAIPSTAT', null], ['WCONDS', 'station']];
+  const TIP = { bands: 'Table des bandes', bandplan: 'Plan de bande', modes: 'Modes et reports par défaut', station: 'Ma station : indicatif et locator',
+    qso: `Les QSO du carnet ${cur.name}${cur.qsos != null ? ' (' + cur.qsos.toLocaleString('fr-BE') + ')' : ''} avec QTH et QSL des correspondants` };
+  const T = Object.fromEntries(Object.keys(TIP).map((k) => [k, true]));
+  const rows = {};
+  const tbox = {};
+  const tables = el('div', { class: 'tblist' }, SWT.map(([lab, key]) => {
+    const c = el('input', { type: 'checkbox', disabled: !key });
+    (rows[key || '_'] = rows[key || '_'] || []).push(c);
+    if (key) c.addEventListener('change', () => { setKey(key, c.checked); syncToGroups(); });
+    return el('label', { class: 'trow' + (key ? '' : ' off'), title: key ? TIP[key] : 'Pas encore dans ON6DP Log (prochainement)' }, c, ' ', el('span', {}, lab));
+  }));
+  // une « clé » regroupe plusieurs tables Swisslog (ex. LOGBOOK + PQTH + QSLINFO + CALLBOOK = les QSO) ; copiée si l'une d'elles est cochée
+  const setKey = (key, on) => { for (const c of rows[key]) c.checked = on; };
+  for (const k of Object.keys(TIP)) tbox[k] = { get checked() { return rows[k].some((c) => c.checked); }, set checked(v) { setKey(k, v); } };
+  const boxOf = {}; tables.querySelectorAll('.trow').forEach((r) => { boxOf[r.textContent.trim()] = r.querySelector('input'); });
+  // groupes de Swisslog : cocher un groupe coche ses tables (même grisées), comme dans Swisslog
+  const G = {
+    bands: ['Bandes', ['BANDPLAN', 'BANDS', 'QSOGRP', 'REPBAND', 'REPBNAME']],
+    modes: ['Modes', ['MODES', 'REPMODE']],
+    qth: ["Mes QTH's", ['MYQTH', 'ADDRESS', 'EVENTS', 'WCONDS']],
+    stats: ['Définition de statistiques', ['PRIV_STAT', 'STATREP', 'ACTIVEAWARD', 'SORTRULE']],
+    info: ['Table Information', ['INF_CDM', 'INF_DXCCE']],
+  };
+  const gbox = {};
+  const groups = el('div', { class: 'grplist' }, Object.entries(G).map(([k, [lab, tabs]]) => el('label', { class: 'chk', title: 'Tables : ' + tabs.join(', ') },
+    (gbox[k] = el('input', { type: 'checkbox' })), ' ', lab)));
+  const call = el('input', { class: 'up mono', 'aria-label': 'Indicatif de la station', maxlength: 15 });
+  const grid = el('input', { class: 'up mono', 'aria-label': 'Locator de la station', maxlength: 8, value: S.info.myGrid || '' });
+  const stBox = el('div', { class: 'grid2 stbox' }, el('span', { class: 'lbl' }, 'Indicatif station:'), call, el('span', { class: 'lbl' }, 'QTH-Locator:'), grid);
+  const showStation = () => { stBox.hidden = tbox.station.checked; };
+  const syncToGroups = () => { for (const [k, [, tabs]] of Object.entries(G)) gbox[k].checked = tabs.every((t) => boxOf[t] && boxOf[t].checked); showStation(); };
+  for (const [k, [, tabs]] of Object.entries(G)) gbox[k].addEventListener('change', () => { for (const t of tabs) if (boxOf[t]) boxOf[t].checked = gbox[k].checked; syncToGroups(); });
+  syncToGroups();
+
+  const openIt = el('input', { type: 'checkbox', checked: true });
+  const info = el('div', { class: 'wizinfo' });
+  const step2 = el('div', { class: 'wiz2', hidden: true },
+    el('div', { class: 'wizl' }, info,
+      el('div', { class: 'wizpanel' }, el('div', { class: 'grptitle' }, 'Groupes :'), groups, stBox),
+      el('div', { class: 'wizinfo' }, 'Pour créer la base de données presser ', el('u', {}, 'F'), 'in', el('div', {}, el('label', { class: 'chk' }, openIt, ' Ouvrir la nouvelle base après la création')))),
+    el('div', { class: 'wizr' }, el('div', { class: 'sect' }, 'Tables'), el('div', { class: 'sectbox' }, tables)));
+  // ---- navigation
+  const arrowR = () => el('span', { 'aria-hidden': 'true' }, ' ➜');
+  const back = el('button', { hidden: true, onclick: () => { step2.hidden = true; step1.hidden = false; back.hidden = true; next.replaceChildren('Continue', arrowR()); win.style.width = '560px'; name.focus(); } }, el('span', { 'aria-hidden': 'true' }, '⬅ '), 'Retour');
   const next = el('button', { class: 'primary', onclick: async () => {
     if (!step1.hidden) {
       const e = check1(); if (e) { err.textContent = e; name.focus(); return; }
       const n = name.value.trim();
-      if (!call.value) call.value = /^[A-Z0-9]{1,3}\d[A-Z0-9]{1,4}$/i.test(n.split(/[-_]/)[0]) ? n.split(/[-_]/)[0].toUpperCase() : (S.info.myCall || S.info.defaultCall || '');
-      sum.textContent = `Fichier : ${dbs.dir}/${n}.db`;
-      step1.hidden = true; step2.hidden = false; back.hidden = false; next.textContent = 'Crée'; call.focus(); return;
+      if (!call.value) call.value = /^[A-Z0-9]{1,3}\d[A-Z0-9]{1,4}$/i.test(n.split(/[-_]/)[0]) ? n.split(/[-_]/)[0].toUpperCase() : (S.info.myCall || '');
+      info.replaceChildren('Sélectionne les tables que vous voulez copier de la base de donnée ', el('span', { class: 'mono' }, S.info.dbFile || cur.name), ' vers la nouvelle base ', el('span', { class: 'mono' }, `${dbs.dir}/${n}.db`));
+      step1.hidden = true; step2.hidden = false; back.hidden = false; next.replaceChildren(el('u', {}, 'F'), 'in', arrowR()); win.style.width = Math.min(820, $('#desk').clientWidth) + 'px'; fitWin(win); return;
     }
-    if (!/^[A-Z0-9/]{3,15}$/i.test(call.value.trim())) { alertWin('Indicatif de la station invalide.'); return; }
-    if (grid.value.trim() && !/^[A-R]{2}[0-9]{2}([A-X]{2}([0-9]{2})?)?$/i.test(grid.value.trim())) { alertWin('Locator invalide (ex. JO20SM).'); return; }
+    if (!tbox.station.checked) {
+      if (!/^[A-Z0-9/]{3,15}$/i.test(call.value.trim())) return alertWin('Indicatif de la station invalide.');
+      if (grid.value.trim() && !/^[A-R]{2}[0-9]{2}([A-X]{2}([0-9]{2})?)?$/i.test(grid.value.trim())) return alertWin('Locator invalide (ex. JO20SM).');
+    }
+    const n = name.value.trim();
+    const copy = Object.fromEntries(Object.keys(T).map((k) => [k, tbox[k].checked]));
+    next.disabled = true;
     try {
-      const n = name.value.trim();
-      await jpost('/api/dbs/create', { name: n, call: call.value.trim().toUpperCase(), grid: grid.value.trim().toUpperCase(), open: openIt.checked });
+      const r = await jpost('/api/dbs/create', { name: n, copy, call: call.value.trim().toUpperCase(), grid: grid.value.trim().toUpperCase(), open: openIt.checked });
       closeWin('create');
-      if (openIt.checked) { S.page = 0; S.filters = {}; S.source = { label: 'Tous les QSO' }; await load(); }
-      alertWin(`Carnet « ${n} » créé (station ${call.value.trim().toUpperCase()}${grid.value.trim() ? ' · ' + grid.value.trim().toUpperCase() : ''})${openIt.checked ? ' et ouvert' : ''}.`);
-    } catch (e) { alertWin('Erreur : ' + e.message); }
-  } }, 'Continue ', el('span', { 'aria-hidden': 'true' }, '➜'));
+      if (openIt.checked) { S.page = 0; S.filters = {}; S.source = { label: 'Tous les QSO' }; await loadConfig(); await load(); }
+      alertWin(`Base de données « ${n} » créée${r.copied.length ? ' ; copié depuis ' + cur.name + ' : ' + r.copied.join(', ') : ''}${openIt.checked ? '. Elle est maintenant ouverte.' : '.'}`);
+    } catch (e) { next.disabled = false; alertWin('Erreur : ' + e.message); }
+  } }, 'Continue', arrowR());
+  const help = () => alertWin('Une base de données est un carnet séparé (fichier SQLite .db) : par exemple ON6DP, OP0P ou un contest. ' +
+    'À la 2e étape, cochez ce qu’il faut reprendre du carnet ouvert : bandes et plan de bande, modes, votre station (Mes QTH’s), et même tous les QSO si vous voulez une copie. ' +
+    'Sans « Mes QTH’s », indiquez l’indicatif et le locator de la nouvelle station. Fichier › Ouvre la base de données passe ensuite d’un carnet à l’autre.');
   const body = el('div', { class: 'wizbody' }, step1, step2, el('div', { class: 'wbtns' }, back, next,
-    el('button', { class: 'danger', onclick: () => closeWin('create') }, 'Annuler'),
-    el('button', { onclick: () => alertWin('Un carnet est une base de données séparée (fichier SQLite .db) : par exemple un pour ON6DP, un pour OP0P, un pour un contest. Fichier › Ouvre la base de données passe de l’un à l’autre. Sauvegarde et Restaure fonctionnent carnet par carnet.') }, 'Aide')));
-  body.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); next.click(); } });
-  makeWin('create', 'Crée une nouvelle base de données', body, { w: 560, x: 220, y: 60 });
+    el('button', { class: 'danger', onclick: () => closeWin('create') }, 'Annuler'), el('button', { onclick: help }, 'Aide')));
+  body.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox') { e.preventDefault(); next.click(); } });
+  const { win } = makeWin('create', 'Crée une nouvelle base de données', body, { w: 560, x: 200, y: 40 });
   name.focus();
 }
 

@@ -207,3 +207,19 @@ button:disabled{opacity:.55;cursor:default}
 .wiz .lblblock{font-size:1.05em}
 .errline{color:#b91c1c;font-weight:700;min-height:1.3em;margin-top:6px}
 .ico2{min-width:40px;padding:3px 8px}
+.wiz2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;padding:10px 12px;background:#dbeafe}
+.wiz2[hidden]{display:none}
+.wizl{display:flex;flex-direction:column;gap:8px}
+.wizinfo{padding:8px 10px;border:1px solid #94a3b8;border-radius:10px;background:#bfdbfe;min-height:54px}
+.wizinfo .mono{font-size:12px;word-break:break-all}
+.wizpanel{padding:8px 10px;border:1px solid #94a3b8;border-radius:10px;background:#eff6ff;flex:1}
+.grptitle{font-weight:800;margin-bottom:6px}
+.grplist{display:flex;flex-direction:column;gap:6px;padding-left:8px}
+.wizr .sect{margin:0}.wizr .sectbox{margin:0;padding:6px}
+.tblist{display:flex;flex-direction:column;gap:2px;max-height:300px;overflow:auto;background:#fff;border-radius:8px;padding:4px}
+.trow{display:flex;align-items:center;gap:4px;padding:3px 6px;border-radius:6px;font-weight:700}
+.trow:hover{background:#eff6ff}.trow .hint{font-weight:500;font-size:12px}
+.stbox{margin-top:10px;padding-top:8px;border-top:1px dashed #94a3b8}
+.stbox[hidden]{display:none}
+.trow.off{color:#94a3b8;font-weight:500}
+.tblist{max-height:330px}
