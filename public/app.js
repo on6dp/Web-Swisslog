@@ -3429,6 +3429,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.15'),
+    el('ul', {}, ['Test en cours : la grille ne montre plus que les règles qui correspondent à l’indicatif (X = retenue, « date » = hors période)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.14'),
     el('ul', {}, ['Table des pays › Test en cours comme Swisslog : toutes les règles valides de la même première lettre avec Res < = >, listes « VR,Hongkong,N, », position et zones de la première région trouvée, nom du continent'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.13'),
