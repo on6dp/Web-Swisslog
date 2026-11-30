@@ -253,3 +253,4 @@ button:disabled{opacity:.55;cursor:default}
 .mapsample{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mapprev{overflow:auto;max-height:230px}
 .mini-table td.bad{background:#fee2e2}
+[hidden]{display:none!important}

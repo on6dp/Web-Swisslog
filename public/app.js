@@ -109,7 +109,7 @@ const MENUS = () => ({
     ['Restaure...', () => winRestore()],
     ['Crée une nouvelle base de données carnet de trafic', () => winCreate()],
     ['Compresse la base de données', () => doCompact()], SEP,
-    ["Importation QSO's ...", null, { sub: [['BD SWISSLOG', () => winSwl()], ['Fichier ADIF', () => winImport()],
+    ["Importation QSO's ...", null, { sub: [['BD SWISSLOG', () => winSwl()], ['Fichier ADIF', () => winFileImport('ADIF')],
       ['Fichier Cabrillo', () => pickFile('.log,.cbr,.txt', 'Cabrillo')], ['Fichier CSV', () => pickFile('.csv,.txt', 'CSV')],
       ['Importe fichiers Access/DBase/Paradox', () => pickFile('.mdb,.MDB,.dbf,.DBF,.db,.DB', 'Access/DBase/Paradox')], ['Importe fichiers Texte', () => pickFile('.txt,.csv,.tsv,.prn', 'Texte')]] }],
     ['Importe / Exporte...Statistiques', null, { sub: [['Importe des statistiques...', NA], ['Exporte des statistiques...', NA]] }], SEP,
@@ -1171,42 +1171,114 @@ function parseCabrillo(text) {
   }
   return { header: ['freq', 'band', 'mode', 'qso_date', 'time_on', 'station_callsign', 'rst_sent', 'stx', 'call', 'rst_rcvd', 'srx', 'contest_id'], rows };
 }
-function pickFile(accept, kind) {
-  const f = el('input', { type: 'file', accept, hidden: true });
-  document.body.append(f);
-  f.addEventListener('change', async () => {
-    const file = f.files[0]; f.remove(); if (!file) return;
-    const ext = file.name.toLowerCase().split('.').pop();
-    try {
-      if (ext === 'mdb') return winAccessTables(file);
-      if (ext === 'db') return alertWin('Les tables Paradox (.db) ne peuvent pas être lues ici : exportez-les en dBase (.dbf) ou en CSV depuis le logiciel d’origine, puis importez ce fichier.');
-      const buf = await file.arrayBuffer();
-      if (ext === 'dbf') { const d = parseDbf(buf); return winMap({ name: file.name, kind: 'dBase', header: d.header, rows: d.rows }); }
-      const text = decodeText(buf);
-      if (kind === 'Cabrillo' || /^\s*START-OF-LOG:/im.test(text.slice(0, 2000))) { const d = parseCabrillo(text); if (!d.rows.length) return alertWin('Aucune ligne « QSO: » trouvée : est-ce bien un fichier Cabrillo ?'); return winMap({ name: file.name, kind: 'Cabrillo', header: d.header, rows: d.rows, fixed: true }); }
-      const p = parseCsv(text);
-      if (!p.rows.length) return alertWin('Fichier vide.');
-      winMap({ name: file.name, kind: kind === 'Texte' ? 'Texte' : 'CSV', header: p.rows[0], rows: p.rows.slice(1), delim: p.delim, text });
-    } catch (e) { alertWin('Lecture impossible : ' + e.message); }
-  });
-  f.click();
-}
-async function winAccessTables(file) {
-  const out = el('div', { class: 'msg' }, `Envoi de ${file.name} au serveur…`);
-  const list = el('div', { class: 'bklist' });
-  makeWin('accesstbl', 'Importe fichiers Access — choix de la table', el('div', {}, out, list, el('div', { class: 'wbtns' }, el('button', { onclick: () => closeWin('accesstbl') }, 'Fermer'))), { w: 520, x: 240, y: 60 });
-  try {
-    const r = await api('/api/mdb/open', { method: 'POST', body: file });
-    out.textContent = `${file.name} : choisissez la table qui contient les QSO.`;
-    list.replaceChildren(...r.tables.map((t) => el('div', { class: 'rsrow', style: 'grid-template-columns:1fr', tabindex: 0, onclick: async () => {
-      out.textContent = `Lecture de la table ${t}…`;
-      const res = await fetch(`/api/mdb/table?token=${r.token}&name=${encodeURIComponent(t)}`);
-      if (!res.ok) { out.textContent = 'Erreur : ' + ((await res.json().catch(() => ({}))).error || res.status); return; }
+const FILE_KINDS = {
+  ADIF: { accept: '.adi,.adif,.ADI,.ADIF,.txt', types: 'ADIF (*.ADI, *.ADIF)' },
+  Cabrillo: { accept: '.log,.cbr,.LOG,.CBR,.txt', types: 'Cabrillo (*.LOG, *.CBR)' },
+  CSV: { accept: '.csv,.CSV,.txt', types: 'CSV (*.CSV)' },
+  Access: { accept: '.mdb,.MDB,.dbf,.DBF,.db,.DB', types: 'Access (*.MDB), dBase (*.DBF), Paradox (*.DB)' },
+  Texte: { accept: '.txt,.TXT,.csv,.tsv,.prn', types: 'Texte (*.TXT, *.CSV, *.TSV, *.PRN)' },
+};
+const pickFile = (accept, kind) => winFileImport(kind === 'Access/DBase/Paradox' ? 'Access' : kind);
+// même fenêtre pour tous les types de fichiers, comme dans Swisslog
+function winFileImport(kind) {
+  const K = FILE_KINDS[kind] || FILE_KINDS.ADIF;
+  const id = 'imp-' + kind;
+  if (wins.has(id)) return makeWin(id);
+  const file = el('input', { type: 'file', accept: K.accept, 'aria-label': 'Fichier ' + kind });
+  const dup = el('input', { type: 'checkbox', checked: true });
+  const table = el('select', { 'aria-label': 'Table' });
+  const tableRow = el('label', { style: 'grid-column:span 4', hidden: true }, 'Table', table);
+  const colsBtn = el('button', { hidden: true, onclick: () => openCols() }, 'Colonnes…');
+  const bar = el('div', { class: 'pbar', hidden: true }, el('div', { class: 'pfill' }));
+  const out = el('div', { class: 'msg', 'aria-live': 'polite' }, kind === 'ADIF' ? 'Exportez votre log en ADIF (Swisslog, JTDX, WSJT-X…), puis choisissez le fichier ici.' : `Choisissez un fichier ${K.types}.`);
+  const setP = (pct, busy) => { bar.hidden = false; bar.firstChild.style.width = pct + '%'; bar.classList.toggle('busy', !!busy); };
+  let src = null, custom = null, mdbToken = null;
+  const ext = () => (file.files[0] ? file.files[0].name.toLowerCase().split('.').pop() : '');
+  const isCols = () => kind !== 'ADIF' && !(kind === 'Cabrillo' || (src && src.kind === 'Cabrillo'));
+  async function loadSrc() {
+    const f = file.files[0]; if (!f) return null;
+    const e = ext();
+    if (kind === 'ADIF') return null;
+    if (e === 'db') throw new Error('Les tables Paradox (.db) ne peuvent pas être lues ici : exportez-les en dBase (.dbf) ou en CSV depuis le logiciel d’origine.');
+    if (e === 'mdb') {
+      if (!table.value) throw new Error('Choisissez la table.');
+      out.textContent = `Lecture de la table ${table.value}…`;
+      const res = await fetch(`/api/mdb/table?token=${mdbToken}&name=${encodeURIComponent(table.value)}`);
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || res.status);
       const p = parseCsv(await res.text(), ',');
-      closeWin('accesstbl');
-      winMap({ name: `${file.name} › ${t}`, kind: 'Access', header: p.rows[0] || [], rows: p.rows.slice(1) });
-    } }, t)));
-  } catch (e) { out.textContent = 'Erreur : ' + e.message; }
+      return { name: `${f.name} › ${table.value}`, kind: 'Access', header: p.rows[0] || [], rows: p.rows.slice(1) };
+    }
+    const buf = await f.arrayBuffer();
+    if (e === 'dbf') { const d = parseDbf(buf); return { name: f.name, kind: 'dBase', header: d.header, rows: d.rows }; }
+    const text = decodeText(buf);
+    if (kind === 'Cabrillo' || /^\s*START-OF-LOG:/im.test(text.slice(0, 2000))) { const d = parseCabrillo(text); if (!d.rows.length) throw new Error('Aucune ligne « QSO: » : est-ce bien un fichier Cabrillo ?'); return { name: f.name, kind: 'Cabrillo', header: d.header, rows: d.rows, fixed: true }; }
+    const p = parseCsv(text); if (!p.rows.length) throw new Error('Fichier vide.');
+    return { name: f.name, kind: kind === 'Texte' ? 'Texte' : 'CSV', header: p.rows[0], rows: p.rows.slice(1), delim: p.delim };
+  }
+  file.addEventListener('change', async () => {
+    src = null; custom = null; mdbToken = null; tableRow.hidden = true; colsBtn.hidden = true; bar.hidden = true;
+    const f = file.files[0]; if (!f) return;
+    try {
+      if (ext() === 'mdb') {
+        out.textContent = `Envoi de ${f.name} au serveur…`;
+        const r = await api('/api/mdb/open', { method: 'POST', body: f });
+        mdbToken = r.token;
+        table.replaceChildren(...r.tables.map((t) => el('option', { value: t }, t)));
+        const best = r.tables.find((t) => /^LOGBOOK$/i.test(t)) || r.tables.find((t) => /log|qso/i.test(t)); if (best) table.value = best;
+        tableRow.hidden = false; colsBtn.hidden = false;
+        out.textContent = `${f.name} : ${r.tables.length} tables. Choisissez la table des QSO, puis Importer.`;
+        return;
+      }
+      if (kind !== 'ADIF') {
+        src = await loadSrc();
+        const m = autoMap(src);
+        colsBtn.hidden = !isCols();
+        out.textContent = `${src.rows.length.toLocaleString('fr-BE')} QSO lus dans ${f.name}.` + (isCols() && (!m.includes('call') || !m.includes('qso_date')) ? ' Les colonnes Indicatif et Date n’ont pas été reconnues : cliquez sur Colonnes… pour les indiquer.' : '');
+      }
+    } catch (e) { out.textContent = 'Erreur : ' + e.message; }
+  });
+  table.addEventListener('change', () => { src = null; custom = null; });
+  async function openCols() {
+    try { if (!src) src = await loadSrc(); if (!src) return; } catch (e) { out.textContent = 'Erreur : ' + e.message; return; }
+    winMap(src, { map: custom && custom.map, dfmt: custom && custom.dfmt, funit: custom && custom.funit, onOk: (c) => { custom = c; out.textContent = `Correspondance des colonnes enregistrée pour ${src.name}. Cliquez sur Importer.`; } });
+  }
+  const go = el('button', { class: 'primary', onclick: async () => {
+    const f = file.files[0];
+    if (!f) { out.textContent = 'Choisissez un fichier.'; return; }
+    go.disabled = true; file.disabled = true;
+    const done = () => { go.disabled = false; file.disabled = false; bar.classList.remove('busy'); };
+    if (kind === 'ADIF') {
+      const mo = (f.size / 1048576).toFixed(1); setP(0); out.textContent = `Envoi de ${f.name} (${mo} Mo) : 0 %`;
+      const x = new XMLHttpRequest();
+      x.open('POST', '/api/import-adif' + (dup.checked ? '' : '?dup=keep'));
+      x.upload.onprogress = (e) => { if (e.lengthComputable) { const p = Math.round((e.loaded / e.total) * 100); setP(p); out.textContent = `Envoi de ${f.name} (${mo} Mo) : ${p} %`; } };
+      x.upload.onload = () => { setP(100, true); out.textContent = 'Fichier reçu par le serveur : lecture et enregistrement des QSO…'; };
+      x.onload = () => {
+        done(); let r = {}; try { r = JSON.parse(x.responseText); } catch (_) {}
+        if (x.status !== 200) { out.textContent = 'Erreur : ' + (r.error || x.status + ' ' + x.statusText); return; }
+        out.textContent = `Terminé : ${r.read} QSO lus, ${r.added} ajoutés` + (r.dup ? `, ${r.dup} déjà présents dans le carnet` : '') + (r.bad ? `, ${r.bad} incomplets (sans indicatif ou date)` : '') +
+          (r.multi ? `. Le fichier contient ${r.multi} QSO en plusieurs exemplaires (même indicatif, date, heure, bande et mode) : ils sont tous gardés.` : '.');
+        S.page = 0; load();
+      };
+      x.onerror = () => { done(); out.textContent = 'Erreur réseau pendant l’envoi : réessayez.'; };
+      x.send(f);
+      return;
+    }
+    try {
+      if (!src) src = await loadSrc();
+      const c = custom || { map: autoMap(src), dfmt: 'auto', funit: 'auto' };
+      if (!c.map.includes('call') || !c.map.includes('qso_date')) { done(); out.textContent = 'Les colonnes Indicatif et Date n’ont pas été reconnues : indiquez-les avec Colonnes…'; return openCols(); }
+      setP(0);
+      const r = await sendRows(src.rows, makeConverter(c.map, c.dfmt, c.funit), dup.checked, (n, t) => { setP(Math.round((n / Math.max(1, t)) * 100)); out.textContent = `Import : ${n.toLocaleString('fr-BE')} / ${t.toLocaleString('fr-BE')} QSO`; });
+      out.replaceChildren(importSummary(r)); S.page = 0; load();
+    } catch (e) { out.textContent = 'Erreur : ' + e.message; }
+    done();
+  } }, 'Importer');
+  makeWin(id, `Importer un fichier ${kind === 'Access' ? 'Access / dBase / Paradox' : kind}`, el('div', {}, el('div', { class: 'form' },
+    el('label', { style: 'grid-column:span 4' }, 'Fichier ' + (kind === 'Access' ? 'Access / dBase' : kind), file),
+    el('div', { style: 'grid-column:span 4', class: 'hint' }, 'Types de fichiers : ' + K.types), tableRow,
+    el('label', { style: 'grid-column:span 4;flex-direction:row;align-items:center;gap:8px' }, dup, 'Ne pas réimporter les QSO déjà présents dans le carnet')), bar, out,
+    el('div', { class: 'wbtns' }, colsBtn, go, el('button', { onclick: () => closeWin(id) }, 'Fermer'))), { w: 600, x: 200, y: 60 });
 }
 function parseDateStr(v, fmt) {
   v = String(v || '').trim(); if (!v) return null;
@@ -1226,37 +1298,57 @@ function parseTimeStr(v) {
   m = v.match(/^(\d{2})(\d{2})(\d{2})?$/); if (m) return `${m[1]}:${m[2]}:${m[3] || '00'}`;
   return null;
 }
-function winMap(src) {
+// conversion d'une ligne (tableau de valeurs) selon la correspondance map[i] = champ du carnet
+function makeConverter(map, dfmt = 'auto', funit = 'auto') {
+  return (r) => {
+    const q = {};
+    map.forEach((f, i) => { const v = r[i]; if (!f || v === undefined || String(v).trim() === '') return; q[f] = String(v).trim(); });
+    if (q.qso_date) { if (!q.time_on) { const t = parseTimeStr(q.qso_date); if (t && t !== '00:00:00') q.time_on = t; } q.qso_date = parseDateStr(q.qso_date, dfmt); }
+    for (const k of ['time_on', 'time_off']) if (q[k]) q[k] = parseTimeStr(q[k]);
+    if (q.freq) { let n = parseFloat(String(q.freq).replace(/\s/g, '').replace(',', '.')); if (Number.isFinite(n)) { if (funit === 'mhz' || (funit === 'auto' && n < 1000)) n *= 1000; else if (funit === 'hz') n /= 1000; q.freq = Math.round(n * 1000) / 1000; } else delete q.freq; }
+    if (q.submode) { if (!q.mode || /^(MFSK|DATA|DIGI)$/i.test(q.mode)) q.mode = q.submode; delete q.submode; }
+    return q;
+  };
+}
+const autoMap = (src) => { const used = new Set(); return src.header.map((h) => { let g = src.fixed ? String(h) : guessField(h); if (used.has(g)) g = ''; if (g) used.add(g); return g; }); };
+// envoi des lignes converties en morceaux ; onProgress(fait, total)
+async function sendRows(rows, convert, skipDup, onProgress) {
+  const session = 'imp' + Date.now().toString(36), N = 2000; let r = {};
+  for (let o = 0; o < rows.length || o === 0; o += N) {
+    const part = rows.slice(o, o + N).map(convert), final = o + N >= rows.length;
+    r = await jpost('/api/import-rows', { session, rows: part, offset: o, final, skipDup });
+    onProgress(Math.min(rows.length, o + part.length), rows.length);
+    if (final) break;
+  }
+  return r;
+}
+const importSummary = (r) => el('div', {}, el('div', {}, el('strong', {}, 'Terminé : '), `${r.added.toLocaleString('fr-BE')} QSO ajoutés au carnet ${S.info.db}` + (r.dup ? `, ${r.dup.toLocaleString('fr-BE')} déjà présents écartés` : '') +
+  (r.bad ? `, ${r.bad} lignes refusées` : '') + (r.multi ? ` ; ${r.multi} QSO en plusieurs exemplaires gardés` : '') + '.'),
+  ...(r.errors && r.errors.length ? [el('details', {}, el('summary', {}, `Liste des erreurs (${r.errors.length})`), el('table', { class: 'mini-table' }, el('tr', {}, ['Ligne', 'Indicatif', 'Date', 'Erreur'].map((h) => el('th', {}, h))),
+    r.errors.map((e) => el('tr', {}, el('td', {}, e.line + 1), el('td', {}, e.call), el('td', {}, e.date), el('td', {}, e.reason)))))] : []));
+function winMap(src, opts = {}) {
   closeWin('map');
   const cols = src.header.map((h, i) => ({ h: String(h || `Colonne ${i + 1}`), i }));
   const sel = {};
   const grid = el('div', { class: 'mapgrid' });
   const sample = (i) => src.rows.slice(0, 3).map((r) => r[i]).filter((x) => x !== undefined && x !== '').join(' | ');
-  const opts = [['', '(ignorer)'], ...MAP_FIELDS];
-  const used = new Set();
+  const fieldOpts = [['', '(ignorer)'], ...MAP_FIELDS];
+  const init = opts.map || autoMap(src);
   for (const c of cols) {
-    let g = src.fixed ? c.h : guessField(c.h); if (used.has(g)) g = ''; if (g) used.add(g);
-    sel[c.i] = el('select', { 'aria-label': 'Champ pour ' + c.h }, opts.map(([k, l]) => el('option', { value: k, selected: k === g }, l)));
+    const g = init[c.i] || '';
+    sel[c.i] = el('select', { 'aria-label': 'Champ pour ' + c.h }, fieldOpts.map(([k, l]) => el('option', { value: k, selected: k === g }, l)));
     sel[c.i].addEventListener('change', preview);
     grid.append(el('span', { class: 'mono maph' }, c.h), el('span', { class: 'hint mapsample' }, sample(c.i)), sel[c.i]);
   }
-  const dfmt = el('select', { 'aria-label': 'Format des dates' }, [['auto', 'automatique (AAAA-MM-JJ, AAAAMMJJ ou JJ/MM/AAAA)'], ['dmy', 'JJ/MM/AAAA (européen)'], ['mdy', 'MM/JJ/AAAA (américain)'], ['ymd', 'AAAA-MM-JJ']].map(([v, l]) => el('option', { value: v }, l)));
-  const funit = el('select', { 'aria-label': 'Unité des fréquences' }, [['auto', 'automatique (MHz si < 1000, sinon kHz)'], ['mhz', 'MHz'], ['khz', 'kHz'], ['hz', 'Hz']].map(([v, l]) => el('option', { value: v }, l)));
+  const dfmt = el('select', { 'aria-label': 'Format des dates' }, [['auto', 'automatique (AAAA-MM-JJ, AAAAMMJJ ou JJ/MM/AAAA)'], ['dmy', 'JJ/MM/AAAA (européen)'], ['mdy', 'MM/JJ/AAAA (américain)'], ['ymd', 'AAAA-MM-JJ']].map(([v, l]) => el('option', { value: v, selected: v === (opts.dfmt || 'auto') }, l)));
+  const funit = el('select', { 'aria-label': 'Unité des fréquences' }, [['auto', 'automatique (MHz si < 1000, sinon kHz)'], ['mhz', 'MHz'], ['khz', 'kHz'], ['hz', 'Hz']].map(([v, l]) => el('option', { value: v, selected: v === (opts.funit || 'auto') }, l)));
   const skip = el('input', { type: 'checkbox', checked: true });
   [dfmt, funit].forEach((c) => c.addEventListener('change', preview));
   const prev = el('div', { class: 'mapprev' });
   const pfill = el('div', { class: 'pfill' }), ptxt = el('span', { class: 'ptxt' }, '0%');
   const pbar = el('div', { class: 'pbar big' }, pfill, ptxt);
   const out = el('div', { class: 'msg', 'aria-live': 'polite' }, `${src.rows.length.toLocaleString('fr-BE')} lignes lues dans ${src.name}${src.delim ? ` (séparateur « ${src.delim === '\t' ? 'tabulation' : src.delim} »)` : ''}. Vérifiez la correspondance des colonnes, puis Importe.`);
-  function convert(r) {
-    const q = {};
-    for (const c of cols) { const f = sel[c.i].value; const v = r[c.i]; if (!f || v === undefined || String(v).trim() === '') continue; q[f] = String(v).trim(); }
-    if (q.qso_date) { if (!q.time_on) { const t = parseTimeStr(q.qso_date); if (t && t !== '00:00:00') q.time_on = t; } q.qso_date = parseDateStr(q.qso_date, dfmt.value); }
-    for (const k of ['time_on', 'time_off']) if (q[k]) q[k] = parseTimeStr(q[k]);
-    if (q.freq) { let n = parseFloat(String(q.freq).replace(/\s/g, '').replace(',', '.')); const u = funit.value; if (Number.isFinite(n)) { if (u === 'mhz' || (u === 'auto' && n < 1000)) n *= 1000; else if (u === 'hz') n /= 1000; q.freq = Math.round(n * 1000) / 1000; } else delete q.freq; }
-    if (q.submode) { if (!q.mode || /^(MFSK|DATA|DIGI)$/i.test(q.mode)) q.mode = q.submode; delete q.submode; }
-    return q;
-  }
+  const convert = (r) => makeConverter(cols.map((c) => sel[c.i].value), dfmt.value, funit.value)(r);
   function preview() {
     const show = ['call', 'qso_date', 'time_on', 'band', 'freq', 'mode', 'rst_sent', 'rst_rcvd', 'name', 'qth', 'gridsquare'];
     const rows = src.rows.slice(0, 8).map(convert);
@@ -1265,38 +1357,26 @@ function winMap(src) {
   }
   preview();
   const go = el('button', { class: 'ok', onclick: async () => {
-    const map = Object.values(sel).map((s) => s.value);
+    const map = cols.map((c) => sel[c.i].value);
     if (!map.includes('call') || !map.includes('qso_date')) return alertWin('Indiquez au moins les colonnes Indicatif et Date.');
+    if (opts.onOk) { opts.onOk({ map, dfmt: dfmt.value, funit: funit.value }); closeWin('map'); return; }
     go.disabled = true;
-    const session = 'imp' + Date.now().toString(36), N = 2000;
-    let r = {};
     try {
-      for (let o = 0; o < src.rows.length || o === 0; o += N) {
-        const part = src.rows.slice(o, o + N).map(convert);
-        const final = o + N >= src.rows.length;
-        r = await jpost('/api/import-rows', { session, rows: part, offset: o, final, skipDup: skip.checked });
-        const p = Math.round(Math.min(100, ((o + part.length) / Math.max(1, src.rows.length)) * 100));
-        pfill.style.width = p + '%'; ptxt.textContent = `${p}% — ${(o + part.length).toLocaleString('fr-BE')} / ${src.rows.length.toLocaleString('fr-BE')}`;
-        if (final) break;
-      }
-      out.replaceChildren(el('div', {}, el('strong', {}, 'Import terminé : '), `${r.added.toLocaleString('fr-BE')} QSO ajoutés au carnet ${S.info.db}` + (r.dup ? `, ${r.dup.toLocaleString('fr-BE')} déjà présents écartés` : '') +
-        (r.bad ? `, ${r.bad} lignes refusées` : '') + (r.multi ? ` ; ${r.multi} QSO en plusieurs exemplaires gardés` : '') + '.'),
-        ...(r.errors && r.errors.length ? [el('details', {}, el('summary', {}, `Liste des erreurs (${r.errors.length})`), el('table', { class: 'mini-table' }, el('tr', {}, ['Ligne', 'Indicatif', 'Date', 'Erreur'].map((h) => el('th', {}, h))),
-          r.errors.map((e) => el('tr', {}, el('td', {}, e.line + 1), el('td', {}, e.call), el('td', {}, e.date), el('td', {}, e.reason)))))] : []));
-      S.page = 0; load();
+      const r = await sendRows(src.rows, convert, skip.checked, (n, t) => { const p = Math.round((n / Math.max(1, t)) * 100); pfill.style.width = p + '%'; ptxt.textContent = `${p}% — ${n.toLocaleString('fr-BE')} / ${t.toLocaleString('fr-BE')}`; });
+      out.replaceChildren(importSummary(r)); S.page = 0; load();
     } catch (e) { out.textContent = 'Erreur : ' + e.message; }
     go.disabled = false;
-  } }, 'Importe');
+  } }, opts.onOk ? 'OK' : 'Importe');
   const body = el('div', { class: 'mapwin' },
     el('div', { class: 'sect' }, `Fichier ${src.kind} : ${src.name}`),
     el('div', { class: 'sectbox' }, el('div', { class: 'mapgridhead' }, el('span', {}, 'Colonne du fichier'), el('span', {}, 'Exemples'), el('span', {}, 'Champ du carnet')), grid),
     el('div', { class: 'sectbox grid2', style: 'margin-top:8px;border-top:1px solid #94a3b8;border-radius:10px' }, el('span', { class: 'lbl' }, 'Dates :'), dfmt, el('span', { class: 'lbl' }, 'Fréquences :'), funit,
-      el('span'), el('label', { class: 'chk' }, skip, ' Ne pas réimporter les QSO déjà présents dans le carnet')),
+      ...(opts.onOk ? [] : [el('span'), el('label', { class: 'chk' }, skip, ' Ne pas réimporter les QSO déjà présents dans le carnet')])),
     el('div', { class: 'sect', style: 'margin-top:8px' }, 'Aperçu des premiers QSO'), el('div', { class: 'sectbox' }, prev),
-    el('div', { class: 'sectbox grid2 prog' }, el('span', { class: 'lbl' }, 'Progression:'), pbar), out,
-    el('div', { class: 'wbtns left' }, go, el('button', { class: 'danger', onclick: () => closeWin('map') }, 'Fermer'),
+    ...(opts.onOk ? [] : [el('div', { class: 'sectbox grid2 prog' }, el('span', { class: 'lbl' }, 'Progression:'), pbar), out]),
+    el('div', { class: 'wbtns left' }, go, el('button', { class: 'danger', onclick: () => closeWin('map') }, opts.onOk ? 'Annuler' : 'Fermer'),
       el('button', { onclick: () => alertWin('Chaque colonne du fichier est rangée dans le champ choisi à droite (deviné d’après son titre ; « (ignorer) » pour la laisser de côté). Indicatif et Date sont obligatoires. L’aperçu montre le résultat sur les premières lignes : une case rouge signale une valeur illisible. Les QSO sont ajoutés au carnet ouvert ; un QSO présent plusieurs fois dans le fichier est gardé autant de fois.') }, 'Aide')));
-  makeWin('map', `Importation QSO's — ${src.kind}`, body, { w: 860, h: Math.min(820, $('#desk').clientHeight), x: 120, y: 0 });
+  makeWin('map', opts.onOk ? `Correspondance des colonnes — ${src.name}` : `Importation QSO's — ${src.kind}`, body, { w: 860, h: Math.min(820, $('#desk').clientHeight), x: 120, y: 0 });
 }
 
 // ---------------------------------------------------------------- Fichier : carnets, sauvegarde, restauration, compression
@@ -1699,37 +1779,7 @@ function winCompass() {
   makeWin('compass', 'Indicateur de direction (Azimut)', el('div', { class: 'compass' }), { w: 300, x: 20, y: 20 });
   updateCompass();
 }
-function winImport() {
-  const file = el('input', { type: 'file', accept: '.adi,.adif,.txt' });
-  const dup = el('input', { type: 'checkbox', checked: true });
-  const bar = el('div', { class: 'pbar', hidden: true }, el('div', { class: 'pfill' }));
-  const out = el('div', { class: 'msg', 'aria-live': 'polite' }, 'Exportez votre log depuis Swisslog en ADIF, puis choisissez le fichier ici.');
-  const setP = (pct) => { bar.hidden = false; bar.firstChild.style.width = pct + '%'; };
-  const go = el('button', { class: 'primary', onclick: () => {
-    const f = file.files[0];
-    if (!f) { out.textContent = 'Choisissez un fichier.'; return; }
-    go.disabled = true; file.disabled = true; setP(0);
-    const mo = (f.size / 1048576).toFixed(1);
-    out.textContent = `Envoi de ${f.name} (${mo} Mo) : 0 %`;
-    const x = new XMLHttpRequest();
-    x.open('POST', '/api/import-adif' + (dup.checked ? '' : '?dup=keep'));
-    x.upload.onprogress = (e) => { if (e.lengthComputable) { const p = Math.round(e.loaded / e.total * 100); setP(p); out.textContent = `Envoi de ${f.name} (${mo} Mo) : ${p} %`; } };
-    x.upload.onload = () => { setP(100); bar.classList.add('busy'); out.textContent = 'Fichier reçu par le serveur : lecture et enregistrement des QSO… (environ 10 à 30 secondes pour un gros log)'; };
-    x.onload = () => {
-      bar.classList.remove('busy'); go.disabled = false; file.disabled = false;
-      let r = {}; try { r = JSON.parse(x.responseText); } catch (_) {}
-      if (x.status !== 200) { out.textContent = 'Erreur : ' + (r.error || x.status + ' ' + x.statusText); return; }
-      out.textContent = `Terminé : ${r.read} QSO lus, ${r.added} ajoutés` + (r.dup ? `, ${r.dup} déjà présents dans le carnet` : '') + (r.bad ? `, ${r.bad} incomplets (sans indicatif ou date)` : '') +
-        (r.multi ? `. Le fichier contient ${r.multi} QSO en plusieurs exemplaires (même indicatif, date, heure, bande et mode) : ils sont tous gardés.` : '.');
-      S.page = 0; load();
-    };
-    x.onerror = () => { bar.classList.remove('busy'); go.disabled = false; file.disabled = false; out.textContent = 'Erreur réseau pendant l’envoi : réessayez.'; };
-    x.send(f);
-  } }, 'Importer');
-  makeWin('import', 'Importer un fichier ADIF', el('div', {}, el('div', { class: 'form' }, el('label', { style: 'grid-column:span 4' }, 'Fichier ADIF', file),
-    el('label', { style: 'grid-column:span 4;flex-direction:row;align-items:center;gap:8px' }, dup, 'Ne pas réimporter les QSO déjà présents dans le carnet')), bar, out,
-    el('div', { class: 'wbtns' }, go, el('button', { onclick: () => closeWin('import') }, 'Fermer'))), { w: 600, x: 200, y: 60 });
-}
+const winImport = () => winFileImport('ADIF');
 async function winStats() {
   const body = el('div', { class: 'msg' }, 'Calcul…');
   makeWin('stats', 'Statistiques', body, { w: 620, h: 520, x: 160, y: 40 });
