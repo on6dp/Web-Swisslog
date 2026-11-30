@@ -903,7 +903,7 @@ async function winCreate() {
     bands: ['Bandes', ['BANDPLAN', 'BANDS', 'QSOGRP', 'REPBAND', 'REPBNAME']],
     modes: ['Modes', ['MODES', 'REPMODE']],
     qth: ["Mes QTH's", ['ADDRESS', 'EVENTS']],
-    stats: ['Définition de statistiques', ['PRIV_STAT', 'STATREP', 'ACTIVEAWARD', 'SORTRULE']],
+    stats: ['Définition de statistiques', ['STATREP', 'WCONDS']],
     info: ['Table Information', ['INF_CDM', 'INF_DXCCE']],
   };
   const gbox = {};
