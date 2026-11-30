@@ -9,6 +9,8 @@ const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
 const { SCHEMA, FIELDS, parseCty, lookupIn } = require('./lib/common');
 const { zipFile, unzipFirst } = require('./lib/zip');
+const { spawn } = require('node:child_process');
+const { mdbAvailable, convertMdb } = require('./lib/mdb');
 
 const PORT = parseInt(process.env.PORT || '9100', 10);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -252,6 +254,45 @@ async function runBackup(job, { carnet, name, format, description, segMo }) {
   Object.assign(job, { phase: 'terminé', pct: 100, files, qsos, size: files.reduce((a, f) => a + fs.statSync(path.join(BACKUP_DIR, f)).size, 0), dbSize: total });
   setTimeout(() => jobs.delete(job.id), 3600e3);
 }
+// ---------------------------------------------------------------- import d'une base Swisslog (Fichier › Importation QSO's › BD SWISSLOG)
+const DXCC_JSON = path.join(DATA, 'dxcc-swisslog.json');
+const fileKind = (f) => {
+  const b = Buffer.alloc(32); const fd = fs.openSync(f, 'r'); fs.readSync(fd, b, 0, 32, 0); fs.closeSync(fd);
+  if (b.toString('latin1', 0, 16) === 'SQLite format 3\0') return 'sqlite';
+  if (b.toString('latin1', 4, 19) === 'Standard Jet DB' || b.toString('latin1', 4, 19) === 'Standard ACE DB') return 'mdb';
+  return null;
+};
+// enregistre le corps de la requête directement dans un fichier (bases de plusieurs centaines de Mo)
+function saveBody(req, file, limit = 2 * 1024 ** 3) {
+  return new Promise((ok, ko) => {
+    const w = fs.createWriteStream(file); let n = 0;
+    req.on('data', (c) => { n += c.length; if (n > limit) { ko(new Error('fichier trop gros')); req.destroy(); w.destroy(); } });
+    req.pipe(w); w.on('finish', () => ok(n)); w.on('error', ko); req.on('error', ko);
+  });
+}
+// une seule source Swisslog à la fois (fenêtre BD SWISSLOG) ; tâches : chargement, lecture, import
+const { Worker } = require('node:worker_threads');
+let swl = null; // { dir, name, kind, file (sqlite), info, job }
+const SWL_TABLES = ['LOGBOOK', 'PQTH', 'BANDS', 'MODES', 'MYQTH'];
+function swlClear() { if (swl) fs.rm(swl.dir, { recursive: true, force: true }, () => {}); swl = null; }
+const swlBusy = () => !!(swl && swl.job && !['terminé', 'erreur'].includes(swl.job.phase));
+function swlWorker(job, data) {
+  return new Promise((ok, ko) => {
+    const w = new Worker(path.join(__dirname, 'lib', 'swl-worker.js'), { workerData: data });
+    w.on('message', (m) => {
+      if (m.type === 'progress') { job.n = m.n; job.total = m.total; job.pct = Math.round((m.n / Math.max(1, m.total)) * 100); }
+      else if (m.type === 'log') job.log.push(m.m);
+      else if (m.type === 'done') ok(m.r);
+      else if (m.type === 'error') ko(new Error(m.m));
+    });
+    w.on('error', ko);
+    w.on('exit', (c) => { if (c !== 0) ko(new Error('tâche interrompue')); });
+  });
+}
+function swlData(extra) {
+  let dxccMap = null; try { dxccMap = Object.entries(JSON.parse(fs.readFileSync(DXCC_JSON, 'utf8'))); } catch (_) {}
+  return { src: swl.file, data: DATA, dxccMap, ...extra };
+}
 const fileSize = (f) => { try { return fs.statSync(f).size; } catch (_) { return 0; } };
 const dbSize = (n) => fileSize(dbFile(n)) + fileSize(dbFile(n) + '-wal');
 {
@@ -360,8 +401,10 @@ const server = http.createServer(async (req, res) => {
       // références à la même heure, par exemple) est gardé N fois ; seuls les exemplaires déjà dans le carnet sont sautés
       const skipDup = u.searchParams.get('dup') !== 'keep';
       const T6 = "(CASE WHEN length(time_on)=5 THEN time_on||':00' ELSE time_on END)";
-      const cnt = db.prepare(`SELECT COUNT(*) n FROM qso WHERE call=? AND qso_date=? AND ${T6}=? AND IFNULL(band,'')=? AND IFNULL(mode,'')=?`);
-      const seen = new Map(), added = new Map();
+      const have = new Map();
+      if (skipDup) for (const r of db.prepare(`SELECT call, qso_date, ${T6} t, IFNULL(band,'') b, IFNULL(mode,'') m, COUNT(*) n FROM qso GROUP BY 1,2,3,4,5`).iterate())
+        have.set([r.call, r.qso_date, r.t || '', r.b, r.m].join('|'), r.n);
+      const seen = new Map();
       let nAdded = 0, nDup = 0, nBad = 0, nMulti = 0;
       db.exec('BEGIN');
       try {
@@ -373,9 +416,7 @@ const server = http.createServer(async (req, res) => {
             const key = [q.call, q.qso_date, t6, q.band || '', q.mode || ''].join('|');
             const k = (seen.get(key) || 0) + 1; seen.set(key, k);
             if (k > 1) nMulti++;
-            const before = cnt.get(q.call, q.qso_date, t6, q.band || '', q.mode || '').n - (added.get(key) || 0);
-            if (before >= k) { nDup++; continue; }
-            added.set(key, (added.get(key) || 0) + 1);
+            if ((have.get(key) || 0) >= k) { nDup++; continue; }
           }
           insertStmt.run(bindRow(enrich(q))); nAdded++;
         }
@@ -383,6 +424,65 @@ const server = http.createServer(async (req, res) => {
       } catch (e) { db.exec('ROLLBACK'); throw e; }
       return send(res, 200, { read: recs.length, added: nAdded, skipped: nDup + nBad, dup: nDup, bad: nBad, multi: nMulti });
     }
+    // ---------- Fichier › Importation QSO's › BD SWISSLOG
+    if (p === '/api/swl' && req.method === 'GET') {
+      let dx = 0; try { dx = Object.keys(JSON.parse(fs.readFileSync(DXCC_JSON, 'utf8'))).length; } catch (_) {}
+      return send(res, 200, { mdbtools: mdbAvailable(), dxcc: dx, source: swl ? { name: swl.name, kind: swl.kind, info: swl.info } : null, job: swl && swl.job ? swl.job : null, dest: { carnet: dbName, file: dbFile(dbName) } });
+    }
+    if (p === '/api/swl/source' && req.method === 'POST') {
+      if (swlBusy()) return send(res, 409, { error: 'Une tâche est en cours' });
+      swlClear();
+      const dir = path.join(DATA, '.swl-' + Date.now().toString(36)); fs.mkdirSync(dir, { recursive: true });
+      const raw = path.join(dir, 'source');
+      try { await saveBody(req, raw); } catch (e) { fs.rmSync(dir, { recursive: true, force: true }); return send(res, 400, { error: e.message }); }
+      const kind = fileKind(raw);
+      if (!kind) { fs.rmSync(dir, { recursive: true, force: true }); return send(res, 400, { error: "Ce fichier n'est ni une base Swisslog (.mdb) ni une base convertie (.sqlite)" }); }
+      if (kind === 'mdb' && !mdbAvailable()) { fs.rmSync(dir, { recursive: true, force: true }); return send(res, 400, { error: 'mdbtools et sqlite3 ne sont pas installés sur le serveur : sudo apt install -y mdbtools sqlite3' }); }
+      swl = { dir, name: String(u.searchParams.get('name') || 'source').slice(0, 200), kind, file: kind === 'sqlite' ? raw : path.join(dir, 'carnet.sqlite'), info: null };
+      const job = swl.job = { action: 'chargement', phase: kind === 'mdb' ? 'conversion' : 'analyse', pct: 0, text: '', log: [], warnings: [] };
+      (async () => {
+        if (kind === 'mdb') await convertMdb(raw, swl.file, SWL_TABLES, (t, i, n) => { job.pct = Math.round(((i - 1) / n) * 100); job.text = `Conversion de la table ${t} (${i}/${n})…`; }, job.warnings);
+        job.phase = 'analyse'; job.text = 'Analyse de la base…';
+        swl.info = await swlWorker(job, swlData({ info: true }));
+        Object.assign(job, { phase: 'terminé', pct: 100, text: '' });
+      })().catch((e) => { job.phase = 'erreur'; job.error = e.message; });
+      return send(res, 200, { ok: true });
+    }
+    if (p === '/api/swl/source' && req.method === 'DELETE') { if (swlBusy()) return send(res, 409, { error: 'Une tâche est en cours' }); swlClear(); return send(res, 200, { ok: true }); }
+    if ((p === '/api/swl/read' || p === '/api/swl/import') && req.method === 'POST') {
+      if (!swl || !swl.info) return send(res, 400, { error: 'Choisissez d’abord la base source' });
+      if (swlBusy()) return send(res, 409, { error: 'Une tâche est en cours' });
+      const { filter = {}, sample } = JSON.parse((await readBody(req)).toString('utf8') || '{}');
+      const reading = p === '/api/swl/read';
+      const job = swl.job = { action: reading ? 'lecture' : 'import', phase: reading ? 'lecture' : 'import', pct: 0, log: [], carnet: dbName };
+      const carnet = dbName;
+      (async () => {
+        const r = await swlWorker(job, swlData(reading ? { lecture: true, dest: dbFile(carnet), filter, sample: Math.min(+sample || 500, 5000) } : { carnet, mode: 'add', filter }));
+        job.result = r;
+        if (!reading && dbName === carnet) openDb(carnet);
+        Object.assign(job, { phase: 'terminé', pct: 100 });
+      })().catch((e) => { job.phase = 'erreur'; job.error = e.message; });
+      return send(res, 200, { ok: true });
+    }
+    if (p === '/api/import-swisslog/dxcc' && req.method === 'POST') {
+      // Swlctry.mdb (ou .sqlite) : numéros DXCC officiels (ADIF) gardés pour les imports suivants
+      const dir = path.join(DATA, '.dxcc-' + Date.now().toString(36)); fs.mkdirSync(dir, { recursive: true });
+      try {
+        const src = path.join(dir, 'source'); await saveBody(req, src, 200 * 1024 ** 2);
+        const kind = fileKind(src);
+        let file = src;
+        if (kind === 'mdb') { if (!mdbAvailable()) throw new Error('mdbtools et sqlite3 absents du serveur'); file = path.join(dir, 'ctry.sqlite'); await convertMdb(src, file, ['DXCC_TAB']); }
+        else if (kind !== 'sqlite') throw new Error("Ce fichier n'est pas Swlctry.mdb");
+        const c = new DatabaseSync(file, { readOnly: true }); const map = {};
+        for (const r of c.prepare('SELECT DXCC_ABBR, DXCC_CODE FROM DXCC_TAB').all()) if (r.DXCC_ABBR && +r.DXCC_CODE) map[String(r.DXCC_ABBR).toUpperCase()] = +r.DXCC_CODE;
+        c.close();
+        if (Object.keys(map).length < 100) throw new Error('table DXCC_TAB absente ou incomplète');
+        fs.writeFileSync(DXCC_JSON, JSON.stringify(map));
+        return send(res, 200, { dxcc: Object.keys(map).length });
+      } catch (e) { return send(res, 400, { error: e.message }); }
+      finally { fs.rm(dir, { recursive: true, force: true }, () => {}); }
+    }
+
     // ---------- index de navigation (barre 0... 9... et A..Z)
     if (p === '/api/seek' && req.method === 'GET') {
       const sp = paramsObj(u);

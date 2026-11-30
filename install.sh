@@ -14,6 +14,9 @@ NODE_MAJ=$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)
 if [ "$NODE_MAJ" -lt 22 ]; then echo "Node.js 22 ou plus est requis (trouvé : $(node -v 2>/dev/null || echo aucun))"; exit 1; fi
 if ! systemctl is-active --quiet on6dp-log && ss -ltn | grep -q ":$PORT "; then echo "Le port $PORT est déjà utilisé : modifiez PORT dans ce script et dans on6dp-log.service"; exit 1; fi
 
+# 1b. conversion des bases Swisslog (.mdb) depuis le navigateur
+if ! command -v mdb-export >/dev/null || ! command -v sqlite3 >/dev/null; then sudo apt-get install -y mdbtools sqlite3 || echo "ATTENTION : mdbtools / sqlite3 non installés (import BD SWISSLOG .mdb indisponible)"; fi
+
 # 2. fichiers de l'application
 sudo id on6dplog >/dev/null 2>&1 || sudo useradd --system --home "$APP" --shell /usr/sbin/nologin on6dplog
 sudo mkdir -p "$APP/data" "$APP/public"
@@ -54,6 +57,8 @@ fi
 SITE=/etc/nginx/sites-available/on6dp-log
 if [ -f "$SITE" ] && grep -q "server_name $DOMAIN;" "$SITE" && grep -q "ssl_certificate" "$SITE"; then
   echo "Site nginx $DOMAIN déjà en place (HTTPS actif) : conservé"
+  # bases Swisslog de plusieurs centaines de Mo : limite d'envoi portée à 2 Go
+  if grep -q "client_max_body_size 300m" "$SITE"; then sudo sed -i "s/client_max_body_size 300m/client_max_body_size 2048m/" "$SITE" && sudo nginx -t && sudo systemctl reload nginx; fi
 else
   sed "s/__DOMAIN__/$DOMAIN/g; s/__PORT__/$PORT/g" "$SRC/nginx-on6dp-log.conf" | sudo tee "$SITE" >/dev/null
   sudo ln -sf "$SITE" /etc/nginx/sites-enabled/on6dp-log

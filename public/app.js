@@ -109,7 +109,8 @@ const MENUS = () => ({
     ['Restaure...', () => winRestore()],
     ['Crée une nouvelle base de données carnet de trafic', () => winCreate()],
     ['Compresse la base de données', () => doCompact()], SEP,
-    ["Importation QSO's ...", null, { sub: [['Fichier ADIF...', () => winImport()], ['Fichier Cabrillo...', NA], ['Fichier CSV...', NA]] }],
+    ["Importation QSO's ...", null, { sub: [['BD SWISSLOG', () => winSwl()], ['Fichier ADIF', () => winImport()],
+      ['Importe fichiers Access/DBase/Paradox', () => soon('Importe fichiers Access/DBase/Paradox')], ['Importe fichiers Texte', () => soon('Importe fichiers Texte')]] }],
     ['Importe / Exporte...Statistiques', null, { sub: [['Importe des statistiques...', NA], ['Exporte des statistiques...', NA]] }], SEP,
     ['Prévisualise...', () => printPreview()],
     ["Configuration de l'imprimante...", () => printTable()],
@@ -377,6 +378,7 @@ const TB2 = [
   ['⟳', 'Rafraîchit la liste', () => load()],
   ['⇥', 'Exporte les données', () => winExport()],
   ['⇤', 'Importation ADIF', () => winImport()],
+  ['⇩', 'Importation BD SWISSLOG', () => winSwl()],
   ['⇅', 'Tri par N° record (dernier en haut)', () => showLast()],
   ['🖶', 'Prévisualise', () => printPreview()],
   ['Σ', 'Statistique', () => winStats()],
@@ -965,6 +967,136 @@ async function winCreate() {
   body.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox') { e.preventDefault(); next.click(); } });
   const { win } = makeWin('create', 'Crée une nouvelle base de données', body, { w: 560, x: 200, y: 40 });
   name.focus();
+}
+
+const soon = (what) => alertWin(`« ${what} » : prochaine étape. Envoyez la capture de la fenêtre Swisslog correspondante pour qu’elle soit reproduite.`);
+
+// ---------------------------------------------------------------- Fichier > Importation QSO's > BD SWISSLOG (même fenêtre que Swisslog)
+async function winSwl() {
+  if (wins.has('swl')) return makeWin('swl');
+  let st = await api('/api/swl');
+  const fname = el('input', { readonly: true, class: 'mono', 'aria-label': 'Source BD', placeholder: 'base Swisslog (.mdb) ou base convertie (.sqlite)' });
+  const pick = el('input', { type: 'file', accept: '.mdb,.MDB,.sqlite,.db', hidden: true });
+  const pfill = el('div', { class: 'pfill' }), ptxt = el('span', { class: 'ptxt' }, '0%');
+  const pbar = el('div', { class: 'pbar big' }, pfill, ptxt);
+  const setP = (p, t, busy) => { pfill.style.width = p + '%'; ptxt.textContent = t || p + '%'; pbar.classList.toggle('busy', !!busy); };
+  const status = el('div', { class: 'swlstatus', 'aria-live': 'polite' }, 'Critères de sélection pour déterminer les QSOs à importer');
+  // ---- onglet 1 : paramètres
+  const dFrom = el('input', { type: 'date', 'aria-label': 'QSO du' }), tFrom = el('input', { type: 'time', 'aria-label': 'heure de début' });
+  const dTo = el('input', { type: 'date', 'aria-label': 'jusqu’au' }), tTo = el('input', { type: 'time', 'aria-label': 'heure de fin' });
+  const lstB = el('div', { class: 'swllist', 'aria-label': 'Bandes' }), lstM = el('div', { class: 'swllist', 'aria-label': 'Modes' }), lstQ = el('div', { class: 'swllist wide', 'aria-label': 'Mes QTH’s' });
+  const fill = (box, items, lab) => box.replaceChildren(...items.map((it) => el('label', { class: 'chk' }, el('input', { type: 'checkbox', checked: true, value: it.id ?? it.name }), ' ', lab(it))));
+  const chosen = (box) => { const all = [...box.querySelectorAll('input')]; const on = all.filter((c) => c.checked).map((c) => c.value); return on.length === all.length ? [] : on.length ? on : ['__aucun']; };
+  const allNone = (box) => el('span', { class: 'swlall' }, el('button', { onclick: () => box.querySelectorAll('input').forEach((c) => { c.checked = true; }) }, 'Tout'), el('button', { onclick: () => box.querySelectorAll('input').forEach((c) => { c.checked = false; }) }, 'Aucun'));
+  const tab1 = el('div', { class: 'swltab' }, el('div', { class: 'swlhead' }, 'Paramètres de sélection de QSO'),
+    el('div', { class: 'swlgrid' },
+      el('span', { class: 'lbl big2' }, "QSO's  du:"), el('div', { class: 'pair' }, dFrom, tFrom), el('span', { class: 'lbl' }, 'jusqu’au:'), el('div', { class: 'pair' }, dTo, tTo),
+      el('span', { class: 'lbl top' }, 'Bandes:', allNone(lstB)), lstB, el('span', { class: 'lbl top' }, 'Modes:', allNone(lstM)), lstM,
+      el('span', { class: 'lbl top' }, 'Mes QTH’s:', allNone(lstQ)), el('div', { class: 'span3' }, lstQ)));
+  // ---- onglets 2 à 4 : tableaux
+  const COLSW = [['id', 'N°'], ['qso_date', 'Date', fmtDate], ['time_on', 'Heure', (t) => (t || '').slice(0, 5)], ['call', 'Indicatif'], ['band', 'Bande'], ['freq', 'Frequ', fmtFreq], ['mode', 'Mode'],
+    ['rst_sent', 'RST env.'], ['rst_rcvd', 'RST reçu'], ['name', 'Opérateur'], ['qth', 'QTH'], ['gridsquare', 'Locator'], ['country', 'Pays'], ['lotw_status', 'LoTW'], ['station_callsign', 'Station']];
+  const table = (rows) => el('table', { class: 'grid swlgrid2' }, el('thead', {}, el('tr', {}, COLSW.map(([, l]) => el('th', {}, l)))),
+    el('tbody', {}, rows.map((q) => el('tr', {}, COLSW.map(([k, , f]) => el('td', { class: k === 'call' ? 'call' : '' }, f ? f(q[k]) : q[k] ?? ''))))));
+  const tab2 = el('div', { class: 'swltab' }, el('div', { class: 'msg' }, 'Cliquez sur Lecture pour lister les QSO de la base source qui répondent aux critères.'));
+  const tab3 = el('div', { class: 'swltab' }, el('div', { class: 'msg' }, 'Cliquez sur Lecture : cet onglet montre les QSO qui seront ajoutés au carnet ouvert (ceux qui y sont déjà sont écartés).'));
+  const tab4 = el('div', { class: 'swltab' }, el('div', { class: 'msg' }, 'Aucune erreur.'));
+  const panes = [["Sélection des paramètres", tab1], ["QSO's à importer dans la BD Source", tab2], ["QSO's à importer dans la BD dest. (contrôle)", tab3], ['Liste des erreurs', tab4]];
+  const pane = el('div', { class: 'swlpane' });
+  const tabs = el('div', { class: 'tabs swltabs' });
+  const show = (k) => { pane.replaceChildren(panes[k][1]); tabs.querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', i === k)); };
+  panes.forEach(([lab], k) => tabs.append(el('button', { onclick: () => show(k) }, lab)));
+  show(0);
+  // ---- source
+  const applyInfo = (src) => {
+    fname.value = src ? `${src.name}${src.info ? `   —   ${src.info.total.toLocaleString('fr-BE')} QSO du ${fmtDate(src.info.from)} au ${fmtDate(src.info.to)}` : ''}` : '';
+    if (!src || !src.info) { [lstB, lstM, lstQ].forEach((b) => b.replaceChildren()); return; }
+    const I = src.info;
+    dFrom.value = I.from || ''; dTo.value = I.to || ''; tFrom.value = '00:00'; tTo.value = '23:59';
+    fill(lstB, I.bands, (b) => `${b.name}  (${b.n.toLocaleString('fr-BE')})`);
+    fill(lstM, I.modes, (m) => `${m.name}  (${m.n.toLocaleString('fr-BE')})`);
+    fill(lstQ, I.myqth.length ? I.myqth : [{ id: '', station: '(aucun QTH station)', n: 0 }], (q) => `${q.station || ''}  ${q.call || ''}  ${q.grid || ''}  ${q.qth ? '— ' + q.qth : ''}  (${q.n.toLocaleString('fr-BE')})`);
+  };
+  applyInfo(st.source);
+  const poll = (onDone) => {
+    const t = setInterval(async () => {
+      const s = await api('/api/swl').catch(() => null); if (!s || !s.job) return;
+      const j = s.job;
+      if (j.phase === 'erreur') { clearInterval(t); setP(0, 'Erreur'); status.textContent = 'Erreur : ' + j.error; busy(false); return; }
+      if (j.phase !== 'terminé') { setP(j.pct || 0, j.text || `${j.action === 'lecture' ? 'Lecture' : j.action === 'import' ? 'Import' : 'Analyse'} : ${j.pct || 0}%${j.n ? ` (${j.n.toLocaleString('fr-BE')} QSO)` : ''}`, !j.pct); return; }
+      clearInterval(t); setP(100, '100%'); busy(false); st = s; onDone(s, j);
+    }, 400);
+  };
+  const btnLect = el('button', { onclick: () => run('read') }, el('span', { 'aria-hidden': 'true' }, '📄 '), 'Lecture');
+  const btnImp = el('button', { class: 'ok', onclick: () => run('import') }, el('span', { 'aria-hidden': 'true' }, '📥 '), 'Importe');
+  const busy = (b) => { btnLect.disabled = btnImp.disabled = searchBtn.disabled = b; };
+  pick.addEventListener('change', () => {
+    const f = pick.files[0]; if (!f) return;
+    busy(true); applyInfo(null); fname.value = f.name; setP(0);
+    const x = new XMLHttpRequest();
+    x.open('POST', '/api/swl/source?name=' + encodeURIComponent(f.name));
+    x.upload.onprogress = (e) => { if (e.lengthComputable) setP(Math.round((e.loaded / e.total) * 100), `Envoi de ${f.name} : ${Math.round((e.loaded / e.total) * 100)}%`); };
+    x.onload = () => {
+      let r = {}; try { r = JSON.parse(x.responseText); } catch (_) {}
+      if (x.status !== 200) { busy(false); setP(0, 'Erreur'); status.textContent = 'Erreur : ' + (r.error || x.status); return; }
+      status.textContent = f.name.toLowerCase().endsWith('.mdb') ? 'Conversion de la base Access en SQL sur le serveur…' : 'Analyse de la base…';
+      poll((s, j) => { applyInfo(s.source); status.textContent = `Base source chargée : choisissez les critères puis cliquez sur Lecture.${j.warnings && j.warnings.length ? ' Remarques : ' + j.warnings.join(' ; ') : ''}`; });
+    };
+    x.onerror = () => { busy(false); status.textContent = 'Erreur réseau pendant l’envoi.'; };
+    x.send(f); pick.value = '';
+  });
+  const filter = () => ({
+    from: dFrom.value ? `${dFrom.value} ${(tFrom.value || '00:00')}:00` : null, to: dTo.value ? `${dTo.value} ${(tTo.value || '23:59')}:59` : null,
+    bands: chosen(lstB), modes: chosen(lstM), myqth: chosen(lstQ),
+  });
+  const run = async (what) => {
+    if (!st.source || !st.source.info) return alertWin('Choisissez d’abord la base source avec recherche...');
+    const go = async () => {
+      busy(true); setP(0, what === 'read' ? 'Lecture…' : 'Import…', true);
+      try { await jpost(what === 'read' ? '/api/swl/read' : '/api/swl/import', { filter: filter() }); } catch (e) { busy(false); setP(0, 'Erreur'); status.textContent = 'Erreur : ' + e.message; return; }
+      poll((s, j) => {
+        const r = j.result;
+        if (what === 'read') {
+          tab2.replaceChildren(el('div', { class: 'swlcount' }, `${r.selected.toLocaleString('fr-BE')} QSO de la base source répondent aux critères` + (r.sampleSrc.length < r.selected - r.bad ? ` (les ${r.sampleSrc.length} premiers affichés)` : '')), table(r.sampleSrc));
+          tab3.replaceChildren(el('div', { class: 'swlcount' }, `${r.toImport.toLocaleString('fr-BE')} QSO seront ajoutés au carnet ${s.dest.carnet}` + (r.already ? ` — ${r.already.toLocaleString('fr-BE')} déjà présents écartés` : '') + (r.sampleDst.length < r.toImport ? ` (les ${r.sampleDst.length} premiers affichés)` : '')), table(r.sampleDst));
+          tab4.replaceChildren(r.errors.length ? el('table', { class: 'grid swlgrid2' }, el('thead', {}, el('tr', {}, ['N°', 'Indicatif', 'Date', 'Heure', 'Erreur'].map((h) => el('th', {}, h)))),
+            el('tbody', {}, r.errors.map((e) => el('tr', {}, el('td', {}, e.nr), el('td', {}, e.call), el('td', {}, fmtDate(e.date)), el('td', {}, (e.time || '').slice(0, 5)), el('td', {}, e.reason))))) : el('div', { class: 'msg' }, 'Aucune erreur.'));
+          tabs.children[3].classList.toggle('hot', r.errors.length > 0);
+          status.textContent = `Lecture : ${r.selected.toLocaleString('fr-BE')} QSO sélectionnés, ${r.toImport.toLocaleString('fr-BE')} à importer, ${r.already.toLocaleString('fr-BE')} déjà dans ${s.dest.carnet}, ${r.errors.length} erreurs. Cliquez sur Importe pour les ajouter.`;
+          show(2);
+        } else {
+          status.textContent = `Import terminé dans ${j.carnet} : ${r.n.toLocaleString('fr-BE')} QSO ajoutés` + (r.skipped ? `, ${r.skipped.toLocaleString('fr-BE')} déjà présents écartés` : '') + (r.bad ? `, ${r.bad} erreurs (voir la liste)` : '') + (r.dup ? `, ${r.dup} renumérotés` : '') + '.';
+          S.page = 0; load();
+        }
+      });
+    };
+    if (what === 'import') {
+      const s = await api('/api/swl');
+      confirmWin(`Importer dans le carnet ouvert ${s.dest.carnet} les QSO de ${st.source.name} qui répondent aux critères ? Les QSO déjà présents sont écartés.`, 'Oui, importer', go);
+    } else go();
+  };
+  const searchBtn = el('button', { onclick: () => pick.click() }, 'recherche...');
+  const closeSrc = el('button', { class: 'xbtn', title: 'Fermer la base source', 'aria-label': 'Fermer la base source', onclick: async () => { try { await api('/api/swl/source', { method: 'DELETE' }); } catch (_) {} st = await api('/api/swl'); applyInfo(null); setP(0); status.textContent = 'Critères de sélection pour déterminer les QSOs à importer'; } }, '✖');
+  const dxBtn = el('button', { title: 'Numéros DXCC officiels pris dans Swlctry.mdb de Swisslog', onclick: () => dxPick.click() }, `Numéros DXCC… ${st.dxcc ? '(' + st.dxcc + ')' : ''}`);
+  const dxPick = el('input', { type: 'file', accept: '.mdb,.MDB,.sqlite', hidden: true });
+  dxPick.addEventListener('change', async () => {
+    const f = dxPick.files[0]; if (!f) return;
+    status.textContent = 'Lecture des numéros DXCC de ' + f.name + '…';
+    try { const r = await api('/api/import-swisslog/dxcc', { method: 'POST', body: f }); dxBtn.textContent = `Numéros DXCC… (${r.dxcc})`; status.textContent = `${r.dxcc} numéros DXCC repris de ${f.name}.`; }
+    catch (e) { status.textContent = 'Erreur : ' + e.message; }
+    dxPick.value = '';
+  });
+  const body = el('div', { class: 'swlwin' },
+    el('div', { class: 'swltop' }, closeSrc, el('span', { class: 'lbl' }, 'Source BD :'), fname, searchBtn, pick, el('span', { class: 'sep' }), dxBtn, dxPick,
+      el('span', { class: 'hint' }, `Destination : ${st.dest.carnet}`)),
+    tabs, pane,
+    el('div', { class: 'swlprog' }, el('span', { class: 'lbl' }, 'Progression:'), pbar),
+    el('div', { class: 'wbtns left' }, btnLect, btnImp, el('button', { onclick: () => alertWin('1. recherche... : choisissez la base Swisslog (.mdb, ou .sqlite déjà convertie) ; le serveur la convertit en SQL. 2. Réglez la période, les bandes, les modes et vos QTH. 3. Lecture : contrôle sans rien écrire (onglets 2 à 4). 4. Importe : ajoute les QSO au carnet ouvert ; ceux déjà présents sont écartés (un QSO présent plusieurs fois dans la source est gardé autant de fois). Dans un carnet vide, les N° record Swisslog sont conservés. « Numéros DXCC… » : envoyez une fois Swlctry.mdb pour avoir les numéros DXCC officiels.') }, 'Aide')),
+    status);
+  const d = $('#desk');
+  makeWin('swl', "Importation QSO's — BD SWISSLOG", body, { w: d.clientWidth, h: d.clientHeight, x: 0, y: 0 });
+  if (!st.mdbtools) status.textContent = 'Attention : mdbtools / sqlite3 absents du serveur, seules les bases .sqlite déjà converties sont acceptées (sudo apt install -y mdbtools sqlite3).';
+  if (st.job && !['terminé', 'erreur'].includes(st.job.phase)) { busy(true); poll((s) => applyInfo(s.source)); }
 }
 
 // ---------------------------------------------------------------- Fichier : carnets, sauvegarde, restauration, compression
