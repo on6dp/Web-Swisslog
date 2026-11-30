@@ -363,3 +363,41 @@ button.small{padding:3px 10px;font-size:12px}
 .swgrid td .ro{padding:3px 6px;font-weight:600;cursor:pointer;outline:none}
 .gbtns.one button.ok{grid-column:auto}
 .rbright>.sectbox:last-child{align-items:flex-start;text-align:left}
+/* Edite › Table des pays (maintenance Swlctry) */
+.ctwin{display:flex;flex-direction:column;height:100%;min-height:0;background:#f1f5f9}
+.ctwin .toolbar button{font-weight:700}.ctwin .toolbar button:disabled{opacity:.45;cursor:default}
+.ctdxbox{display:inline-flex;align-items:center;gap:6px;margin-left:14px}
+.ctbody{flex:1;min-height:0;display:flex;flex-direction:column}
+.ctpane{flex:1;min-height:0;display:flex;flex-direction:column;gap:4px;padding:4px 6px}
+.cthost1,.cthost3{flex:1;min-height:0;display:flex}
+.ctdxtop{flex:1;min-height:0;display:flex;gap:6px}
+.ctsrch{width:118px;flex:none;background:#bcd3ef;border:1px solid #94a3b8;border-radius:10px;padding:6px;display:flex;flex-direction:column;gap:4px}
+.ctcap{font-weight:800;text-align:center;padding:2px 4px;background:#e2e8f0;border:1px solid #94a3b8;border-radius:8px}
+.ctwin .swgrid{min-height:0}.ctwin .swgrid .ro{padding:2px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;cursor:default}
+.ctform{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:6px 8px;background:#bcd3ef;border:1px solid #94a3b8;border-radius:10px}
+.ctf{display:inline-flex;align-items:center;gap:6px;font-weight:700;white-space:nowrap}
+.ctf.grow{flex:1;min-width:220px}.ctf.grow input{flex:1}
+.ctwin input.num{text-align:right}
+.ctwin input[readonly],.ctwin select:disabled{background:#f8fafc;color:#0f172a;opacity:1}
+.ctwin input.ctedit,.ctwin select.ctedit{background:#fffbe6;border-color:#1d4ed8}
+.cttop2{flex:0 0 32%;min-height:120px;display:flex;gap:6px}.cthost1,.cthost2,.cthost3,.cthost4,.ctdxtop,.ctpat{min-width:0}.cthost2,.cthost4{flex:1;min-height:0;display:flex}
+.ctarrows{width:112px;flex:none;display:flex;flex-direction:column;gap:5px;align-items:center;background:#bcd3ef;border:1px solid #94a3b8;border-radius:10px;padding:6px}
+.ctarrows button{width:44px;padding:2px 0;font-size:15px}.ctarrows .ctlink{width:100%;font-size:inherit;font-weight:800}.ctarrows .red{color:#dc2626}
+.ctside{width:250px;flex:none;display:flex;flex-direction:column;gap:4px;min-height:0}
+.ctlist{flex:1;min-height:40px;overflow:auto;background:#fff;border:1px solid #64748b;border-radius:10px;padding:2px}
+.ctlist.small{flex:1;min-height:52px;max-height:64px}
+.cti{padding:2px 6px;border-radius:6px;cursor:pointer;white-space:nowrap;font-weight:600}.cti:hover{background:#e0e7ff}.cti.cur{background:#4f46e5;color:#fff}
+.ctbar{display:flex;gap:6px}.ctbar span{flex:1;font-weight:800;padding:3px 10px;background:#bcd3ef;border:1px solid #94a3b8;border-radius:8px}.ctbar span.r{flex:0 0 250px}
+.ctmid{flex:1;min-height:0;display:flex;gap:6px}.ctpat{flex:1;min-height:0;display:flex}
+.ctinfo{display:flex;gap:14px;align-items:center;padding:5px 10px;margin:0 6px 4px;background:#bcd3ef;border:1px solid #94a3b8;border-radius:10px}
+.ctic{display:flex;flex-direction:column;gap:4px;align-items:center}.cttag{font-weight:800;background:#e2e8f0;border-radius:8px;padding:2px 14px}
+.ctig{display:grid;grid-template-columns:repeat(3,auto);gap:4px 16px;justify-items:end}
+.ctabs{margin:0 6px}.ctletters{flex-wrap:wrap;padding:0 4px}.ctletters button{padding:2px 6px}.ctletters button.on{background:#1d4ed8;color:#fff}
+.cthoststr{flex:0 0 170px;display:flex;padding:4px 6px;min-height:0}
+.ctstr{flex:1;display:flex;gap:6px;min-height:0}.ctstr .swgrid{flex:0 1 560px}
+.ctstrl{width:160px;display:flex;flex-direction:column;gap:4px;font-weight:700}
+.ctstatus{display:flex;gap:12px;justify-content:space-between;padding:3px 10px;background:#1e3a8a;color:#fff;font-weight:700;font-size:.92em}
+.cttest{display:flex;gap:16px;padding:6px 8px;background:#e2e8f0;border:1px solid #94a3b8;border-radius:10px}
+.cttl{flex:0 1 520px;display:flex;flex-direction:column;gap:6px}.cttl .ctrow{display:flex;gap:10px;align-items:flex-start}.cttl .ctlist{flex:1}
+.cttr{display:grid;grid-template-columns:auto;gap:3px;justify-items:end}
+.tabs.ctx{padding:0}

@@ -123,7 +123,7 @@ const MENUS = () => ({
     ['Ajoute / Edite les Bandes', () => winBands()],
     ['Modifier le plan de bande', () => winBandplan()],
     ['Ajoute / Edite les Modes', () => winModes()],
-    ['Table des pays', () => winCty()],
+    ['Table des pays', () => winSwlCtry()],
     ['Définit les Statistiques', NA],
     ['Editer les règles de tri', NA],
     ['Editition QSL Pse/Tnx', NA], SEP,
@@ -2598,7 +2598,7 @@ function swGrid(cols, rows, opt = {}) {
   draw();
   const box = el('div', { class: 'swgrid' }, el('table', {}, thead, tbody));
   return {
-    el: box, redraw: draw, current: () => st.cur,
+    el: box, redraw: draw, current: () => st.cur, _rows: () => rows,
     select(row) { st.cur = row; draw(); if (opt.onSelect) opt.onSelect(row); },
     add(row) { rows.push(row); st.cur = row; st.filt = {}; draw(); if (opt.onSelect) opt.onSelect(row); const tr = tbody.querySelector('tr.cur'); if (tr) { tr.scrollIntoView({ block: 'nearest' }); const f = tr.querySelector('input'); if (f) f.focus(); } },
     remove(row) { const i = rows.indexOf(row); if (i >= 0) rows.splice(i, 1); st.cur = null; draw(); },
@@ -2756,6 +2756,301 @@ async function winModes() {
       el('button', { onclick: async () => { await loadConfig(); g.set(fromCfg()); dirty = false; msg.textContent = 'Table relue.'; } }, '⟳ Rafraîchit'),
       el('button', { class: 'ok', onclick: async () => { if ((!dirty || await save()) && (!RP.dirty() || await RP.save())) close(); } }, '✔ OK'),
       el('button', { class: 'danger', onclick: close }, '✖ Annuler'))), { w: 660, h: 580, x: 220, y: 20 });
+}
+// ---------------------------------------------------------------- Edite › Table des pays : « Maintenance de la table des pays » de Swisslog (Swlctry)
+async function winSwlCtryLoad(st, reopen) {
+  const id = 'swlctry';
+  closeWin(id);
+  const file = el('input', { type: 'file', accept: '.mdb,.sqlite,.db' });
+  const msg = el('div', { class: 'msg', 'aria-live': 'polite' });
+  const send = async () => {
+    if (!file.files[0]) { msg.textContent = 'Choisissez Swlctry.mdb (ou Swlctry.sqlite).'; return; }
+    msg.textContent = 'Envoi et conversion…';
+    try { await api('/api/ctry/source', { method: 'POST', body: file.files[0] }); closeWin(id); winSwlCtry(); }
+    catch (e) { msg.textContent = 'Erreur : ' + e.message; }
+  };
+  makeWin(id, 'Maintenance de la table des pays', el('div', {},
+    el('div', { class: 'msg' }, st && st.loaded ? el('span', {}, 'Remplacer la table des pays Swisslog du serveur (l’ancienne est gardée à côté, avec la date dans son nom).')
+      : el('span', {}, el('strong', {}, 'Table des pays Swisslog absente. '), 'Envoyez ', el('strong', {}, 'C:\\Swisslog5\\Swlctry.mdb'), ' (ou sa copie Swlctry.sqlite).')),
+    st && !st.loaded && !st.mdbtools ? el('div', { class: 'msg' }, 'mdbtools absent du serveur : seul un fichier .sqlite est accepté (sudo apt install -y mdbtools sqlite3).') : '',
+    msg, el('div', { class: 'wbtns' }, file, el('button', { class: 'primary', onclick: send }, 'Envoie'), reopen ? el('button', { onclick: () => { closeWin(id); winSwlCtry(); } }, 'Retour') : '', el('button', { onclick: () => closeWin(id) }, 'Ferme'))),
+    { w: 620, x: 200, y: 60 });
+}
+async function winSwlCtry() {
+  const id = 'swlctry';
+  if (wins.has(id)) return makeWin(id);
+  let st0;
+  try { st0 = await api('/api/ctry-swl'); } catch (e) { return alertWin(e.message); }
+  if (!st0.loaded) return winSwlCtryLoad(st0);
+  const CONT = st0.continents;
+  const S2 = { tab: 'def', dx: null, edit: false, isNew: false, reg: null, pat: null, rpat: null, nameField: null, selDx: [], selReg: [], pats: [] };
+  const msg = el('span', { class: 'ctmsg', 'aria-live': 'polite' });
+  const say = (t) => { msg.textContent = t || ''; };
+  const inp = (label, w, attrs = {}) => el('input', { 'aria-label': label, style: w ? `width:${w}px` : '', ...attrs });
+  const L = (t, f, cls = '') => el('label', { class: 'ctf ' + cls }, el('span', {}, t), f);
+  const dmy = (d) => fmtDate(String(d || '').slice(0, 10));
+  const fill = (row, ...kids) => el('div', { class: 'ctrow ' + (row || '') }, ...kids);
+  // ---------- bande d'informations (continent, zones, position, heure) : DXCC (onglet 1, 2) ou région (onglet 3)
+  const iCont = el('select', { 'aria-label': 'Continent' }, el('option', { value: '' }, ''), ...CONT.map((c) => el('option', { value: c.id }, c.abbr)));
+  const iItu = inp('ITU', 76, { class: 'num' }), iWae = inp('WAE', 76), iWaz = inp('WAZ', 56, { class: 'num' }), iLon = inp('Longitude', 76, { class: 'num' }), iLat = inp('Latitude', 76, { class: 'num' }), iUtc = inp("Diff. d'heure", 56, { class: 'num' });
+  const iTag = el('span', { class: 'cttag' }, '');
+  const num = (v, d) => (v === null || v === undefined || v === '' ? '' : d === undefined ? String(v) : (+v).toFixed(d).replace('.', ','));
+  const setInfo = (i) => { i = i || {}; iCont.value = i.cont ?? ''; iItu.value = num(i.itu); iWae.value = i.wae || ''; iWaz.value = num(i.waz); iLon.value = num(i.lon, i.lon % 1 ? 2 : 1).replace(/,(\d)0$/, ',$1'); iLat.value = num(i.lat, i.lat % 1 ? 2 : 1).replace(/,(\d)0$/, ',$1'); iUtc.value = num(i.utc, 2); };
+  const dec = (v) => String(v).trim().replace(',', '.');
+  const getInfo = () => ({ cont: iCont.value, itu: dec(iItu.value), wae: iWae.value.trim().toUpperCase(), waz: dec(iWaz.value), lon: dec(iLon.value), lat: dec(iLat.value), utc: dec(iUtc.value) });
+  const infoBar = el('div', { class: 'ctinfo' },
+    el('div', { class: 'ctic' }, L('Continent :', iCont), iTag),
+    el('div', { class: 'ctig' }, L('ITU :', iItu), L('WAE :', iWae), L('WAZ :', iWaz), L('Longitude :', iLon), L('Latitude :', iLat), L("Diff. d'heure :", iUtc)));
+  // ---------- toolbar
+  const bNew = el('button', { onclick: () => act('new') }, '⇄ Nouveau'), bDel = el('button', { onclick: () => act('del') }, '⇆ Supprime'),
+    bEdit = el('button', { onclick: () => act('edit') }, '📝 Edite'), bSave = el('button', { onclick: () => act('save') }, '💾 Sauve');
+  const tDx = inp('DXCC', 90, { class: 'ctdx', onkeydown: (e) => { if (e.key === 'Enter') { const a = tDx.value.trim().toUpperCase(); const r = list.find((x) => x.abbr === a); if (r) loadDx(r.id); else say(`DXCC ${a} inconnu.`); } } });
+  const tDxBox = el('span', { class: 'ctdxbox' }, el('strong', {}, 'DXCC :'), tDx, el('button', { onclick: () => pickDx() }, '🔍 Recherche'));
+  const toolbar = el('div', { class: 'toolbar blue' }, bNew, bDel, bEdit, bSave, tDxBox, el('span', { class: 'spacer' }),
+    el('button', { title: 'Remplacer Swlctry sur le serveur', onclick: () => winSwlCtryLoad(st0, true) }, '📂 Charge Swlctry.mdb'));
+  // ---------- liste des DXCC (onglets 1 et 2) : un seul tableau, déplacé d'un onglet à l'autre
+  let list = [];
+  const dxRow = (d) => Object.assign([d.abbr, d.name || '', d.country || '', d.deleted, d.ctryinfoid, d.id, d.code ?? '', d.bureau], { o: d });
+  let quiet = false;
+  const gDx = swGrid([{ label: 'Abrév. DXCC', ro: true, w: 86 }, { label: 'Nom DXCC', ro: true, w: 330 }, { label: 'Nom de Pays', ro: true, w: 170 }, { label: 'deleted', ro: true, w: 52 },
+    { label: 'ctryinfoid', ro: true, type: 'n', w: 70 }, { label: 'DXCCID', ro: true, type: 'n', w: 60 }, { label: 'DXCC_Code', ro: true, type: 'n', w: 74 }, { label: 'BUREAU', ro: true, w: 56 }], [],
+  { sort: 0, onSelect: (r) => { if (!quiet && r) loadDx(r.o.id); } });
+  const dxSearch = inp('rech. DXCC', 0, { oninput: () => { const q = dxSearch.value.trim().toUpperCase(); if (!q) return; const r = list.find((x) => String(x.abbr).toUpperCase().startsWith(q)) || list.find((x) => String(x.name || '').toUpperCase().includes(q)); if (r) { showDxInGrid(r.id); loadDx(r.id); } } });
+  const scrollCur = (g) => { const tr = g.el.querySelector('tr.cur'); if (tr && g.el.clientHeight) g.el.scrollTop = Math.max(0, tr.offsetTop - g.el.clientHeight / 2); };
+  const showDxInGrid = (dxid) => { quiet = true; const ar = gDx.el.querySelector('tbody'); const rows = gDx._rows(); const r = rows.find((x) => x.o.id === dxid); if (r) { gDx.select(r); scrollCur(gDx); } quiet = false; };
+  const dxTop = el('div', { class: 'ctdxtop' }, el('div', { class: 'ctsrch' }, el('div', { class: 'ctcap' }, 'rech. DXCC'), dxSearch), gDx.el);
+  // ---------- Nom-Chaîne disponibles (onglets 1 et 3)
+  const sQ = inp('recherche', 0, { oninput: () => { clearTimeout(sQ.t); sQ.t = setTimeout(loadStr, 250); } });
+  const gStr = swGrid([{ label: 'Nom-Chaîne', ro: true }], [], { onSelect: (r) => { if (r && S2.edit && S2.nameField && !quiet) { S2.nameField.value = r.o.str; say(`« ${r.o.str} » repris.`); } } });
+  async function loadStr() { quiet = true; gStr.set((await api('/api/ctry/strings?q=' + encodeURIComponent(sQ.value.trim()))).map((x) => Object.assign([x.str], { o: x }))); quiet = false; }
+  const editStr = () => {
+    const r = gStr.current(); if (!r) return say('Choisissez une chaîne dans la liste.');
+    const t = el('input', { value: r.o.str, style: 'width:100%' }), wid = 'ctrystr';
+    const ok = async () => { try { await jpost('/api/ctry/op', { op: 'str.save', id: r.o.id, str: t.value }); closeWin(wid); await loadStr(); await reloadAll(); say('Chaîne modifiée.'); } catch (e) { alertWin(e.message); } };
+    t.addEventListener('keydown', (e) => { if (e.key === 'Enter') ok(); });
+    makeWin(wid, 'Edite la chaîne', el('div', {}, el('div', { class: 'msg' }, el('strong', {}, `Chaîne n° ${r.o.id} : `), 'le texte change partout où cette chaîne est utilisée.'), el('div', { class: 'form' }, el('label', { class: 's2', style: 'grid-column:span 4' }, 'Texte', t)),
+      el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: ok }, '✔ OK'), el('button', { onclick: () => closeWin(wid) }, 'Annuler'))), { w: 520, x: 320, y: 160 });
+    t.focus();
+  };
+  const strBox = el('div', { class: 'ctstr' }, el('div', { class: 'ctstrl' }, el('div', { class: 'ctcap' }, 'Nom-Chaîne disponibles :'), el('span', {}, 'recherche'), sQ, el('button', { onclick: editStr }, '📝 Edite')), gStr.el);
+  // ---------- onglet 1 : Définitions DXCC
+  const fAbbr = inp('Abrév.', 90), fName = inp('Nom DXCC', 0), fCode = inp('ADIF', 60, { class: 'num' }), fCountry = inp('Nom de Pays', 0);
+  const fDel = el('select', { 'aria-label': 'Supprimé' }, el('option', { value: 'N' }, 'N'), el('option', { value: 'D' }, 'D')), fBur = el('select', { 'aria-label': 'Bureau' }, el('option', { value: 'Y' }, 'Y'), el('option', { value: 'N' }, 'N'));
+  for (const f of [fName, fCountry]) f.addEventListener('focus', () => { S2.nameField = f; });
+  const defForm = el('div', { class: 'ctform' }, L('Abrév. :', fAbbr), L('Nom DXCC :', fName, 'grow'), L('ADIF :', fCode), L('Supprimé :', fDel), L('Nom de Pays :', fCountry, 'grow'), L('Bureau :', fBur));
+  const paneDef = el('div', { class: 'ctpane' }, el('div', { class: 'cthost1' }), defForm);
+  // ---------- onglet 2 : Argument de recherche DXCC
+  const selDxList = el('div', { class: 'ctlist', role: 'listbox', 'aria-label': "DXCC's sélectionnés" });
+  let selDxCur = null;
+  const drawSelDx = () => selDxList.replaceChildren(...S2.selDx.map((d) => el('div', { class: 'cti' + (d === selDxCur ? ' cur' : ''), role: 'option', tabindex: 0, onclick: () => { selDxCur = d; drawSelDx(); } }, `${d.abbr} ${d.name || ''}`)));
+  const arrows = (add, rem, clr, linkLabel, link) => el('div', { class: 'ctarrows' }, el('button', { class: 'ctlink', onclick: link }, linkLabel),
+    el('button', { title: 'Ajoute à la sélection', 'aria-label': 'Ajoute à la sélection', class: 'red', onclick: add }, '➜'), el('button', { title: 'Retire de la sélection', 'aria-label': 'Retire de la sélection', onclick: rem }, '⇦'), el('button', { title: 'Vide la sélection', 'aria-label': 'Vide la sélection', onclick: clr }, '⇇'));
+  const dxArrows = arrows(() => { if (S2.dx && !S2.selDx.some((d) => d.id === S2.dx.id)) S2.selDx.push(S2.dx); drawSelDx(); }, () => { S2.selDx = S2.selDx.filter((d) => d !== selDxCur); selDxCur = null; drawSelDx(); }, () => { S2.selDx = []; drawSelDx(); },
+    'DXCC → Arg.', async () => {
+      if (!S2.pat) return say('Choisissez un argument de recherche.'); if (!S2.selDx.length) return say("Ajoutez d'abord des DXCC à la sélection (➜).");
+      for (const d of S2.selDx) await jpost('/api/ctry/op', { op: 'pat.link', pat: S2.pat.id, dxcc: d.id });
+      say(`${S2.pat.pattern} relié à ${S2.selDx.map((d) => d.abbr).join(', ')}.`); await reloadPats(); if (S2.dx) await loadDx(S2.dx.id, true);
+    });
+  const pat = (p) => Object.assign([p.pattern, dmy(p.from), dmy(p.to)], { o: p });
+  const gPat = swGrid([{ label: 'Arg. recherche:', ro: true, w: 180 }, { label: 'Valide depuis', ro: true, w: 92 }, { label: "Valide jusqu'au", ro: true, w: 92 }], [], { onSelect: (r) => { if (!quiet && r) showPat(r.o); } });
+  const dxPats = el('div', { class: 'ctlist', role: 'listbox', 'aria-label': 'Arguments de recherche pour le DXCC' });
+  const pArg = inp('Arg. recherche', 0), pFrom = inp('du', 0, { type: 'date' }), pTo = inp("jusqu'au", 0, { type: 'date' });
+  function showPat(p) {
+    S2.pat = p; S2.isNew = false; setEdit(false);
+    pArg.value = p ? p.pattern : ''; pFrom.value = p ? p.from : ''; pTo.value = p ? p.to : '';
+    if (p) { const ids = String(p.dxcc || '').split(',').filter(Boolean).map(Number); say(`${p.pattern} : ` + (ids.length ? 'DXCC ' + ids.map((i) => (list.find((x) => x.id === i) || {}).abbr || i).join(', ') : 'relié à aucun DXCC')); }
+    drawDxPats();
+  }
+  const selPat = (pid) => { const r = gPat._rows().find((x) => x.o.id === pid); if (r) { quiet = true; gPat.select(r); quiet = false; showPat(r.o); scrollCur(gPat); } };
+  const drawDxPats = () => dxPats.replaceChildren(...(S2.dx ? S2.dx.rules : []).map((r) => el('div', { class: 'cti' + (S2.pat && S2.pat.id === r.id ? ' cur' : ''), role: 'option', tabindex: 0, onclick: () => selPat(r.id) }, `${r.pattern}   ${dmy(r.from)} – ${dmy(r.to)}`)));
+  const unlinkPat = async () => { if (!S2.dx || !S2.pat || !S2.dx.rules.some((r) => r.id === S2.pat.id)) return say("Choisissez un argument de la liste de droite."); await jpost('/api/ctry/op', { op: 'pat.unlink', dxcc: S2.dx.id, pat: S2.pat.id }); say(`${S2.pat.pattern} n'est plus relié à ${S2.dx.abbr}.`); await reloadPats(); await loadDx(S2.dx.id, true); };
+  const paneArg = el('div', { class: 'ctpane' },
+    el('div', { class: 'cttop2' }, el('div', { class: 'cthost2' }), dxArrows, el('div', { class: 'ctside' }, el('div', { class: 'ctcap' }, "DXCC's sélectionnés"), selDxList)),
+    el('div', { class: 'ctbar' }, el('span', {}, 'Arguments de recherche disponibles'), el('span', { class: 'r' }, 'Arguments de recherche pour le DXCC')),
+    el('div', { class: 'ctmid' }, el('div', { class: 'ctpat' }, gPat.el), el('div', { class: 'ctside' }, dxPats, el('button', { onclick: unlinkPat }, '⇦ Retire le lien'))),
+    el('div', { class: 'ctform' }, L('Arg. recherche :', pArg, 'grow'), L('du :', pFrom), L("jusqu'au :", pTo)));
+  // ---------- régions (onglets 3 et 4)
+  const regRow = (g) => Object.assign([g.abbr || '', g.name || '', g.type || '', g.ctryinfoid, g.nr || ''], { o: g });
+  const gReg = swGrid([{ label: 'Abréviation Région:', ro: true, w: 120 }, { label: 'Nom de Région:', ro: true, w: 330 }, { label: 'Type de Région', ro: true, w: 260 }, { label: 'CtryInfoID', ro: true, type: 'n', w: 76 }, { label: 'N°', ro: true, type: 'n', w: 50 }], [],
+    { sort: 0, onSelect: (r) => { if (!quiet) showReg(r ? r.o : null); } });
+  const rAbbr = inp('Abréviation Région', 110), rName = inp('Nom de Région', 0), rNr = inp('N° de Région', 56, { class: 'num' }), rType = inp('Type de Région', 0);
+  for (const f of [rName, rType]) f.addEventListener('focus', () => { S2.nameField = f; });
+  function showReg(g) {
+    S2.reg = g; if (S2.tab === 'reg') { S2.isNew = false; setEdit(false); }
+    rAbbr.value = g ? g.abbr || '' : ''; rName.value = g ? g.name || '' : ''; rNr.value = g ? g.nr || '' : ''; rType.value = g ? g.type || '' : '';
+    if (S2.tab === 'reg') setInfo(g ? g.info : null);
+    drawRegPats();
+  }
+  const paneReg = el('div', { class: 'ctpane' }, el('div', { class: 'ctform' }, L('Abréviation Région :', rAbbr), L('Nom de Région :', rName, 'grow'), L('N° de Région :', rNr), L('Type de Région :', rType, 'grow')), el('div', { class: 'cthost3' }));
+  // ---------- onglet 4 : Argument de recherche Région
+  const selRegList = el('div', { class: 'ctlist', role: 'listbox', 'aria-label': 'Régions sélectionnées' });
+  let selRegCur = null;
+  const drawSelReg = () => selRegList.replaceChildren(...S2.selReg.map((g) => el('div', { class: 'cti' + (g === selRegCur ? ' cur' : ''), role: 'option', tabindex: 0, onclick: () => { selRegCur = g; drawSelReg(); } }, `${g.abbr} ${g.name || ''}`)));
+  const regArrows = arrows(() => { if (S2.reg && !S2.selReg.some((g) => g.id === S2.reg.id)) S2.selReg.push(S2.reg); drawSelReg(); }, () => { S2.selReg = S2.selReg.filter((g) => g !== selRegCur); selRegCur = null; drawSelReg(); }, () => { S2.selReg = []; drawSelReg(); },
+    'Reg → Arg.', async () => {
+      if (!S2.rpat) return say('Choisissez un argument de recherche.'); if (!S2.selReg.length) return say("Ajoutez d'abord des régions à la sélection (➜).");
+      for (const g of S2.selReg) await jpost('/api/ctry/op', { op: 'rpat.link', rpat: S2.rpat.id, region: g.id });
+      say(`${S2.rpat.pattern} relié à ${S2.selReg.map((g) => g.abbr).join(', ')}.`); await loadDx(S2.dx.id, true);
+    });
+  const gRpat = swGrid([{ label: 'Arg. recherche:', ro: true, w: 260 }, { label: 'Régions', ro: true }], [], { sort: 0, onSelect: (r) => { if (!quiet) showRpat(r ? r.o : null); } });
+  const regPats = el('div', { class: 'ctlist', role: 'listbox', 'aria-label': 'Arguments de recherche pour les régions' });
+  const rpArg = inp('Argument préfixe', 0);
+  function showRpat(p) { S2.rpat = p; if (S2.tab === 'rarg') { S2.isNew = false; setEdit(false); } rpArg.value = p ? p.pattern : ''; drawRegPats(); }
+  const drawRegPats = () => {
+    const links = S2.dx ? S2.dx.regionLinks.filter((l) => S2.reg && l.region === S2.reg.id).map((l) => l.rpat) : [];
+    regPats.replaceChildren(...(S2.dx ? S2.dx.regionRules : []).filter((p) => links.includes(p.id)).map((p) => el('div', { class: 'cti' + (S2.rpat && S2.rpat.id === p.id ? ' cur' : ''), role: 'option', tabindex: 0, onclick: () => { const r = gRpat._rows().find((x) => x.o.id === p.id); if (r) { quiet = true; gRpat.select(r); quiet = false; showRpat(r.o); } } }, p.pattern)));
+  };
+  const unlinkRpat = async () => { if (!S2.reg || !S2.rpat) return say('Choisissez une région et un argument de la liste de droite.'); await jpost('/api/ctry/op', { op: 'rpat.unlink', region: S2.reg.id, rpat: S2.rpat.id }); say(`${S2.rpat.pattern} n'est plus relié à ${S2.reg.abbr}.`); await loadDx(S2.dx.id, true); };
+  const paneRarg = el('div', { class: 'ctpane' },
+    el('div', { class: 'cttop2' }, el('div', { class: 'cthost4' }), regArrows, el('div', { class: 'ctside' }, el('div', { class: 'ctcap' }, 'Régions sélectionnées'), selRegList)),
+    el('div', { class: 'ctbar' }, el('span', {}, 'Arguments de recherche disponibles'), el('span', { class: 'r' }, 'Arguments de recherche pour les régions')),
+    el('div', { class: 'ctmid' }, el('div', { class: 'ctpat' }, gRpat.el), el('div', { class: 'ctside' }, regPats, el('button', { onclick: unlinkRpat }, '⇦ Retire le lien'))),
+    el('div', { class: 'ctform' }, L('Argument préfixe :', rpArg, 'grow')));
+  // ---------- onglet 5 : Test en cours
+  const xCall = inp('Indicatif', 140, { onkeydown: (e) => { if (e.key === 'Enter') runTest(); }, oninput: () => { clearTimeout(xCall.t); xCall.t = setTimeout(runTest, 350); } });
+  const xDate = inp('Date', 150, { type: 'date', value: new Date().toLocaleDateString('sv'), onchange: () => runTest() });
+  const xNd = inp('DXCC(s)', 40, { readOnly: true, class: 'num' }), xNr = inp('Région(s)', 40, { readOnly: true, class: 'num' });
+  const xDl = el('div', { class: 'ctlist small' }), xRl = el('div', { class: 'ctlist small' });
+  const xo = {}; for (const k of ['ITU', 'WAZ', 'WAE', 'Dif. Heure', 'Longitude', 'Latitude', 'Continent']) xo[k] = inp(k, 90, { readOnly: true, class: k === 'WAE' || k === 'Continent' ? '' : 'num' });
+  const gX = swGrid([{ label: 'Argument de recherche', ro: true, w: 190 }, { label: 'Res', ro: true, w: 36 }, { label: 'Quali.', ro: true, type: 'n', w: 44 }, { label: 'DXCC', ro: true, w: 60 }, { label: 'DXCC_Nom', ro: true, w: 260 }, { label: 'valid de', ro: true, w: 80 }, { label: 'valid vers', ro: true, w: 80 }, { label: 'De', ro: true, w: 26 }, { label: 'Pays-Nom', ro: true }], []);
+  const gXr = swGrid([{ label: 'Argument de recherche', ro: true, w: 190 }, { label: 'Res', ro: true, w: 36 }, { label: 'Quali.', ro: true, type: 'n', w: 44 }, { label: 'Région', ro: true, w: 90 }, { label: 'Nom de Région', ro: true }, { label: 'N°', ro: true, type: 'n', w: 44 }], []);
+  const xTabD = el('button', { class: 'tab on', onclick: () => xTab('d') }, 'DXCC'), xTabR = el('button', { class: 'tab', onclick: () => xTab('r') }, 'Région');
+  const xTab = (t) => { xTabD.classList.toggle('on', t === 'd'); xTabR.classList.toggle('on', t === 'r'); gX.el.hidden = t !== 'd'; gXr.el.hidden = t !== 'r'; };
+  gXr.el.hidden = true;
+  async function runTest() {
+    const c = xCall.value.trim().toUpperCase(); if (!c) return;
+    const t = await api(`/api/ctry/test?call=${encodeURIComponent(c)}&date=${xDate.value}`);
+    xNd.value = t.found ? 1 : 0; xNr.value = t.found ? t.regions.length : 0;
+    xDl.replaceChildren(...(t.found ? [el('div', {}, `${t.dxcc.abbr}  ${t.dxcc.name || ''}${t.dxcc.code ? '  (ADIF ' + t.dxcc.code + ')' : ''}`)] : [el('div', {}, 'aucun DXCC trouvé')]));
+    xRl.replaceChildren(...(t.found ? t.regions.map((r) => el('div', {}, `${r.abbr}  ${r.name || ''}`)) : []));
+    const i = t.info || {};
+    xo.ITU.value = num(i.itu ?? 0); xo.WAZ.value = num(i.waz ?? 0); xo.WAE.value = i.wae || ''; xo['Dif. Heure'].value = num(i.utc ?? 0, 2); xo.Longitude.value = num(i.lon ?? 0, 2); xo.Latitude.value = num(i.lat ?? 0, 2);
+    xo.Continent.value = (CONT.find((x) => x.id === i.cont) || {}).abbr || '';
+    gX.set(t.dxccRows.map((r) => [r.pattern, r.res, r.quali, r.dxcc, r.name || '', dmy(r.from), dmy(r.to), r.del, r.country || '']));
+    gXr.set(t.regionRows.map((r) => [r.pattern, r.res, r.quali, r.abbr || '', r.name || '', r.nr || '']));
+    say(t.found ? `${c} → ${t.dxcc.abbr} ${t.dxcc.name} (règle ${t.rule}${t.used !== c ? ', testé comme ' + t.used : ''})` : `${c} : aucune règle ne correspond à cette date.`);
+  }
+  const paneTest = el('div', { class: 'ctpane' },
+    el('div', { class: 'cttest' },
+      el('div', { class: 'cttl' }, el('div', { class: 'ctrow' }, L('Indicatif :', xCall), L('Date :', xDate)), el('div', { class: 'ctrow' }, L('DXCC(s) :', xNd), xDl), el('div', { class: 'ctrow' }, L('Région(s) :', xNr), xRl)),
+      el('div', { class: 'cttr' }, ...Object.entries(xo).map(([k, f]) => L(k + ' :', f)))),
+    el('div', { class: 'tabs ctx' }, xTabD, xTabR), gX.el, gXr.el);
+  // ---------- onglets du bas
+  const panes = { def: paneDef, arg: paneArg, reg: paneReg, rarg: paneRarg, test: paneTest };
+  const TABS = [['def', 'Définitions DXCC'], ['arg', 'Argument de recherche DXCC'], ['reg', 'Définition de Régions'], ['rarg', 'Argument de recherche Région'], ['test', 'Test en cours']];
+  const tabBtns = TABS.map(([k, t]) => el('button', { class: k === 'def' ? 'on' : '', onclick: () => tab(k) }, t));
+  const strHost = el('div', { class: 'cthoststr' });
+  function tab(k) {
+    S2.tab = k; S2.isNew = false; setEdit(false);
+    TABS.forEach(([x], i) => { tabBtns[i].classList.toggle('on', x === k); panes[x].hidden = x !== k; });
+    if (k === 'def') paneDef.querySelector('.cthost1').append(dxTop); if (k === 'arg') paneArg.querySelector('.cthost2').append(dxTop);
+    if (k === 'reg') paneReg.querySelector('.cthost3').append(gReg.el); if (k === 'rarg') paneRarg.querySelector('.cthost4').append(gReg.el);
+    if (k === 'def' || k === 'reg') { strHost.append(strBox); strHost.hidden = false; } else strHost.hidden = true;
+    infoBar.hidden = k === 'rarg' || k === 'test';
+    tDxBox.hidden = !(k === 'reg' || k === 'rarg');
+    for (const b of [bNew, bDel, bEdit, bSave]) b.disabled = k === 'test';
+    setInfo(k === 'reg' ? S2.reg && S2.reg.info : S2.dx && S2.dx.info);
+    if (k === 'test') xCall.focus();
+    requestAnimationFrame(() => { scrollCur(gDx); scrollCur(gPat); scrollCur(gReg); scrollCur(gRpat); });
+  }
+  // ---------- mode édition (Edite / Nouveau) : champs en lecture seule sinon
+  const editable = { def: [fAbbr, fName, fCode, fDel, fCountry, fBur], arg: [pArg, pFrom, pTo], reg: [rAbbr, rName, rNr, rType], rarg: [rpArg], test: [] };
+  const infoF = [iCont, iItu, iWae, iWaz, iLon, iLat, iUtc];
+  function setEdit(on) {
+    S2.edit = on;
+    for (const [k, l] of Object.entries(editable)) for (const f of l) { const e = on && k === S2.tab; if (f.tagName === 'SELECT') f.disabled = !e; else f.readOnly = !e; f.classList.toggle('ctedit', e); }
+    for (const f of infoF) { const e = on && (S2.tab === 'def' || S2.tab === 'reg'); if (f.tagName === 'SELECT') f.disabled = !e; else f.readOnly = !e; f.classList.toggle('ctedit', e); }
+    bSave.classList.toggle('ok', on);
+  }
+  // ---------- chargement
+  async function reloadList() { list = await api('/api/ctry/dxcc'); quiet = true; gDx.set(list.map(dxRow)); quiet = false; }
+  async function reloadPats() { const keep = S2.pat && S2.pat.id; S2.pats = await api('/api/ctry/patterns'); quiet = true; gPat.set(S2.pats.map(pat)); quiet = false; const p = keep && S2.pats.find((x) => x.id === keep); if (p) selPat(p.id); else showPat(S2.pats[0] || null); }
+  async function loadDx(dxid, keep) {
+    const d = await api('/api/ctry/dxcc/' + dxid); S2.dx = d;
+    showDxInGrid(d.id);
+    fAbbr.value = d.abbr || ''; fName.value = d.name || ''; fCode.value = d.code ?? ''; fDel.value = d.deleted === 'D' ? 'D' : 'N'; fCountry.value = d.country || ''; fBur.value = d.bureau === 'Y' ? 'Y' : 'N';
+    iTag.textContent = 'DXCC:' + d.abbr; tDx.value = d.abbr;
+    const kr = keep && S2.reg && S2.reg.id, kp = keep && S2.rpat && S2.rpat.id;
+    quiet = true; gReg.set(d.regions.map(regRow)); gRpat.set(d.regionRules.map((p) => Object.assign([p.pattern, p.regions || ''], { o: p }))); quiet = false;
+    const r = gReg._rows().find((x) => x.o.id === kr) || gReg._rows()[0];
+    if (r) { quiet = true; gReg.select(r); quiet = false; } showReg(r ? r.o : null);
+    const p = gRpat._rows().find((x) => x.o.id === kp) || gRpat._rows()[0];
+    if (p) { quiet = true; gRpat.select(p); quiet = false; } showRpat(p ? p.o : null);
+    if (!keep) { S2.isNew = false; setEdit(false); }
+    setInfo(S2.tab === 'reg' ? S2.reg && S2.reg.info : d.info);
+    drawDxPats();
+  }
+  async function reloadAll() { await reloadList(); await reloadPats(); if (S2.dx) await loadDx(S2.dx.id, true); }
+  // ---------- boutons Nouveau / Supprime / Edite / Sauve
+  const op = (b) => jpost('/api/ctry/op', b);
+  async function act(a) {
+    const T = S2.tab;
+    try {
+      if (a === 'edit') { if (T === 'def' && !S2.dx) return; if ((T === 'reg' || T === 'rarg') && !S2.dx) return say('Choisissez le DXCC (Recherche).'); setEdit(true); (editable[T][T === 'def' ? 1 : 0] || {}).focus?.(); return say('Edition : modifiez puis Sauve.'); }
+      if (a === 'new') {
+        if ((T === 'reg' || T === 'rarg') && !S2.dx) return say('Choisissez le DXCC (Recherche).');
+        S2.isNew = true; setEdit(true);
+        if (T === 'def') { for (const f of [fAbbr, fName, fCode, fCountry]) f.value = ''; fDel.value = 'N'; fBur.value = 'Y'; setInfo({}); iTag.textContent = 'DXCC:'; fAbbr.focus(); }
+        if (T === 'arg') { pArg.value = ''; pFrom.value = '1900-01-01'; pTo.value = '2999-12-31'; pArg.focus(); }
+        if (T === 'reg') { for (const f of [rAbbr, rName, rNr, rType]) f.value = ''; setInfo(S2.dx.info); rAbbr.focus(); }
+        if (T === 'rarg') { rpArg.value = ''; rpArg.focus(); }
+        return say('Nouveau : remplissez puis Sauve.');
+      }
+      if (a === 'del') {
+        if (T === 'def' && S2.dx) return confirmWin(`Supprimer le DXCC ${S2.dx.abbr} ${S2.dx.name || ''} avec ses régions ? (ses arguments de recherche restent dans la liste)`, 'Supprime', async () => { await op({ op: 'dxcc.delete', id: S2.dx.id }); S2.dx = null; await reloadList(); await reloadPats(); const f = list[0]; if (f) await loadDx(f.id); say('DXCC supprimé.'); });
+        if (T === 'arg' && S2.pat) return confirmWin(`Supprimer l'argument de recherche ${S2.pat.pattern} (${dmy(S2.pat.from)} – ${dmy(S2.pat.to)}) ?`, 'Supprime', async () => { await op({ op: 'pat.delete', id: S2.pat.id }); S2.pat = null; await reloadPats(); if (S2.dx) await loadDx(S2.dx.id, true); say('Argument supprimé.'); });
+        if (T === 'reg' && S2.reg) return confirmWin(`Supprimer la région ${S2.reg.abbr} ${S2.reg.name || ''} ?`, 'Supprime', async () => { await op({ op: 'reg.delete', id: S2.reg.id }); S2.reg = null; await loadDx(S2.dx.id, true); say('Région supprimée.'); });
+        if (T === 'rarg' && S2.rpat) return confirmWin(`Supprimer l'argument de recherche ${S2.rpat.pattern} ?`, 'Supprime', async () => { await op({ op: 'rpat.delete', id: S2.rpat.id }); S2.rpat = null; await loadDx(S2.dx.id, true); say('Argument supprimé.'); });
+        return;
+      }
+      if (a === 'save') {
+        if (!S2.edit) return say('Rien à sauver : cliquez d’abord sur Edite ou Nouveau.');
+        if (T === 'def') {
+          const r = await op({ op: 'dxcc.save', id: S2.isNew ? null : S2.dx && S2.dx.id, abbr: fAbbr.value, name: fName.value, code: fCode.value.trim(), deleted: fDel.value, country: fCountry.value, bureau: fBur.value, info: getInfo() });
+          await reloadList(); await loadDx(r.id); say(`DXCC ${fAbbr.value.toUpperCase()} enregistré.`);
+        }
+        if (T === 'arg') {
+          const isNew = S2.isNew, r = await op({ op: 'pat.save', id: isNew ? null : S2.pat && S2.pat.id, pattern: pArg.value, from: pFrom.value, to: pTo.value, link: isNew && S2.dx ? S2.dx.id : null });
+          S2.pat = { id: r.id }; await reloadPats(); if (S2.dx) await loadDx(S2.dx.id, true); selPat(r.id);
+          say(`Argument ${pArg.value.toUpperCase()} enregistré` + (isNew && S2.dx ? ` et relié à ${S2.dx.abbr}.` : '.'));
+        }
+        if (T === 'reg') {
+          const r = await op({ op: 'reg.save', id: S2.isNew ? null : S2.reg && S2.reg.id, dxcc: S2.dx.id, abbr: rAbbr.value, name: rName.value, nr: rNr.value, type: rType.value, info: getInfo() });
+          S2.reg = { id: r.id }; await loadDx(S2.dx.id, true); say(`Région ${rAbbr.value} enregistrée.`);
+        }
+        if (T === 'rarg') {
+          const isNew = S2.isNew, r = await op({ op: 'rpat.save', id: isNew ? null : S2.rpat && S2.rpat.id, dxcc: S2.dx.id, pattern: rpArg.value });
+          if (isNew && S2.reg) await op({ op: 'rpat.link', rpat: r.id, region: S2.reg.id });
+          S2.rpat = { id: r.id }; await loadDx(S2.dx.id, true); say(`Argument ${rpArg.value.toUpperCase()} enregistré` + (isNew && S2.reg ? ` et relié à ${S2.reg.abbr}.` : '.'));
+        }
+        S2.isNew = false; setEdit(false);
+      }
+    } catch (e) { say('Erreur : ' + e.message); }
+  }
+  // ---------- Sélection DXCC (bouton Recherche des onglets Régions)
+  function pickDx() {
+    const wid = 'ctrysel';
+    if (wins.has(wid)) return makeWin(wid);
+    const rows = list.map((d) => Object.assign([d.abbr, d.deleted, d.name || ''], { o: d }));
+    let letter = '';
+    const g = swGrid([{ label: 'Abrév. DXCC', ro: true, w: 90 }, { label: 'suppr.', ro: true, w: 50 }, { label: 'Nom DXCC', ro: true }], rows.slice(), { sort: 0 });
+    const keys = ['Tout', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'];
+    const lb = keys.map((k) => el('button', { class: k === 'Tout' ? 'on' : '', onclick: () => { letter = k === 'Tout' ? '' : k; lb.forEach((b) => b.classList.toggle('on', b.textContent === k)); g.set(rows.filter((r) => !letter || String(r[0]).startsWith(letter))); } }, k));
+    const ok = () => { const r = g.current(); if (r) { closeWin(wid); loadDx(r.o.id); } };
+    g.el.addEventListener('dblclick', ok);
+    makeWin(wid, 'Sélection DXCC', el('div', { class: 'gwin' }, el('div', { class: 'gpane', style: 'min-height:260px' }, g.el), el('div', { class: 'tabs bottom ctletters' }, ...lb),
+      el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: ok }, '✔ OK'))), { w: 680, h: 460, x: 380, y: 140 });
+    if (S2.dx) { const r = rows.find((x) => x.o.id === S2.dx.id); if (r) { g.select(r); const tr = g.el.querySelector('tr.cur'); if (tr) g.el.scrollTop = Math.max(0, tr.offsetTop - g.el.clientHeight / 2); } }
+  }
+  // ---------- fenêtre
+  const { win } = makeWin(id, `Maintenance de la table des pays (${st0.file.split('/').pop()})`, el('div', { class: 'ctwin' }, toolbar,
+    el('div', { class: 'ctbody' }, ...Object.values(panes)), infoBar, el('div', { class: 'tabs bottom swltabs ctabs' }, ...tabBtns), strHost, el('div', { class: 'ctstatus' }, msg,
+      el('span', {}, `${st0.dxcc} DXCC · ${st0.rules} arguments · ${st0.regions} régions`))), { w: 1180, h: 760, x: 40, y: 4 });
+  tab('def');
+  await Promise.all([reloadList(), reloadPats(), loadStr()]);
+  const first = list.find((d) => d.abbr === (S.info && S.info.myDxcc)) || list.find((d) => d.abbr === 'ON') || list[0];
+  if (first) await loadDx(first.id);
+  dxSearch.focus();
 }
 async function winCty(updateMode) {
   closeWin('cty');
@@ -3133,6 +3428,9 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.13'),
+    el('ul', {}, ['Edite › Table des pays : maintenance de la table des pays de Swisslog (Swlctry.mdb) avec ses 5 onglets — Définitions DXCC, Argument de recherche DXCC, Définition de Régions, Argument de recherche Région, Test en cours',
+      'Les règles de préfixes Swisslog (*, #, >, @, +, (A..Z), dates de validité) sont appliquées pour trouver DXCC et régions d’un indicatif'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.12'),
     el('ul', {}, ['Bandes, modes, rapports de bandes et modes de rapport par défaut repris des tables de Swisslog ON6DP (15 bandes, 94 modes avec leurs ID ; 5Band, Challenge, HF… ; DATA, IMAGE, MIXED, PHONE…)',
       'Edite › Modes › onglet Modes de rapport'].map((t) => el('li', {}, t))),

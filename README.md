@@ -93,6 +93,16 @@ privées (PRIV_STAT) et tables d'information INF_… (listes de membres, de réf
 
 Le numéro de version (barre de titre) augmente à chaque mise à jour publiée ; le navigateur recharge alors tout seul les fichiers.
 
+## Table des pays Swisslog (Edite › Table des pays)
+
+La fenêtre « Maintenance de la table des pays » travaille sur la base `Swlctry.mdb` de Swisslog,
+gardée sur le serveur dans `data/swlctry.db`. Au premier passage, `install.sh` reprend
+`Swlctry.sqlite` s'il est posé à côté du dépôt (ex. `/home/on6dp/Swlctry.sqlite`).
+Sinon, le bouton « Charge Swlctry.mdb » de la fenêtre accepte le `.mdb` (mdbtools) ou le `.sqlite`.
+
+Onglets : Définitions DXCC · Argument de recherche DXCC · Définition de Régions ·
+Argument de recherche Région · Test en cours (indicatif + date → DXCC, régions, zones).
+
 ## Rapports (Fichier › Prévisualise)
 
 Les rapports sont dans `data/reports/` (sous-dossiers permis). `default.spq` est la requête Power Query de Swisslog

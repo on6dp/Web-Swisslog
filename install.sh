@@ -46,6 +46,10 @@ if [ ! -s "$APP/data/swlstat.db" ]; then
     fi
   done
 fi
+# 3c. table des pays de Swisslog (Swlctry) : reprise au premier passage si Swlctry.sqlite est à côté du dépôt
+if [ ! -s "$APP/data/swlctry.db" ] && [ -s "$(dirname "$SRC")/Swlctry.sqlite" ]; then
+  sudo cp "$(dirname "$SRC")/Swlctry.sqlite" "$APP/data/swlctry.db" && echo "Table des pays Swisslog reprise de $(dirname "$SRC")/Swlctry.sqlite"
+fi
 sudo chown -R on6dplog:on6dplog "$APP"
 
 # 4. service systemd

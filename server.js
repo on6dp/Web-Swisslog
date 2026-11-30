@@ -12,13 +12,14 @@ const { zipFile, unzipFirst } = require('./lib/zip');
 const { spawn } = require('node:child_process');
 const { mdbAvailable, convertMdb } = require('./lib/mdb');
 const statdb = require('./lib/statdb');
+const { SwlCtry } = require('./lib/swlctry');
 
 const PORT = parseInt(process.env.PORT || '9100', 10);
 const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '0.12'; // à augmenter à chaque mise à jour publiée
+const VERSION = '0.13'; // à augmenter à chaque mise à jour publiée
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -377,6 +378,10 @@ function reportTree(dir = REPORTS, rel = '') {
 }
 // fichiers Delphi (ANSI Windows) ou UTF-8
 const decodeAnsi = (b) => { const u = b.toString('utf8'); return u.includes('�') ? new TextDecoder('windows-1252').decode(b) : u.replace(/^﻿/, ''); };
+
+// ---------------------------------------------------------------- table des pays de Swisslog (Swlctry) : DATA/swlctry.db
+const CTRYDB = path.join(DATA, 'swlctry.db');
+const swlctry = new SwlCtry(CTRYDB);
 
 // ---------------------------------------------------------------- HTTP
 function send(res, code, body, type = 'application/json; charset=utf-8', extra = {}) {
@@ -946,6 +951,39 @@ const server = http.createServer(async (req, res) => {
       const sql = `SELECT ${sel.join(', ')} FROM qso ${w}${groups.length ? ` GROUP BY ${groups.map((_, i) => 'g' + i).join(', ')} ORDER BY ${order.join(', ')}` : ''} LIMIT 50000`;
       const rows = db.prepare(sql).all(args).map((r) => [...groups.map((_, i) => r['g' + i]), ...aggs.map((_, i) => r['a' + i])]);
       return send(res, 200, { rows });
+    }
+
+    // ---------- Edite › Table des pays : maintenance de la table des pays de Swisslog (Swlctry)
+    if (p.startsWith('/api/ctry/') || p === '/api/ctry-swl') {
+      if (p === '/api/ctry-swl' && req.method === 'GET') {
+        if (!swlctry.ok) return send(res, 200, { loaded: false, mdbtools: mdbAvailable() });
+        const c = (t) => swlctry.db().prepare(`SELECT COUNT(*) n FROM ${t}`).get().n;
+        return send(res, 200, { loaded: true, file: CTRYDB, lang: swlctry.lang(), languages: swlctry.languages(), continents: swlctry.continents(), dxcc: c('DXCC_TAB'), rules: c('DXCC_PREFIX_TAB'), regions: c('REGION_INFO_TAB') });
+      }
+      if (p === '/api/ctry/source' && req.method === 'POST') {
+        const dir = path.join(DATA, '.ctry-' + Date.now().toString(36)); fs.mkdirSync(dir, { recursive: true });
+        const raw = path.join(dir, 'source');
+        try {
+          await saveBody(req, raw);
+          const kind = fileKind(raw); if (!kind) throw new Error("ce fichier n'est ni Swlctry.mdb ni une base SQLite");
+          let src = raw;
+          if (kind === 'mdb') { if (!mdbAvailable()) throw new Error('mdbtools absent : sudo apt install -y mdbtools sqlite3'); src = path.join(dir, 'c.sqlite'); await convertMdb(raw, src, null); }
+          const t = new DatabaseSync(src); const ok = statdb.tableExists(t, 'DXCC_TAB') && statdb.tableExists(t, 'DXCC_PREFIX_TAB'); t.close();
+          if (!ok) throw new Error('DXCC_TAB absente : ce n’est pas Swlctry.mdb');
+          swlctry.close();
+          if (fs.existsSync(CTRYDB)) fs.renameSync(CTRYDB, CTRYDB + '.avant-' + new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19));
+          fs.copyFileSync(src, CTRYDB);
+          return send(res, 200, { ok: true });
+        } catch (e) { return send(res, 400, { error: e.message }); } finally { fs.rm(dir, { recursive: true, force: true }, () => {}); }
+      }
+      if (!swlctry.ok) return send(res, 404, { error: 'Table des pays Swisslog absente : chargez Swlctry.mdb' });
+      if (p === '/api/ctry/dxcc' && req.method === 'GET') return send(res, 200, swlctry.list(u.searchParams.get('q') || ''));
+      const md = p.match(/^\/api\/ctry\/dxcc\/(\d+)$/);
+      if (md && req.method === 'GET') { const d = swlctry.detail(+md[1]); return d ? send(res, 200, d) : send(res, 404, { error: 'DXCC inconnu' }); }
+      if (p === '/api/ctry/patterns' && req.method === 'GET') return send(res, 200, swlctry.patterns());
+      if (p === '/api/ctry/strings' && req.method === 'GET') return send(res, 200, swlctry.strings(u.searchParams.get('q') || ''));
+      if (p === '/api/ctry/test' && req.method === 'GET') return send(res, 200, swlctry.test(u.searchParams.get('call') || '', u.searchParams.get('date') || ''));
+      if (p === '/api/ctry/op' && req.method === 'POST') { try { return send(res, 200, swlctry.op(JSON.parse((await readBody(req)).toString('utf8')))); } catch (e) { return send(res, 400, { error: e.message }); } }
     }
 
     // ---------- rapports : Fichier › Prévisualise (Imprimer/Voir rapports)
