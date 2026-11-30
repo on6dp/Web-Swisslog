@@ -902,7 +902,7 @@ async function winCreate() {
   const G = {
     bands: ['Bandes', ['BANDPLAN', 'BANDS', 'QSOGRP', 'REPBAND', 'REPBNAME']],
     modes: ['Modes', ['MODES', 'REPMODE']],
-    qth: ["Mes QTH's", ['MYQTH', 'ADDRESS', 'EVENTS', 'WCONDS']],
+    qth: ["Mes QTH's", ['ADDRESS', 'EVENTS']],
     stats: ['Définition de statistiques', ['PRIV_STAT', 'STATREP', 'ACTIVEAWARD', 'SORTRULE']],
     info: ['Table Information', ['INF_CDM', 'INF_DXCCE']],
   };
