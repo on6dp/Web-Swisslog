@@ -942,12 +942,16 @@ async function winCreate() {
     const n = name.value.trim();
     const copy = Object.fromEntries(Object.keys(T).map((k) => [k, tbox[k].checked]));
     next.disabled = true;
+    // même mention que Swisslog pendant la création
+    makeWin('creating', 'Création de la base de données', el('div', {}, el('div', { class: 'msg' }, el('strong', {}, `La base de données ${n} est en train de se créer…`),
+      tbox.qso.checked ? el('div', { class: 'hint' }, `Copie des QSO de ${cur.name} : cela peut prendre quelques secondes.`) : ''),
+      el('div', { class: 'pbar busy', style: 'margin:0 12px 14px' }, el('div', { class: 'pfill', style: 'width:100%' }))), { w: 460, x: 280, y: 120 });
     try {
       const r = await jpost('/api/dbs/create', { name: n, copy, call: call.value.trim().toUpperCase(), grid: grid.value.trim().toUpperCase(), open: openIt.checked });
-      closeWin('create');
+      closeWin('creating'); closeWin('create');
       if (openIt.checked) { S.page = 0; S.filters = {}; S.source = { label: 'Tous les QSO' }; await loadConfig(); await load(); }
       alertWin(`Base de données « ${n} » créée${r.copied.length ? ' ; copié depuis ' + cur.name + ' : ' + r.copied.join(', ') : ''}${openIt.checked ? '. Elle est maintenant ouverte.' : '.'}`);
-    } catch (e) { next.disabled = false; alertWin('Erreur : ' + e.message); }
+    } catch (e) { closeWin('creating'); next.disabled = false; alertWin('Erreur : ' + e.message); }
   } }, 'Continue', arrowR());
   const help = () => alertWin('Une base de données est un carnet séparé (fichier SQLite .db) : par exemple ON6DP, OP0P ou un contest. ' +
     'À la 2e étape, cochez ce qu’il faut reprendre du carnet ouvert : bandes et plan de bande, modes, votre station (Mes QTH’s), et même tous les QSO si vous voulez une copie. ' +
