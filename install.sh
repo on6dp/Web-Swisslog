@@ -34,6 +34,17 @@ if ! sudo head -1 "$APP/data/cty.dat" 2>/dev/null | grep -q '^[^<].*:.*:.*:'; th
   done
   sudo head -1 "$APP/data/cty.dat" 2>/dev/null | grep -q '^[^<].*:.*:.*:' || echo "ATTENTION : pas de cty.dat valide ; copiez-en un dans $APP/data/ (recherche de pays désactivée en attendant)"
 fi
+# 3b. base des statistiques (Swlstat de Swisslog) : reprise au premier passage si Swlstat.mdb / .sqlite est à côté du dépôt
+if [ ! -s "$APP/data/swlstat.db" ]; then
+  PARENT="$(dirname "$SRC")"
+  for S in "$PARENT/Swlstat.sqlite" "$PARENT/Swlstat.mdb" "$PARENT/swlstat.mdb"; do
+    if [ -s "$S" ]; then
+      C=""; for K in "$PARENT/on6dp.sqlite" "$PARENT/on6dp.mdb"; do [ -s "$K" ] && C="--carnet $K" && break; done
+      sudo node --disable-warning=ExperimentalWarning "$APP/tools/statdb-init.js" --data "$APP/data" --swlstat "$S" $C || echo "ATTENTION : base des statistiques non créée (voir ci-dessus)"
+      break
+    fi
+  done
+fi
 sudo chown -R on6dplog:on6dplog "$APP"
 
 # 4. service systemd

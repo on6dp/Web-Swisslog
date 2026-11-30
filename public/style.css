@@ -254,3 +254,22 @@ button:disabled{opacity:.55;cursor:default}
 .mapprev{overflow:auto;max-height:230px}
 .mini-table td.bad{background:#fee2e2}
 [hidden]{display:none!important}
+/* Importation / Exportation statistique */
+.statimp{display:grid;grid-template-columns:minmax(220px,1fr) minmax(0,2.2fr);gap:12px 18px;padding:12px}
+.statimp .lbl,.statexp .lbl,.lbl.pad{font-weight:700}
+.insbox{margin-top:6px;min-height:120px;padding:8px 10px;border:1px solid #94a3b8;border-radius:10px;background:#f0f9ff}
+.statimp .row,.statexp .row,.sectbox.row{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.sectbox.row.center{justify-content:space-around}
+.statimp .row input[readonly]{flex:1;min-width:180px}
+.statexp input:not([type=radio]){width:100%}.statexp .row input{flex:1}
+label.inl{display:flex;gap:6px;align-items:center;font-weight:700}
+.mapscroll{overflow:auto;max-height:290px}
+.statprev th{vertical-align:bottom;min-width:110px}.statprev th .small{font-size:11px;color:#cbd5e1;font-weight:600;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+.statprev th select{width:100%;color:#0f172a;background:#fff}.statprev td{white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}.statprev td.off{color:#94a3b8}
+.stbase{margin-top:10px}
+.statexp{padding:12px}.statexp .big{font-size:1.25em}
+.lbl.pad{padding:8px 12px 4px}
+.statgrid{margin:0 12px;max-height:300px;overflow:auto;border:1px solid #94a3b8;border-radius:10px}
+.statgrid .srow{cursor:pointer}.statgrid .srow:hover td{background:#eff6ff}.statgrid tr.cur td{background:#1d4ed8;color:#fff}
+.statgrid th{position:sticky;top:0;white-space:nowrap}.statgrid td{white-space:nowrap}
+button.small{padding:3px 10px;font-size:12px}

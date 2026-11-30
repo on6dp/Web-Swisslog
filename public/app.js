@@ -112,7 +112,7 @@ const MENUS = () => ({
     ["Importation QSO's ...", null, { sub: [['BD SWISSLOG', () => winSwl()], ['Fichier ADIF', () => winFileImport('ADIF')],
       ['Fichier Cabrillo', () => pickFile('.log,.cbr,.txt', 'Cabrillo')], ['Fichier CSV', () => pickFile('.csv,.txt', 'CSV')],
       ['Importe fichiers Access/DBase/Paradox', () => pickFile('.mdb,.MDB,.dbf,.DBF,.db,.DB', 'Access/DBase/Paradox')], ['Importe fichiers Texte', () => pickFile('.txt,.csv,.tsv,.prn', 'Texte')]] }],
-    ['Importe / Exporte...Statistiques', null, { sub: [['Importe des statistiques...', NA], ['Exporte des statistiques...', NA]] }], SEP,
+    ['Importe / Exporte...Statistiques', null, { sub: [['Importe des statistiques...', () => winStatImport()], ['Exporte des statistiques...', () => winStatExport()]] }], SEP,
     ['Prévisualise...', () => printPreview()],
     ["Configuration de l'imprimante...", () => printTable()],
     ['Aperçu', () => printPreview(true)], SEP,
@@ -1802,6 +1802,277 @@ function winAbout() {
     el('p', {}, 'Table des pays : cty.dat de Jim Reisert AD1C (country-files.com).'),
     el('p', {}, 'Swisslog est le logiciel de son auteur (swisslogforwindows.com) ; ce logger web est un projet indépendant.')), { w: 520, x: 260, y: 60 });
 }
+// ---------------------------------------------------------------- Fichier › Importe / Exporte Statistiques
+// lecture d'un fichier de références (texte, CSV, Excel, dBase) -> { sheets: [{ name, rows }] }
+async function readInfoFile(f) {
+  const buf = await f.arrayBuffer(), ext = f.name.toLowerCase().split('.').pop();
+  if (ext === 'xls' || ext === 'xlsx') return { sheets: (await Sheets.readWorkbook(buf)).filter((s) => s.rows.some((r) => r.some((c) => String(c).trim()))) };
+  if (ext === 'dbf') { const d = parseDbf(buf); return { sheets: [{ name: f.name, rows: [d.header, ...d.rows] }] }; }
+  let text = decodeText(buf).replace(/^﻿/, '').replace(/<\/?pre>/gi, '');
+  const p = parseCsv(text.split(/\r?\n/).find((l) => l.trim() && !/^\s*#/.test(l)) ? text : text);
+  // le séparateur se déduit d'une vraie ligne de données (pas d'un commentaire)
+  const sample = text.split(/\r?\n/).filter((l) => l.trim() && !/^\s*#/.test(l)).slice(0, 20).join('\n');
+  const delim = parseCsv(sample).delim;
+  return { sheets: [{ name: f.name, rows: parseCsv(text, delim || p.delim).rows }] };
+}
+const cellTxt = (v) => { const s = String(v ?? '').replace(/<[^>]+>/g, '').trim(); return s === '\\N' ? '' : s; };
+const filled = (r) => r.filter((c) => cellTxt(c) !== '').length;
+// première ligne de données et ligne d'entêtes probables (titres, commentaires et lignes vides au début des listes)
+function guessLayout(rows) {
+  const cnt = new Map(); for (const r of rows.slice(0, 3000)) { const n = filled(r); if (n) cnt.set(n, (cnt.get(n) || 0) + 1); }
+  const W = [...cnt.entries()].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0]?.[0] || 1;
+  const ok = (r) => filled(r) >= Math.max(1, W - 1) && !/^\s*#/.test(cellTxt(r[0]));
+  let start = rows.findIndex((r, i) => ok(r) && rows.slice(i, i + 5).filter(ok).length >= Math.min(5, rows.length - i));
+  if (start < 0) start = 0;
+  let header = -1;
+  const noDigit = (r) => filled(r) > 0 && r.every((c) => !/\d/.test(cellTxt(c)));
+  if (noDigit(rows[start] || []) && rows[start + 1] && !noDigit(rows[start + 1])) { header = start; start++; }
+  else if (start > 0 && noDigit(rows[start - 1]) && filled(rows[start - 1]) >= Math.max(1, W - 1)) header = start - 1;
+  return { start, header };
+}
+function headerNames(rows, header, width) {
+  const h = header >= 0 ? rows[header] : [];
+  return Array.from({ length: width }, (_, i) => cellTxt(h[i]).replace(/^#\s*/, '') || `Colonne ${i + 1}`);
+}
+const normCol = (s) => String(s).toUpperCase().replace(/[^A-Z0-9]/g, '');
+function winStatImport() {
+  const id = 'statimp';
+  if (wins.has(id)) return makeWin(id);
+  let info = null, desc = null, ins = null, data = null;
+  const insFile = el('input', { type: 'file', accept: '.ins,.INS,.txt', 'aria-label': 'Fichier de définition (.INS)' });
+  const insBox = el('div', { class: 'statbox insbox hint' }, 'Définition de statistique (.INS) : facultatif. Pour une simple mise à jour de la liste, indiquez la statistique et la table d’information à droite.');
+  const stat = el('input', { class: 'up', list: 'statlist', 'aria-label': 'Statistique', autocomplete: 'off' });
+  const statList = el('datalist', { id: 'statlist' });
+  const statHint = el('div', { class: 'hint' });
+  const dataFile = el('input', { type: 'file', accept: '.txt,.csv,.tsv,.xls,.xlsx,.dbf,.TXT,.CSV,.XLS,.XLSX,.DBF', hidden: true, 'aria-label': 'Table d’information' });
+  const dataName = el('input', { readonly: true, 'aria-label': 'Fichier de la table d’information', placeholder: '(aucun fichier)' });
+  const sheet = el('select', { 'aria-label': 'Feuille' });
+  const sheetRow = el('label', { hidden: true }, 'Feuille', sheet);
+  const start = el('input', { type: 'number', min: 1, value: 1, style: 'width:90px', 'aria-label': 'Première ligne de données' });
+  const header = el('input', { type: 'number', min: 0, value: 0, style: 'width:90px', 'aria-label': 'Ligne des entêtes (0 : aucune)' });
+  const mRep = el('input', { type: 'radio', name: 'statmode', value: 'replace', checked: true });
+  const mAdd = el('input', { type: 'radio', name: 'statmode', value: 'add' });
+  const mapBox = el('div', { class: 'statmap' });
+  const bar = el('div', { class: 'pbar', hidden: true }, el('div', { class: 'pfill' }));
+  const out = el('div', { class: 'msg', 'aria-live': 'polite' });
+  const base = el('div', { class: 'hint' });
+  let sels = [];
+  const curRows = () => (data ? data.sheets[+sheet.value || 0].rows : []);
+  const width = () => Math.max(0, ...curRows().slice(0, 2000).map((r) => r.length));
+  function targets() {
+    if (desc && desc.exists) return desc.columns;
+    const D = (ins && ins.def) || (desc && desc.def) || {};
+    const fromDef = [D.DESCKEY, D.DESCCALL, D.DESCFIELD].filter(Boolean).filter((c, i, a) => a.indexOf(c) === i);
+    if (fromDef.length) return fromDef;
+    const h = headerNames(curRows(), +header.value - 1, width()).map((x, i) => (x.startsWith('Colonne ') ? 'COL' + (i + 1) : x.replace(/[^A-Za-z0-9_]/g, '_')));
+    return h.length ? h : ['REFERENCE', 'DESCRIPTION'];
+  }
+  const tableName = () => (desc && desc.table) || (ins && ins.def && ins.def.DESCTABLE) || 'INF_' + stat.value.trim().toUpperCase().replace(/[^A-Z0-9_]/g, '_');
+  async function refreshInfo() {
+    info = await api('/api/statdb');
+    statList.replaceChildren(...info.stats.map((s) => el('option', { value: s.name }, `${s.type === 'P' ? 'Privée' : 'Standard'} — ${s.description || s.desctable || ''}`)));
+    base.replaceChildren(el('strong', {}, 'Base des statistiques : '), info.std + info.priv ? `${info.std} standard, ${info.priv} privées. ` : 'vide (chargez Swlstat.mdb de Swisslog). ', srcBtn);
+  }
+  let descP = Promise.resolve();
+  const refreshDesc = () => (descP = loadDesc());
+  async function loadDesc() {
+    const n = stat.value.trim(); let d = null;
+    if (n) try { d = await api('/api/statdb/def?name=' + encodeURIComponent(n)); } catch (_) {}
+    if (n !== stat.value.trim()) return; // la saisie a changé entre-temps
+    desc = d;
+    const t = tableName();
+    statHint.textContent = !n ? '' : desc && desc.found ? `Statistique ${desc.type === 'P' ? 'privée' : 'standard'}${desc.def.DESCRIPTION ? ' « ' + desc.def.DESCRIPTION + ' »' : ''} — table ${t} : ${desc.exists ? desc.rows.toLocaleString('fr-BE') + ' lignes, colonnes ' + desc.columns.join(', ') : 'pas encore créée'}.`
+      : `Statistique inconnue de la base : ${ins ? 'elle sera créée depuis le fichier .INS' : 'la table ' + t + ' sera créée (statistique à définir ensuite)'}.`;
+    buildMap();
+  }
+  function buildMap() {
+    sels = [];
+    if (!data) { mapBox.replaceChildren(); return; }
+    const rows = curRows(), W = width(), T = targets(), hn = headerNames(rows, +header.value - 1, W);
+    const saved = store.get('statmap', {})[normCol(stat.value)] || null;
+    // correspondance proposée : celle retenue la dernière fois, sinon par nom de colonne, puis la colonne des indicatifs, puis dans l'ordre
+    const auto = new Array(W).fill('');
+    if (saved && saved.width === W) saved.map.forEach((t, i) => { if (T.includes(t)) auto[i] = t; });
+    else {
+      const free = new Set(T), take = (i, t) => { auto[i] = t; free.delete(t); };
+      for (let i = 0; i < W; i++) { const t = T.find((x) => free.has(x) && normCol(x) && (normCol(x) === normCol(hn[i]) || (normCol(hn[i]).length > 2 && normCol(x).startsWith(normCol(hn[i]))) || (normCol(x).length > 2 && normCol(hn[i]).startsWith(normCol(x))))); if (t) take(i, t); }
+      const SYN = { CALL: ['RUFZ', 'CALLSIGN', 'INDICATIF', 'INDICATIVO', 'NOMINATIVO'], NAME: ['VORNAME', 'NOM', 'NOMBRE', 'NOME', 'DESCRIPTION'] };
+      for (const [t, l] of Object.entries(SYN)) { const tt = T.find((x) => free.has(x) && normCol(x) === t); if (!tt) continue; const i = hn.findIndex((h, k) => !auto[k] && l.includes(normCol(h))); if (i >= 0) take(i, tt); }
+      const tc = T.find((x) => free.has(x) && /^(CALL|CALLSIGN|INDICATIF)$/i.test(x));
+      if (tc) { // colonne dont les valeurs ressemblent le plus à des indicatifs
+        const s0 = Math.max(0, +start.value - 1), smp = rows.slice(s0, s0 + 200);
+        const score = (i) => smp.filter((r) => /^(?=.*\d)(?=.*[A-Z])[A-Z0-9]{1,4}\d[A-Z0-9]*[A-Z](\/[A-Z0-9]+)?$/i.test(cellTxt(r[i]))).length;
+        let best = -1, bs = smp.length * 0.5; for (let i = 0; i < W; i++) if (!auto[i] && score(i) > bs) { bs = score(i); best = i; }
+        if (best >= 0) take(best, tc);
+      }
+      for (let i = 0; i < W && free.size; i++) if (!auto[i] && cellTxt((rows[Math.max(0, +start.value - 1)] || [])[i]) !== '') take(i, [...free][0]);
+    }
+    const head = el('tr', {}, el('th', {}, 'Ligne'), ...Array.from({ length: W }, (_, i) => {
+      const g = auto[i];
+      const s = el('select', { 'aria-label': `Colonne ${i + 1} du fichier`, onchange: preview }, el('option', { value: '' }, '(ignorer)'), ...T.map((t) => el('option', { value: t, selected: t === g }, t)));
+      sels.push(s);
+      return el('th', {}, el('div', { class: 'hint small' }, hn[i]), s);
+    }));
+    const body = el('tbody'), count = el('div', { class: 'lbl' });
+    function preview() {
+      const s0 = Math.max(0, +start.value - 1);
+      body.replaceChildren(...rows.slice(s0, s0 + 8).map((r, k) => el('tr', {}, el('td', { class: 'hint' }, s0 + k + 1), ...Array.from({ length: W }, (_, i) => el('td', { class: sels[i].value ? '' : 'off' }, cellTxt(r[i]))))));
+      const n = rows.length - s0;
+      count.textContent = `${n.toLocaleString('fr-BE')} lignes à importer dans ${tableName()}` + (data.sheets.length > 1 ? ` (feuille « ${data.sheets[+sheet.value].name} »)` : '') + '.';
+    }
+    mapBox.replaceChildren(el('div', { class: 'sect' }, 'Correspondance des colonnes  (fichier → table d’information)'),
+      el('div', { class: 'sectbox' }, el('div', { class: 'mapscroll' }, el('table', { class: 'mini-table statprev' }, el('thead', {}, head), body)),
+        count, el('div', { class: 'hint' }, 'Choisissez au-dessus de chaque colonne du fichier la colonne de la table qui la reçoit. La correspondance est retenue pour la prochaine mise à jour de cette statistique.')));
+    preview();
+  }
+  insFile.addEventListener('change', async () => {
+    const f = insFile.files[0]; ins = null; if (!f) return;
+    const txt = decodeText(await f.arrayBuffer());
+    const p = (() => { // même format que l'exportation : lignes CLÉ=valeur
+      const def = {}; let type = 'P';
+      for (const l of txt.split(/\r?\n/)) { const m = l.match(/^\s*([A-Za-z_]+)\s*=(.*)$/); if (!m) continue; const k = m[1].toUpperCase(), v = m[2].replace(/\\(\\|n)/g, (_, c) => (c === 'n' ? '\n' : '\\')); if (k === 'TYPE') type = /^s/i.test(v) ? 'S' : 'P'; else def[k] = v; }
+      return { type, def };
+    })();
+    if (!p.def.NAME) { insBox.textContent = `${f.name} : aucune définition de statistique reconnue (ligne NAME=… absente).`; return; }
+    ins = p; stat.value = p.def.NAME;
+    insBox.replaceChildren(el('div', {}, el('strong', {}, f.name)), el('div', {}, `Statistique ${p.def.NAME} (${p.type === 'S' ? 'standard' : 'privée'})`),
+      el('div', {}, `Champ ${p.def.FIELD || '—'} · table ${p.def.DESCTABLE || '—'}`), el('div', {}, p.def.DESCRIPTION || ''));
+    await refreshDesc();
+  });
+  stat.addEventListener('change', refreshDesc);
+  dataFile.addEventListener('change', async () => {
+    const f = dataFile.files[0]; data = null; if (!f) return;
+    dataName.value = f.name; out.textContent = `Lecture de ${f.name}…`;
+    try { data = await readInfoFile(f); } catch (e) { out.textContent = 'Erreur : ' + e.message; return; }
+    if (!data.sheets.length) { out.textContent = 'Fichier vide.'; data = null; return; }
+    sheet.replaceChildren(...data.sheets.map((s, i) => el('option', { value: i }, `${s.name} (${s.rows.length} lignes)`)));
+    sheetRow.hidden = data.sheets.length < 2;
+    out.textContent = '';
+    if (!stat.value.trim() && info) { // statistique devinée d'après le nom du fichier (ex. 30MDGmembers.csv -> 30MDG)
+      const fn = normCol(f.name.replace(/\.[^.]+$/, ''));
+      const m = info.stats.filter((s) => fn.startsWith(normCol(s.name))).sort((a, b) => normCol(b.name).length - normCol(a.name).length)[0];
+      stat.value = m ? m.name : f.name.replace(/\.[^.]+$/, '').replace(/members?$/i, '').toUpperCase();
+    }
+    applyLayout(); await refreshDesc();
+  });
+  function applyLayout() { let saved = store.get('statmap', {})[normCol(stat.value)]; if (saved && saved.file !== (dataFile.files[0] || {}).name) saved = null; const g = guessLayout(curRows()); start.value = (saved && saved.start) || g.start + 1; header.value = saved && saved.header !== undefined ? saved.header : g.header + 1; }
+  sheet.addEventListener('change', () => { applyLayout(); buildMap(); });
+  start.addEventListener('change', buildMap); header.addEventListener('change', buildMap);
+  const srcFile = el('input', { type: 'file', accept: '.mdb,.MDB,.sqlite,.db', hidden: true });
+  const srcBtn = el('button', { class: 'small', onclick: () => srcFile.click() }, 'Charge Swlstat.mdb…');
+  srcFile.addEventListener('change', async () => {
+    const f = srcFile.files[0]; if (!f) return;
+    out.textContent = `Envoi de ${f.name}…`; bar.hidden = false; bar.classList.add('busy');
+    try {
+      await api('/api/statdb/source?name=' + encodeURIComponent(f.name), { method: 'POST', body: f });
+      for (;;) {
+        await new Promise((ok) => setTimeout(ok, 1000));
+        const j = (await api('/api/statdb')).job;
+        if (!j) break;
+        out.textContent = j.text || j.phase;
+        if (j.phase === 'erreur') throw new Error(j.error);
+        if (j.phase === 'terminé') { out.textContent = j.result + (j.warnings.length ? ` (${j.warnings.length} avertissements)` : '') + '.'; break; }
+      }
+      await refreshInfo(); await refreshDesc();
+    } catch (e) { out.textContent = 'Erreur : ' + e.message; }
+    bar.hidden = true; bar.classList.remove('busy'); srcFile.value = '';
+  });
+  const go = el('button', { class: 'primary', onclick: async () => {
+    await descP; // description de la statistique à jour (saisie terminée juste avant le clic)
+    const name = stat.value.trim();
+    if (!name) { out.textContent = 'Indiquez la statistique.'; return; }
+    if (!data && !ins) { out.textContent = 'Choisissez un fichier .INS ou la table d’information (Recherche…).'; return; }
+    const body = { name, type: ins ? ins.type : undefined, def: ins ? ins.def : undefined, table: tableName(), mode: mAdd.checked ? 'add' : 'replace' };
+    let map = [];
+    if (data) {
+      map = sels.map((s) => s.value);
+      const T = targets(), cols = T.filter((t) => map.includes(t));
+      if (!cols.length) { out.textContent = 'Indiquez au moins une colonne de la table.'; return; }
+      const idx = cols.map((c) => map.indexOf(c)), s0 = Math.max(0, +start.value - 1);
+      body.columns = cols;
+      body.rows = curRows().slice(s0).filter((r) => !/^\s*#/.test(String(r[0] ?? ''))).map((r) => idx.map((i) => cellTxt(r[i])));
+      if (body.mode === 'replace' && desc && desc.exists && desc.rows > 0 && !confirm(`Remplacer les ${desc.rows.toLocaleString('fr-BE')} lignes de ${desc.table} par les ${body.rows.length.toLocaleString('fr-BE')} lignes du fichier ?`)) return;
+    }
+    go.disabled = true; bar.hidden = false; bar.firstChild.style.width = '0%';
+    const x = new XMLHttpRequest();
+    x.open('POST', '/api/statdb/import'); x.setRequestHeader('Content-Type', 'application/json');
+    x.upload.onprogress = (e) => { if (e.lengthComputable) bar.firstChild.style.width = Math.round((e.loaded / e.total) * 100) + '%'; };
+    x.upload.onload = () => { bar.classList.add('busy'); out.textContent = 'Enregistrement dans la base des statistiques…'; };
+    x.onloadend = async () => {
+      go.disabled = false; bar.classList.remove('busy'); bar.hidden = true;
+      let r = {}; try { r = JSON.parse(x.responseText); } catch (_) {}
+      if (x.status !== 200) { out.textContent = 'Erreur : ' + (r.error || x.status || 'réseau'); return; }
+      if (data) { const all = store.get('statmap', {}); all[normCol(name)] = { width: width(), map, start: +start.value, header: +header.value, file: (dataFile.files[0] || {}).name }; store.set('statmap', all); }
+      out.replaceChildren(el('strong', {}, 'Terminé : '), [r.defSaved ? `définition de ${r.name} enregistrée` : '',
+        r.table ? `table ${r.table} : ${r.added.toLocaleString('fr-BE')} lignes ${body.mode === 'add' ? 'ajoutées' + (r.skipped ? `, ${r.skipped.toLocaleString('fr-BE')} déjà présentes` : '') : 'importées'} (avant : ${r.before.toLocaleString('fr-BE')}, maintenant : ${r.after.toLocaleString('fr-BE')})` : ''].filter(Boolean).join(' ; ') + '.');
+      await refreshInfo(); await refreshDesc();
+    };
+    x.send(JSON.stringify(body));
+  } }, 'Importe');
+  const help = () => alertWin('Importation statistique : indiquez la statistique (ex. 30MDG), puis avec Recherche… le fichier de la table d’information (liste des membres ou des références : texte, CSV, Excel .xls/.xlsx ou dBase). ' +
+    'Vérifiez la première ligne de données et la correspondance des colonnes, puis Importe. « Remplace » met la table à jour avec la nouvelle liste ; « Ajoute » ne reprend que les références absentes. ' +
+    'Un fichier .INS (Exporte Statistiques) apporte en plus la définition de la statistique.');
+  makeWin(id, 'Importation statistique', el('div', {}, el('div', { class: 'statimp' },
+    el('div', {}, el('div', { class: 'lbl' }, 'Fichier Import'), insFile, insBox),
+    el('div', { class: 'grid2' },
+      el('span', { class: 'lbl' }, 'Statistique:'), el('div', {}, stat, statList),
+      el('span'), statHint,
+      el('span', { class: 'lbl' }, 'Table d’information'), el('div', { class: 'row' }, dataName, el('button', { onclick: () => dataFile.click() }, 'Recherche...'), dataFile),
+      el('span'), el('div', {}, sheetRow),
+      el('span', { class: 'lbl' }, 'Données:'), el('div', { class: 'row' }, el('label', { class: 'inl' }, 'première ligne', start), el('label', { class: 'inl' }, 'ligne des entêtes (0 : aucune)', header)),
+      el('span', { class: 'lbl' }, 'Mise à jour:'), el('div', { class: 'row' }, el('label', { class: 'chk' }, mRep, ' Remplace le contenu de la table'), el('label', { class: 'chk' }, mAdd, ' Ajoute les nouvelles références')))),
+    mapBox, el('div', { class: 'sectbox prog stbase' }, base), bar, out,
+    el('div', { class: 'wbtns' }, go, el('button', { class: 'danger', onclick: () => closeWin(id) }, 'Fermer'), el('button', { onclick: help }, 'Aide'))), { w: 900, x: 120, y: 20 });
+  refreshInfo().catch((e) => { out.textContent = 'Erreur : ' + e.message; });
+}
+const STAT_GRID = [['statid', 'STATID'], ['name', 'Nom'], ['field', 'FIELD'], ['keystart', 'KEYSTART'], ['keylength', 'KEYLENGTH'], ['dbtable', 'DBTABLE'], ['desctable', 'Table d’info'], ['description', 'Description']];
+function winStatExport() {
+  const id = 'statexp';
+  if (wins.has(id)) return makeWin(id);
+  let info = null, cur = null;
+  const title = el('strong', { class: 'big' }, '—');
+  const file = el('input', { 'aria-label': 'Fichier de définition' });
+  const finfo = el('input', { 'aria-label': 'Fichier Info', placeholder: '(vide : la table d’information n’est pas exportée)' });
+  const tP = el('input', { type: 'radio', name: 'stattype', value: 'P' }), tS = el('input', { type: 'radio', name: 'stattype', value: 'S', checked: true });
+  const body = el('tbody');
+  const out = el('div', { class: 'msg', 'aria-live': 'polite' });
+  const type = () => (tP.checked ? 'P' : 'S');
+  function pick(s, tr) {
+    cur = s; title.textContent = s.name;
+    file.value = s.name.replace(/[^\w.\- ]/g, '_') + '.INS';
+    if (finfo.value) finfo.value = s.name.replace(/[^\w.\- ]/g, '_') + '.txt';
+    body.querySelectorAll('tr.cur').forEach((x) => x.classList.remove('cur')); tr && tr.classList.add('cur');
+    out.textContent = `Table d’information : ${s.desctable || '—'}`;
+  }
+  function fill() {
+    const l = info.stats.filter((s) => s.type === type());
+    body.replaceChildren(...l.map((s) => { const tr = el('tr', { class: 'srow', onclick: () => pick(s, tr), ondblclick: () => exp() }, ...STAT_GRID.map(([k]) => el('td', {}, s[k] ?? ''))); return tr; }));
+    if (!l.length) body.append(el('tr', {}, el('td', { colspan: STAT_GRID.length, class: 'hint' }, type() === 'P' ? 'Aucune statistique privée.' : 'Aucune statistique standard : chargez Swlstat.mdb (Fichier › Importe Statistiques).')));
+    const first = body.querySelector('tr.srow'); if (first && (!cur || cur.type !== type())) pick(l[0], first);
+  }
+  tP.addEventListener('change', fill); tS.addEventListener('change', fill);
+  const dl = (url) => { const a = el('a', { href: url, download: '' }); document.body.append(a); a.click(); a.remove(); };
+  function exp() {
+    if (!cur) { out.textContent = 'Sélectionnez une statistique.'; return false; }
+    const q = `name=${encodeURIComponent(cur.name)}&type=${cur.type}`;
+    dl(`/api/statdb/export?${q}&what=ins&file=${encodeURIComponent(file.value || cur.name + '.INS')}`);
+    if (finfo.value.trim()) setTimeout(() => dl(`/api/statdb/export?${q}&what=info&file=${encodeURIComponent(finfo.value.trim())}`), 600);
+    out.textContent = `Exporté : ${file.value}` + (finfo.value.trim() ? ` et ${finfo.value.trim()} (table ${cur.desctable || ''})` : '') + ' — dans le dossier de téléchargement du navigateur.';
+    return true;
+  }
+  makeWin(id, 'Définition Exportation Statistique', el('div', {}, el('div', { class: 'grid2 statexp' },
+    el('span', { class: 'lbl' }, 'Statistique:'), title,
+    el('span', { class: 'lbl' }, 'Fichier:'), file,
+    el('span', { class: 'lbl' }, 'Fichier Info:'), el('div', { class: 'row' }, finfo, el('button', { onclick: () => { if (cur) finfo.value = cur.name.replace(/[^\w.\- ]/g, '_') + '.txt'; } }, 'Recherche...'))),
+    el('div', { class: 'sect' }, 'Type de statistique'), el('div', { class: 'sectbox row center' }, el('label', { class: 'chk' }, tP, ' Privé'), el('label', { class: 'chk' }, tS, ' Standard')),
+    el('div', { class: 'lbl pad' }, 'Sélection statistique :'),
+    el('div', { class: 'statgrid' }, el('table', { class: 'mini-table' }, el('thead', {}, el('tr', {}, ...STAT_GRID.map(([, h]) => el('th', {}, h)))), body)), out,
+    el('div', { class: 'wbtns' }, el('button', { onclick: () => exp() }, 'Exporter'), el('button', { class: 'primary', onclick: () => { if (exp()) setTimeout(() => closeWin(id), 1200); } }, 'OK'),
+      el('button', { class: 'danger', onclick: () => closeWin(id) }, 'Annuler'),
+      el('button', { onclick: () => alertWin('Exportation : choisissez Privé ou Standard, cliquez sur la statistique, puis Exporter. Le fichier .INS contient sa définition ; si « Fichier Info » est rempli (Recherche… propose un nom), la table d’information est aussi exportée (une ligne par référence, valeurs séparées par « ; »). Les deux fichiers se réimportent par Fichier › Importe Statistiques.') }, 'Aide'))),
+  { w: 860, x: 140, y: 20 });
+  api('/api/statdb').then((r) => { info = r; fill(); }).catch((e) => { out.textContent = 'Erreur : ' + e.message; });
+}
 function winHelp() {
   makeWin('help', 'Contenu de l’aide', el('div', { class: 'msg helptext' },
     el('h3', {}, 'Saisie'), el('p', {}, 'F2 ou Ctrl+A (hors d’un champ) : Ajout de QSOs. L’heure de début se met à la première lettre de l’indicatif, Entrée enregistre, Échap vide la fiche.'),
@@ -1813,6 +2084,10 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.3'),
+    el('ul', {}, ['Fichier › Importation QSO’s : BD SWISSLOG, ADIF, Cabrillo, CSV, Access / dBase et Texte dans la même fenêtre',
+      'Fichier › Importe / Exporte Statistiques : base des statistiques (Swlstat), tables d’information depuis des fichiers texte, CSV, Excel .xls / .xlsx ou dBase, définitions .INS',
+      'Le numéro de version est augmenté à chaque mise à jour : le navigateur recharge alors tout seul la nouvelle version'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.2'),
     el('ul', {}, ['Menus complets dans l’ordre de Swisslog 5 (entrées grisées = prévues)', 'Plusieurs carnets : ouvre, crée, sauvegarde, restaure, compresse',
       'Barres d’outils, barre de groupement, filtres ▾ par colonne, index 0…9 / A…Z et sauts 1…10000000, onglets de tri',

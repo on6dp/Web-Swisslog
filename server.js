@@ -11,13 +11,14 @@ const { SCHEMA, FIELDS, parseCty, lookupIn } = require('./lib/common');
 const { zipFile, unzipFirst } = require('./lib/zip');
 const { spawn } = require('node:child_process');
 const { mdbAvailable, convertMdb } = require('./lib/mdb');
+const statdb = require('./lib/statdb');
 
 const PORT = parseInt(process.env.PORT || '9100', 10);
 const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '0.2';
+const VERSION = '0.3'; // à augmenter à chaque mise à jour publiée
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -329,6 +330,17 @@ const dbSize = (n) => fileSize(dbFile(n)) + fileSize(dbFile(n) + '-wal');
       for (const ext of ['', '-wal', '-shm']) if (fs.existsSync(dbFile('log') + ext)) fs.renameSync(dbFile('log') + ext, dbFile(start) + ext);
   }
   openDb(NAME_RE.test(start) ? start : MY_CALL);
+}
+
+
+// ---------------------------------------------------------------- base des statistiques (Swlstat) : DATA/swlstat.db
+const STATDB = path.join(DATA, 'swlstat.db');
+let sdb = null, statJob = null;
+const sdbOpen = () => (sdb || (sdb = statdb.open(STATDB)));
+const sdbClose = () => { if (sdb) { try { sdb.close(); } catch (_) {} sdb = null; } };
+function statInfo() {
+  const d = sdbOpen(); const l = statdb.list(d);
+  return { file: STATDB, std: l.filter((x) => x.type === 'S').length, priv: l.filter((x) => x.type === 'P').length, stats: l, job: statJob, mdbtools: mdbAvailable() };
 }
 
 // ---------------------------------------------------------------- HTTP
@@ -781,11 +793,66 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { byBand, byMode, dxcc, dxccLotw });
     }
 
+    // ---------- statistiques : Fichier › Importe / Exporte Statistiques
+    if (p === '/api/statdb' && req.method === 'GET') return send(res, 200, statInfo());
+    if (p === '/api/statdb/def' && req.method === 'GET') return send(res, 200, statdb.describe(sdbOpen(), u.searchParams.get('name') || '', u.searchParams.get('type') || undefined));
+    if (p === '/api/statdb/import' && req.method === 'POST') {
+      if (statJob && statJob.phase !== 'terminé' && statJob.phase !== 'erreur') return send(res, 409, { error: 'Chargement de la base des statistiques en cours' });
+      const b = JSON.parse((await readBody(req, 800 * 1024 * 1024)).toString('utf8'));
+      return send(res, 200, statdb.importStat(sdbOpen(), b));
+    }
+    if (p === '/api/statdb/export' && req.method === 'GET') {
+      const name = u.searchParams.get('name') || '', what = u.searchParams.get('what') || 'ins';
+      const f = statdb.findDef(sdbOpen(), name, u.searchParams.get('type') || undefined);
+      if (!f) return send(res, 404, { error: 'statistique inconnue : ' + name });
+      const fname = String(u.searchParams.get('file') || (f.def.NAME + (what === 'info' ? '.txt' : '.INS'))).replace(/[^\w.\- ]/g, '_');
+      const disp = { 'Content-Disposition': `attachment; filename="${fname}"` };
+      if (what === 'ins') return send(res, 200, statdb.toIns(f, u.searchParams.get('type') || f.type), 'text/plain; charset=utf-8', disp);
+      const t = statdb.describe(sdbOpen(), f.def.NAME, f.type).table;
+      res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', ...disp });
+      for (const line of statdb.infoLines(sdbOpen(), t)) if (!res.write(line)) await new Promise((ok) => res.once('drain', ok));
+      return res.end();
+    }
+    // charge Swlstat.mdb (base des statistiques de Swisslog) ou un carnet Swisslog .mdb pour ses statistiques privées
+    if (p === '/api/statdb/source' && req.method === 'POST') {
+      if (statJob && statJob.phase !== 'terminé' && statJob.phase !== 'erreur') return send(res, 409, { error: 'Un chargement est déjà en cours' });
+      const dir = path.join(DATA, '.stat-' + Date.now().toString(36)); fs.mkdirSync(dir, { recursive: true });
+      const raw = path.join(dir, 'source');
+      try { await saveBody(req, raw); } catch (e) { fs.rmSync(dir, { recursive: true, force: true }); return send(res, 400, { error: e.message }); }
+      const kind = fileKind(raw);
+      if (!kind) { fs.rmSync(dir, { recursive: true, force: true }); return send(res, 400, { error: "Ce fichier n'est ni une base Access (.mdb) ni une base SQLite" }); }
+      if (kind === 'mdb' && !mdbAvailable()) { fs.rmSync(dir, { recursive: true, force: true }); return send(res, 400, { error: 'mdbtools absent du serveur : sudo apt install -y mdbtools sqlite3' }); }
+      const job = statJob = { phase: kind === 'mdb' ? 'conversion' : 'copie', pct: 0, text: '', warnings: [], name: String(u.searchParams.get('name') || '').slice(0, 200) };
+      (async () => {
+        let src = raw;
+        if (kind === 'mdb') { src = path.join(dir, 'source.sqlite'); await convertMdb(raw, src, null, (t, i, n) => { job.pct = Math.round(((i - 1) / n) * 100); job.text = `Conversion de la table ${t} (${i}/${n})…`; }, job.warnings); }
+        job.phase = 'copie'; job.text = 'Enregistrement de la base des statistiques…';
+        const { DatabaseSync } = require('node:sqlite');
+        const t = new DatabaseSync(src); const hasStd = statdb.tableExists(t, 'STD_STAT'), hasPriv = statdb.tableExists(t, 'PRIV_STAT'); t.close();
+        if (hasStd) {
+          const tmp = STATDB + '.nouveau';
+          sdbClose();
+          const old = fs.existsSync(STATDB) ? STATDB + '.avant-' + new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19) : null;
+          if (old) fs.renameSync(STATDB, old);
+          try { const r = statdb.buildFrom(src, tmp, old); fs.renameSync(tmp, STATDB); job.result = `Base des statistiques chargée : ${r.tables} tables` + (r.priv ? `, ${r.priv} statistiques privées gardées` : ''); }
+          catch (e) { if (old) fs.renameSync(old, STATDB); throw e; }
+        } else if (hasPriv) {
+          const r = statdb.mergePrivate(sdbOpen(), src); job.result = `${r.stats} statistiques privées reprises` + (r.tables ? ` (${r.tables} tables d’information)` : '');
+        } else throw new Error('ni STD_STAT (Swlstat.mdb) ni PRIV_STAT (carnet Swisslog) dans cette base');
+        Object.assign(job, { phase: 'terminé', pct: 100, text: '' });
+      })().catch((e) => { job.phase = 'erreur'; job.error = e.message; }).finally(() => fs.rm(dir, { recursive: true, force: true }, () => {}));
+      return send(res, 200, { ok: true });
+    }
+
     // fichiers statiques
     let f = p === '/' ? '/index.html' : p;
     f = path.normalize(path.join(__dirname, 'public', f));
     if (!f.startsWith(path.join(__dirname, 'public'))) return send(res, 403, 'interdit', 'text/plain');
-    if (fs.existsSync(f) && fs.statSync(f).isFile()) return send(res, 200, fs.readFileSync(f), MIME[path.extname(f)] || 'application/octet-stream');
+    if (fs.existsSync(f) && fs.statSync(f).isFile()) {
+      // index.html : app.js, sheets.js et style.css sont appelés avec le n° de version (le navigateur recharge chaque nouvelle version)
+      if (f.endsWith('index.html')) return send(res, 200, fs.readFileSync(f, 'utf8').replace(/(href|src)="(style\.css|app\.js|sheets\.js)"/g, `$1="$2?v=${VERSION}"`), MIME['.html']);
+      return send(res, 200, fs.readFileSync(f), MIME[path.extname(f)] || 'application/octet-stream');
+    }
     return send(res, 404, { error: 'introuvable' });
   } catch (e) {
     console.error(e);

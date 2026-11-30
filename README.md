@@ -78,3 +78,17 @@ et toutes les colonnes propres à Swisslog sont repris (colonnes sans équivalen
    sudo systemctl start on6dp-log
    ```
    `--carnet OP0P` importe dans un autre carnet ; `--remplace` vide le carnet cible après en avoir fait une copie de sécurité.
+
+## Statistiques (Fichier › Importe / Exporte Statistiques)
+
+La base des statistiques (équivalent de `Swlstat.mdb`) est `data/swlstat.db` : définitions standard (STD_STAT),
+privées (PRIV_STAT) et tables d'information INF_… (listes de membres, de références…).
+
+- **Au premier `install.sh`**, si `Swlstat.sqlite` ou `Swlstat.mdb` se trouve à côté du dépôt (ex. `/home/on6dp/`),
+  la base est créée automatiquement ; les statistiques privées de `on6dp.sqlite` / `on6dp.mdb` sont reprises.
+- Sinon : Fichier › Importe Statistiques › **Charge Swlstat.mdb…**
+- Mise à jour d'une liste : Importe Statistiques → Statistique (ex. 30MDG) → Recherche… (fichier .txt, .csv, .xls, .xlsx ou .dbf)
+  → vérifier la première ligne et la correspondance des colonnes → Importe. La correspondance est retenue pour la fois suivante.
+- Exporte Statistiques : fichier .INS (définition) et, si « Fichier Info » est rempli, la table d'information (valeurs séparées par « ; »).
+
+Le numéro de version (barre de titre) augmente à chaque mise à jour publiée ; le navigateur recharge alors tout seul les fichiers.
