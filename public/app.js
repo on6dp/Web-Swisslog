@@ -1072,20 +1072,33 @@ function winCompass() {
 function winImport() {
   const file = el('input', { type: 'file', accept: '.adi,.adif,.txt' });
   const dup = el('input', { type: 'checkbox', checked: true });
-  const out = el('div', { class: 'msg' }, 'Exportez votre log depuis Swisslog en ADIF (Fichier › Export), puis choisissez le fichier ici.');
-  const go = el('button', { class: 'primary', onclick: async () => {
-    if (!file.files[0]) { out.textContent = 'Choisissez un fichier.'; return; }
-    go.disabled = true; out.textContent = `Envoi de ${file.files[0].name} (${(file.files[0].size / 1048576).toFixed(1)} Mo)… cela peut prendre une minute pour un gros log.`;
-    try {
-      const r = await api('/api/import-adif' + (dup.checked ? '' : '?dup=keep'), { method: 'POST', body: file.files[0] });
-      out.textContent = `Terminé : ${r.read} QSO lus, ${r.added} ajoutés, ${r.skipped} ignorés (doublons ou incomplets).`;
+  const bar = el('div', { class: 'pbar', hidden: true }, el('div', { class: 'pfill' }));
+  const out = el('div', { class: 'msg', 'aria-live': 'polite' }, 'Exportez votre log depuis Swisslog en ADIF, puis choisissez le fichier ici.');
+  const setP = (pct) => { bar.hidden = false; bar.firstChild.style.width = pct + '%'; };
+  const go = el('button', { class: 'primary', onclick: () => {
+    const f = file.files[0];
+    if (!f) { out.textContent = 'Choisissez un fichier.'; return; }
+    go.disabled = true; file.disabled = true; setP(0);
+    const mo = (f.size / 1048576).toFixed(1);
+    out.textContent = `Envoi de ${f.name} (${mo} Mo) : 0 %`;
+    const x = new XMLHttpRequest();
+    x.open('POST', '/api/import-adif' + (dup.checked ? '' : '?dup=keep'));
+    x.upload.onprogress = (e) => { if (e.lengthComputable) { const p = Math.round(e.loaded / e.total * 100); setP(p); out.textContent = `Envoi de ${f.name} (${mo} Mo) : ${p} %`; } };
+    x.upload.onload = () => { setP(100); bar.classList.add('busy'); out.textContent = 'Fichier reçu par le serveur : lecture et enregistrement des QSO… (environ 10 à 30 secondes pour un gros log)'; };
+    x.onload = () => {
+      bar.classList.remove('busy'); go.disabled = false; file.disabled = false;
+      let r = {}; try { r = JSON.parse(x.responseText); } catch (_) {}
+      if (x.status !== 200) { out.textContent = 'Erreur : ' + (r.error || x.status + ' ' + x.statusText); return; }
+      out.textContent = `Terminé : ${r.read} QSO lus, ${r.added} ajoutés` + (r.dup ? `, ${r.dup} déjà présents dans le carnet` : '') + (r.bad ? `, ${r.bad} incomplets (sans indicatif ou date)` : '') +
+        (r.multi ? `. Le fichier contient ${r.multi} QSO en plusieurs exemplaires (même indicatif, date, heure, bande et mode) : ils sont tous gardés.` : '.');
       S.page = 0; load();
-    } catch (e) { out.textContent = 'Erreur : ' + e.message; }
-    go.disabled = false;
+    };
+    x.onerror = () => { bar.classList.remove('busy'); go.disabled = false; file.disabled = false; out.textContent = 'Erreur réseau pendant l’envoi : réessayez.'; };
+    x.send(f);
   } }, 'Importer');
-  makeWin('import', 'Importer un fichier ADIF', el('div', {}, el('div', { class: 'form' }, el('label', { class: 's2', style: 'grid-column:span 4' }, 'Fichier ADIF', file),
-    el('label', { style: 'grid-column:span 4;flex-direction:row;align-items:center;gap:8px' }, dup, 'Ignorer les doublons (même indicatif, date, heure, bande et mode)')), out,
-    el('div', { class: 'wbtns' }, go, el('button', { onclick: () => closeWin('import') }, 'Fermer'))), { w: 560, x: 200, y: 60 });
+  makeWin('import', 'Importer un fichier ADIF', el('div', {}, el('div', { class: 'form' }, el('label', { style: 'grid-column:span 4' }, 'Fichier ADIF', file),
+    el('label', { style: 'grid-column:span 4;flex-direction:row;align-items:center;gap:8px' }, dup, 'Ne pas réimporter les QSO déjà présents dans le carnet')), bar, out,
+    el('div', { class: 'wbtns' }, go, el('button', { onclick: () => closeWin('import') }, 'Fermer'))), { w: 600, x: 200, y: 60 });
 }
 async function winStats() {
   const body = el('div', { class: 'msg' }, 'Calcul…');

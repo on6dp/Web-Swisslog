@@ -174,3 +174,8 @@ input.ro{background:#f1f5f9}
 .hint{color:#475569;font-weight:500}
 tr.clk{cursor:pointer}tr.clk:hover td{background:#eff6ff}
 td.call{color:#1d4ed8;font-weight:700}
+.pbar{margin:0 12px;height:14px;border-radius:999px;background:#e2e8f0;overflow:hidden;border:1px solid #94a3b8}
+.pfill{height:100%;width:0;background:#1d4ed8;transition:width .2s}
+.pbar.busy .pfill{background:repeating-linear-gradient(45deg,#1d4ed8 0 12px,#3b82f6 12px 24px);background-size:34px 34px;animation:pmove 1s linear infinite}
+@keyframes pmove{to{background-position:34px 0}}
+button:disabled{opacity:.55;cursor:default}

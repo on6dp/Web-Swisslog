@@ -274,20 +274,32 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/import-adif' && req.method === 'POST') {
       const txt = (await readBody(req)).toString('latin1');
       const recs = parseAdif(txt);
+      // contrôle des doublons « par exemplaire » : un QSO présent N fois dans le fichier (activations de plusieurs
+      // références à la même heure, par exemple) est gardé N fois ; seuls les exemplaires déjà dans le carnet sont sautés
       const skipDup = u.searchParams.get('dup') !== 'keep';
-      const dup = db.prepare('SELECT 1 FROM qso WHERE call=? AND qso_date=? AND time_on=? AND band=? AND mode=? LIMIT 1');
-      let added = 0, skipped = 0;
+      const T6 = "(CASE WHEN length(time_on)=5 THEN time_on||':00' ELSE time_on END)";
+      const cnt = db.prepare(`SELECT COUNT(*) n FROM qso WHERE call=? AND qso_date=? AND ${T6}=? AND IFNULL(band,'')=? AND IFNULL(mode,'')=?`);
+      const seen = new Map(), added = new Map();
+      let nAdded = 0, nDup = 0, nBad = 0, nMulti = 0;
       db.exec('BEGIN');
       try {
         for (const r of recs) {
           const q = adifToRow(r);
-          if (!q.call || !q.qso_date) { skipped++; continue; }
-          if (skipDup && dup.get(q.call, q.qso_date, q.time_on, q.band, q.mode)) { skipped++; continue; }
-          insertStmt.run(bindRow(enrich(q))); added++;
+          if (!q.call || !q.qso_date) { nBad++; continue; }
+          if (skipDup) {
+            const t6 = q.time_on ? (q.time_on.length === 5 ? q.time_on + ':00' : q.time_on) : '';
+            const key = [q.call, q.qso_date, t6, q.band || '', q.mode || ''].join('|');
+            const k = (seen.get(key) || 0) + 1; seen.set(key, k);
+            if (k > 1) nMulti++;
+            const before = cnt.get(q.call, q.qso_date, t6, q.band || '', q.mode || '').n - (added.get(key) || 0);
+            if (before >= k) { nDup++; continue; }
+            added.set(key, (added.get(key) || 0) + 1);
+          }
+          insertStmt.run(bindRow(enrich(q))); nAdded++;
         }
         db.exec('COMMIT');
       } catch (e) { db.exec('ROLLBACK'); throw e; }
-      return send(res, 200, { read: recs.length, added, skipped });
+      return send(res, 200, { read: recs.length, added: nAdded, skipped: nDup + nBad, dup: nDup, bad: nBad, multi: nMulti });
     }
     // ---------- index de navigation (barre 0... 9... et A..Z)
     if (p === '/api/seek' && req.method === 'GET') {
