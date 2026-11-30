@@ -336,3 +336,5 @@ button.small{padding:3px 10px;font-size:12px}
 .wizpad{padding:4px}.wizprev{overflow:auto;min-height:0;background:#cbd5e1;padding:10px;border-radius:10px;flex:1}
 .rptpage{display:block}.rcard{position:absolute;overflow:hidden}.rcard.outline{outline:1px solid #e00}
 .robj{position:absolute;margin:0;box-sizing:border-box}img.robj{object-fit:fill}.rlab{white-space:pre;overflow:hidden;line-height:1.15;padding:0 1px}
+.wband{position:absolute;left:0;right:0;border-top:1px dashed #64748b;pointer-events:none;z-index:4}
+.wband span{position:absolute;right:2px;top:1px;font:700 9px Arial,sans-serif;color:#475569;background:#f1f5f9;padding:0 3px;border-radius:4px}

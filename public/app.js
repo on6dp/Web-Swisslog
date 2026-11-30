@@ -1694,12 +1694,17 @@ function repModel(o) {
   const q = o.kids.find((k) => k.type === 'TspqQuery') || { kids: [], props: {} };
   const cols = q.kids.filter((k) => k.type === 'TspqQueryValue').map((k) => {
     const v = k.props, field = spqField(v.Expression);
-    return { obj: k, alias: v.ValueAlias || v.Expression || '', expr: v.Expression || '', table: v.TableAlias || '', field, type: (v.DataType && v.DataType.id) || '', width: +v.Width || 0, align: (v.Alignment && v.Alignment.id) || 'taLeftJustify', pos: v.Position ?? 999, format: v.Format || '',
-      sort: v.Sort && v.Sort.id === 'spqSortDescending' ? 'desc' : v.Sort && v.Sort.id === 'spqSortAscending' ? 'asc' : '', hidden: v.Visible === false || (v.Show && v.Show.id === 'spqHide'),
+    const show = (v.Show && v.Show.id) || '', fx = String(v.Expression || '').match(/^\(?\s*(YEAR|MONTH|DAY)\s*\(\s*([\w.\[\]]+)\s*\)\s*\)?$/i);
+    return { obj: k, alias: v.ValueAlias || v.Expression || '', expr: v.Expression || '', table: v.TableAlias || '', field: fx ? spqField(fx[2]) : field, fn: fx ? fx[1].toLowerCase() : '', show, agg: { spqShowSum: 'sum', spqShowCount: 'count', spqShowAvg: 'avg', spqShowAverage: 'avg', spqShowMin: 'min', spqShowMax: 'max' }[show] || '', group: show === 'spqShowGroup',
+      type: (v.DataType && v.DataType.id) || '', width: +v.Width || 0, align: (v.Alignment && v.Alignment.id) || 'taLeftJustify', pos: v.Position ?? 999, format: v.Format || '',
+      sort: v.Sort && v.Sort.id === 'spqSortDescending' ? 'desc' : v.Sort && v.Sort.id === 'spqSortAscending' ? 'asc' : '', hidden: v.Visible === false || show === 'spqHide',
       filters: k.kids.filter((f) => f.type === 'TspqQueryFilter').map((f) => ({ pos: f.props.Position || 1, op: (f.props.Operator && f.props.Operator.id) || '', value: String(f.props.Filter || '').replace(/\|$/, '') })) };
   }).sort((a, b) => a.pos - b.pos);
   const lab = P['Labels.Active'] ? { across: P['Labels.NumberAcross'] || 1, down: P['Labels.NumberDown'] || 1, ga: P['Labels.GutterAcross'] || 0, gd: P['Labels.GutterDown'] || 0, w: P['Labels.LabelWidth'] || 2, h: P['Labels.LabelHeight'] || 1 } : null;
-  return { obj: o, kind: o.type === 'TsrwReport' ? 'rpt' : 'spq', query: q, cols, labels: lab, ppi: P.PixelsPerInch || 96,
+  // bandes : chaque TspqSection marque le bas d'une bande (1 entête de page, 2-11 entêtes de groupe, 12 détail, 13-27 pieds de groupe, 28 pied de page)
+  const secs = o.kids.filter((k) => k.type === 'TspqSection').map((k) => k.props).sort((x, y) => (x.Position || 0) - (y.Position || 0));
+  let prev = 0; const bands = secs.map((s) => { const b = { idx: s.SectionIndex ?? 12, top: prev, bottom: s.Position || 0, group: s.GroupField || '', printed: s.IsPrinted !== false, startPage: !!s.StartPage }; b.h = b.bottom - b.top; prev = b.bottom; return b; });
+  return { obj: o, kind: o.type === 'TsrwReport' ? 'rpt' : 'spq', query: q, cols, labels: lab, ppi: P.PixelsPerInch || 96, bands, aggregate: cols.some((c) => c.group || c.agg),
     objects: o.kids.filter((k) => /^Tspq(Label|Shape|Image|DBText|Memo)$/.test(k.type)),
     sections: o.kids.filter((k) => k.type === 'TspqSection').map((k) => k.props),
     page: { w: +P['Page.PageWidth'] || 8.5, h: +P['Page.PageHeight'] || 11, mt: P['Page.MarginTop'] ?? 0.5, mb: P['Page.MarginBottom'] ?? 0.5, ml: P['Page.MarginLeft'] ?? 0.5, mr: P['Page.MarginRight'] ?? 0.5 },
@@ -1733,21 +1738,21 @@ function fmtNumD(n, fmt, dec) { // FormatFloat simplifié : 0 = chiffre obligato
   const minInt = ip.includes('0') ? ip.length - ip.indexOf('0') : 0, maxDec = dp.length, minDec = (dp.match(/^0*/) || [''])[0].length;
   let s = Math.abs(n).toFixed(maxDec);
   let [a, b = ''] = s.split('.'); b = b.replace(/0+$/, ''); while (b.length < minDec) b += '0';
-  if (minInt === 0 && a === '0' && b) a = ''; a = a.padStart(minInt, '0');
+  if (minInt === 0 && a === '0') a = ''; a = a.padStart(minInt, '0'); // FormatFloat('###', 0) donne une chaîne vide
   return (n < 0 ? '-' : '') + a + (b ? dec + b : '');
 }
 function spqCell(m, c, q) {
-  let v = fieldRaw(q, c.field);
-  if (c.field === 'x:stx' || c.field === 'x:srx') v = v ?? 0; // Swisslog met 0 sans numéro de série
+  let v = q.__a ? q[c.alias] : fieldRaw(q, c.field);
+  if (!q.__a && (c.field === 'x:stx' || c.field === 'x:srx')) v = v ?? 0; // Swisslog met 0 sans numéro de série
   if (v === null || v === undefined || v === '') return '';
   let s;
-  if (c.field === 'qso_date' || /date$/.test(c.field)) {
+  if (!c.fn && (c.field === 'qso_date' || /date$/.test(c.field || ''))) {
     const ymd = /^\d{8}$/.test(v) ? `${String(v).slice(0, 4)}-${String(v).slice(4, 6)}-${String(v).slice(6, 8)}` : String(v).slice(0, 10);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) s = String(v);
     else if (c.format) s = fmtDateD(ymd, c.format);
     else { const [y, mo, d] = ymd.split('-'); s = m.dateOrder === 0 ? [mo, d, y].join(m.dateSep) : m.dateOrder === 2 ? [y, mo, d].join(m.dateSep) : [d, mo, y].join(m.dateSep); }
   } else if (c.field === 'time_on' || c.field === 'time_off') s = fmtTimeD(v, c.format || 'hh:nn');
-  else if (SPQ_FLAGS.has(c.field)) s = v === 'Y' ? 'X' : v === 'N' ? '' : String(v);
+  else if (SPQ_FLAGS.has(c.field) && !c.agg) s = v === 'Y' ? 'X' : v === 'N' ? '' : String(v);
   else if (typeof v === 'number' || (/^-?\d+(\.\d+)?$/.test(String(v)) && /int|float|bcd|currency|smallint|word/i.test(c.type))) {
     const n = +v;
     s = c.format && /[0#]/.test(c.format) ? fmtNumD(n, c.format, m.decSep) : /int|smallint|word/i.test(c.type) ? String(Math.round(n)) : String(+n.toFixed(3)).replace('.', m.decSep);
@@ -1821,21 +1826,45 @@ function rptLayout(m) {
   if (m.labels) {
     const lb = m.labels; L.slots = lb.across * lb.down;
     L.box = (i) => ({ x: m.page.ml + (i % lb.across) * (lb.w + lb.ga), y: m.page.mt + Math.floor(i / lb.across) * (lb.h + lb.gd), w: lb.w, h: lb.h });
-  } else { L.slots = 1; L.box = () => ({ x: m.page.ml, y: m.page.mt, w: m.page.w - m.page.ml - m.page.mr, h: m.page.h - m.page.mt - m.page.mb }); }
+  } else { L.slots = 0; L.box = () => ({ x: m.page.ml, y: m.page.mt, w: m.page.w - m.page.ml - m.page.mr, h: m.page.h - m.page.mt - m.page.mb }); }
   return L;
 }
-// pages d'un rapport .rpt : sauts de page des groupes (TspqSection StartPage) respectés
-function rptPaginate(m, L, rows, groups = true) {
+const rptBandOf = (m, ob) => { const t = ob.props.Top || 0; return m.bands.find((b) => t >= b.top && t < b.bottom) || null; };
+const bandKind = (b) => (b.idx === 0 ? 'title' : b.idx === 1 ? 'pageHeader' : b.idx >= 2 && b.idx <= 11 ? 'groupHeader' : b.idx === 12 ? 'detail' : b.idx >= 13 && b.idx <= 27 ? 'groupFooter' : b.idx === 28 ? 'pageFooter' : 'summary');
+// pages d'un .rpt : étiquettes (une ligne par étiquette, entête en haut, pied en bas) ou bandes répétées sur la page
+function rptBuild(m, L, rows, groupsOn = true) {
   const byAlias = (a) => m.cols.find((c) => c.alias.toUpperCase() === String(a || '').toUpperCase());
-  const gs = m.sections.filter((s) => s.GroupField).map((s) => ({ col: byAlias(s.GroupField), start: !!s.StartPage })).filter((g) => g.col);
-  const pages = []; let cur = [], prev = null;
-  for (const q of rows) {
-    const key = gs.map((g) => String(fieldRaw(q, g.col.field) ?? ''));
-    if (groups && prev && cur.length) { const ch = key.findIndex((v, i) => v !== prev[i]); if (ch >= 0 && gs.slice(ch).some((g) => g.start)) { pages.push(cur); cur = []; } }
-    cur.push(q); prev = key;
-    if (cur.length >= L.slots) { pages.push(cur); cur = []; prev = key; }
+  const gval = (q, b) => { const c = byAlias(b.group); return c ? String(q.__a ? q[c.alias] : fieldRaw(q, c.field) ?? '') : ''; };
+  const gh = m.bands.filter((b) => bandKind(b) === 'groupHeader' && b.group), gf = m.bands.filter((b) => bandKind(b) === 'groupFooter' && b.group);
+  const det = m.bands.find((b) => bandKind(b) === 'detail'), ph = m.bands.find((b) => bandKind(b) === 'pageHeader'), pf = m.bands.find((b) => bandKind(b) === 'pageFooter');
+  const ppi = m.ppi, pages = [];
+  const changedLevel = (q, prev) => (prev ? gh.findIndex((b) => gval(q, b) !== gval(prev, b)) : 0);
+  if (m.labels || !m.bands.length) { // étiquettes / cartes : une ligne par emplacement
+    const slots = L.slots || 1; let cur = [], prev = null;
+    for (const q of rows) {
+      const ch = changedLevel(q, prev);
+      if (groupsOn && prev && cur.length && ch >= 0 && gh.slice(ch).some((b) => b.startPage)) { pages.push({ slots: cur }); cur = []; }
+      cur.push(q); prev = q;
+      if (cur.length >= slots) { pages.push({ slots: cur }); cur = []; }
+    }
+    if (cur.length || !pages.length) pages.push({ slots: cur });
+    return pages;
   }
-  if (cur.length || !pages.length) pages.push(cur);
+  // rapport en bandes : entête de page, (entêtes de groupe), détail répété, (pieds de groupe), pied de page en bas
+  const top0 = ph ? ph.bottom / ppi : m.page.mt, limit = m.page.h - m.page.mb - (pf ? pf.h / ppi : 0);
+  let page = null, y = 0, prev = null;
+  const newPage = (q) => { page = { items: [], first: q }; pages.push(page); y = top0; };
+  const put = (b, q) => { if (!b || !b.printed || b.h <= 0) return; const h = b.h / ppi; if (!page || (y + h > limit + 1e-6 && page.items.length)) newPage(q); page.items.push({ b, q, y }); y += h; };
+  for (const q of rows) {
+    const ch = changedLevel(q, prev);
+    if (prev && ch >= 0) for (const b of [...gf].reverse().slice(0, gf.length - Math.min(ch, gf.length))) put(b, prev);
+    if (!page) newPage(q);
+    else if (groupsOn && prev && ch >= 0 && gh.slice(ch).some((b) => b.startPage) && page.items.length) newPage(q);
+    if (!prev || ch >= 0) for (const b of gh.slice(prev ? ch : 0)) put(b, q);
+    put(det, q); prev = q;
+  }
+  if (prev) for (const b of [...gf].reverse()) put(b, prev);
+  if (!pages.length) newPage(null);
   return pages;
 }
 function rptValue(m, q, name, k, n) {
@@ -1862,22 +1891,42 @@ function rptObjHtml(m, ob, q, ox, oy, k, n, sel) {
     if (t === 'spqObjectHorzLine') return `<div class="robj"${tag} style="${pos}"><div style="position:absolute;top:50%;left:0;right:0;border-top:${line}"></div></div>`;
     return `<div class="robj"${tag} style="${pos};box-sizing:border-box;border:${line};background:${fill};${t === 'spqObjectEllipse' ? 'border-radius:50%;' : t === 'spqObjectRoundRect' ? 'border-radius:8px;' : ''}"></div>`;
   }
-  const st = P['Font.Style'] || [], fpt = ptOf(P['Font.Height'] ?? -11);
+  const st = P['Font.Style'] || [], fpt = (Math.abs(P['Font.Height'] ?? -11) * 72) / ppi;
   const bg = P.Transparent === true ? 'transparent' : dcolor(P.Color, 'transparent');
-  const txt = String(P.Caption ?? '').replace(/\[([^\]\r\n]{1,40})\]/g, (_, nm) => (q ? rptValue(m, q, nm.trim(), k, n) : `[${nm}]`)).replace(/(\r?\n)+$/, '');
+  const today = () => { const d = new Date(), p2 = (x) => String(x).padStart(2, '0'), sep = m.dateSep || '/'; return m.dateOrder === 0 ? [p2(d.getMonth() + 1), p2(d.getDate()), d.getFullYear()].join(sep) : m.dateOrder === 2 ? [d.getFullYear(), p2(d.getMonth() + 1), p2(d.getDate())].join(sep) : [p2(d.getDate()), p2(d.getMonth() + 1), d.getFullYear()].join(sep); };
+  const txt = String(P.Caption ?? '').replace(/\[([^\]\r\n]{1,40})\]/g, (_, nm) => (q ? rptValue(m, q, nm.trim(), k, n) : `[${nm}]`))
+    .replace(/@(PageNo|PageCount|Pages|Date|Time)\b/gi, (t, w) => (sel !== undefined ? t : /^pageno$/i.test(w) ? String(k + 1) : /^page(count|s)$/i.test(w) ? String(n) : /^date$/i.test(w) ? today() : new Date().toTimeString().slice(0, 5))).replace(/(\r?\n)+$/, '');
   return `<div class="robj rlab"${tag} style="${pos};background:${bg};color:${dcolor(P['Font.Color'], '#000000')};text-align:${alCss(P.Alignment && P.Alignment.id)};font:${st.includes('fsItalic') ? 'italic ' : ''}${st.includes('fsBold') ? '700' : '400'} ${fpt.toFixed(2)}pt '${String(P['Font.Name'] || 'Arial').replace(/['"<>;]/g, '')}',Arial,sans-serif;${st.includes('fsUnderline') ? 'text-decoration:underline;' : ''}${P.WordWrap ? 'white-space:pre-wrap;' : ''}">${escH(txt)}</div>`;
 }
 // ordre de dessin : images au fond, puis formes, puis textes (dans l'ordre du fichier pour chaque sorte)
 const rptZ = (list) => [...list].sort((a, b) => (a.type === 'TspqImage' ? 0 : a.type === 'TspqShape' ? 1 : 2) - (b.type === 'TspqImage' ? 0 : b.type === 'TspqShape' ? 1 : 2));
-function rptPageHtml(m, L, rows, k, n, opt = {}) {
-  const ox = m.page.ml, oy = m.page.mt; // les coordonnées du dessin partent du coin de la page (marges comprises)
-  const boxes = [];
-  for (let i = 0; i < L.slots; i++) {
-    const q = rows[i]; if (!q && !opt.empty) continue;
-    const b = L.box(i);
-    boxes.push(`<div class="rcard${opt.outline ? ' outline' : ''}" style="left:${b.x}in;top:${b.y}in;width:${b.w}in;height:${b.h}in">${rptZ(m.objects).map((ob) => rptObjHtml(m, ob, q, ox, oy, k, n)).join('')}</div>`);
+function rptPageHtml(m, L, page, k, n, opt = {}) {
+  page = page || { slots: [] };
+  const ppi = m.ppi, out = [];
+  const objsIn = (b) => rptZ(m.objects.filter((ob) => (b ? rptBandOf(m, ob) === b : true)));
+  if (page.slots) { // étiquettes ou cartes
+    const pf = m.bands.find((b) => bandKind(b) === 'pageFooter');
+    for (let i = 0; i < Math.max(1, L.slots); i++) {
+      const q = page.slots[i]; if (!q && !opt.empty) continue;
+      const bx = L.box(i), html = [];
+      // tout le dessin part du coin de la page (marges comprises) ; le pied de page est collé au bas de l'étiquette
+      for (const ob of rptZ(m.objects)) {
+        const b = m.bands.length ? rptBandOf(m, ob) : null;
+        if (m.bands.length && !b) continue;
+        const oy = b && b === pf && m.labels ? b.top / ppi - (bx.h - b.h / ppi) : m.page.mt;
+        html.push(rptObjHtml(m, ob, q, m.page.ml, oy, k, n));
+      }
+      out.push(`<div class="rcard${opt.outline ? ' outline' : ''}" style="left:${bx.x}in;top:${bx.y}in;width:${bx.w}in;height:${bx.h}in">${html.join('')}</div>`);
+    }
+  } else {
+    const ph = m.bands.find((b) => bandKind(b) === 'pageHeader'), pf = m.bands.find((b) => bandKind(b) === 'pageFooter');
+    const band = (b, q, y) => objsIn(b).map((ob) => rptObjHtml(m, ob, q, 0, b.top / ppi - y, k, n)).join('');
+    const q0 = page.first || {};
+    if (ph && ph.printed) out.push(band(ph, q0, 0).replace(/^/, '')); // l'entête garde ses coordonnées de page
+    for (const it of page.items) out.push(band(it.b, it.q, it.y));
+    if (pf && pf.printed) out.push(band(pf, page.items.length ? page.items[page.items.length - 1].q : q0, m.page.h - m.page.mb - pf.h / ppi));
   }
-  return `<div class="rpage rptpage" style="width:${L.W}pt;height:${L.H}pt">${boxes.join('')}</div>`;
+  return `<div class="rpage rptpage" style="width:${L.W}pt;height:${L.H}pt">${out.join('')}</div>`;
 }
 const REP_CSS = `.rpage{box-sizing:border-box;background:#fff;color:#000;position:relative;display:flex;flex-direction:column;overflow:hidden}
 .rhead,.rfoot{display:flex;justify-content:space-between;align-items:center;gap:12pt;white-space:nowrap;overflow:hidden}.rhead{border-bottom:.6pt solid #000}
@@ -1919,6 +1968,17 @@ async function repAllRows(params, onProgress) {
   const all = []; let total = 0;
   for (let o = 0; ; o += 5000) { const r = await repRows(params, o, 5000); total = r.total; all.push(...r.rows); if (onProgress) onProgress(all.length, total); if (r.rows.length < 5000 || all.length >= Math.min(total, RPT_MAX)) break; }
   return { rows: all.slice(0, RPT_MAX), total };
+}
+// Show = Group / Sum / Count… : regroupement calculé par le serveur, une ligne par groupe
+async function repAggRows(m, params) {
+  const cols = m.cols.filter((c) => c.group || c.agg);
+  const groups = cols.filter((c) => c.group).map((c) => ({ alias: c.alias, field: c.field, fn: c.fn, dir: c.sort || 'asc' }));
+  const aggs = cols.filter((c) => c.agg).map((c) => ({ alias: c.alias, field: c.field, fn: c.agg, sub: c.fn }));
+  const p = { ...params }; delete p.sort; delete p.dir;
+  const r = await jpost('/api/report-agg', { params: p, groups, aggs });
+  const names = [...groups, ...aggs].map((x) => x.alias);
+  const rows = r.rows.map((v) => { const o = { __a: 1 }; names.forEach((nm, i) => { o[nm] = v[i]; }); return o; });
+  return { rows, total: rows.length };
 }
 async function loadRepFile(p) { const r = await fetch('/api/reports/file?path=' + encodeURIComponent(p)); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.status); return parseDfm(await r.text()); }
 const isRep = (p) => /\.(spq|rpt)$/i.test(p || '');
@@ -2014,9 +2074,11 @@ function winReports(opt = {}) {
   async function rptPages() {
     const params = repParams(R.src, R.model), key = JSON.stringify([params, groups.checked, R.shown]);
     if (R.pages && R.pagesKey === key) return R.pages;
-    const r = await repAllRows(params, (a, t) => { status.textContent = `Lecture des QSO : ${a.toLocaleString('fr-BE')} / ${t.toLocaleString('fr-BE')}…`; });
+    let r;
+    if (R.model.aggregate) { status.textContent = 'Calcul des regroupements…'; r = await repAggRows(R.model, params); }
+    else r = await repAllRows(params, (a, t) => { status.textContent = `Lecture des QSO : ${a.toLocaleString('fr-BE')} / ${t.toLocaleString('fr-BE')}…`; });
     R.total = r.total; R.cut = r.total > r.rows.length;
-    R.pages = rptPaginate(R.model, R.L, r.rows, groups.checked); R.pagesKey = key;
+    R.pages = rptBuild(R.model, R.L, r.rows, groups.checked); R.pagesKey = key;
     return R.pages;
   }
   let rendering = 0;
@@ -2043,8 +2105,9 @@ function winReports(opt = {}) {
       const z = zoomFactor(L);
       pageBox.innerHTML = html; pageBox.style.zoom = z;
       rulers(L, z);
-      status.textContent = `Page ${R.page + 1} de ${R.nPages.toLocaleString('fr-BE')} — ${R.total.toLocaleString('fr-BE')} QSO` +
-        (R.model.kind === 'rpt' ? (R.model.labels ? ` — ${R.model.labels.across} × ${R.model.labels.down} étiquettes par page` : ' — une carte par page') + (R.cut ? ` (les ${RPT_MAX.toLocaleString('fr-BE')} premiers)` : '')
+      const det = R.model.bands.find((b) => bandKind(b) === 'detail'), perPage = !R.model.labels && det && det.h / R.model.ppi > (R.model.page.h - R.model.page.mt - R.model.page.mb) / 2;
+      status.textContent = `Page ${R.page + 1} de ${R.nPages.toLocaleString('fr-BE')} — ${R.total.toLocaleString('fr-BE')} ${R.model.aggregate ? 'lignes' : 'QSO'}` +
+        (R.model.kind === 'rpt' ? (R.model.labels ? ` — ${R.model.labels.across} × ${R.model.labels.down} étiquettes par page` : perPage || !R.model.bands.length ? ' — une carte par page' : ' — rapport en bandes') + (R.cut ? ` (les ${RPT_MAX.toLocaleString('fr-BE')} premiers)` : '')
           : ` — ${L.W > L.H ? 'paysage' : 'portrait'}${L.scale < 1 ? `, réduit à ${Math.round(L.scale * 100)} %` : ''}`);
       const miss = R.model.cols.filter((c) => !c.field && !c.hidden).map((c) => c.alias);
       if (miss.length) status.title = 'Colonnes sans équivalent dans le carnet : ' + miss.join(', '); else status.title = '';
@@ -2273,7 +2336,7 @@ async function winWizard(pathRel, created, defName) {
   let selObj = -1;
   function drawLayout() {
     const P = o.props;
-    const num = (k, step = 0.01, w = 80) => el('input', { type: 'number', step, value: P[k] ?? '', style: `width:${w}px`, 'aria-label': k, oninput: (e) => { dfmSet(o, k, +e.target.value); if (isRpt) drawCanvas(); } });
+    const num = (k, step = 0.01, w = 80) => el('input', { type: 'number', step, value: P[k] === undefined ? '' : +(+P[k]).toFixed(4), style: `width:${w}px`, 'aria-label': k, oninput: (e) => { dfmSet(o, k, +e.target.value); if (isRpt) drawCanvas(); } });
     const fsz = (k) => el('input', { type: 'number', min: 4, max: 60, value: Math.round(ptOf(P[`Page.${k}Font.Height`]) * 10) / 10, style: 'width:70px', 'aria-label': `Taille ${k} (pt)`, oninput: (e) => dfmSet(o, `Page.${k}Font.Height`, -Math.round((+e.target.value || 8) / 0.75)) });
     const fb = (k) => { const st = P[`Page.${k}Font.Style`] || []; const c = el('input', { type: 'checkbox', checked: st.includes('fsBold'), onchange: () => { const s = (o.props[`Page.${k}Font.Style`] || []).filter((x) => x !== 'fsBold'); if (c.checked) s.unshift('fsBold'); dfmSet(o, `Page.${k}Font.Style`, s); } }); return el('label', { class: 'chk' }, c, ' gras'); };
     const pageBoxEl = el('div', { class: 'sectbox repfonts' },
@@ -2284,7 +2347,7 @@ async function winWizard(pathRel, created, defName) {
         el('span', { class: 'lbl' }, 'Étiquette (pouces) :'), el('span', {}, 'largeur ', num('Labels.LabelWidth'), ' hauteur ', num('Labels.LabelHeight'), ' espace horizontal ', num('Labels.GutterAcross'), ' vertical ', num('Labels.GutterDown'))]
         : [el('span', { class: 'lbl' }, 'Titre :'), el('span', {}, fsz('Title'), ' pt ', fb('Title')), el('span', { class: 'lbl' }, 'Entête :'), el('span', {}, fsz('Header'), ' pt ', fb('Header')),
           el('span', { class: 'lbl' }, 'Lignes :'), el('span', {}, fsz('Record'), ' pt ', fb('Record')), el('span', { class: 'lbl' }, 'Pied de page :'), el('span', {}, fsz('Footer'), ' pt ', fb('Footer'))]));
-    layoutBox.replaceChildren(el('div', { class: 'sect' }, 'Page'), pageBoxEl, ...(isRpt ? [el('div', { class: 'sect' }, isRpt && P['Labels.Active'] ? 'Étiquette' : 'Carte'), el('div', { class: 'sectbox wizdesign' }, canvasWrap, propBox)] : []));
+    layoutBox.replaceChildren(el('div', { class: 'sect' }, 'Page'), pageBoxEl, ...(isRpt ? [el('div', { class: 'sect' }, P['Labels.Active'] ? 'Étiquette' : 'Dessin du rapport'), el('div', { class: 'sectbox wizdesign' }, canvasWrap, propBox)] : []));
     if (isRpt) drawCanvas();
   }
   const canvas = el('div', { class: 'wizcanvas' }), canvasWrap = el('div', { class: 'wizcwrap' },
@@ -2301,9 +2364,14 @@ async function winWizard(pathRel, created, defName) {
   }
   const sample = null; // dans le dessin, les champs restent affichés entre crochets
   function drawCanvas() {
-    const m = repModel(o), L = rptLayout(m), b = L.box(0), z = 1.5;
+    const m = repModel(o), L = rptLayout(m); let b = L.box(0);
+    // rapport en bandes : tout le dessin (entête, détail, pied…) avec le nom de chaque bande
+    if (!m.labels && m.bands.length) b = { ...b, h: Math.max(0.6, m.bands[m.bands.length - 1].bottom / m.ppi - m.page.mt + 0.15) };
+    const z = canvas._z = Math.max(0.6, Math.min(1.5, 860 / (b.w * 96)));
+    const BN = { title: 'Titre', pageHeader: 'Entête de page', groupHeader: 'Entête de groupe', detail: 'Détail', groupFooter: 'Pied de groupe', pageFooter: 'Pied de page', summary: 'Résumé' };
+    const lines = m.labels ? '' : m.bands.map((bd) => `<div class="wband" style="top:${(bd.bottom / m.ppi - m.page.mt).toFixed(3)}in"><span>${BN[bandKind(bd)]}${bd.group ? ' : ' + escH(bd.group) : ''}${bd.printed ? '' : ' (non imprimée)'}</span></div>`).join('');
     canvas.style.width = b.w * 96 * z + 'px'; canvas.style.height = b.h * 96 * z + 'px';
-    canvas.innerHTML = `<div class="rcard outline" style="left:0;top:0;width:${b.w}in;height:${b.h}in;zoom:${z}">${rptZ(m.objects).map((ob) => rptObjHtml(m, ob, sample, m.page.ml, m.page.mt, 0, 1, objs().indexOf(ob))).join('')}</div>`;
+    canvas.innerHTML = `<div class="rcard outline" style="left:0;top:0;width:${b.w}in;height:${b.h}in;zoom:${z}">${lines}${rptZ(m.objects).map((ob) => rptObjHtml(m, ob, sample, m.page.ml, m.page.mt, 0, 1, objs().indexOf(ob))).join('')}</div>`;
     canvas.querySelectorAll('.robj').forEach((d) => { if (+d.dataset.i === selObj) d.classList.add('wsel'); });
     drawProps();
   }
@@ -2311,7 +2379,8 @@ async function winWizard(pathRel, created, defName) {
     const t = e.target.closest('.robj'); if (!t) { selObj = -1; drawCanvas(); return; }
     e.preventDefault(); selObj = +t.dataset.i; const ob = objs()[selObj]; const sx = e.clientX, sy = e.clientY, L0 = ob.props.Left || 0, T0 = ob.props.Top || 0;
     canvas.querySelectorAll('.wsel').forEach((x) => x.classList.remove('wsel')); t.classList.add('wsel'); drawProps();
-    const mv = (ev) => { const dx = Math.round((ev.clientX - sx) / 1.5), dy = Math.round((ev.clientY - sy) / 1.5); t.style.transform = `translate(${dx}px,${dy}px)`; t._d = [dx, dy]; };
+    const zz = (canvas._z || 1.5) * 96 / repModel(o).ppi; // pixels écran par pixel du dessin
+    const mv = (ev) => { const dx = Math.round((ev.clientX - sx) / zz), dy = Math.round((ev.clientY - sy) / zz); t.style.transform = `translate(${dx * 96 / repModel(o).ppi}px,${dy * 96 / repModel(o).ppi}px)`; t._d = [dx, dy]; };
     const up = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', up); if (t._d && (t._d[0] || t._d[1])) { dfmSet(ob, 'Left', L0 + t._d[0]); dfmSet(ob, 'Top', T0 + t._d[1]); drawCanvas(); } };
     addEventListener('mousemove', mv); addEventListener('mouseup', up);
   });
@@ -2358,7 +2427,7 @@ async function winWizard(pathRel, created, defName) {
     prevBox.replaceChildren(el('div', { class: 'hint' }, 'Préparation…'));
     try {
       let html;
-      if (m.kind === 'rpt') { const L = rptLayout(m); const r = await repRows(repParams(src, m), 0, L.slots); html = rptPageHtml(m, L, r.rows, 0, 1, { outline: true }); }
+      if (m.kind === 'rpt') { const L = rptLayout(m); const r = m.aggregate ? await repAggRows(m, repParams(src, m)) : await repRows(repParams(src, m), 0, L.slots || 60); const pages = rptBuild(m, L, r.rows); html = rptPageHtml(m, L, pages[0], 0, pages.length, { outline: true }); }
       else { const L = spqLayout(m, { paper: 'A4', orient: m.cols.length > 12 ? 'landscape' : 'portrait', fit: true }); const r = await repRows(repParams(src, m), 0, L.count(0)); html = spqPageHtml(m, L, r.rows, 0, L.pages(r.total), { title: `Carnet de trafic ${S.info.myCall || ''}`, header: fileName.value, source: src.label.replace(/ \(.*$/, ''), footer: '' }); }
       const pg = el('div', { class: 'reppage' }); pg.innerHTML = html; pg.style.zoom = Math.min(1, (prevBox.clientWidth - 30) / (pg.firstChild ? parseFloat(pg.firstChild.style.width) * 96 / 72 : 800));
       prevBox.replaceChildren(el('div', { class: 'hint' }, `Source : ${src.label}`), pg);
@@ -2876,6 +2945,10 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.7'),
+    el('ul', {}, ['Rapports en bandes (entête de page, entêtes et pieds de groupe, détail répété, pied de page) : par ex. « Nr of QSOs worked, confirmed by year, Band, mode »',
+      'Regroupements et totaux (Show = Group, Sum, Count, Avg, Min, Max) calculés sur le serveur, expressions YEAR / MONTH / DAY, champs @PageNo et @Date',
+      'Anciens rapports Swisslog 3 (120 points par pouce) ; dans l’éditeur, le dessin montre les bandes'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.6'),
     el('ul', {}, ['Imprimer/Voir rapports : « Ajouter un dossier… » copie tout C:\\Swisslog5\\Reports (sous-dossiers compris) ; noms de rapports avec virgules, accents… acceptés'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.5'),

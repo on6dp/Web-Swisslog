@@ -18,7 +18,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '0.6'; // à augmenter à chaque mise à jour publiée
+const VERSION = '0.7'; // à augmenter à chaque mise à jour publiée
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -875,6 +875,41 @@ const server = http.createServer(async (req, res) => {
         Object.assign(job, { phase: 'terminé', pct: 100, text: '' });
       })().catch((e) => { job.phase = 'erreur'; job.error = e.message; }).finally(() => fs.rm(dir, { recursive: true, force: true }, () => {}));
       return send(res, 200, { ok: true });
+    }
+
+    // ---------- requête regroupée d'un rapport (Show = Group / Sum / Count…) : calculée par SQLite
+    if (p === '/api/report-agg' && req.method === 'POST') {
+      const b = JSON.parse((await readBody(req, 1024 * 1024)).toString('utf8'));
+      const FL = new Set(['qsl_sent', 'qsl_rcvd', 'lotw_sent', 'lotw_rcvd', 'eqsl_sent', 'eqsl_rcvd']);
+      const col = (f) => {
+        if (f === 'id') return 'id';
+        if (f === 'mhz') return '(freq / 1000.0)';
+        if (FIELDS.includes(f) && f !== 'extra') return f;
+        const m = String(f || '').match(/^x:([a-z0-9_]{1,60})$/i); if (m) return `json_extract(extra, '$.${m[1]}')`;
+        return null;
+      };
+      const expr = (g) => {
+        const c = col(g.field); if (!c) return 'NULL';
+        if (g.fn === 'year') return `CAST(substr(${c}, 1, 4) AS INTEGER)`;
+        if (g.fn === 'month') return `CAST(substr(${c}, 6, 2) AS INTEGER)`;
+        if (g.fn === 'day') return `CAST(substr(${c}, 9, 2) AS INTEGER)`;
+        return c;
+      };
+      const agg = (a) => {
+        const c = col(a.field), fn = String(a.fn || '').toLowerCase();
+        if (fn === 'count') return 'COUNT(*)';
+        if (!c) return 'NULL';
+        const v = FL.has(a.field) ? `(CASE WHEN ${c} = 'Y' THEN 1 ELSE 0 END)` : expr({ ...a, fn: a.sub });
+        return { sum: 'SUM', avg: 'AVG', min: 'MIN', max: 'MAX' }[fn] ? `${{ sum: 'SUM', avg: 'AVG', min: 'MIN', max: 'MAX' }[fn]}(${v})` : 'NULL';
+      };
+      const groups = (b.groups || []).slice(0, 12), aggs = (b.aggs || []).slice(0, 20);
+      const { w, args } = buildWhere(b.params || {});
+      const sel = [...groups.map((g, i) => `${expr(g)} AS g${i}`), ...aggs.map((a, i) => `${agg(a)} AS a${i}`)];
+      if (!sel.length) return send(res, 400, { error: 'rien à calculer' });
+      const order = groups.map((g, i) => `g${i} ${g.dir === 'desc' ? 'DESC' : 'ASC'}`);
+      const sql = `SELECT ${sel.join(', ')} FROM qso ${w}${groups.length ? ` GROUP BY ${groups.map((_, i) => 'g' + i).join(', ')} ORDER BY ${order.join(', ')}` : ''} LIMIT 50000`;
+      const rows = db.prepare(sql).all(args).map((r) => [...groups.map((_, i) => r['g' + i]), ...aggs.map((_, i) => r['a' + i])]);
+      return send(res, 200, { rows });
     }
 
     // ---------- rapports : Fichier › Prévisualise (Imprimer/Voir rapports)
