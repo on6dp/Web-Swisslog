@@ -18,7 +18,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '0.5'; // à augmenter à chaque mise à jour publiée
+const VERSION = '0.6'; // à augmenter à chaque mise à jour publiée
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -351,10 +351,12 @@ function ensureReports() {
   if (!fs.existsSync(def) && fs.existsSync(src)) fs.copyFileSync(src, def);
 }
 ensureReports();
-const REP_RE = /^[\w .()+&'-]+\.(spq|rpt|rtm)$/i;
+// noms permis : ceux de Windows (sans \\ / : * ? " < > | ni caractères de contrôle), pas de nom commençant par un point
+const REP_RE = /^[^\\/:*?"<>|\x00-\x1f]+\.(spq|rpt|rtm)$/i;
+const SEG_RE = /^[^\\/:*?"<>|\x00-\x1f]{1,120}$/;
 function repPath(rel, file = true) {
   const parts = String(rel || '').split(/[\\/]+/).filter(Boolean);
-  if (parts.some((x) => x === '..' || x.startsWith('.'))) throw new Error('chemin interdit');
+  if (parts.length > 8 || parts.some((x) => x === '..' || x.startsWith('.') || !SEG_RE.test(x) || x.trim() !== x)) throw new Error('chemin interdit');
   if (file && !REP_RE.test(parts[parts.length - 1] || '')) throw new Error('nom de rapport invalide (.spq, .rpt ou .rtm)');
   return path.join(REPORTS, ...parts);
 }

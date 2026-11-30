@@ -2117,6 +2117,26 @@ function winReports(opt = {}) {
         closeWin(did);
       } }, 'Exporter'), el('button', { onclick: () => closeWin(did) }, 'Annuler'))), { w: 520, x: 300, y: 120 });
   }
+  // dossier entier (ex. C:\\Swisslog5\\Reports) : sous-dossiers gardés, seuls les .spq / .rpt / .rtm sont envoyés
+  const updir = el('input', { type: 'file', webkitdirectory: '', multiple: true, hidden: true });
+  updir.addEventListener('change', async () => {
+    const files = [...updir.files].filter((f) => /\.(spq|rpt|rtm)$/i.test(f.name));
+    updir.value = '';
+    if (!files.length) return alertWin('Aucun rapport (.spq, .rpt) dans ce dossier.');
+    const have = new Set(); (function walk(l) { for (const n of l) { if (n.dir) walk(n.kids); else have.add(n.path.toLowerCase()); } })(R.tree);
+    const rel = (f) => (f.webkitRelativePath || f.name).split('/').slice(1).join('/') || f.name; // sans le nom du dossier choisi
+    const clash = files.filter((f) => have.has(rel(f).toLowerCase())).length;
+    const go = async () => {
+      let ok = 0, bad = [];
+      for (let k = 0; k < files.length; k += 4) {
+        await Promise.all(files.slice(k, k + 4).map(async (f) => { try { await api(`/api/reports/file?path=${encodeURIComponent(rel(f))}`, { method: 'PUT', body: f }); ok++; } catch (e) { bad.push(`${rel(f)} : ${e.message}`); } }));
+        status.textContent = `Envoi des rapports : ${Math.min(files.length, k + 4)} / ${files.length}…`;
+      }
+      await loadTree(); status.textContent = 'Prêt';
+      alertWin(`${ok} rapports ajoutés.` + (bad.length ? ` ${bad.length} refusés : ${bad.slice(0, 5).join(' ; ')}${bad.length > 5 ? '…' : ''}` : ''));
+    };
+    if (clash) confirmWin(`${files.length} rapports trouvés, dont ${clash} déjà présents sur le serveur : les remplacer par ceux du dossier ?`, 'Remplacer', go); else go();
+  });
   upl.addEventListener('change', async () => {
     const dir = R.cur.includes('/') ? R.cur.replace(/\/[^/]*$/, '') : '';
     let last = null;
@@ -2138,6 +2158,7 @@ function winReports(opt = {}) {
     el('div', { class: 'sect' }, 'Sélectionner le rapport'), el('div', { class: 'sectbox' },
       el('div', { class: 'row' }, el('span', { class: 'lbl' }, 'Unité:'), unit, el('button', { class: 'small', title: 'Relire la liste', 'aria-label': 'Relire la liste', onclick: () => loadTree() }, '⟳')),
       tree, el('div', { class: 'row' }, el('button', { class: 'small', onclick: () => upl.click() }, 'Ajouter des rapports…'), upl,
+        el('button', { class: 'small', title: 'Choisissez par ex. C:\\Swisslog5\\Reports : tous les rapports et sous-dossiers sont copiés', onclick: () => updir.click() }, 'Ajouter un dossier…'), updir,
         el('button', { class: 'small', onclick: () => { const n = findNode(R.cur); if (!n || n.dir) return; confirmWin(`Supprimer le rapport ${R.cur} ?`, 'Supprimer', async () => { await api('/api/reports/file?path=' + encodeURIComponent(R.cur), { method: 'DELETE' }); await loadTree(); select('default.spq'); }); } }, 'Supprimer'))));
   const right = el('div', { class: 'repright' },
     el('div', { class: 'repinfo' }, el('span', { class: 'lbl' }, 'Rapport actif:'), aRep, el('span', { class: 'lbl' }, 'Source de données active:'), aSrc),
@@ -2368,7 +2389,7 @@ async function winWizard(pathRel, created, defName) {
     el('div', { class: 'tabs' }, ...tabBtns), ...Object.values(panes)), { w: Math.min(1250, $('#desk').clientWidth - 20), h: Math.min(720, $('#desk').clientHeight - 20), x: 10, y: 10 });
   showTab('Query');
 }
-const REP_NAME_OK = (f) => /^([\w .()+&'-]+\/)*[\w .()+&'-]+\.(spq|rpt)$/i.test(f) && !f.split('/').some((x) => x === '..' || x.startsWith('.'));
+const REP_NAME_OK = (f) => /\.(spq|rpt)$/i.test(f) && f.split('/').every((x) => x && x !== '..' && !x.startsWith('.') && x.trim() === x && !/[\\:*?"<>|\x00-\x1f]/.test(x));
 
 // ---------------------------------------------------------------- impression
 async function printPreview(pageOnly) {
@@ -2855,6 +2876,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.6'),
+    el('ul', {}, ['Imprimer/Voir rapports : « Ajouter un dossier… » copie tout C:\\Swisslog5\\Reports (sous-dossiers compris) ; noms de rapports avec virgules, accents… acceptés'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.5'),
     el('ul', {}, ['Rapports .rpt de Swisslog : étiquettes QSL (QSL ON6DP.rpt) et cartes QSL avec images (QSL ON6DP-1.rpt), champs [CALL], [DATE]…, formats de date et de nombre, 0 barré',
       'Un clic choisit le rapport, « Afficher rapport » (ou un double-clic) le montre, comme dans Swisslog ; tri du rapport (Ascending / Descending) et sauts de page des groupes',
