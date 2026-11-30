@@ -18,6 +18,9 @@ if ! systemctl is-active --quiet on6dp-log && ss -ltn | grep -q ":$PORT "; then 
 sudo id on6dplog >/dev/null 2>&1 || sudo useradd --system --home "$APP" --shell /usr/sbin/nologin on6dplog
 sudo mkdir -p "$APP/data" "$APP/public"
 sudo cp "$SRC/server.js" "$APP/"
+sudo mkdir -p "$APP/lib" "$APP/tools"
+sudo cp -r "$SRC/lib/." "$APP/lib/"
+sudo cp -r "$SRC/tools/." "$APP/tools/"
 sudo cp -r "$SRC/public/." "$APP/public/"
 
 # 3. table des pays (cty.dat de AD1C) : country-files.com bloque les téléchargements hors navigateur,

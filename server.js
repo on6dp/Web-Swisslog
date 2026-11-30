@@ -5,6 +5,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
+const { SCHEMA, FIELDS, parseCty, lookupIn } = require('./lib/common');
 
 const PORT = parseInt(process.env.PORT || '9100', 10);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -15,34 +16,11 @@ const VERSION = '0.2';
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
-const SCHEMA = `
-PRAGMA journal_mode=WAL;
-CREATE TABLE IF NOT EXISTS qso (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  qso_date TEXT NOT NULL, time_on TEXT, time_off TEXT,
-  call TEXT NOT NULL, band TEXT, freq REAL, mode TEXT,
-  rst_sent TEXT, rst_rcvd TEXT, name TEXT, qth TEXT, gridsquare TEXT,
-  prop_mode TEXT, sat_name TEXT, cont TEXT, dxcc INTEGER, country TEXT,
-  cqz INTEGER, ituz INTEGER, iota TEXT, wwff TEXT,
-  qsl_sent TEXT DEFAULT 'N', qsl_rcvd TEXT DEFAULT 'N',
-  lotw_sent TEXT DEFAULT 'N', lotw_rcvd TEXT DEFAULT 'N', lotw_status TEXT,
-  eqsl_sent TEXT DEFAULT 'N', eqsl_rcvd TEXT DEFAULT 'N', eqsl_status TEXT,
-  qsl_via TEXT, comment TEXT, station_callsign TEXT, my_grid TEXT, extra TEXT
-);
-CREATE INDEX IF NOT EXISTS i_call ON qso(call);
-CREATE INDEX IF NOT EXISTS i_dup ON qso(call, qso_date, time_on);
-CREATE INDEX IF NOT EXISTS i_country ON qso(country);
-CREATE INDEX IF NOT EXISTS i_date ON qso(qso_date, time_on);
-`;
 const NAME_RE = /^[A-Za-z0-9_-]{1,40}$/;
 const dbFile = (n) => path.join(DATA, n + '.db');
 const CURRENT = path.join(DATA, 'current.txt');
 let db = null, dbName = null, insertStmt = null;
 
-const FIELDS = ['qso_date','time_on','time_off','call','band','freq','mode','rst_sent','rst_rcvd','name','qth',
-  'gridsquare','prop_mode','sat_name','cont','dxcc','country','cqz','ituz','iota','wwff','qsl_sent','qsl_rcvd',
-  'lotw_sent','lotw_rcvd','lotw_status','eqsl_sent','eqsl_rcvd','eqsl_status','qsl_via','comment',
-  'station_callsign','my_grid','extra'];
 const SORTABLE = new Set(['id', ...FIELDS]);
 
 // ---------------------------------------------------------------- bandes
@@ -100,44 +78,7 @@ function loadCty() {
   cty = out;
   console.log(`cty.dat chargé : ${out.prefix.size} préfixes, ${out.exact.size} indicatifs exacts`);
 }
-function parseCty(txt) {
-  const out = { exact: new Map(), prefix: new Map(), maxLen: 0, loaded: true, entities: [], version: null };
-  const re = /^([^\r\n:]+):\s*(\d+):\s*(\d+):\s*(\w+):\s*([-\d.]+):\s*([-\d.]+):\s*([-\d.]+):\s*(\*?[\w/]+):\s*$([\s\S]*?);/gm;
-  let m;
-  while ((m = re.exec(txt))) {
-    const ent = { country: m[1].trim(), cqz: +m[2], ituz: +m[3], cont: m[4], lat: +m[5], lon: -(+m[6]), utc: -(+m[7]), pfx: m[8].replace('*', ''), waedc: m[8].startsWith('*') };
-    out.entities.push(ent);
-    const vm = m[9].match(/=VER(\d{8})/); if (vm) out.version = vm[1];
-    for (let p of m[9].split(',')) {
-      p = p.trim(); if (!p) continue;
-      const e = { ...ent };
-      const cq = p.match(/\((\d+)\)/); if (cq) e.cqz = +cq[1];
-      const it = p.match(/\[(\d+)\]/); if (it) e.ituz = +it[1];
-      const ct = p.match(/\{(\w+)\}/); if (ct) e.cont = ct[1];
-      const key = p.replace(/[([{<~].*$/, '');
-      if (key.startsWith('=')) out.exact.set(key.slice(1), e);
-      else { out.prefix.set(key, e); out.maxLen = Math.max(out.maxLen, key.length); }
-    }
-  }
-  return out;
-}
-function lookupCty(call) {
-  if (!cty.loaded || !call) return null;
-  call = call.toUpperCase();
-  if (cty.exact.has(call)) return cty.exact.get(call);
-  let base = call;
-  const parts = call.split('/');
-  if (parts.length > 1) {
-    const suffixes = new Set(['P', 'M', 'MM', 'AM', 'QRP', 'A', 'B', 'LH']);
-    const cand = parts.filter((p) => !suffixes.has(p) && !/^\d$/.test(p));
-    base = cand.length > 1 ? cand.reduce((a, b) => (a.length <= b.length ? a : b)) : (cand[0] || parts[0]);
-  }
-  for (let n = Math.min(base.length, cty.maxLen); n > 0; n--) {
-    const e = cty.prefix.get(base.slice(0, n));
-    if (e) return e;
-  }
-  return null;
-}
+const lookupCty = (call) => lookupIn(cty, call);
 loadCty();
 
 // ---------------------------------------------------------------- ADIF

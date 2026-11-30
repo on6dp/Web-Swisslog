@@ -51,3 +51,30 @@ sudo systemctl status on6dp-log        # état du service
 sudo journalctl -u on6dp-log -n 50     # journal
 sudo cp /opt/on6dp-log/data/log.db ~/log-$(date +%F).db   # sauvegarde de la base
 ```
+
+## Import direct de la base Swisslog (.mdb)
+Plus complet que l'ADIF : les N° record, les QSL / LoTW / eQSL avec leurs dates, les envois Club Log, QRZ, HRDLOG, HamQTH, HAMLOG
+et toutes les colonnes propres à Swisslog sont repris (colonnes sans équivalent gardées sous `APP_SWISSLOG_*`).
+
+1. Copier `on6dp.mdb` et `Swlctry.mdb` (dossier `C:\Swisslog5\DB\…`) dans `/home/on6dp/` avec WinSCP, Swisslog fermé.
+2. Les convertir en SQLite :
+   ```
+   sudo apt install -y mdbtools sqlite3
+   cd /home/on6dp
+   for DB in on6dp Swlctry; do
+     rm -f $DB.sqlite; mdb-schema $DB.mdb sqlite | sqlite3 $DB.sqlite
+     mdb-tables -1 $DB.mdb | while read -r T; do
+       ( echo "BEGIN;"; mdb-export -I sqlite -b strip "$DB.mdb" "$T"; echo "COMMIT;" ) | sqlite3 $DB.sqlite
+     done
+   done
+   ```
+3. Essai (n'écrit rien), puis import :
+   ```
+   cd /opt/on6dp-log
+   sudo node tools/import-swisslog.js /home/on6dp/on6dp.sqlite --ctry /home/on6dp/Swlctry.sqlite --essai
+   sudo systemctl stop on6dp-log
+   sudo node tools/import-swisslog.js /home/on6dp/on6dp.sqlite --ctry /home/on6dp/Swlctry.sqlite --remplace
+   sudo chown -R on6dplog:on6dplog /opt/on6dp-log/data
+   sudo systemctl start on6dp-log
+   ```
+   `--carnet OP0P` importe dans un autre carnet ; `--remplace` vide le carnet cible après en avoir fait une copie de sécurité.
