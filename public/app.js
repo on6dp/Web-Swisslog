@@ -901,7 +901,7 @@ async function winCreate() {
   // groupes de Swisslog : cocher un groupe coche ses tables (même grisées), comme dans Swisslog
   const G = {
     bands: ['Bandes', ['BANDPLAN', 'BANDS', 'QSOGRP', 'REPBAND', 'REPBNAME']],
-    modes: ['Modes', ['MODES', 'REPMODE']],
+    modes: ['Modes', ['MODES', 'REPMNAME', 'REPMODE']],
     qth: ["Mes QTH's", ['ADDRESS', 'EVENTS']],
     stats: ['Définition de statistiques', ['STATREP', 'WCONDS']],
     info: ['Table Information', ['INF_CDM', 'INF_DXCCE']],
