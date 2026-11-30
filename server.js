@@ -18,7 +18,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '0.8'; // à augmenter à chaque mise à jour publiée
+const VERSION = '0.9'; // à augmenter à chaque mise à jour publiée
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -30,25 +30,27 @@ let db = null, dbName = null, insertStmt = null;
 const SORTABLE = new Set(['id', ...FIELDS]);
 
 // ---------------------------------------------------------------- bandes
-const BANDS = [['2190m',135.7,137.8],['630m',472,479],['160m',1800,2000],['80m',3500,4000],['60m',5060,5450],
+const BANDS = [['2190m',135.7,137.8],['630m',472,479],['160m',1810,2000],['80m',3500,4000],['60m',5351,5367],
   ['40m',7000,7300],['30m',10100,10150],['20m',14000,14350],['17m',18068,18168],['15m',21000,21450],
-  ['12m',24890,24990],['10m',28000,29700],['6m',50000,54000],['4m',70000,71000],['2m',144000,148000],
-  ['70cm',420000,450000],['23cm',1240000,1300000],['13cm',2300000,2450000],['3cm',10000000,10500000]];
+  ['12m',24890,24990],['10m',28000,29700],['6m',50000,54000],['4m',69900,70200],['2m',144000,148000],
+  ['70cm',430000,450000],['23cm',1240000,1300000],['13cm',2300000,2450000],['3cm',10000000,10500000]];
 const DEFAULT_MODES = [['FT8','-10','-10'],['FT4','-10','-10'],['FT2','-10','-10'],['SSB','59','59'],['CW','599','599'],['RTTY','599','599'],
   ['PSK31','599','599'],['JT65','-15','-15'],['JTTY','599','599'],['FM','59','59'],['AM','59','59'],['SSTV','595','595'],['DIGITALVOICE','59','59'],
   ['JS8','-10','-10'],['OLIVIA','599','599'],['PACKET','599','599']];
+// plan de bande par défaut, comme celui de Swisslog (CW / RTTY / LSB / USB / FM)
 const DEFAULT_PLAN = [
-  ['160m',1810,1838,'CW'],['160m',1838,1840,'DIGI'],['160m',1840,2000,'SSB'],
-  ['80m',3500,3570,'CW'],['80m',3570,3600,'DIGI'],['80m',3600,3800,'SSB'],
-  ['40m',7000,7040,'CW'],['40m',7040,7060,'DIGI'],['40m',7060,7200,'SSB'],
-  ['30m',10100,10130,'CW'],['30m',10130,10150,'DIGI'],
-  ['20m',14000,14070,'CW'],['20m',14070,14099,'DIGI'],['20m',14101,14350,'SSB'],
-  ['17m',18068,18095,'CW'],['17m',18095,18109,'DIGI'],['17m',18111,18168,'SSB'],
-  ['15m',21000,21070,'CW'],['15m',21070,21149,'DIGI'],['15m',21151,21450,'SSB'],
-  ['12m',24890,24915,'CW'],['12m',24915,24929,'DIGI'],['12m',24931,24990,'SSB'],
-  ['10m',28000,28070,'CW'],['10m',28070,28190,'DIGI'],['10m',28300,29700,'SSB'],
-  ['6m',50000,50100,'CW'],['6m',50100,50300,'SSB'],['6m',50300,50400,'DIGI'],
-  ['2m',144000,144150,'CW'],['2m',144150,144400,'SSB'],['2m',144500,146000,'FM']];
+  ['160m',1810,1838,'CW'],['160m',1838,1843,'RTTY'],['160m',1843,2000,'LSB'],
+  ['80m',3500,3580,'CW'],['80m',3580,3600,'RTTY'],['80m',3600,3800,'LSB'],
+  ['60m',5352,5354,'CW'],['60m',5355,5366,'USB'],
+  ['40m',7000,7040,'CW'],['40m',7040,7060,'RTTY'],['40m',7060,7200,'LSB'],
+  ['30m',10100,10150,'CW'],['30m',10130,10150,'RTTY'],
+  ['20m',14000,14070,'CW'],['20m',14070,14099,'RTTY'],['20m',14101,14350,'USB'],
+  ['17m',18068,18095,'CW'],['17m',18095,18109,'RTTY'],['17m',18111,18168,'USB'],
+  ['15m',21000,21070,'CW'],['15m',21070,21149,'RTTY'],['15m',21151,21450,'USB'],
+  ['12m',24890,24915,'CW'],['12m',24915,24929,'RTTY'],['12m',24931,24990,'USB'],
+  ['10m',28000,28070,'CW'],['10m',28070,28190,'RTTY'],['10m',28300,29700,'USB'],
+  ['6m',50000,50100,'CW'],['6m',50100,50300,'USB'],['6m',50300,50400,'RTTY'],
+  ['2m',144000,144150,'CW'],['2m',144150,144400,'USB'],['2m',144500,146000,'FM']];
 const CONFIG_FILE = path.join(DATA, 'config.json');
 let config = { bands: BANDS, modes: DEFAULT_MODES, bandplan: DEFAULT_PLAN };
 try { config = { ...config, ...JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')) }; } catch (_) {}
@@ -797,9 +799,11 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/config' && req.method === 'PUT') {
       const b = JSON.parse((await readBody(req)).toString('utf8'));
       const next = { ...cfg() };
-      if (Array.isArray(b.bands)) next.bands = b.bands.filter((r) => r[0] && +r[1] < +r[2]).map((r) => [String(r[0]).trim(), +r[1], +r[2]]);
+      // bande : [nom, début kHz, fin kHz, Band-ID Swisslog]
+      if (Array.isArray(b.bands)) next.bands = b.bands.filter((r) => r[0] && +r[1] < +r[2]).map((r) => { const x = [String(r[0]).trim(), +r[1], +r[2]]; if (r[3] !== undefined && r[3] !== null && r[3] !== '' && Number.isFinite(+r[3])) x.push(+r[3]); return x; });
       if (Array.isArray(b.modes)) next.modes = b.modes.filter((r) => r[0]).map((r) => [String(r[0]).trim().toUpperCase(), String(r[1] || ''), String(r[2] || '')]);
-      if (Array.isArray(b.bandplan)) next.bandplan = b.bandplan.filter((r) => r[0] && +r[1] < +r[2]).map((r) => [String(r[0]).trim(), +r[1], +r[2], String(r[3] || '').trim()]);
+      // plan de bande : [bande (déduite de la fréquence), début kHz, fin kHz, mode]
+      if (Array.isArray(b.bandplan)) next.bandplan = b.bandplan.filter((r) => (r[0] || r[3]) && +r[1] < +r[2]).map((r) => [String(r[0] || bandOf((+r[1] + +r[2]) / 2) || '').trim(), +r[1], +r[2], String(r[3] || '').trim().toUpperCase()]);
       for (const k of ['bands', 'modes', 'bandplan']) if (Array.isArray(b[k])) setMeta(db, 'cfg_' + k, JSON.stringify(next[k]));
       cfgCache = null;
       return send(res, 200, { ...cfg(), carnet: dbName });

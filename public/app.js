@@ -2556,17 +2556,121 @@ function tableEditor(id, title, headers, rows, kinds, save, help) {
       el('button', { class: 'ok', onclick: async () => { try { await save(data); msg.textContent = 'Enregistré.'; } catch (e) { msg.textContent = 'Erreur : ' + e.message; } } }, 'Sauve'),
       el('button', { onclick: () => closeWin(id) }, 'Ferme'))), { w: 620, h: 600, x: 180, y: 10 });
 }
+// grille éditable façon Swisslog : tri au clic sur l'entête, filtre ▾, ligne courante ▶, couleurs alternées
+// cols : [{ label, type: 't' | 'n', w, align }] ; rows : tableaux de valeurs (modifiés sur place)
+function swGrid(cols, rows, opt = {}) {
+  const st = { sort: opt.sort ?? null, dir: 1, filt: {}, cur: rows[0] || null };
+  const tbody = el('tbody'), thead = el('thead');
+  const shown = () => {
+    let r = rows.filter((x) => Object.entries(st.filt).every(([j, f]) => String(x[j] ?? '').toLowerCase().includes(f.toLowerCase())));
+    if (st.sort !== null) { const j = st.sort, n = cols[j].type === 'n'; r = [...r].sort((a, b) => st.dir * (n ? (+a[j] || 0) - (+b[j] || 0) : String(a[j] ?? '').localeCompare(String(b[j] ?? ''), 'fr', { numeric: true }))); }
+    return r;
+  };
+  function head() {
+    thead.replaceChildren(el('tr', {}, el('th', { class: 'ind' }), ...cols.map((c, j) => el('th', { style: c.w ? `width:${c.w}px` : '' },
+      el('div', { class: 'gh' }, el('span', { class: 'gl', title: 'Trier', onclick: () => { st.dir = st.sort === j ? -st.dir : 1; st.sort = j; draw(); } }, c.label + (st.sort === j ? (st.dir > 0 ? ' △' : ' ▽') : '')),
+        el('button', { class: 'gf' + (st.filt[j] ? ' on' : ''), title: 'Filtre', 'aria-label': `Filtre ${c.label}`, onclick: (e) => filter(e, j) }, '▾'))))));
+  }
+  function filter(e, j) {
+    e.stopPropagation(); document.querySelectorAll('.gpop').forEach((x) => x.remove());
+    const vals = [...new Set(rows.map((r) => String(r[j] ?? '')))].sort((a, b) => a.localeCompare(b, 'fr', { numeric: true })).slice(0, 200);
+    const inp = el('input', { value: st.filt[j] || '', placeholder: 'contient…' });
+    const apply = (v) => { if (v) st.filt[j] = v; else delete st.filt[j]; pop.remove(); draw(); };
+    const pop = el('div', { class: 'fpop gpop' }, inp, el('div', { class: 'gvals' }, el('button', { onclick: () => apply('') }, '(Tous)'), ...vals.map((v) => el('button', { onclick: () => apply(v) }, v || '(vide)'))));
+    inp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') apply(inp.value.trim()); if (ev.key === 'Escape') pop.remove(); });
+    const r = e.target.getBoundingClientRect(); pop.style.left = r.left - 160 + 'px'; pop.style.top = r.bottom + 2 + 'px';
+    document.body.append(pop); inp.focus();
+    setTimeout(() => addEventListener('mousedown', function close(ev) { if (!pop.contains(ev.target)) { pop.remove(); removeEventListener('mousedown', close); } }), 0);
+  }
+  function draw() {
+    head();
+    const r = shown();
+    if (st.cur && !r.includes(st.cur)) st.cur = r[0] || null;
+    tbody.replaceChildren(...r.map((row, k) => {
+      const tr = el('tr', { class: (k % 2 ? 'alt' : '') + (row === st.cur ? ' cur' : '') }, el('td', { class: 'ind' }, row === st.cur ? '▶' : ''),
+        ...cols.map((c, j) => el('td', {}, el('input', { value: row[j] ?? '', type: c.type === 'n' ? 'number' : 'text', step: 'any', class: c.align === 'right' || c.type === 'n' ? 'num' : '', 'aria-label': c.label,
+          onfocus: () => { if (st.cur !== row) { st.cur = row; tbody.querySelectorAll('tr.cur').forEach((x) => { x.classList.remove('cur'); x.firstChild.textContent = ''; }); tr.classList.add('cur'); tr.firstChild.textContent = '▶'; } },
+          oninput: (e) => { row[j] = c.type === 'n' ? (e.target.value === '' ? '' : +e.target.value) : e.target.value; if (opt.onChange) opt.onChange(); } }))));
+      return tr;
+    }));
+  }
+  draw();
+  const box = el('div', { class: 'swgrid' }, el('table', {}, thead, tbody));
+  return {
+    el: box, redraw: draw, current: () => st.cur,
+    add(row) { rows.push(row); st.cur = row; st.filt = {}; draw(); const tr = tbody.querySelector('tr.cur'); if (tr) { tr.scrollIntoView({ block: 'nearest' }); tr.querySelector('input').focus(); } },
+    remove(row) { const i = rows.indexOf(row); if (i >= 0) rows.splice(i, 1); st.cur = null; draw(); },
+    set(newRows) { rows.length = 0; rows.push(...newRows); st.cur = rows[0] || null; draw(); },
+  };
+}
+// numéros de bande de Swisslog (Band-ID) pour les bandes courantes
+const SWL_BAND_ID = { '160m': 1, '80m': 2, '40m': 3, '30m': 4, '20m': 5, '17m': 6, '15m': 7, '12m': 8, '10m': 9, '6m': 10, '2m': 11, '70cm': 12, '23cm': 13, '13cm': 14, '4m': 30, '60m': 32 };
 async function winBands() {
+  const id = 'bands';
+  if (wins.has(id)) return makeWin(id);
   await loadConfig();
-  tableEditor('bands', 'Ajoute / Edite les Bandes', ['Bande', 'De (kHz)', 'À (kHz)'], CONFIG.bands, ['t', 'n', 'n'],
-    async (d) => { CONFIG = await jpost('/api/config', { bands: d }, 'PUT'); BANDS = CONFIG.bands; },
-    'La bande d’un QSO est déduite de sa fréquence avec cette table (saisie et import ADIF).');
+  const fromCfg = () => { const r = CONFIG.bands.map((b) => [b[0], b[1], b[2], b[3] ?? SWL_BAND_ID[b[0]] ?? '']); let mx = Math.max(40, ...r.map((x) => +x[3] || 0)); for (const x of r) if (x[3] === '') x[3] = ++mx; return r; };
+  const rows = fromCfg();
+  let dirty = false;
+  const g = swGrid([{ label: 'Bande', type: 't' }, { label: 'Fréquence inférieure', type: 'n', w: 150 }, { label: 'Fréquence supérieure', type: 'n', w: 150 }, { label: 'Band-ID', type: 'n', w: 90 }], rows, { sort: 1, onChange: () => { dirty = true; } });
+  const msg = el('span', { class: 'gmsg', 'aria-live': 'polite' });
+  const check = () => {
+    const names = new Set(), ids = new Set();
+    for (const r of rows) {
+      if (!String(r[0] || '').trim()) return 'Une bande n’a pas de nom.';
+      if (!(+r[1] < +r[2])) return `${r[0]} : la fréquence inférieure doit être plus petite que la supérieure.`;
+      const n = String(r[0]).trim().toLowerCase(); if (names.has(n)) return `La bande ${r[0]} existe deux fois.`; names.add(n);
+      if (r[3] !== '' && ids.has(+r[3])) return `Band-ID ${r[3]} utilisé deux fois.`; ids.add(+r[3]);
+    }
+    return '';
+  };
+  const save = async () => {
+    const err = check(); if (err) { msg.textContent = err; return false; }
+    try { CONFIG = await jpost('/api/config', { bands: rows.map((r) => [String(r[0]).trim(), +r[1], +r[2], r[3] === '' ? null : +r[3]]) }, 'PUT'); BANDS = CONFIG.bands; dirty = false; msg.textContent = 'Bandes enregistrées pour le carnet ' + (CONFIG.carnet || S.info.db) + '.'; return true; }
+    catch (e) { msg.textContent = 'Erreur : ' + e.message; return false; }
+  };
+  const tabQ = el('button', { class: 'tab on', onclick: () => tab('q') }, 'Bandes du QSO'), tabR = el('button', { class: 'tab', onclick: () => tab('r') }, 'Rapport de bandes');
+  const paneR = el('div', { class: 'msg', hidden: true }, 'Rapport de bandes : envoyez-moi la capture de cet onglet dans Swisslog pour que je le reproduise.');
+  const paneQ = el('div', { class: 'gpane' }, g.el);
+  function tab(t) { tabQ.classList.toggle('on', t === 'q'); tabR.classList.toggle('on', t === 'r'); paneQ.hidden = t !== 'q'; paneR.hidden = t !== 'r'; }
+  const close = () => closeWin(id);
+  makeWin(id, 'Ajoute ou Edite des définitions de bandes', el('div', { class: 'gwin' }, el('div', { class: 'tabs' }, tabQ, tabR), paneQ, paneR, msg,
+    el('div', { class: 'gbtns' },
+      el('button', { onclick: () => { const mx = Math.max(0, ...rows.map((x) => +x[3] || 0)); g.add(['', '', '', mx + 1]); dirty = true; } }, '⇄ Nouveau'),
+      el('button', { onclick: () => { const r = g.current(); if (!r) return; confirmWin(`Supprimer la bande ${r[0] || '(sans nom)'} ?`, 'Supprime', () => { g.remove(r); dirty = true; }); } }, '⇆ Supprime'),
+      el('button', { onclick: () => save() }, '💾 Sauve'),
+      el('button', { onclick: async () => { await loadConfig(); g.set(fromCfg()); dirty = false; msg.textContent = 'Table relue.'; } }, '⟳ Rafraîchit'),
+      el('button', { class: 'ok', onclick: async () => { if (!dirty || await save()) close(); } }, '✔ OK'),
+      el('button', { class: 'danger', onclick: close }, '✖ Annuler'))), { w: 640, h: 560, x: 200, y: 20 });
 }
 async function winBandplan() {
+  const id = 'bandplan';
+  if (wins.has(id)) return makeWin(id);
   await loadConfig();
-  tableEditor('bandplan', 'Modifier le plan de bande', ['Bande', 'De (kHz)', 'À (kHz)', 'Mode / usage'], CONFIG.bandplan, ['t', 'n', 'n', 't'],
-    async (d) => { CONFIG = await jpost('/api/config', { bandplan: d }, 'PUT'); },
-    'Plan de bande IARU Région 1 simplifié, utilisé plus tard par la carte de bande et le DX cluster.');
+  // Swisslog n'affiche que le mode et les fréquences ; la bande est déduite de la fréquence (table des bandes)
+  const fromCfg = () => CONFIG.bandplan.map((p) => [p[3] || '', p[1], p[2]]);
+  const rows = fromCfg();
+  let dirty = false;
+  const g = swGrid([{ label: 'Mode', type: 't' }, { label: 'Fréquence inférieure', type: 'n', w: 150 }, { label: 'Fréquence supérieure', type: 'n', w: 150 }], rows, { sort: 1, onChange: () => { dirty = true; } });
+  const msg = el('span', { class: 'gmsg', 'aria-live': 'polite' });
+  const save = async () => {
+    for (const r of rows) {
+      if (!String(r[0] || '').trim()) { msg.textContent = 'Une entrée n’a pas de mode.'; return false; }
+      if (!(+r[1] < +r[2])) { msg.textContent = `${r[0]} ${r[1]} : la fréquence inférieure doit être plus petite que la supérieure.`; return false; }
+    }
+    const bandAt = (k) => (BANDS.find(([, lo, hi]) => k >= lo && k <= hi) || [''])[0];
+    try { CONFIG = await jpost('/api/config', { bandplan: rows.map((r) => [bandAt((+r[1] + +r[2]) / 2), +r[1], +r[2], String(r[0]).trim().toUpperCase()]) }, 'PUT'); dirty = false; msg.textContent = 'Plan de bande enregistré.'; return true; }
+    catch (e) { msg.textContent = 'Erreur : ' + e.message; return false; }
+  };
+  const close = () => closeWin(id);
+  makeWin(id, 'Ajouter ou modifier les entrées du plan de bande', el('div', { class: 'gwin' }, el('div', { class: 'gpane' }, g.el), msg,
+    el('div', { class: 'gbtns g3' },
+      el('button', { onclick: () => { const c = g.current(); g.add(['', c ? c[2] : '', '']); dirty = true; } }, '⇄ Nouveau'),
+      el('button', { onclick: () => save() }, '💾 Sauve'),
+      el('button', { onclick: () => { const r = g.current(); if (!r) return; confirmWin(`Supprimer l’entrée ${r[0] || ''} ${r[1]}–${r[2]} kHz ?`, 'Supprime', () => { g.remove(r); dirty = true; }); } }, '⇆ Supprime'),
+      el('button', { onclick: async () => { await loadConfig(); g.set(fromCfg()); dirty = false; msg.textContent = 'Plan de bande relu.'; } }, '⟳ Rafraîchit'),
+      el('button', { class: 'ok', onclick: async () => { if (!dirty || await save()) close(); } }, '✔ OK'),
+      el('button', { class: 'danger', onclick: close }, '✖ Annuler'))), { w: 600, h: 520, x: 220, y: 30 });
 }
 async function winModes() {
   await loadConfig();
@@ -2950,6 +3054,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.9'),
+    el('ul', {}, ['Edite › Ajoute / Edite les Bandes : fenêtre comme Swisslog (Bande, Fréquence inférieure / supérieure, Band-ID ; tri, filtre ▾, Nouveau, Supprime, Sauve, Rafraîchit, OK, Annuler)', 'Edite › Modifier le plan de bande : Mode, Fréquence inférieure / supérieure, plan par défaut repris de Swisslog (CW, RTTY, LSB, USB)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.8'),
     el('ul', {}, ['Outils › Séquencer à nouveau les QSOs : renumérotation chronologique (n° 1 = le plus ancien), avec sauvegarde automatique avant',
       'Import ADIF : les QSO sont ajoutés dans l’ordre chronologique, même si le fichier va du plus récent au plus ancien'].map((t) => el('li', {}, t))),

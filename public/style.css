@@ -338,3 +338,20 @@ button.small{padding:3px 10px;font-size:12px}
 .robj{position:absolute;margin:0;box-sizing:border-box}img.robj{object-fit:fill}.rlab{white-space:pre;overflow:hidden;line-height:1.15;padding:0 1px}
 .wband{position:absolute;left:0;right:0;border-top:1px dashed #64748b;pointer-events:none;z-index:4}
 .wband span{position:absolute;right:2px;top:1px;font:700 9px Arial,sans-serif;color:#475569;background:#f1f5f9;padding:0 3px;border-radius:4px}
+/* grilles éditables façon Swisslog */
+.gwin{display:flex;flex-direction:column;height:100%;box-sizing:border-box;padding:8px;gap:6px;min-height:0}
+.gwin .tabs{display:flex;gap:4px}.gwin .tab{border-radius:8px 8px 0 0;font-weight:700}.gwin .tab.on{background:#1d4ed8;color:#fff}
+.gpane{flex:1;min-height:0;display:flex}
+.swgrid{flex:1;overflow:auto;border:1px solid #64748b;border-radius:10px;background:#fff}
+.swgrid table{border-collapse:collapse;width:100%}
+.swgrid th{position:sticky;top:0;background:#e2e8f0;border:1px solid #94a3b8;padding:2px 4px;font-weight:800;z-index:1}
+.swgrid th.ind,.swgrid td.ind{width:18px;text-align:center;color:#0f172a;font-size:11px;padding:0}
+.swgrid .gh{display:flex;align-items:center;gap:4px}.swgrid .gl{flex:1;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+.swgrid .gf{padding:0 4px;font-size:10px;line-height:14px;border-radius:4px}.swgrid .gf.on{background:#1d4ed8;color:#fff}
+.swgrid td{border:1px solid #cbd5e1;padding:0}.swgrid tr{background:#dbeafe}.swgrid tr.alt{background:#fffbe6}.swgrid tr.cur{background:#bfdbfe}
+.swgrid td input{width:100%;box-sizing:border-box;border:0;border-radius:0;background:transparent;padding:3px 6px;font-weight:600}
+.swgrid td input.num{text-align:right}.swgrid td input:focus{outline:2px solid #1d4ed8;background:#fff}
+.gpop{position:fixed;z-index:9999;width:200px}.gvals{display:flex;flex-direction:column;max-height:240px;overflow:auto;margin-top:4px}.gvals button{text-align:left;border-radius:6px;padding:2px 8px}
+.gbtns{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.gbtns button{font-weight:700}
+.gbtns button.ok{grid-column:3}.gmsg{font-weight:700;min-height:1.2em}
+.gbtns.g3{grid-template-columns:repeat(3,1fr)}.gbtns.g3 button.ok{grid-column:auto}
