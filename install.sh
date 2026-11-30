@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Installation de ON6DP Log sur le VPS VEX (Debian 13, nginx, Node.js 24)
+# Usage :  bash install.sh [nom-de-domaine]      (par défaut : swisslog.on6dp.be)
+set -euo pipefail
+DOMAIN="${1:-swisslog.on6dp.be}"
+APP=/opt/on6dp-log
+PORT=9100
+SRC="$(cd "$(dirname "$0")" && pwd)"
+
+echo "== ON6DP Log : installation pour $DOMAIN (port interne $PORT)"
+
+# 1. vérifications
+NODE_MAJ=$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)
+if [ "$NODE_MAJ" -lt 22 ]; then echo "Node.js 22 ou plus est requis (trouvé : $(node -v 2>/dev/null || echo aucun))"; exit 1; fi
+if ! systemctl is-active --quiet on6dp-log && ss -ltn | grep -q ":$PORT "; then echo "Le port $PORT est déjà utilisé : modifiez PORT dans ce script et dans on6dp-log.service"; exit 1; fi
+
+# 2. fichiers de l'application
+sudo id on6dplog >/dev/null 2>&1 || sudo useradd --system --home "$APP" --shell /usr/sbin/nologin on6dplog
+sudo mkdir -p "$APP/data" "$APP/public"
+sudo cp "$SRC/server.js" "$APP/"
+sudo cp -r "$SRC/public/." "$APP/public/"
+
+# 3. table des pays (cty.dat de AD1C) : country-files.com bloque les téléchargements hors navigateur,
+#    on reprend donc une copie déjà présente sur le VPS (Remote Station, DXSpider...)
+if ! sudo head -1 "$APP/data/cty.dat" 2>/dev/null | grep -q '^[^<].*:.*:.*:'; then
+  for C in /opt/remote-station/lib/data/cty.dat /home/sysop/spider/data/cty.dat "$SRC/cty.dat"; do
+    if [ -s "$C" ] && head -1 "$C" | grep -q '^[^<].*:.*:.*:'; then sudo cp "$C" "$APP/data/cty.dat"; echo "cty.dat repris de $C"; break; fi
+  done
+  sudo head -1 "$APP/data/cty.dat" 2>/dev/null | grep -q '^[^<].*:.*:.*:' || echo "ATTENTION : pas de cty.dat valide ; copiez-en un dans $APP/data/ (recherche de pays désactivée en attendant)"
+fi
+sudo chown -R on6dplog:on6dplog "$APP"
+
+# 4. service systemd
+sudo cp "$SRC/on6dp-log.service" /etc/systemd/system/on6dp-log.service
+sudo systemctl daemon-reload
+sudo systemctl enable on6dp-log
+sudo systemctl restart on6dp-log
+sleep 1
+sudo systemctl --no-pager --lines=3 status on6dp-log || true
+
+# 5. mot de passe d'accès (le log n'est pas public)
+if [ ! -f /etc/nginx/on6dp-log.htpasswd ]; then
+  echo "Choisissez le mot de passe d'accès au log (utilisateur : ON6DP)"
+  HASH=$(openssl passwd -apr1)
+  echo "ON6DP:$HASH" | sudo tee /etc/nginx/on6dp-log.htpasswd >/dev/null
+  sudo chmod 640 /etc/nginx/on6dp-log.htpasswd
+  sudo chown root:www-data /etc/nginx/on6dp-log.htpasswd
+fi
+
+# 6. site nginx + 7. certificat HTTPS (une mise à jour garde le site et le certificat déjà en place)
+SITE=/etc/nginx/sites-available/on6dp-log
+if [ -f "$SITE" ] && grep -q "server_name $DOMAIN;" "$SITE" && grep -q "ssl_certificate" "$SITE"; then
+  echo "Site nginx $DOMAIN déjà en place (HTTPS actif) : conservé"
+else
+  sed "s/__DOMAIN__/$DOMAIN/g; s/__PORT__/$PORT/g" "$SRC/nginx-on6dp-log.conf" | sudo tee "$SITE" >/dev/null
+  sudo ln -sf "$SITE" /etc/nginx/sites-enabled/on6dp-log
+  sudo nginx -t
+  sudo systemctl reload nginx
+  if command -v certbot >/dev/null; then
+    sudo certbot --nginx -d "$DOMAIN" --redirect --non-interactive --agree-tos --register-unsafely-without-email || \
+      echo "certbot a échoué : vérifiez que $DOMAIN pointe bien vers ce VPS, puis relancez : sudo certbot --nginx -d $DOMAIN"
+  fi
+fi
+echo "== Terminé : https://$DOMAIN"

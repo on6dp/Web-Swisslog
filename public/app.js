@@ -1,0 +1,1141 @@
+// ON6DP Log v0.2 — interface (ergonomie inspirée de Swisslog)
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const el = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') e.className = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (v !== null && v !== undefined && v !== false) e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const k of kids.flat()) if (k !== null && k !== undefined && k !== false) e.append(k.nodeType ? k : document.createTextNode(k));
+  return e;
+};
+const api = async (url, opt = {}) => {
+  const r = await fetch(url, opt);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+};
+const jpost = (url, body, method = 'POST') => api(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('on6dplog.' + k); return v ? JSON.parse(v) : d; } catch (_) { return d; } },
+  set(k, v) { try { localStorage.setItem('on6dplog.' + k, JSON.stringify(v)); } catch (_) {} },
+};
+const PREFS_DEFAULT = { autoFit: true, quickStats: true, autoRefresh: true, saveOnQuit: true, fcc: true, network: true, statsActive: false, zero: false,
+  font: 'Inter, "Segoe UI", system-ui, sans-serif', fontSize: 13, deskBg: '#f3f5f8' };
+const prefs = { ...PREFS_DEFAULT, ...store.get('prefs', {}) };
+const pref = (k) => prefs[k];
+const setPref = (k, v) => { prefs[k] = v; store.set('prefs', prefs); applyPrefs(); };
+const togglePref = (k) => setPref(k, !prefs[k]);
+function applyPrefs() {
+  const r = document.documentElement.style;
+  r.setProperty('--font', prefs.font); r.setProperty('--fs', prefs.fontSize + 'px'); r.setProperty('--deskbg', prefs.deskBg);
+  document.body.classList.toggle('zero', !!prefs.zero);
+  document.body.classList.toggle('fixedcols', !prefs.autoFit);
+}
+const utcNow = () => new Date().toISOString();
+const fmtDate = (d) => (d && d.length === 10 ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : d || '');
+const toIsoDate = (d) => { const m = (d || '').match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? `${m[3]}-${m[2]}-${m[1]}` : d; };
+const fmtFreq = (k) => (k ? (Math.round(k * 1000) / 1000).toString() : '');
+const fmtSize = (n) => (n > 1048576 ? (n / 1048576).toFixed(1) + ' Mo' : Math.ceil(n / 1024) + ' Ko');
+let BANDS = [['160m',1800,2000],['80m',3500,4000],['60m',5060,5450],['40m',7000,7300],['30m',10100,10150],['20m',14000,14350],
+  ['17m',18068,18168],['15m',21000,21450],['12m',24890,24990],['10m',28000,29700],['6m',50000,54000],['4m',70000,71000],
+  ['2m',144000,148000],['70cm',420000,450000],['23cm',1240000,1300000],['13cm',2300000,2450000],['3cm',10000000,10500000]];
+const bandOf = (k) => (BANDS.find(([, lo, hi]) => k >= lo && k <= hi) || [''])[0];
+let MODES = ['FT8','FT4','FT2','SSB','CW','RTTY','PSK31','JT65','JTTY','FM','AM','SSTV','DIGITALVOICE','JS8','OLIVIA','PACKET'];
+let CONFIG = null;
+const rstDef = (mode, i) => { const m = CONFIG && CONFIG.modes.find((x) => x[0] === mode); return m ? m[i] : (mode || '').startsWith('FT') ? '-10' : mode === 'CW' || mode === 'RTTY' ? '599' : '59'; };
+async function loadConfig() {
+  try { CONFIG = await api('/api/config'); BANDS = CONFIG.bands; MODES = CONFIG.modes.map((m) => m[0]); } catch (_) {}
+}
+
+// ---------------------------------------------------------------- état
+const S = {
+  info: {}, rows: [], total: 0, page: 0, pageSize: store.get('pageSize', 200),
+  sort: store.get('sort', 'id'), dir: store.get('dir', 'desc'), filters: {}, source: { label: 'Tous les QSO' },
+  selId: null, group: null, lastGeo: null, lastField: null,
+};
+const yn = (v) => (v === 'Y' ? '☑' : '☐');
+const COLS = [
+  ['id', 'N° record interne', (q) => q.id, 'r'],
+  ['qso_date', 'Date', (q) => fmtDate(q.qso_date)],
+  ['time_on', 'Heure', (q) => (q.time_on || '').slice(0, 5)],
+  ['call', 'Indicatif', (q) => q.call, 'call'],
+  ['band', 'Bande', (q) => q.band],
+  ['freq', 'Frequ', (q) => fmtFreq(q.freq)],
+  ['mode', 'Mode', (q) => q.mode],
+  ['rst_sent', 'RST envoyé', (q) => q.rst_sent],
+  ['rst_rcvd', 'RST reçu', (q) => q.rst_rcvd],
+  ['name', 'Opérateur', (q) => q.name, 't'],
+  ['qth', 'QTH', (q) => q.qth, 't'],
+  ['qsl_sent', 'QSL-S', (q) => yn(q.qsl_sent), 'c'],
+  ['qsl_rcvd', 'QSL-R', (q) => yn(q.qsl_rcvd), 'c'],
+  ['lotw_sent', 'LOTW_envoi', (q) => yn(q.lotw_sent), 'c'],
+  ['lotw_rcvd', 'LOTW_reçu', (q) => yn(q.lotw_rcvd), 'c'],
+  ['lotw_status', 'LOTW_Statut', (q) => q.lotw_status, 't'],
+  ['eqsl_sent', 'eQSL-envoi', (q) => yn(q.eqsl_sent), 'c'],
+  ['eqsl_rcvd', 'eQSL-Reçue', (q) => yn(q.eqsl_rcvd), 'c'],
+  ['eqsl_status', 'eQSL-Statut', (q) => q.eqsl_status, 't'],
+  ['cont', 'Continent', (q) => q.cont],
+  ['qsl_via', 'QSL Manager', (q) => q.qsl_via, 't'],
+  ['gridsquare', 'QTH-Locator', (q) => q.gridsquare],
+  ['country', 'Pays', (q) => q.country, 't'],
+  ['cqz', 'WAZ', (q) => q.cqz],
+  ['ituz', 'ITU', (q) => q.ituz],
+  ['iota', 'IOTA', (q) => q.iota],
+  ['prop_mode', 'Mode prop.', (q) => q.prop_mode],
+  ['sat_name', 'Nom satel.', (q) => q.sat_name],
+  ['time_off', 'Fin', (q) => (q.time_off || '').slice(0, 5)],
+  ['comment', 'Commentaire', (q) => q.comment, 't'],
+  ['station_callsign', 'Station', (q) => q.station_callsign],
+];
+const DEFAULT_VISIBLE = COLS.slice(0, 22).map((c) => c[0]);
+let visible = store.get('cols', DEFAULT_VISIBLE).filter((k) => COLS.some((c) => c[0] === k));
+const shownCols = () => visible.map((k) => COLS.find((c) => c[0] === k));
+const FILTERABLE = new Set(['call', 'band', 'mode', 'cont', 'gridsquare', 'country', 'name', 'qth', 'station_callsign',
+  'qsl_sent', 'qsl_rcvd', 'lotw_sent', 'lotw_rcvd', 'eqsl_sent', 'eqsl_rcvd']);
+const currentFilters = () => ({ ...S.filters, ...(S.source.from ? { from: S.source.from } : {}), ...(S.source.to ? { to: S.source.to } : {}) });
+
+// ---------------------------------------------------------------- menus (mêmes libellés et même ordre que Swisslog 5)
+// élément : [libellé, action|null, options]  options : { k: raccourci, sub: [...], chk: 'pref', hdr: true }
+const SEP = '-';
+const NA = null; // pas encore disponible : affiché grisé
+const sel1 = () => (S.selId ? { ids: [S.selId] } : null);
+const MENUS = () => ({
+  'Fichier': [
+    ['Ouvre la base de données du Carnet de trafic', () => winDbs()],
+    ['Sauvegarde...', () => doBackup()],
+    ['Restaure...', () => winRestore()],
+    ['Crée une nouvelle base de données carnet de trafic', () => winDbs(true)],
+    ['Compresse la base de données', () => doCompact()], SEP,
+    ["Importation QSO's ...", null, { sub: [['Fichier ADIF...', () => winImport()], ['Fichier Cabrillo...', NA], ['Fichier CSV...', NA]] }],
+    ['Importe / Exporte...Statistiques', null, { sub: [['Importe des statistiques...', NA], ['Exporte des statistiques...', NA]] }], SEP,
+    ['Prévisualise...', () => printPreview()],
+    ["Configuration de l'imprimante...", () => printTable()],
+    ['Aperçu', () => printPreview(true)], SEP,
+    ['Ferme', () => closeActive()], SEP,
+    ['Quitte', () => quit()],
+  ],
+  'Edite': [
+    ['Ajoute / Edite les Bandes', () => winBands()],
+    ['Modifier le plan de bande', () => winBandplan()],
+    ['Ajoute / Edite les Modes', () => winModes()],
+    ['Table des pays', () => winCty()],
+    ['Définit les Statistiques', NA],
+    ['Editer les règles de tri', NA],
+    ['Editition QSL Pse/Tnx', NA], SEP,
+    ['Coupe', () => clip('cut'), { k: 'Ctrl+X' }],
+    ['Copie', () => clip('copy'), { k: 'Ctrl+C' }],
+    ['Insère', () => clip('paste'), { k: 'Ctrl+V' }],
+  ],
+  'Fonctions': [
+    ["Source des QSO's...", null, { sub: [
+      ['Tous les QSO', () => setSource({ label: 'Tous les QSO' })],
+      ["QSO d'aujourd'hui", () => setSource(period(0, "QSO d'aujourd'hui"))],
+      ['QSO des 7 derniers jours', () => setSource(period(6, 'QSO des 7 derniers jours'))],
+      ['QSO des 30 derniers jours', () => setSource(period(29, 'QSO des 30 derniers jours'))],
+      ['QSO de cette année', () => setSource({ label: 'QSO de cette année', from: utcNow().slice(0, 4) + '-01-01' })],
+      ['Choisir une période...', () => winPeriod()]] }],
+    ["Créer un groupe de QSO's...", NA],
+    ['Exporte les données...', () => winExport()], SEP,
+    ['Modifier les critères de recherche / sélection des champs', () => winFields()],
+    ['Rafraîchit la liste', () => load()],
+    ['Charge de nouvelles définitions', NA], SEP,
+    ['Imprime le rapport', null, { sub: [['Rapport du carnet affiché', () => printPreview()]] }],
+    ['Imprime le tableau', () => printTable()], SEP,
+    ['Edite', null, { sub: [['Le QSO sélectionné', () => editSel()]] }],
+    ['Supprime', null, { sub: [['Le QSO sélectionné', () => delSel()], ['Tous les QSO affichés...', () => bulkDeleteShown()]] }], SEP,
+    ["Place l'indicateur QSL Envoyée", null, { sub: [
+      ['Pour le QSO sélectionné', () => bulkSet(sel1(), { qsl_sent: 'Y' }, 'QSL envoyée')],
+      ['Pour tous les QSO affichés...', () => bulkSet(currentFilters(), { qsl_sent: 'Y' }, 'QSL envoyée', true)]] }], SEP,
+    ['Rafraîchit les QSOs depuis les données de la Table des Pays et/ou du CD CallBook / Bases de donnés Internet', null, { sub: [
+      ['Le QSO sélectionné (table des pays)', () => bulkCty(sel1())],
+      ['Tous les QSO affichés (table des pays)...', () => bulkCty(currentFilters(), true)],
+      ['Depuis le Callbook / Internet', NA]] }], SEP,
+    ['Appliquer automatiquement le meilleur ajustement', () => togglePref('autoFit'), { chk: 'autoFit' }],
+    ['Mise à jour automatique des Statistiques rapides', () => togglePref('quickStats'), { chk: 'quickStats' }],
+    ['Rafraîchit la vue automatiquement', () => togglePref('autoRefresh'), { chk: 'autoRefresh' }], SEP,
+    ['Fenêtre autonome', () => window.open(location.href, '_blank')],
+    ['Ferme', () => closeActive()],
+  ],
+  'Affiche': [
+    ['Ajout de QSOs', () => winAdd(), { k: 'Ctrl+A' }],
+    ['Tour de Table', NA], SEP,
+    ['Affichage du Log (dernier)', () => showLast(), { k: 'Ctrl+L' }],
+    ['Visualisation du log (sélection)', () => winPeriod(), { k: 'Alt+W' }],
+    ['Rapports', NA, { k: 'Ctrl+R' }],
+    ['Groupe de QSOs', NA, { k: 'Ctrl+G' }],
+    ['Callbook', () => callbook('qrz'), { k: 'Ctrl+B' }],
+    ['QSL Manager', NA, { k: 'Ctrl+M' }],
+    ['Agenda / Rendez-vous / DX Alertes', NA], SEP,
+    ['Statistique (nouveau)', NA],
+    ['Couleur des statistiques', NA], SEP,
+    ['Statistique', () => winStats(), { k: 'Ctrl+S' }],
+    ['Affichage rapide des statistiques', () => winStats(), { k: 'Ctrl+U' }],
+    ['Infos statistique rapide', NA, { k: 'Ctrl+Alt+V' }],
+    ['Prédiction de propagation', NA],
+    ['Table de relations croisées', NA, { k: 'Ctrl+K' }],
+    ['Vue du Callbook', NA], SEP,
+    ['Messages DX-Cluster', NA, { k: 'Ctrl+D' }],
+    ['Carte de bande', NA],
+    ['Carte de bande WSJTX / JTDX / MSHV', NA],
+    ['Fenêtre de contrôle Telnet', NA, { k: 'Alt+T' }],
+    ['Fenêtre moniteur packet', NA],
+    ['Indicateur de direction (Azimut)', () => winCompass()],
+    ['Interface Rotor', NA],
+    ['Interface Transceiver', NA],
+    ['K1EL WinKeyer', NA],
+    ['Carte du Monde', NA],
+    ['S-Meter', NA],
+  ],
+  'Options': [
+    ['Options pour la fenêtre active', NA, { hdr: true }],
+    ['Langue', NA],
+    ['Imprime / Affichage le 0 barré...', () => togglePref('zero'), { chk: 'zero' }],
+    ['Définir les polices de caractères pour toutes les fenêtres', () => winFonts()], SEP,
+    ['Callbook CD / Bases de donnés Internet', NA],
+    ['Définitions QSL-Manager', NA],
+    ['Interface Rotor', null, { sub: [['Configuration...', NA]] }],
+    ['Interface Transceiver', null, { sub: [['Configuration...', NA]] }],
+    ['Interface CW', null, { sub: [['Configuration...', NA]] }],
+    ['Interface Modes Numériques', null, { sub: [['Configuration...', NA]] }], SEP,
+    ['Activer la liaison vers DX Atlas', NA], SEP,
+    ["Rechercher l'état américain dans la base de données FCC pour les fenêtres de message DX et de cartes de bande", () => togglePref('fcc'), { chk: 'fcc' }],
+    ['Recherche des activateurs LLOTA', NA],
+    ['Recherche des activateurs POTA', NA], SEP,
+    ['Carnets de trafic en ligne', NA],
+    ['Transférer les nouveaux QSO vers QSOMAP.COM', NA], SEP,
+    ['Connexion au programme Packet', NA],
+    ['Lance le programme packet externe', NA], SEP,
+    ['Sauve les propriétés des fenêtres...', () => saveDesk(true)],
+    ["Couleur de fond d'écran", () => winFonts()],
+    ['Couleurs Windows', NA],
+    ['Police de caractère pour la fenêtre active', () => winFonts()],
+    ['Sauve le bureau en quittant', () => togglePref('saveOnQuit'), { chk: 'saveOnQuit' }],
+    ['Sauve le bureau...', () => saveDesk(true)],
+    ['Rappelle le bureau...', () => restoreDesk(true)],
+    ['Statistiques actives', () => togglePref('statsActive'), { chk: 'statsActive' }],
+    ['Activer le réseau', () => togglePref('network'), { chk: 'network' }],
+  ],
+  'Assistance': [
+    ['Imprime les Cartes QSL', NA],
+    ['Création Table de relations croisées', NA],
+  ],
+  'Outils': [
+    ['Enregistre les cartes QSL', NA],
+    ['Synchronisation LOTW', NA],
+    ['Synchronisation eQSL', NA], SEP,
+    ['Club Log', null, { sub: [['Envoi des QSO...', NA], ['Configuration...', NA]] }], SEP,
+    ['HAMLOG', null, { sub: [['Envoi des QSO...', NA]] }], SEP,
+    ['HAMQTH', null, { sub: [['Envoi des QSO...', NA], ['Recherche de l’indicatif sélectionné', () => callbook('hamqth')]] }], SEP,
+    ['HRDLOG', null, { sub: [['Envoi des QSO...', NA]] }], SEP,
+    ['QRZ', null, { sub: [['Envoi des QSO...', NA], ['Recherche de l’indicatif sélectionné', () => callbook('qrz')]] }], SEP,
+    ['Export de log vers WSJT-X/JTDX', () => doExport({}, 'adif', 'wsjtx_log.adi')], SEP,
+    ['Définit les groupes de QSOs', NA], SEP,
+    ["Mise à jour des QSO's basés sur la statistique du call", NA],
+    ['Table Information', null, { sub: [['Table des pays', () => winCty()]] }],
+    ['Mettre à jour information de diplômes (internet)', null, { sub: [['Tous les diplômes', NA]] }],
+    ['Mise à jour de la base de données statistiques', NA],
+    [() => `Mise à jour de la table des pays (Dernière version: ${S.info.ctyVersion ? fmtDate(S.info.ctyVersion.replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3')) : 'inconnue'})`, () => winCty(true)], SEP,
+    ['Administration des diplômes', NA],
+    ['Créer / Modifier définitions de diplôme', NA],
+    ['Diplômes des Châteaux', null, { sub: [['Mise à jour...', NA]] }],
+    ['Définir DME de DCE, DEE, DEFE, DMVE, DMVEA, DVGE et EA PUENTES', NA],
+    ['Définir TPEA et Région de DME', NA], SEP,
+    ['Séquencer à nouveau les QSOs', NA],
+    ['Mise à zéro du compteur de BD', NA],
+    ['Rafraîchit la connexion de la base de données', () => reconnect()],
+    ['Simulation Date / Heure', NA], SEP,
+    ['Pour experts seulement', null, { sub: [['Requête SQL...', NA]] }],
+    ['Résoudre les conflits de champ de statistique', NA],
+  ],
+  'Fenêtre': [
+    ['Cascade', () => cascade()],
+    ['Mosaïque', () => tile()],
+    ['Réorganise les icônes', () => arrangeIcons()],
+    ['Réduit tout', () => minimizeAll()], SEP,
+    ...windowList(),
+  ],
+  'Aide': [
+    ['Contenu', () => winHelp()],
+    [`Nouveautés dans Version ${S.info.version || '0.2'}`, () => winNews()], SEP,
+    ['Home Page SWISSLOG', () => window.open('http://swisslogforwindows.com/', '_blank', 'noopener')],
+    ['Forum SWISSLOG', () => window.open('http://swisslogforwindows.com/forum/', '_blank', 'noopener')], SEP,
+    ['Information...', () => winAbout()],
+  ],
+});
+function windowList() {
+  const list = [[`1 Affichage: Carnet de trafic, [${S.info.db || ''}]`, () => { const w = $('.win.front'); if (w) w.classList.remove('front'); }, { chkFn: () => !$('.win.front') }]];
+  let i = 2;
+  for (const [id, w] of wins) list.push([`${i++} ${w.getAttribute('aria-label')}`, () => { w.classList.remove('mini'); front(w); }, { chkFn: () => w.classList.contains('front') }]);
+  return list;
+}
+function buildItems(items, drop) {
+  for (const it of items) {
+    if (it === SEP) { drop.append(el('hr')); continue; }
+    const [lab, fn, o = {}] = it;
+    const label = typeof lab === 'function' ? lab() : lab;
+    const checked = o.chk ? !!prefs[o.chk] : o.chkFn ? o.chkFn() : false;
+    const b = el('button', { role: 'menuitem', class: (o.hdr ? 'hdr ' : '') + (o.sub ? 'hassub' : ''), disabled: !fn && !o.sub,
+      title: !fn && !o.sub && !o.hdr ? 'Prévu dans une prochaine version' : null },
+      el('span', { class: 'chk' }, checked ? '✓' : ''), el('span', { class: 'lab' }, label), el('span', { class: 'key' }, o.k || (o.sub ? '›' : '')));
+    if (o.sub) {
+      const sd = el('div', { class: 'drop subdrop', role: 'menu' });
+      buildItems(o.sub, sd);
+      const wrap = el('div', { class: 'subwrap' }, b, sd);
+      b.addEventListener('click', (e) => { e.stopPropagation(); wrap.classList.toggle('open'); });
+      wrap.addEventListener('mouseenter', () => { drop.querySelectorAll(':scope > .subwrap.open').forEach((x) => x !== wrap && x.classList.remove('open')); wrap.classList.add('open'); });
+      drop.append(wrap);
+    } else {
+      b.addEventListener('click', (e) => { e.stopPropagation(); closeMenus(); fn && fn(); });
+      b.addEventListener('mouseenter', () => drop.querySelectorAll(':scope > .subwrap.open').forEach((x) => x.classList.remove('open')));
+      drop.append(b);
+    }
+  }
+}
+function buildMenus() {
+  const bar = $('#menubar');
+  for (const name of Object.keys(MENUS())) {
+    const drop = el('div', { class: 'drop', role: 'menu' });
+    const m = el('div', { class: 'menu' });
+    const open = () => { drop.replaceChildren(); buildItems(MENUS()[name], drop); m.classList.add('open'); };
+    m.append(el('button', { 'aria-haspopup': 'true', onclick: (e) => { e.stopPropagation(); const was = m.classList.contains('open'); closeMenus(); if (!was) open(); },
+      onmouseenter: () => { if ($('.menu.open') && !m.classList.contains('open')) { closeMenus(); open(); } } }, name), drop);
+    bar.append(m);
+  }
+  document.addEventListener('click', closeMenus);
+}
+const closeMenus = () => document.querySelectorAll('.menu.open').forEach((m) => m.classList.remove('open'));
+
+// ---------------------------------------------------------------- raccourcis clavier (Ctrl+W et Ctrl+T sont réservés par le navigateur : Alt+W, Alt+T)
+const inField = (e) => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
+document.addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase();
+  if (e.key === 'F2') { e.preventDefault(); return winAdd(); }
+  if (e.key === 'Escape') closeMenus();
+  if (e.ctrlKey && !e.altKey && !e.shiftKey) {
+    const map = { l: showLast, s: winStats, u: winStats, b: () => callbook('qrz') };
+    if (k === 'a' && !inField(e)) { e.preventDefault(); return winAdd(); }
+    if (map[k]) { e.preventDefault(); return map[k](); }
+  }
+  if (e.altKey && !e.ctrlKey && k === 'w') { e.preventDefault(); return winPeriod(); }
+});
+document.addEventListener('focusin', (e) => { if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== 'file' && e.target.type !== 'checkbox') S.lastField = e.target; });
+
+// ---------------------------------------------------------------- Edite > Coupe / Copie / Insère
+async function clip(op) {
+  const f = S.lastField && document.contains(S.lastField) ? S.lastField : null;
+  try {
+    if (op === 'paste') {
+      if (!f || f.readOnly || f.disabled) return alertWin('Cliquez d’abord dans le champ où insérer le texte.');
+      const t = await navigator.clipboard.readText();
+      const a = f.selectionStart ?? f.value.length, b = f.selectionEnd ?? a;
+      f.value = f.value.slice(0, a) + t + f.value.slice(b); f.focus(); f.setSelectionRange(a + t.length, a + t.length);
+      f.dispatchEvent(new Event('input', { bubbles: true })); return;
+    }
+    let text = '';
+    if (f && f.selectionStart !== f.selectionEnd) text = f.value.slice(f.selectionStart, f.selectionEnd);
+    else if (f && f.value && op === 'copy') text = f.value;
+    else if (S.selId) { const q = S.rows.find((x) => x.id === S.selId); if (q) text = shownCols().map(([, , fn]) => fn(q) ?? '').join('\t'); }
+    if (!text) return alertWin('Rien à copier : sélectionnez du texte dans un champ ou un QSO dans le carnet.');
+    await navigator.clipboard.writeText(text);
+    if (op === 'cut' && f && !f.readOnly) {
+      const a = f.selectionStart, b = f.selectionEnd;
+      if (a !== b) { f.value = f.value.slice(0, a) + f.value.slice(b); f.dispatchEvent(new Event('input', { bubbles: true })); }
+    }
+  } catch (e) { alertWin('Le navigateur refuse l’accès au presse-papiers : utilisez Ctrl+X / Ctrl+C / Ctrl+V.'); }
+}
+
+// ---------------------------------------------------------------- barres d'outils
+const TB1 = [
+  ['⏻', 'Quitte', () => quit(), 'red'],
+  ['✖ Ferme', 'Ferme la fenêtre active', () => closeActive(), 'ferme'],
+  ['🖶', 'Imprime le tableau', () => printTable()],
+  ['+QSO', 'Ajout de QSOs (F2)', () => winAdd(), 'qso'],
+  ['📶', 'Réseau', NA],
+  ['QRZ', 'Recherche sur QRZ.com', () => callbook('qrz'), 'cb'],
+  ['HAMQTH', 'Recherche sur HamQTH', () => callbook('hamqth'), 'cb'],
+  ['HAMCALL', 'Recherche sur HamCall', () => callbook('hamcall'), 'cb'],
+  ['QRZCQ', 'Recherche sur QRZCQ', () => callbook('qrzcq'), 'cb'],
+];
+const TB2 = [
+  ['🚪', 'Quitte', () => quit()],
+  ['📋', 'Ajout de QSOs', () => winAdd()],
+  ['?⃞', 'Modifier les critères de recherche / sélection des champs', () => winFields()],
+  ['⟳', 'Rafraîchit la liste', () => load()],
+  ['⇥', 'Exporte les données', () => winExport()],
+  ['⇤', 'Importation ADIF', () => winImport()],
+  ['⇅', 'Tri par N° record (dernier en haut)', () => showLast()],
+  ['🖶', 'Prévisualise', () => printPreview()],
+  ['Σ', 'Statistique', () => winStats()],
+  ['🧭', 'Indicateur de direction (Azimut)', () => winCompass()],
+  ['🌍', 'Table des pays', () => winCty()],
+  ['▤', 'Colonnes affichées', () => winFields()],
+  ['💾', 'Sauvegarde de la base', () => doBackup()],
+  ['🗜', 'Compresse la base de données', () => doCompact()],
+  ['✎', 'Edite le QSO sélectionné', () => editSel()],
+];
+function buildToolbars() {
+  const t1 = $('#tb1'), t2 = $('#tb2');
+  for (const [txt, tip, fn, cls] of TB1) t1.append(el('button', { class: 'tb ' + (cls || ''), title: tip, 'aria-label': tip, disabled: !fn, onclick: () => fn && fn() }, txt));
+  t1.append(el('div', { class: 'lcdbox', title: 'Fréquence / mode du dernier QSO saisi' }, el('span', { class: 'red' }, '1'), el('span', { id: 'lcd-f' }, ''), el('span', { id: 'lcd-m' }, '')),
+    el('div', { class: 'lcdbox navy', title: 'Heure UTC' }, el('span', { id: 'utc' }, '--:--:--')));
+  for (const [txt, tip, fn] of TB2) t2.append(el('button', { class: 'tb ico', title: tip, 'aria-label': tip, onclick: fn }, txt));
+  t2.append(el('div', { class: 'spacer' }), el('span', { id: 'srcinfo', class: 'srcinfo' }),
+    el('button', { class: 'tb ico', title: 'Page précédente', 'aria-label': 'Page précédente', onclick: () => goPage(S.page - 1) }, '◄'),
+    el('button', { class: 'tb ico', title: 'Page suivante', 'aria-label': 'Page suivante', onclick: () => goPage(S.page + 1) }, '►'));
+}
+function selCall() { const q = S.rows.find((x) => x.id === S.selId); const f = $('.win.front .callin'); return (f && f.value.trim()) || (q && q.call) || ''; }
+function callbook(site) {
+  const c = selCall();
+  if (!c) return alertWin('Sélectionnez un QSO dans le carnet ou tapez un indicatif dans la fenêtre Ajout de QSOs.');
+  const e = encodeURIComponent(c);
+  const url = { qrz: `https://www.qrz.com/db/${e}`, hamqth: `https://www.hamqth.com/${e}`, hamcall: `https://hamcall.net/call?callsign=${e}`, qrzcq: `https://www.qrzcq.com/call/${e}` }[site];
+  window.open(url, '_blank', 'noopener');
+}
+
+// ---------------------------------------------------------------- carnet
+function buildHead() {
+  const thead = $('#grid thead'); thead.innerHTML = '';
+  const tr = el('tr');
+  tr.append(el('th', { class: 'ind' }, ''));
+  for (const [key, label] of shownCols()) {
+    const filt = S.filters[key];
+    const th = el('th', { draggable: 'true', class: filt ? 'filtered' : '', title: 'Clic : trier · glisser vers la barre de groupe : grouper' },
+      el('span', { class: 'lab', onclick: () => sortBy(key) }, label + (S.sort === key ? (S.dir === 'asc' ? ' ▲' : ' ▼') : '')),
+      FILTERABLE.has(key) ? el('button', { class: 'dd', 'aria-label': 'Filtre ' + label, onclick: (e) => { e.stopPropagation(); filterPopup(key, label, th); } }, '▾') : el('span', { class: 'dd off' }, '▾'));
+    th.addEventListener('dragstart', (e) => e.dataTransfer.setData('text/plain', key));
+    tr.append(th);
+  }
+  thead.append(tr);
+}
+function sortBy(key) {
+  if (S.sort === key) S.dir = S.dir === 'asc' ? 'desc' : 'asc';
+  else { S.sort = key; S.dir = key === 'id' || key === 'qso_date' ? 'desc' : 'asc'; }
+  store.set('sort', S.sort); store.set('dir', S.dir); S.page = 0; load();
+}
+function filterPopup(key, label, th) {
+  document.querySelectorAll('.fpop').forEach((x) => x.remove());
+  const yesno = /^(qsl|lotw|eqsl)_/.test(key);
+  const inp = yesno ? el('select', {}, ['', 'Y', 'N', 'R', 'Q'].map((v) => el('option', { value: v, selected: (S.filters[key] || '') === v }, v || '(Tous)')))
+    : el('input', { value: S.filters[key] || '', placeholder: 'début ou motif avec *' });
+  const apply = () => { const v = inp.value.trim(); if (v) S.filters[key] = v; else delete S.filters[key]; pop.remove(); S.page = 0; load(); };
+  const pop = el('div', { class: 'fpop', onclick: (e) => e.stopPropagation() }, el('div', { class: 'fpt' }, 'Filtre : ' + label), inp,
+    el('div', { class: 'wbtns' }, el('button', { class: 'primary', onclick: apply }, 'OK'), el('button', { onclick: () => { delete S.filters[key]; pop.remove(); load(); } }, '(Tous)')));
+  inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') apply(); if (e.key === 'Escape') pop.remove(); });
+  const r = th.getBoundingClientRect();
+  pop.style.left = Math.min(r.left, innerWidth - 260) + 'px'; pop.style.top = r.bottom + 2 + 'px';
+  document.body.append(pop); inp.focus();
+  setTimeout(() => document.addEventListener('click', () => pop.remove(), { once: true }), 0);
+}
+function renderGroupBar() {
+  const g = $('#groupbar');
+  g.replaceChildren(S.group ? el('span', { class: 'gchip' }, 'Groupé par : ' + COLS.find((c) => c[0] === S.group)[1],
+    el('button', { 'aria-label': 'Retirer le groupe', onclick: () => { S.group = null; load(); } }, '✕')) : 'Tirez un entête de colonne ici pour grouper d\'après cette colonne');
+}
+function renderRows() {
+  const tb = $('#grid tbody'); tb.innerHTML = '';
+  const frag = document.createDocumentFragment();
+  const cols = shownCols();
+  let lastG;
+  for (const q of S.rows) {
+    if (S.group) {
+      const gv = COLS.find((c) => c[0] === S.group)[2](q) ?? '';
+      if (gv !== lastG) { lastG = gv; frag.append(el('tr', { class: 'grow' }, el('td', { colspan: cols.length + 1 }, `${COLS.find((c) => c[0] === S.group)[1]} : ${gv || '(vide)'}`))); }
+    }
+    const tr = el('tr', { class: q.id === S.selId ? 'sel' : '', onclick: () => { S.selId = q.id; document.querySelectorAll('#grid tr.sel').forEach((x) => x.classList.remove('sel')); tr.classList.add('sel'); },
+      ondblclick: () => winEdit(q.id) });
+    tr.append(el('td', { class: 'ind' }, q.id === S.selId ? '▶' : ''));
+    for (const [, , f, cls] of cols) { const v = f(q); tr.append(el('td', { class: cls || '', title: v && String(v).length > 25 ? v : null }, v ?? '')); }
+    frag.append(tr);
+  }
+  tb.append(frag);
+  renderPager();
+  $('#srcinfo').textContent = S.source.label;
+}
+function renderPager() {
+  const pages = Math.max(1, Math.ceil(S.total / S.pageSize));
+  const col = COLS.find((c) => c[0] === S.sort) || COLS[0];
+  const numeric = ['id', 'freq', 'cqz', 'ituz'].includes(S.sort) || S.sort === 'qso_date';
+  const keys = numeric ? '0123456789'.split('') : 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'.split('');
+  const r1 = $('#nav1'); r1.replaceChildren(
+    el('span', { class: 'mark', title: 'Index sur la colonne de tri : ' + col[1] }, '▮'),
+    ...keys.map((k) => el('button', { title: `Aller au premier QSO dont « ${col[1]} » commence par ${k}`, onclick: () => seek(k) }, numeric ? k + '...' : k)),
+    el('span', { class: 'pinfo' }, `Page ${S.page + 1} / ${pages}`),
+    el('span', { class: 'mark', title: 'Aller au n-ième QSO de la liste' }, '▮'),
+    ...[1, 10, 100, 1000, 10000, 100000, 1000000, 10000000].map((n) => el('button', { title: `Aller au QSO n° ${n.toLocaleString('fr-BE')} de la liste`, disabled: n > S.total && n !== 1, onclick: () => goPos(n - 1) }, String(n))));
+  const r2 = $('#nav2'); r2.replaceChildren(
+    el('button', { class: S.sort === 'manual' ? 'on' : '', title: 'Ordre de saisie', onclick: () => { S.sort = 'id'; S.dir = 'asc'; store.set('sort', 'id'); store.set('dir', 'asc'); S.page = 0; load(); } }, 'Manuel'),
+    ...shownCols().filter(([k]) => k !== 'qso_date' && k !== 'time_on' || false).map(([k, l]) => el('button', { class: S.sort === k ? 'on' : '', onclick: () => sortBy(k) }, l)),
+    ...Object.keys(S.filters).map((k) => el('button', { class: 'fchip', title: 'Retirer ce filtre', onclick: () => { delete S.filters[k]; load(); } }, `✕ ${COLS.find((c) => c[0] === k)?.[1] || k} = ${S.filters[k]}`)));
+}
+async function seek(prefix) {
+  const p = new URLSearchParams({ sort: S.sort, dir: S.dir, prefix });
+  for (const [k, v] of Object.entries(currentFilters())) if (v) p.set(k, v);
+  const r = await api('/api/seek?' + p);
+  if (r.offset < 0) return alertWin(`Aucun QSO dont « ${COLS.find((c) => c[0] === S.sort)?.[1]} » commence par ${prefix}.`);
+  goPos(r.offset);
+}
+async function goPos(offset) {
+  offset = Math.max(0, Math.min(S.total - 1, offset));
+  S.page = Math.floor(offset / S.pageSize); await load();
+  const q = S.rows[offset - S.page * S.pageSize];
+  if (q) { S.selId = q.id; renderRows(); const tr = $('#grid tbody tr.sel'); if (tr) tr.scrollIntoView({ block: 'center' }); }
+}
+const goPage = (p) => { const pages = Math.max(1, Math.ceil(S.total / S.pageSize)); const n = Math.min(pages - 1, Math.max(0, p)); if (n !== S.page) { S.page = n; load(); } };
+async function load() {
+  const p = new URLSearchParams({ limit: S.pageSize, offset: S.page * S.pageSize, sort: S.group || S.sort, dir: S.group ? 'asc' : S.dir });
+  for (const [k, v] of Object.entries(currentFilters())) if (v) p.set(k, v);
+  try {
+    const r = await api('/api/qso?' + p);
+    S.rows = r.rows; S.total = r.total;
+    buildHead(); renderGroupBar(); renderRows(); await loadInfo();
+  } catch (e) { $('#st-left').textContent = 'Erreur : ' + e.message; }
+}
+async function loadInfo() {
+  S.info = await api('/api/info');
+  document.title = `${S.info.myCall} Log v${S.info.version}`;
+  $('#tb-title').textContent = `ON6DP Log pour le Web ${S.info.version} licence à : ${S.info.myCall}`;
+  $('#tb-info').textContent = `[Affichage: Carnet de trafic, ${S.info.db} — ${S.source.label}]`;
+  $('#st-left').textContent = `Nombre de QSO's = ${S.info.qsos.toLocaleString('fr-BE')}, Nombre d'Indicatifs = ${S.info.calls.toLocaleString('fr-BE')}, BD = ${S.info.dbFile}` + (S.info.cty ? '' : ' · table des pays absente');
+  $('#st-right').textContent = `Nbre d'enregistrements: ${S.total.toLocaleString('fr-BE')}`;
+}
+const setPageSize = (n) => { S.pageSize = n; store.set('pageSize', n); S.page = 0; load(); };
+const showLast = () => { S.filters = {}; S.source = { label: 'Tous les QSO' }; S.sort = 'id'; S.dir = 'desc'; S.group = null; S.page = 0; store.set('sort', 'id'); store.set('dir', 'desc'); load(); };
+const setSource = (src) => { S.source = src; S.page = 0; load(); };
+const period = (days, label) => ({ label, from: new Date(Date.now() - days * 86400000).toISOString().slice(0, 10) });
+const editSel = () => (S.selId ? winEdit(S.selId) : alertWin('Sélectionnez d’abord un QSO dans le carnet.'));
+async function delSel() {
+  if (!S.selId) return alertWin('Sélectionnez d’abord un QSO dans le carnet.');
+  const q = S.rows.find((x) => x.id === S.selId);
+  confirmWin(`Supprimer définitivement le QSO n° ${S.selId}${q ? ' avec ' + q.call : ''} ?`, 'Oui, supprimer', async () => { await api('/api/qso/' + S.selId, { method: 'DELETE' }); S.selId = null; load(); });
+}
+const hasFilter = (f) => Object.keys(f).length > 0;
+async function bulkDeleteShown() {
+  const f = currentFilters();
+  if (!hasFilter(f)) return alertWin('Par sécurité, la suppression en bloc demande une sélection (filtre de colonne ou période). Pour vider tout le carnet, créez plutôt un nouveau carnet.');
+  const { n } = await jpost('/api/bulk', { filters: f, action: 'count' });
+  confirmWin(`Supprimer définitivement les ${n} QSO affichés (${S.source.label}${Object.keys(S.filters).length ? ', avec filtres' : ''}) ? Faites une sauvegarde avant si vous avez un doute.`, `Oui, supprimer ${n} QSO`,
+    async () => { const r = await jpost('/api/bulk', { filters: f, action: 'delete' }); alertWin(`${r.n} QSO supprimés.`); load(); });
+}
+async function bulkSet(f, set, what, ask) {
+  if (!f) return alertWin('Sélectionnez d’abord un QSO dans le carnet.');
+  const run = async () => { const r = await jpost('/api/bulk', { filters: f, all: !hasFilter(f), action: 'set', set }); alertWin(`${what} : ${r.n} QSO mis à jour.`); load(); };
+  if (!ask) return run();
+  const { n } = await jpost('/api/bulk', { filters: f, all: !hasFilter(f), action: 'count' });
+  confirmWin(`Marquer « ${what} » sur ${n} QSO ?`, 'Oui', run);
+}
+async function bulkCty(f, ask) {
+  if (!f) return alertWin('Sélectionnez d’abord un QSO dans le carnet.');
+  const run = async () => { const r = await jpost('/api/bulk', { filters: f, all: !hasFilter(f), action: 'refresh-cty' }); alertWin(`Pays, continent et zones recalculés pour ${r.n} QSO.`); load(); };
+  if (!ask) return run();
+  const { n } = await jpost('/api/bulk', { filters: f, all: !hasFilter(f), action: 'count' });
+  confirmWin(`Recalculer pays, continent, WAZ et ITU depuis la table des pays pour ${n} QSO ? Les valeurs actuelles de ces champs seront remplacées.`, 'Oui, recalculer', run);
+}
+
+// ---------------------------------------------------------------- gestion des fenêtres
+let zTop = 100;
+const wins = new Map();
+function makeWin(id, title, body, opt = {}) {
+  if (wins.has(id)) { const w = wins.get(id); w.classList.remove('mini'); front(w); return { win: w, existed: true }; }
+  const saved = store.get('desk', {})[id] || {};
+  const w = el('section', { class: 'win', 'aria-label': title });
+  const desk = $('#desk');
+  w.style.width = Math.min(saved.w || opt.w || 560, desk.clientWidth) + 'px';
+  if (opt.h || saved.h) w.style.height = Math.min(saved.h || opt.h, desk.clientHeight) + 'px';
+  w.style.left = Math.max(0, Math.min(saved.x ?? opt.x ?? 60 + wins.size * 30, desk.clientWidth - 200)) + 'px';
+  w.style.top = Math.max(0, saved.y ?? opt.y ?? 20 + wins.size * 30) + 'px';
+  const tt = el('strong', {}, title);
+  const bMin = el('button', { 'aria-label': 'Réduire', title: 'Réduire', onclick: (e) => { e.stopPropagation(); w.classList.toggle('mini'); bMin.textContent = w.classList.contains('mini') ? '□' : '—'; } }, '—');
+  const bClose = el('button', { 'aria-label': 'Fermer', title: 'Fermer', onclick: (e) => { e.stopPropagation(); closeWin(id); } }, '✕');
+  const bar = el('div', { class: 'wtitle' }, tt, bMin, bClose);
+  bar.addEventListener('mousedown', (e) => {
+    if (e.target.closest('button')) return;
+    front(w);
+    const sx = e.clientX, sy = e.clientY, ox = w.offsetLeft, oy = w.offsetTop;
+    const mv = (ev) => { w.style.left = Math.max(-w.offsetWidth + 120, ox + ev.clientX - sx) + 'px'; w.style.top = Math.max(0, Math.min(desk.clientHeight - 40, oy + ev.clientY - sy)) + 'px'; };
+    const up = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', up); saveDesk(); };
+    addEventListener('mousemove', mv); addEventListener('mouseup', up);
+  });
+  bar.addEventListener('dblclick', () => bMin.click());
+  w.addEventListener('mousedown', () => front(w));
+  w.addEventListener('mouseup', () => saveDesk());
+  w.append(bar, el('div', { class: 'wbody' }, body));
+  w.dataset.id = id; w.setTitle = (t) => { tt.textContent = t; w.setAttribute('aria-label', t); };
+  desk.append(w); wins.set(id, w); front(w);
+  fitWin(w);
+  return { win: w, existed: false };
+}
+function fitWin(w) {
+  // la fenêtre reste entièrement visible : on la remonte, puis on limite sa hauteur (le contenu défile)
+  const dh = $('#desk').clientHeight;
+  if (w.offsetTop + w.offsetHeight > dh) w.style.top = Math.max(0, dh - w.offsetHeight) + 'px';
+}
+function front(w) { document.querySelectorAll('.win.front').forEach((x) => x.classList.remove('front')); w.classList.add('front'); w.style.zIndex = ++zTop; }
+function closeWin(id) { const w = wins.get(id); if (!w) return; w.onclose && w.onclose(); w.remove(); wins.delete(id); saveDesk(); }
+const closeActive = () => { const w = $('.win.front'); if (w) closeWin(w.dataset.id); };
+const closeAll = () => [...wins.keys()].forEach(closeWin);
+const cascade = () => { let i = 0; for (const w of wins.values()) { w.classList.remove('mini'); w.style.left = 30 + i * 28 + 'px'; w.style.top = 10 + i * 28 + 'px'; front(w); fitWin(w); i++; } saveDesk(); };
+function tile() {
+  const list = [...wins.values()]; if (!list.length) return;
+  const d = $('#desk'), n = list.length, cols = Math.ceil(Math.sqrt(n)), rows = Math.ceil(n / cols);
+  const W = Math.floor(d.clientWidth / cols), H = Math.floor(d.clientHeight / rows);
+  list.forEach((w, i) => { w.classList.remove('mini'); w.style.left = (i % cols) * W + 'px'; w.style.top = Math.floor(i / cols) * H + 'px'; w.style.width = W - 6 + 'px'; w.style.height = H - 6 + 'px'; });
+  saveDesk();
+}
+function minimizeAll() { for (const w of wins.values()) { w.classList.add('mini'); w.querySelector('.wtitle button').textContent = '□'; } arrangeIcons(); }
+function arrangeIcons() {
+  const d = $('#desk'); let x = 4, y = d.clientHeight - 44;
+  for (const w of wins.values()) if (w.classList.contains('mini')) { w.style.width = '300px'; w.style.left = x + 'px'; w.style.top = y + 'px'; x += 306; if (x + 300 > d.clientWidth) { x = 4; y -= 46; } }
+  saveDesk();
+}
+const PERSIST = ['add', 'stats', 'compass'];
+function saveDesk(announce) {
+  const d = store.get('desk', {});
+  for (const [id, w] of wins) d[id] = { x: w.offsetLeft, y: w.offsetTop, w: w.offsetWidth, h: w.classList.contains('mini') ? d[id]?.h : w.offsetHeight, open: true };
+  for (const id of Object.keys(d)) if (!wins.has(id)) d[id].open = false;
+  store.set('desk', d);
+  if (announce) alertWin('Bureau sauvegardé (fenêtres ouvertes, positions et tailles).');
+}
+function restoreDesk(announce) {
+  const d = store.get('desk', {});
+  if (d.add?.open) winAdd(); if (d.stats?.open) winStats(); if (d.compass?.open) winCompass();
+  if (announce && !wins.size) alertWin('Aucun bureau sauvegardé.');
+}
+function alertWin(text) {
+  const id = 'alert' + Date.now() + Math.random();
+  const { win } = makeWin(id, 'Message', el('div', {}, el('div', { class: 'msg' }, text), el('div', { class: 'wbtns' }, el('button', { class: 'primary', onclick: () => closeWin(id) }, 'OK'))), { w: 420, x: 300, y: 120 });
+  win.querySelector('.wbtns button').focus();
+}
+function confirmWin(text, okLabel, ok) {
+  const id = 'confirm' + Date.now();
+  makeWin(id, 'Confirmation', el('div', {}, el('div', { class: 'msg' }, text), el('div', { class: 'wbtns' },
+    el('button', { class: 'danger', onclick: async () => { closeWin(id); try { await ok(); } catch (e) { alertWin(e.message); } } }, okLabel),
+    el('button', { onclick: () => closeWin(id) }, 'Annuler'))), { w: 460, x: 300, y: 120 });
+}
+// ---------------------------------------------------------------- fenêtre QSO (ajout / édition), disposition de Swisslog 5
+const STAT_REFS = [['ARLHS', 'app_on6dplog_arlhs'], ['ILLW', 'app_on6dplog_illw'], ['LLOTA', 'app_on6dplog_llota'], ['POTA', 'pota_ref'], ['SOTA', 'sota_ref'],
+  ['TOTA', 'app_on6dplog_tota'], ['WCA', 'app_on6dplog_wca'], ['WLOTA', 'app_on6dplog_wlota'], ['WWBOTA', 'app_on6dplog_wwbota'], ['Diplôme 1', 'app_on6dplog_dipl1'],
+  ['DIFM', 'app_on6dplog_difm'], ['DPF', 'app_on6dplog_dpf'], ['DPLF', 'app_on6dplog_dplf'], ['DMF', 'app_on6dplog_dmf'], ['DCFC', 'app_on6dplog_dcfc']];
+const EXTRA_FIELDS = ['state', 'cnty', 'stx', 'srx', 'operator', 'app_on6dplog_incomplete', ...STAT_REFS.map((r) => r[1])];
+const RST_LIST = ['-24', '-20', '-15', '-10', '-05', '+00', '+05', '+10', '599', '579', '559', '59', '57', '55', '53'];
+const wpxOf = (call) => { const b = (call || '').split('/').sort((a, c) => c.length - a.length)[0] || ''; const m = b.match(/^([A-Z0-9]*?\d+)[A-Z]/); return m ? m[1] : b.replace(/[A-Z]+$/, '') + (/\d$/.test(b) ? '' : '0'); };
+function qsoForm(mode, data = {}) {
+  const f = {}, out = {};
+  let extra = {}; try { extra = data.extra ? JSON.parse(data.extra) : {}; } catch (_) {}
+  const inp = (k, a = {}) => (f[k] = el('input', { type: 'text', value: data[k] ?? '', 'aria-label': a['aria-label'] || k, ...a }));
+  const xin = (k, a = {}) => (f['x:' + k] = el('input', { type: 'text', value: extra[k] ?? '', 'aria-label': a['aria-label'] || k, ...a }));
+  const sel = (k, opts, v, a = {}) => (f[k] = el('select', { 'aria-label': a['aria-label'] || k, ...a }, opts.map((o) => el('option', { value: o, selected: o === v }, o))));
+  const ro = (k, a = {}) => (out[k] = el('input', { type: 'text', readonly: true, class: 'ro', 'aria-label': a['aria-label'] || k, ...a }));
+  const L = (t, cls) => el('span', { class: 'lbl ' + (cls || '') }, t);
+  const now = utcNow();
+  const modeVal = data.mode || store.get('lastMode', 'FT8');
+  const freqVal = data.freq ?? store.get('lastFreq', 7077);
+  const rstList = el('datalist', { id: 'rstlist-' + mode }, RST_LIST.map((v) => el('option', { value: v })));
+  // --- en-tête (même disposition que Swisslog)
+  const head = el('div', { class: 'qhead' },
+    L('Indicatif :', 'big'), inp('call', { class: 'callin', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Indicatif' }),
+    L('RST_E:'), el('div', { class: 'pair' }, inp('rst_sent', { list: rstList.id, placeholder: rstDef(modeVal, 1), 'aria-label': 'RST envoyé' }), xin('stx', { class: 'nr', title: 'N° envoyé (contest)', 'aria-label': 'Numéro envoyé' })),
+    L('RST_R:'), el('div', { class: 'pair' }, inp('rst_rcvd', { list: rstList.id, placeholder: rstDef(modeVal, 2), 'aria-label': 'RST reçu' }), xin('srx', { class: 'nr', title: 'N° reçu (contest)', 'aria-label': 'Numéro reçu' })),
+    L('Opérateur:'), inp('name', { 'aria-label': 'Opérateur' }),
+    L('No sequ.:'), inp('id', { value: data.id ?? '', disabled: true, placeholder: String((S.info.qsos ?? 0) + 1), 'aria-label': 'Numéro de séquence' }),
+    L('QTH-Locator:'), inp('gridsquare', { class: 'up', 'aria-label': 'QTH-Locator' }),
+    L('QTH:'), inp('qth', { 'aria-label': 'QTH' }),
+    L('Début:'), inp('time_on', { class: 'time', value: (data.time_on || '').slice(0, 8), placeholder: 'hh:mm:ss', 'aria-label': 'Début (UTC)' }),
+    L('Fin:'), inp('time_off', { class: 'time', value: (data.time_off || '').slice(0, 8), placeholder: 'hh:mm:ss', 'aria-label': 'Fin (UTC)' }),
+    L('Mode:'), el('div', { class: 'pair' }, sel('mode', MODES.includes(modeVal) ? MODES : [modeVal, ...MODES], modeVal, { 'aria-label': 'Mode' }), L('Bande:'), sel('band', BANDS.map((b) => b[0]), data.band || bandOf(freqVal) || '40m', { 'aria-label': 'Bande' })),
+    L('QRG:'), inp('freq', { value: fmtFreq(freqVal), inputmode: 'decimal', class: 'num', 'aria-label': 'QRG en kHz' }),
+    L('Date:'), inp('qso_date', { class: 'time', value: fmtDate(data.qso_date || now.slice(0, 10)), placeholder: 'jj/mm/aaaa', 'aria-label': 'Date' }),
+    rstList);
+  const prop = el('div', { class: 'qprop' },
+    L('Mode prop.:'), sel('prop_mode', ['', 'SAT', 'ES', 'TR', 'EME', 'MS', 'AUR', 'F2', 'RPT', 'INTERNET'], data.prop_mode ?? (mode === 'add' ? store.get('lastProp', '') : ''), { 'aria-label': 'Mode de propagation' }),
+    L('Nom satel.:'), sel('sat_name', ['', 'QO-100', 'AO-91', 'SO-50', 'RS-44', 'ISS', 'IO-117'], data.sat_name ?? (mode === 'add' ? store.get('lastSat', '') : ''), { 'aria-label': 'Nom du satellite' }));
+  f.mode.addEventListener('change', () => { f.rst_sent.placeholder = rstDef(f.mode.value, 1); f.rst_rcvd.placeholder = rstDef(f.mode.value, 2); });
+  f.freq.addEventListener('change', () => { const b = bandOf(parseFloat(f.freq.value.replace(/\s/g, '').replace(',', '.'))); if (b) f.band.value = b; });
+  // --- onglet QTH
+  const clock = el('div', { class: 'clock' }, '--:--:--');
+  const inc = (f['x:app_on6dplog_incomplete'] = el('input', { type: 'checkbox', checked: extra.app_on6dplog_incomplete === 'Y', 'aria-label': 'Incomplet' }));
+  const qthL = el('div', { class: 'qthgrid2' },
+    L('Nom QTH:'), el('select', { 'aria-label': 'Nom QTH' }, el('option', {}, 'HomeQTH')), el('span'), clock,
+    L('Pays:'), inp('country', { 'aria-label': 'Pays' }), L('Continent:'), sel('cont', ['', 'EU', 'NA', 'SA', 'AF', 'AS', 'OC', 'AN'], data.cont || '', { 'aria-label': 'Continent' }),
+    L('Longitude:'), ro('lon', { 'aria-label': 'Longitude' }), L('Latitude:'), ro('lat', { 'aria-label': 'Latitude' }),
+    L('Distance:'), el('div', { class: 'pair' }, ro('km', { 'aria-label': 'Distance' }), L('L.P'), ro('kmLp', { 'aria-label': 'Distance long path' })),
+    L('Azimut:'), el('div', { class: 'pair' }, ro('az', { 'aria-label': 'Azimut' }), L('L.P'), ro('azLp', { 'aria-label': 'Azimut long path' })),
+    L('Dif. Heure:'), ro('utc', { 'aria-label': 'Différence horaire' }), L('DXCC:'), ro('dxcc', { 'aria-label': 'Préfixe DXCC' }),
+    L('Région:'), xin('state', { 'aria-label': 'Région' }), L('S/Région:'), xin('cnty', { 'aria-label': 'Sous-région' }),
+    L('IOTA:'), inp('iota', { class: 'up', 'aria-label': 'IOTA' }), L('WWFF:'), inp('wwff', { class: 'up', 'aria-label': 'WWFF' }),
+    L('ITU:'), el('div', { class: 'pair' }, inp('ituz', { class: 'num', 'aria-label': 'Zone ITU' }), L('WAZ:'), inp('cqz', { class: 'num', 'aria-label': 'Zone WAZ' })),
+    L('WAE:'), el('div', { class: 'pair' }, ro('wae', { 'aria-label': 'WAE' }), L('WPX:'), ro('wpx', { 'aria-label': 'WPX' }), L('Incomplet'), inc),
+    L('QSL-Manager:'), inp('qsl_via', { class: 'up', 'aria-label': 'QSL-Manager' }));
+  const statBody = el('tbody', {}, STAT_REFS.map(([lab, k]) => el('tr', {}, el('td', {}, lab + ':'), el('td', {}, xin(k, { 'aria-label': lab, class: 'cell up' })))));
+  const qthPane = el('div', { class: 'qthpane' }, qthL, el('div', { class: 'statbox' },
+    el('div', { class: 'statscroll' }, el('table', { class: 'mini-table stat' }, el('thead', {}, el('tr', {}, el('th', {}, 'Statistique'), el('th', {}, 'Valeur'))), statBody)),
+    el('button', { onclick: () => STAT_REFS.forEach(([, k]) => { f['x:' + k].value = ''; }) }, 'Efface')));
+  // --- autres onglets
+  const stationPane = el('div', { class: 'qthgrid2' },
+    L('Indicatif station:'), inp('station_callsign', { class: 'up', value: data.station_callsign || S.info.myCall || 'ON6DP', 'aria-label': 'Indicatif de la station' }),
+    L('Locator station:'), inp('my_grid', { class: 'up', value: data.my_grid || S.info.myGrid || '', 'aria-label': 'Locator de la station' }),
+    L('Opérateur:'), xin('operator', { class: 'up', 'aria-label': 'Indicatif de l’opérateur' }), el('span'), el('span'));
+  const prevBox = el('div', {}, el('div', { class: 'msg' }, 'Tapez un indicatif pour voir les QSO précédents.'));
+  const qslPane = el('div', { class: 'qthgrid2' },
+    L('QSL envoyée:'), sel('qsl_sent', ['N', 'Y', 'R', 'Q'], data.qsl_sent || 'N'), L('QSL reçue:'), sel('qsl_rcvd', ['N', 'Y', 'R'], data.qsl_rcvd || 'N'),
+    L('LoTW envoi:'), sel('lotw_sent', ['N', 'Y', 'R', 'Q'], data.lotw_sent || 'N'), L('LoTW reçu:'), sel('lotw_rcvd', ['N', 'Y'], data.lotw_rcvd || 'N'),
+    L('LoTW statut:'), inp('lotw_status'), L('QSL-Manager:'), el('span', { class: 'hint' }, 'voir onglet QTH'),
+    L('eQSL envoi:'), sel('eqsl_sent', ['N', 'Y', 'R', 'Q'], data.eqsl_sent || 'N'), L('eQSL reçue:'), sel('eqsl_rcvd', ['N', 'Y'], data.eqsl_rcvd || 'N'),
+    L('eQSL statut:'), inp('eqsl_status'), el('span'), el('span'));
+  const comPane = el('div', {}, el('label', { class: 'lblblock' }, 'Commentaires', (f.comment = el('textarea', { rows: 6, 'aria-label': 'Commentaires' }, data.comment || ''))));
+  const myPane = el('div', { class: 'msg' }, el('p', {}, el('strong', {}, `${S.info.myCall || 'ON6DP'} — HomeQTH`)), el('p', {}, `Locator : ${S.info.myGrid || ''}`),
+    el('p', {}, `Carnet : ${S.info.db || ''}`), el('p', { class: 'hint' }, 'Plusieurs QTH (portable, club…) : prévu dans une prochaine version.'));
+  const cbPane = el('div', { class: 'msg' }, el('p', {}, 'Ouvrir la fiche de l’indicatif saisi :'),
+    el('div', { class: 'wbtns', style: 'justify-content:flex-start;border:0;padding:0' }, ['qrz', 'hamqth', 'hamcall', 'qrzcq'].map((s) => el('button', { onclick: () => callbook(s) }, { qrz: 'QRZ.com', hamqth: 'HamQTH', hamcall: 'HamCall', qrzcq: 'QRZCQ' }[s]))));
+  const newBox = el('div', {});
+  const drawNew = async () => {
+    const today = utcNow().slice(0, 10);
+    const r = await api('/api/qso?' + new URLSearchParams({ from: today, to: today, limit: 500, sort: 'id', dir: 'desc' }));
+    newBox.replaceChildren(el('div', { class: 'newbar' }, el('span', {}, `Nbre d'enregistrements: ${r.total}`), el('strong', {}, `QSO's du ${fmtDate(today)}`)),
+      el('table', { class: 'mini-table' }, el('tr', {}, ['Indicatif', 'Opérateur', 'QTH', 'Heure', 'Bande', 'Mode'].map((h) => el('th', {}, h))),
+        r.rows.map((q) => el('tr', { class: 'clk', ondblclick: () => winEdit(q.id), title: 'Double-clic : édition' }, el('td', { class: 'call' }, q.call), el('td', {}, q.name || ''), el('td', {}, q.qth || ''),
+          el('td', {}, (q.time_on || '').slice(0, 5)), el('td', {}, q.band || ''), el('td', {}, q.mode || '')))));
+  };
+  const panes = { 'QTH': qthPane, 'Station': stationPane, 'Préc.QSOs': prevBox, 'QSL-Info': qslPane, 'Commentaires': comPane, 'Mon QTH': myPane, 'Callbook': cbPane, "Nouv.QSOs": newBox };
+  const pane = el('div', { class: 'tabpane' });
+  const tabs = el('div', { class: 'tabs bottom' });
+  let curTab = 'QTH';
+  const showTab = (name) => { curTab = name; pane.replaceChildren(panes[name]); tabs.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.t === name)); if (name === 'Nouv.QSOs') drawNew().catch(() => {}); };
+  for (const name of Object.keys(panes)) tabs.append(el('button', { 'data-t': name, onclick: () => showTab(name) }, name));
+  showTab(mode === 'add' && store.get('addTab', 'QTH') === 'Nouv.QSOs' ? 'Nouv.QSOs' : 'QTH');
+  tabs.addEventListener('click', () => mode === 'add' && store.set('addTab', curTab));
+  // --- recherche de l'indicatif
+  let tmr = null, started = false;
+  const clearOut = () => { for (const k of Object.keys(out)) out[k].value = ''; };
+  const lookup = async () => {
+    const call = f.call.value.trim().toUpperCase();
+    if (call.length < 3) { clearOut(); return; }
+    out.wpx.value = wpxOf(call);
+    try {
+      const r = await api('/api/lookup?' + new URLSearchParams({ call, grid: f.gridsquare.value.trim() }));
+      if (r.entity) {
+        const e = r.entity, force = mode === 'add';
+        if (force || !f.country.value) f.country.value = e.country;
+        if (force || !f.cont.value) f.cont.value = e.cont;
+        if (force || !f.cqz.value) f.cqz.value = e.cqz;
+        if (force || !f.ituz.value) f.ituz.value = e.ituz;
+        out.utc.value = (e.utc - 1).toFixed(1); out.dxcc.value = e.pfx; out.wae.value = e.pfx;
+      }
+      if (r.geo) {
+        S.lastGeo = { call, ...r.geo, country: r.entity && r.entity.country }; updateCompass();
+        out.lon.value = r.geo.lon.toFixed(3); out.lat.value = r.geo.lat.toFixed(3); out.km.value = r.geo.km; out.kmLp.value = r.geo.kmLp; out.az.value = r.geo.az.toFixed(2); out.azLp.value = r.geo.azLp.toFixed(2);
+      }
+      if (mode === 'add') { for (const k of ['name', 'qth', 'gridsquare']) if (!f[k].value && r.last[k]) f[k].value = r.last[k]; }
+      const prev = r.prev.filter((p) => p.id !== data.id);
+      tabs.querySelector('[data-t="Préc.QSOs"]').classList.toggle('hot', prev.length > 0);
+      prevBox.replaceChildren(prev.length ? el('table', { class: 'mini-table' }, el('tr', {}, ['Date', 'Heure', 'Bande', 'Mode', 'RST E/R', 'Opérateur', 'QTH'].map((h) => el('th', {}, h))),
+        prev.map((p) => el('tr', {}, el('td', {}, fmtDate(p.qso_date)), el('td', {}, (p.time_on || '').slice(0, 5)), el('td', {}, p.band), el('td', {}, p.mode),
+          el('td', {}, `${p.rst_sent || ''} / ${p.rst_rcvd || ''}`), el('td', {}, p.name || ''), el('td', {}, p.qth || '')))) : el('div', { class: 'msg' }, `Aucun QSO précédent avec ${call}.`));
+      if (r.worked && r.entity) {
+        const band = f.band.value, md = f.mode.value, nb = !r.worked.bands.includes(band), nm = !r.worked.modes.includes(md), nc = r.worked.qsos === 0;
+        out.status.textContent = nc ? `NOUVEAU PAYS : ${r.entity.country}` : nb || nm ? `${r.entity.country} : nouveau ${nb ? 'sur ' + band : ''}${nb && nm ? ' et ' : ''}${nm ? 'en ' + md : ''}` : `${r.entity.country} : ${r.worked.qsos} QSO dans le log`;
+        out.status.className = 'qstatus' + (nc || nb || nm ? ' new' : '');
+      } else { out.status.textContent = ''; out.status.className = 'qstatus'; }
+    } catch (e) { /* silencieux */ }
+  };
+  out.status = el('span', { class: 'qstatus', 'aria-live': 'polite' });
+  f.call.addEventListener('input', () => {
+    f.call.value = f.call.value.toUpperCase();
+    if (mode === 'add' && !started && f.call.value) { started = true; f.time_on.value = utcNow().slice(11, 19); f.qso_date.value = fmtDate(utcNow().slice(0, 10)); }
+    if (mode === 'add' && !f.call.value) { started = false; }
+    clearTimeout(tmr); tmr = setTimeout(lookup, 300);
+  });
+  f.gridsquare.addEventListener('change', lookup);
+  f.band.addEventListener('change', lookup); f.mode.addEventListener('change', lookup);
+  const collect = () => {
+    const q = {}; const x = { ...extra };
+    for (const [k, c] of Object.entries(f)) {
+      if (k === 'id') continue;
+      if (k.startsWith('x:')) { const kk = k.slice(2); let v = c.type === 'checkbox' ? (c.checked ? 'Y' : '') : c.value.trim(); if (c.classList.contains('up')) v = v.toUpperCase(); if (v) x[kk] = v; else delete x[kk]; continue; }
+      q[k] = c.classList.contains('up') ? c.value.trim().toUpperCase() : c.value.trim();
+    }
+    q.call = q.call.toUpperCase(); q.gridsquare = q.gridsquare.toUpperCase();
+    q.qso_date = toIsoDate(q.qso_date);
+    q.freq = q.freq ? parseFloat(q.freq.replace(/\s/g, '').replace(',', '.')) : null;
+    for (const k of ['cqz', 'ituz']) q[k] = q[k] ? parseInt(q[k], 10) : null;
+    for (const k of Object.keys(q)) if (q[k] === '') q[k] = null;
+    q.extra = Object.keys(x).length ? JSON.stringify(x) : null;
+    return q;
+  };
+  const reset = () => {
+    for (const k of ['call', 'rst_sent', 'rst_rcvd', 'name', 'qth', 'gridsquare', 'time_on', 'time_off', 'country', 'cqz', 'ituz', 'iota', 'wwff', 'qsl_via', 'comment']) f[k].value = '';
+    f.cont.value = '';
+    for (const k of Object.keys(f)) if (k.startsWith('x:')) { if (f[k].type === 'checkbox') f[k].checked = false; else if (k !== 'x:operator') f[k].value = ''; }
+    clearOut(); out.status.textContent = ''; out.status.className = 'qstatus'; extra = {};
+    tabs.querySelector('[data-t="Préc.QSOs"]').classList.remove('hot');
+    prevBox.replaceChildren(el('div', { class: 'msg' }, 'Tapez un indicatif pour voir les QSO précédents.'));
+    f.id.placeholder = String((S.info.qsos ?? 0) + 1);
+    started = false; f.call.focus();
+    if (curTab === 'Nouv.QSOs') drawNew().catch(() => {});
+  };
+  const fmenu = (items) => {
+    const drop = el('div', { class: 'drop', role: 'menu' });
+    const m = el('div', { class: 'menu wmenu' }, el('button', { onclick: (e) => { e.stopPropagation(); const was = m.classList.contains('open'); closeMenus(); if (!was) m.classList.add('open'); } }, 'Fonctions'), drop);
+    buildItems(items, drop);
+    return el('div', { class: 'wmenubar' }, m, out.status);
+  };
+  return { head, prop, tabs, pane, f, clock, collect, lookup, reset, fmenu, showTab };
+}
+function qsoBody(Q, buttons, menuItems) {
+  return el('div', { class: 'qsobody' }, Q.fmenu(menuItems), Q.head, Q.prop, Q.pane, Q.tabs, el('div', { class: 'wbtns qbtns' }, ...buttons));
+}
+function winAdd() {
+  if (wins.has('add')) { makeWin('add'); const w = wins.get('add'); w.querySelector('.callin')?.focus(); return; }
+  const Q = qsoForm('add');
+  const msg = el('span', { class: 'savemsg', 'aria-live': 'polite' });
+  const save = async () => {
+    const q = Q.collect();
+    if (!q.call) { msg.textContent = 'Indicatif manquant.'; Q.f.call.focus(); return; }
+    if (!q.rst_sent) q.rst_sent = rstDef(q.mode, 1) || null;
+    if (!q.rst_rcvd) q.rst_rcvd = rstDef(q.mode, 2) || null;
+    if (!q.time_on) q.time_on = utcNow().slice(11, 19);
+    if (!q.time_off) q.time_off = utcNow().slice(11, 19);
+    try {
+      const r = await jpost('/api/qso', q);
+      store.set('lastMode', q.mode); store.set('lastFreq', q.freq); store.set('lastProp', q.prop_mode || ''); store.set('lastSat', q.sat_name || '');
+      msg.textContent = `QSO n° ${r.id} avec ${q.call} sauvé.`;
+      $('#lcd-f').textContent = fmtFreq(q.freq); $('#lcd-m').textContent = q.mode || '';
+      S.info.qsos = (S.info.qsos || 0) + 1;
+      Q.reset(); if (pref('autoRefresh')) { S.page = 0; load(); }
+    } catch (e) { msg.textContent = 'Erreur : ' + e.message; }
+  };
+  const abandon = () => { Q.reset(); msg.textContent = ''; };
+  const body = qsoBody(Q, [msg, el('button', { onclick: abandon }, 'Nouveau'), el('button', { class: 'ok', onclick: save }, 'Sauve'),
+    el('button', { class: 'danger', onclick: abandon }, 'Abandon'), el('button', { onclick: () => winHelp() }, 'Aide')],
+    [['Sauve', save, { k: 'Entrée' }], ['Nouveau', abandon, { k: 'Échap' }], SEP, ['QSO précédents', () => Q.showTab('Préc.QSOs')], ['Nouveaux QSO du jour', () => Q.showTab('Nouv.QSOs')], SEP,
+      ['Recherche QRZ.com', () => callbook('qrz')], ['Recherche HamQTH', () => callbook('hamqth')], SEP, ['Ferme la fenêtre', () => closeWin('add')]]);
+  const { win } = makeWin('add', `Ajout de QSOs   Cond.tr.: ${S.info.myCall || 'ON6DP'} Home/${S.info.myCall || 'ON6DP'} - HomeQTH/HomeQTH`, body, { w: 760, x: Math.max(0, $('#desk').clientWidth - 780), y: 40 });
+  body.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'TEXTAREA') { e.preventDefault(); save(); } if (e.key === 'Escape') abandon(); });
+  const t = setInterval(() => { Q.clock.textContent = utcNow().slice(11, 19); }, 1000);
+  win.onclose = () => clearInterval(t);
+  Q.f.call.focus();
+}
+async function winEdit(id) {
+  const q = await api('/api/qso/' + id);
+  if (!q.id) return alertWin('QSO introuvable.');
+  closeWin('edit');
+  const Q = qsoForm('edit', q);
+  const msg = el('span', { class: 'savemsg' });
+  const save = async () => {
+    try { await jpost('/api/qso/' + id, Q.collect(), 'PUT'); closeWin('edit'); load(); }
+    catch (e) { msg.textContent = 'Erreur : ' + e.message; }
+  };
+  const body = qsoBody(Q, [msg, el('button', { class: 'ok', onclick: save }, 'Sauve'), el('button', { class: 'danger', onclick: () => closeWin('edit') }, 'Abandon'), el('button', { onclick: () => winHelp() }, 'Aide')],
+    [['Sauve', save, { k: 'Entrée' }], ['Abandon', () => closeWin('edit')], SEP, ['Supprime ce QSO...', () => { S.selId = id; delSel(); }], SEP, ['Recherche QRZ.com', () => callbook('qrz')]]);
+  const { win } = makeWin('edit', `Edition de QSO's   Cond.tr.: ${q.station_callsign || S.info.myCall} — n° ${id} ${q.call}`, body, { w: 760, x: 120, y: 30 });
+  body.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'TEXTAREA') { e.preventDefault(); save(); } });
+  const t = setInterval(() => { Q.clock.textContent = utcNow().slice(11, 19); }, 1000);
+  win.onclose = () => clearInterval(t);
+  Q.lookup();
+}
+
+// ---------------------------------------------------------------- Fichier : carnets, sauvegarde, restauration, compression
+async function winDbs(createMode) {
+  closeWin('dbs');
+  const r = await api('/api/dbs');
+  const name = el('input', { placeholder: 'ex. OP0P ou ON6DP-contest', maxlength: 40 });
+  const msg = el('div', { class: 'msg' });
+  const list = el('table', { class: 'mini-table' }, el('tr', {}, el('th', {}, 'Carnet'), el('th', {}, 'Taille'), el('th', {}, 'Modifié'), el('th', {}, '')),
+    r.list.map((d) => el('tr', { class: d.name === r.current ? 'cur' : '' }, el('td', {}, d.name + (d.name === r.current ? '  (ouvert)' : '')),
+      el('td', {}, fmtSize(d.size)), el('td', {}, new Date(d.mtime).toLocaleString('fr-BE')),
+      el('td', {}, d.name === r.current ? '' : el('button', { class: 'primary', onclick: async () => {
+        try { await jpost('/api/dbs/open', { name: d.name }); closeWin('dbs'); S.page = 0; S.filters = {}; await load(); } catch (e) { msg.textContent = 'Erreur : ' + e.message; } } }, 'Ouvre')))));
+  const create = async () => {
+    try { await jpost('/api/dbs/create', { name: name.value.trim() }); closeWin('dbs'); S.page = 0; S.filters = {}; await load(); alertWin(`Nouveau carnet « ${name.value.trim()} » créé et ouvert.`); }
+    catch (e) { msg.textContent = 'Erreur : ' + e.message; }
+  };
+  name.addEventListener('keydown', (e) => { if (e.key === 'Enter') create(); });
+  makeWin('dbs', createMode ? 'Crée une nouvelle base de données carnet de trafic' : 'Ouvre la base de données du Carnet de trafic', el('div', {},
+    el('div', { class: 'msg' }, list),
+    el('div', { class: 'form' }, el('label', { style: 'grid-column:span 3' }, 'Nouveau carnet (nom)', name),
+      el('div', { style: 'display:flex;align-items:flex-end' }, el('button', { class: 'ok', onclick: create }, 'Crée'))), msg,
+    el('div', { class: 'wbtns' }, el('button', { onclick: () => closeWin('dbs') }, 'Ferme'))), { w: 620, x: 160, y: 30 });
+  if (createMode) name.focus();
+}
+function doBackup() { location.href = '/api/backup'; alertWin(`Sauvegarde du carnet « ${S.info.db} » en cours de téléchargement (fichier .db).`); }
+function winRestore() {
+  const file = el('input', { type: 'file', accept: '.db' });
+  const target = el('input', { value: S.info.db || '', maxlength: 40 });
+  const out = el('div', { class: 'msg' }, 'Choisissez un fichier .db créé par Fichier › Sauvegarde. Si le carnet cible existe, il est remplacé ; l’ancien fichier est conservé sur le serveur.');
+  const go = el('button', { class: 'danger', onclick: async () => {
+    if (!file.files[0]) { out.textContent = 'Choisissez un fichier.'; return; }
+    go.disabled = true; out.textContent = 'Restauration…';
+    try {
+      const r = await api('/api/restore?name=' + encodeURIComponent(target.value.trim()), { method: 'POST', body: file.files[0] });
+      out.textContent = `Restauration terminée : ${r.qsos} QSO dans le carnet « ${r.current} ».` + (r.kept ? ` Ancien fichier conservé : ${r.kept}` : '');
+      S.page = 0; S.filters = {}; load();
+    } catch (e) { out.textContent = 'Erreur : ' + e.message; }
+    go.disabled = false;
+  } }, 'Restaure');
+  makeWin('restore', 'Restaure', el('div', {}, el('div', { class: 'form' }, el('label', { style: 'grid-column:span 4' }, 'Fichier de sauvegarde', file),
+    el('label', { style: 'grid-column:span 2' }, 'Restaurer dans le carnet', target)), out,
+    el('div', { class: 'wbtns' }, go, el('button', { onclick: () => closeWin('restore') }, 'Annule'))), { w: 560, x: 200, y: 60 });
+}
+async function doCompact() {
+  try { const r = await api('/api/compact', { method: 'POST' }); alertWin(`Base de données compressée : ${fmtSize(r.before)} → ${fmtSize(r.after)}.`); }
+  catch (e) { alertWin('Erreur : ' + e.message); }
+}
+async function reconnect() { try { await api('/api/reconnect', { method: 'POST' }); await load(); alertWin('Connexion à la base de données rafraîchie.'); } catch (e) { alertWin('Erreur : ' + e.message); } }
+function quit() {
+  if (pref('saveOnQuit')) saveDesk();
+  document.body.replaceChildren(el('div', { class: 'quit' }, el('h1', {}, 'Session terminée'), el('p', {}, 'Le bureau a été sauvegardé. Vous pouvez fermer cet onglet.'),
+    el('button', { class: 'primary', onclick: () => location.reload() }, 'Rouvrir le carnet')));
+}
+
+// ---------------------------------------------------------------- impression
+async function printPreview(pageOnly) {
+  const p = new URLSearchParams({ limit: pageOnly ? S.pageSize : 5000, offset: pageOnly ? S.page * S.pageSize : 0, sort: S.sort, dir: S.dir });
+  for (const [k, v] of Object.entries(currentFilters())) if (v) p.set(k, v);
+  const w = window.open('', '_blank');
+  if (!w) return alertWin('Le navigateur a bloqué la fenêtre d’aperçu : autorisez les fenêtres pop-up pour ce site.');
+  w.document.write('<p style="font-family:sans-serif">Préparation…</p>');
+  const r = await api('/api/qso?' + p);
+  const cols = shownCols().filter(([k]) => !['lotw_status', 'eqsl_status', 'qsl_via'].includes(k));
+  const esc = (s) => String(s ?? '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+  w.document.open();
+  w.document.write(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${esc(S.info.db)} — carnet de trafic</title><style>
+    body{font-family:Arial,sans-serif;font-size:9pt;margin:12mm}h1{font-size:13pt;margin:0 0 4px}p{margin:0 0 8px;color:#333}
+    table{border-collapse:collapse;width:100%}th{background:#ddd;text-align:left;border:1px solid #999;padding:2px 4px;font-size:8pt}
+    td{border:1px solid #bbb;padding:1px 4px;white-space:nowrap}tr:nth-child(even) td{background:#f4f4f4}
+    .bar{margin-bottom:10px}@media print{.bar{display:none}@page{size:landscape;margin:10mm}}</style></head><body>
+    <div class="bar"><button onclick="print()">Imprimer…</button> <button onclick="close()">Fermer</button></div>
+    <h1>Carnet de trafic ${esc(S.info.myCall)} — ${esc(S.info.db)}</h1>
+    <p>${esc(S.source.label)} · ${r.rows.length} QSO${r.total > r.rows.length ? ` sur ${r.total} (les ${r.rows.length} premiers)` : ''} · imprimé le ${new Date().toLocaleString('fr-BE')}</p>
+    <table><thead><tr>${cols.map(([, l]) => `<th>${esc(l)}</th>`).join('')}</tr></thead><tbody>
+    ${r.rows.map((q) => `<tr>${cols.map(([, , f]) => `<td>${esc(f(q))}</td>`).join('')}</tr>`).join('')}</tbody></table></body></html>`);
+  w.document.close();
+}
+function printTable() { window.print(); }
+
+// ---------------------------------------------------------------- Fonctions : source, export, champs
+function winPeriod() {
+  const from = el('input', { type: 'date', value: S.source.from || '' }), to = el('input', { type: 'date', value: S.source.to || '' });
+  const call = el('input', { value: S.filters.call || '', placeholder: 'ex. ON* ou F1PBZ' });
+  const band = el('select', {}, el('option', { value: '' }, '(Toutes)'), BANDS.map((b) => el('option', { value: b[0], selected: S.filters.band === b[0] }, b[0])));
+  const mode = el('select', {}, el('option', { value: '' }, '(Tous)'), MODES.map((m) => el('option', { value: m, selected: S.filters.mode === m }, m)));
+  const apply = () => {
+    for (const [k, v] of [['call', call.value.trim().toUpperCase()], ['band', band.value], ['mode', mode.value]]) { if (v) S.filters[k] = v; else delete S.filters[k]; }
+    const label = from.value || to.value ? `QSO du ${from.value ? fmtDate(from.value) : '…'} au ${to.value ? fmtDate(to.value) : '…'}` : 'Tous les QSO';
+    S.source = { label, from: from.value || undefined, to: to.value || undefined };
+    closeWin('period'); S.page = 0; load();
+  };
+  makeWin('period', 'Visualisation du log (sélection)', el('div', {}, el('div', { class: 'form' },
+    el('label', { class: 's2' }, 'Du', from), el('label', { class: 's2' }, 'Au', to),
+    el('label', { class: 's2' }, 'Indicatif', call), el('label', {}, 'Bande', band), el('label', {}, 'Mode', mode)),
+    el('div', { class: 'wbtns' }, el('button', { class: 'primary', onclick: apply }, 'Affiche'),
+      el('button', { onclick: () => { S.filters = {}; S.source = { label: 'Tous les QSO' }; closeWin('period'); load(); } }, 'Tout le carnet'),
+      el('button', { onclick: () => closeWin('period') }, 'Annule'))), { w: 560, x: 180, y: 40 });
+}
+function doExport(filters, fmt, filename) {
+  const p = new URLSearchParams({ fmt }); for (const [k, v] of Object.entries(filters)) if (v) p.set(k, v);
+  if (filename) p.set('filename', filename);
+  location.href = '/api/export?' + p;
+}
+function winExport() {
+  const fmt = el('select', {}, el('option', { value: 'adif' }, 'ADIF (.adi)'), el('option', { value: 'csv' }, 'CSV pour Excel (.csv, séparateur ;)'));
+  const scope = el('select', {}, el('option', { value: 'shown' }, `QSO affichés (${S.source.label}${Object.keys(S.filters).length ? ', avec filtres' : ''})`), el('option', { value: 'all' }, 'Tout le carnet'));
+  makeWin('export', 'Exporte les données', el('div', {}, el('div', { class: 'form' }, el('label', { class: 's2' }, 'Format', fmt), el('label', { class: 's2' }, 'QSO', scope)),
+    el('div', { class: 'wbtns' }, el('button', { class: 'primary', onclick: () => { doExport(scope.value === 'all' ? {} : currentFilters(), fmt.value); closeWin('export'); } }, 'Exporte'),
+      el('button', { onclick: () => closeWin('export') }, 'Annule'))), { w: 560, x: 200, y: 60 });
+}
+function winFields() {
+  let order = [...visible, ...COLS.map((c) => c[0]).filter((k) => !visible.includes(k))];
+  const chosen = new Set(visible);
+  const listBox = el('div', { class: 'fieldlist' });
+  const size = el('select', {}, [100, 200, 500, 1000].map((n) => el('option', { value: n, selected: S.pageSize === n }, `${n} QSO par page`)));
+  const draw = () => listBox.replaceChildren(...order.map((k, i) => {
+    const c = COLS.find((x) => x[0] === k);
+    return el('div', { class: 'frow' }, el('label', {}, el('input', { type: 'checkbox', checked: chosen.has(k), onchange: (e) => { e.target.checked ? chosen.add(k) : chosen.delete(k); } }), ' ', c[1]),
+      el('span', {}, el('button', { 'aria-label': 'Monter ' + c[1], disabled: i === 0, onclick: () => { [order[i - 1], order[i]] = [order[i], order[i - 1]]; draw(); } }, '▲'),
+        el('button', { 'aria-label': 'Descendre ' + c[1], disabled: i === order.length - 1, onclick: () => { [order[i + 1], order[i]] = [order[i], order[i + 1]]; draw(); } }, '▼')));
+  }));
+  draw();
+  makeWin('fields', 'Modifier les critères de recherche / sélection des champs', el('div', {}, el('div', { class: 'msg' }, 'Cochez les colonnes à afficher et réglez leur ordre. Les filtres se posent avec le bouton ▾ de chaque colonne.'),
+    listBox, el('div', { class: 'form' }, el('label', { class: 's2' }, 'Taille des pages', size)),
+    el('div', { class: 'wbtns' },
+      el('button', { onclick: () => { order = [...DEFAULT_VISIBLE, ...COLS.map((c) => c[0]).filter((k) => !DEFAULT_VISIBLE.includes(k))]; chosen.clear(); DEFAULT_VISIBLE.forEach((k) => chosen.add(k)); draw(); } }, 'Par défaut'),
+      el('button', { class: 'primary', onclick: () => { visible = order.filter((k) => chosen.has(k)); if (!visible.length) visible = DEFAULT_VISIBLE; store.set('cols', visible); S.pageSize = +size.value; store.set('pageSize', S.pageSize); closeWin('fields'); load(); } }, 'OK'),
+      el('button', { onclick: () => closeWin('fields') }, 'Annule'))), { w: 460, h: 640, x: 220, y: 10 });
+}
+
+// ---------------------------------------------------------------- Edite : bandes, plan de bande, modes, table des pays
+function tableEditor(id, title, headers, rows, kinds, save, help) {
+  const data = rows.map((r) => [...r]);
+  const tbody = el('tbody');
+  const draw = () => tbody.replaceChildren(...data.map((r, i) => el('tr', {}, ...headers.map((_, j) => el('td', {}, el('input', { value: r[j] ?? '', type: kinds[j] === 'n' ? 'number' : 'text', step: 'any', 'aria-label': headers[j],
+    oninput: (e) => { r[j] = kinds[j] === 'n' ? e.target.value : e.target.value; } }))),
+    el('td', {}, el('button', { class: 'danger', 'aria-label': 'Supprimer la ligne', onclick: () => { data.splice(i, 1); draw(); } }, '✕')))));
+  draw();
+  const msg = el('span', { style: 'margin-right:auto;align-self:center' });
+  makeWin(id, title, el('div', {}, help ? el('div', { class: 'msg' }, help) : null,
+    el('div', { class: 'msg' }, el('table', { class: 'mini-table edit' }, el('thead', {}, el('tr', {}, headers.map((h) => el('th', {}, h)), el('th', {}, ''))), tbody)),
+    el('div', { class: 'wbtns' }, msg, el('button', { onclick: () => { data.push(headers.map(() => '')); draw(); tbody.lastChild.querySelector('input').focus(); } }, '+ Ajoute une ligne'),
+      el('button', { class: 'ok', onclick: async () => { try { await save(data); msg.textContent = 'Enregistré.'; } catch (e) { msg.textContent = 'Erreur : ' + e.message; } } }, 'Sauve'),
+      el('button', { onclick: () => closeWin(id) }, 'Ferme'))), { w: 620, h: 600, x: 180, y: 10 });
+}
+async function winBands() {
+  await loadConfig();
+  tableEditor('bands', 'Ajoute / Edite les Bandes', ['Bande', 'De (kHz)', 'À (kHz)'], CONFIG.bands, ['t', 'n', 'n'],
+    async (d) => { CONFIG = await jpost('/api/config', { bands: d }, 'PUT'); BANDS = CONFIG.bands; },
+    'La bande d’un QSO est déduite de sa fréquence avec cette table (saisie et import ADIF).');
+}
+async function winBandplan() {
+  await loadConfig();
+  tableEditor('bandplan', 'Modifier le plan de bande', ['Bande', 'De (kHz)', 'À (kHz)', 'Mode / usage'], CONFIG.bandplan, ['t', 'n', 'n', 't'],
+    async (d) => { CONFIG = await jpost('/api/config', { bandplan: d }, 'PUT'); },
+    'Plan de bande IARU Région 1 simplifié, utilisé plus tard par la carte de bande et le DX cluster.');
+}
+async function winModes() {
+  await loadConfig();
+  tableEditor('modes', 'Ajoute / Edite les Modes', ['Mode', 'RST envoyé par défaut', 'RST reçu par défaut'], CONFIG.modes, ['t', 't', 't'],
+    async (d) => { CONFIG = await jpost('/api/config', { modes: d }, 'PUT'); MODES = CONFIG.modes.map((m) => m[0]); },
+    'Liste des modes proposés dans Ajout de QSOs, avec les reports par défaut.');
+}
+async function winCty(updateMode) {
+  closeWin('cty');
+  const q = el('input', { placeholder: 'Pays ou préfixe (ex. Belg, ON, VP8)' });
+  const info = el('div', { class: 'msg' });
+  const tbody = el('tbody');
+  const file = el('input', { type: 'file', accept: '.dat' });
+  const upMsg = el('span', { style: 'margin-right:auto;align-self:center' });
+  const search = async () => {
+    const r = await api('/api/cty?q=' + encodeURIComponent(q.value.trim()));
+    info.textContent = r.loaded ? `Table des pays AD1C${r.version ? ' version du ' + fmtDate(r.version.replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3')) : ''} : ${r.total} pays, ${r.prefixes} préfixes, ${r.exact} indicatifs exacts. ${r.list.length < r.total ? r.list.length + ' affichés.' : ''}`
+      : 'Table des pays absente : envoyez un fichier cty.dat ci-dessous.';
+    tbody.replaceChildren(...r.list.map((e) => el('tr', {}, el('td', {}, e.pfx + (e.waedc ? ' *' : '')), el('td', {}, e.country), el('td', {}, e.cont), el('td', {}, e.cqz), el('td', {}, e.ituz),
+      el('td', {}, e.lat.toFixed(2)), el('td', {}, e.lon.toFixed(2)), el('td', {}, (e.utc >= 0 ? '+' : '') + e.utc))));
+  };
+  q.addEventListener('input', () => { clearTimeout(q.t); q.t = setTimeout(search, 250); });
+  const upload = async () => {
+    if (!file.files[0]) { upMsg.textContent = 'Choisissez un fichier cty.dat.'; return; }
+    try { const r = await api('/api/cty', { method: 'POST', body: file.files[0] }); upMsg.textContent = `Table mise à jour : ${r.entities} pays, ${r.prefixes} préfixes.`; search(); loadInfo(); }
+    catch (e) { upMsg.textContent = 'Erreur : ' + e.message; }
+  };
+  makeWin('cty', 'Table des pays', el('div', { style: 'display:flex;flex-direction:column;height:100%' },
+    el('div', { class: 'form' }, el('label', { style: 'grid-column:span 4' }, 'Recherche', q)), info,
+    el('div', { class: 'msg', style: 'flex:1;min-height:120px;overflow:auto' }, el('table', { class: 'mini-table' }, el('thead', {}, el('tr', {},
+      ['Préfixe', 'Pays', 'Cont.', 'WAZ', 'ITU', 'Lat.', 'Long.', 'UTC'].map((h) => el('th', {}, h)))), tbody)),
+    el('div', { class: 'msg' }, el('strong', {}, 'Mise à jour de la table des pays : '), 'téléchargez le dernier cty.dat sur country-files.com avec votre navigateur, puis envoyez-le ici.'),
+    el('div', { class: 'wbtns' }, upMsg, file, el('button', { class: 'primary', onclick: upload }, 'Envoie le fichier'), el('button', { onclick: () => closeWin('cty') }, 'Ferme'))),
+    { w: 760, h: 620, x: 140, y: 10 });
+  await search();
+  if (updateMode) file.focus(); else q.focus();
+}
+
+// ---------------------------------------------------------------- Options : polices et couleurs
+function winFonts() {
+  const fonts = [['Inter, "Segoe UI", system-ui, sans-serif', 'Segoe UI / Inter (par défaut)'], ['Arial, Helvetica, sans-serif', 'Arial'], ['Tahoma, Verdana, sans-serif', 'Tahoma'],
+    ['Verdana, sans-serif', 'Verdana'], ['Consolas, "Courier New", monospace', 'Consolas'], ['"Courier New", monospace', 'Courier New']];
+  const font = el('select', {}, fonts.map(([v, l]) => el('option', { value: v, selected: prefs.font === v }, l)));
+  const size = el('select', {}, [11, 12, 13, 14, 15, 16, 18].map((n) => el('option', { value: n, selected: prefs.fontSize === n }, n + ' px')));
+  const bg = el('input', { type: 'color', value: prefs.deskBg });
+  const apply = () => { setPref('font', font.value); setPref('fontSize', +size.value); setPref('deskBg', bg.value); };
+  [font, size, bg].forEach((c) => c.addEventListener('input', apply));
+  makeWin('fonts', 'Polices de caractères et couleur de fond', el('div', {}, el('div', { class: 'form' },
+    el('label', { class: 's2' }, 'Police de toutes les fenêtres', font), el('label', {}, 'Taille', size), el('label', {}, 'Couleur de fond d’écran', bg)),
+    el('div', { class: 'wbtns' }, el('button', { onclick: () => { font.value = PREFS_DEFAULT.font; size.value = PREFS_DEFAULT.fontSize; bg.value = PREFS_DEFAULT.deskBg; apply(); } }, 'Par défaut'),
+      el('button', { class: 'primary', onclick: () => closeWin('fonts') }, 'OK'))), { w: 560, x: 220, y: 60 });
+}
+
+// ---------------------------------------------------------------- Affiche : indicateur de direction
+function compassSvg(az, azLp) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg'); svg.setAttribute('viewBox', '-110 -110 220 220'); svg.setAttribute('width', '230'); svg.setAttribute('height', '230');
+  svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', az == null ? 'Aucun azimut' : `Azimut ${az} degrés`);
+  const add = (tag, a) => { const e = document.createElementNS(ns, tag); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); svg.append(e); return e; };
+  add('circle', { r: 100, fill: '#0f172a' }); add('circle', { r: 92, fill: 'none', stroke: '#475569', 'stroke-width': 1 });
+  for (let d = 0; d < 360; d += 10) { const r1 = d % 30 ? 86 : 80, a = (d - 90) * Math.PI / 180; add('line', { x1: Math.cos(a) * r1, y1: Math.sin(a) * r1, x2: Math.cos(a) * 92, y2: Math.sin(a) * 92, stroke: '#94a3b8', 'stroke-width': d % 30 ? 1 : 2 }); }
+  for (const [t, d] of [['N', 0], ['E', 90], ['S', 180], ['O', 270]]) { const a = (d - 90) * Math.PI / 180; const tx = add('text', { x: Math.cos(a) * 66, y: Math.sin(a) * 66 + 6, fill: '#fde047', 'font-size': 18, 'font-weight': 700, 'text-anchor': 'middle' }); tx.textContent = t; }
+  const needle = (deg, color, w) => { const a = (deg - 90) * Math.PI / 180; add('line', { x1: 0, y1: 0, x2: Math.cos(a) * 84, y2: Math.sin(a) * 84, stroke: color, 'stroke-width': w, 'stroke-linecap': 'round' }); };
+  if (az != null) { needle(azLp, '#64748b', 3); needle(az, '#f97316', 5); }
+  add('circle', { r: 6, fill: '#e2e8f0' });
+  return svg;
+}
+function updateCompass() {
+  const w = wins.get('compass'); if (!w) return;
+  const g = S.lastGeo, box = w.querySelector('.compass');
+  box.replaceChildren(compassSvg(g ? g.az : null, g ? g.azLp : null),
+    el('div', { class: 'cinfo' }, g ? [el('div', { class: 'ccall' }, g.call), el('div', {}, g.country || ''), el('div', {}, `Azimut ${g.az}° · L.P ${g.azLp}°`), el('div', {}, `${g.km} km · L.P ${g.kmLp} km`)]
+      : 'Tapez un indicatif dans Ajout de QSOs ou ouvrez un QSO.'));
+}
+function winCompass() {
+  makeWin('compass', 'Indicateur de direction (Azimut)', el('div', { class: 'compass' }), { w: 300, x: 20, y: 20 });
+  updateCompass();
+}
+function winImport() {
+  const file = el('input', { type: 'file', accept: '.adi,.adif,.txt' });
+  const dup = el('input', { type: 'checkbox', checked: true });
+  const out = el('div', { class: 'msg' }, 'Exportez votre log depuis Swisslog en ADIF (Fichier › Export), puis choisissez le fichier ici.');
+  const go = el('button', { class: 'primary', onclick: async () => {
+    if (!file.files[0]) { out.textContent = 'Choisissez un fichier.'; return; }
+    go.disabled = true; out.textContent = `Envoi de ${file.files[0].name} (${(file.files[0].size / 1048576).toFixed(1)} Mo)… cela peut prendre une minute pour un gros log.`;
+    try {
+      const r = await api('/api/import-adif' + (dup.checked ? '' : '?dup=keep'), { method: 'POST', body: file.files[0] });
+      out.textContent = `Terminé : ${r.read} QSO lus, ${r.added} ajoutés, ${r.skipped} ignorés (doublons ou incomplets).`;
+      S.page = 0; load();
+    } catch (e) { out.textContent = 'Erreur : ' + e.message; }
+    go.disabled = false;
+  } }, 'Importer');
+  makeWin('import', 'Importer un fichier ADIF', el('div', {}, el('div', { class: 'form' }, el('label', { class: 's2', style: 'grid-column:span 4' }, 'Fichier ADIF', file),
+    el('label', { style: 'grid-column:span 4;flex-direction:row;align-items:center;gap:8px' }, dup, 'Ignorer les doublons (même indicatif, date, heure, bande et mode)')), out,
+    el('div', { class: 'wbtns' }, go, el('button', { onclick: () => closeWin('import') }, 'Fermer'))), { w: 560, x: 200, y: 60 });
+}
+async function winStats() {
+  const body = el('div', { class: 'msg' }, 'Calcul…');
+  makeWin('stats', 'Statistiques', body, { w: 620, h: 520, x: 160, y: 40 });
+  try {
+    const s = await api('/api/stats');
+    const tbl = (title, rows, key) => el('div', { style: 'margin-bottom:12px' }, el('div', { style: 'font-weight:700;margin-bottom:4px' }, title),
+      el('table', { class: 'mini-table' }, el('tr', {}, el('th', {}, key === 'band' ? 'Bande' : 'Mode'), el('th', {}, 'QSO'), el('th', {}, 'Pays DXCC')),
+        rows.map((r) => el('tr', {}, el('td', {}, r[key] || '—'), el('td', {}, r.n.toLocaleString('fr-BE')), el('td', {}, r.dxcc)))));
+    body.replaceChildren(el('div', { style: 'margin-bottom:10px' }, `Pays DXCC contactés : ${s.dxcc} · confirmés LoTW : ${s.dxccLotw}`),
+      el('div', { style: 'display:flex;gap:16px;flex-wrap:wrap' }, el('div', { style: 'flex:1 1 240px' }, tbl('Par bande', s.byBand, 'band')), el('div', { style: 'flex:1 1 240px' }, tbl('Par mode', s.byMode, 'mode'))));
+  } catch (e) { body.textContent = 'Erreur : ' + e.message; }
+}
+
+// ---------------------------------------------------------------- Aide
+function winAbout() {
+  makeWin('about', 'Information', el('div', { class: 'msg' },
+    el('p', {}, el('strong', {}, `ON6DP Log pour le Web ${S.info.version || ''}`), ' — logger web dont l’ergonomie (menus, fenêtres, carnet) reprend celle de Swisslog 5.'),
+    el('p', {}, `Carnet ouvert : ${S.info.db} (${S.info.qsos?.toLocaleString('fr-BE')} QSO) — ${S.info.dbFile}`),
+    el('p', {}, `Station : ${S.info.myCall} · ${S.info.myGrid}`),
+    el('p', {}, 'Table des pays : cty.dat de Jim Reisert AD1C (country-files.com).'),
+    el('p', {}, 'Swisslog est le logiciel de son auteur (swisslogforwindows.com) ; ce logger web est un projet indépendant.')), { w: 520, x: 260, y: 60 });
+}
+function winHelp() {
+  makeWin('help', 'Contenu de l’aide', el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Saisie'), el('p', {}, 'F2 ou Ctrl+A (hors d’un champ) : Ajout de QSOs. L’heure de début se met à la première lettre de l’indicatif, Entrée enregistre, Échap vide la fiche.'),
+    el('h3', {}, 'Carnet'), el('p', {}, 'Clic sur un titre de colonne : tri. Bouton ▾ : filtre. Glisser un titre vers la barre grise : groupement. Double-clic sur un QSO : édition.'),
+    el('p', {}, 'Barre du bas : 0… 9… (ou A… Z) saute au premier QSO commençant par ce caractère dans la colonne de tri ; 1, 10, 100… va au n-ième QSO de la liste ; les onglets choisissent la colonne de tri.'),
+    el('h3', {}, 'Raccourcis'), el('p', {}, 'Ctrl+L : dernier QSO en haut · Alt+W : sélection d’une période · Ctrl+S / Ctrl+U : statistiques · Ctrl+B : callbook. Ctrl+W et Ctrl+T sont réservés par le navigateur, d’où Alt+W et Alt+T.'),
+    el('h3', {}, 'Fenêtres'), el('p', {}, 'Barre bleue : déplacer · double-clic ou — : réduire · coin inférieur droit : redimensionner. Options › Sauve le bureau retient la disposition.'),
+    el('h3', {}, 'Carnets'), el('p', {}, 'Fichier › Ouvre / Crée : plusieurs carnets (ex. ON6DP, OP0P). Sauvegarde télécharge un fichier .db ; Restaure le remet en place.')), { w: 640, h: 560, x: 200, y: 20 });
+}
+function winNews() {
+  makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.2'),
+    el('ul', {}, ['Menus complets dans l’ordre de Swisslog 5 (entrées grisées = prévues)', 'Plusieurs carnets : ouvre, crée, sauvegarde, restaure, compresse',
+      'Barres d’outils, barre de groupement, filtres ▾ par colonne, index 0…9 / A…Z et sauts 1…10000000, onglets de tri',
+      'Choix et ordre des colonnes, sélection par période, export ADIF / CSV de la sélection', 'Traitements par lot : QSL envoyée, suppression, recalcul des pays',
+      'Édition des bandes, des modes et du plan de bande ; table des pays consultable et mise à jour depuis le navigateur',
+      'Indicateur de direction, polices et couleur de fond, 0 barré, aperçu et impression', 'La fenêtre Ajout de QSOs reste entièrement visible à l’écran'].map((t) => el('li', {}, t))),
+    el('h3', {}, 'Version 0.1'), el('p', {}, 'Carnet de trafic, Ajout / Edition de QSO, import / export ADIF, statistiques par bande et par mode.')), { w: 620, h: 520, x: 220, y: 30 });
+}
+
+// ---------------------------------------------------------------- démarrage
+const gb = $('#groupbar');
+gb.addEventListener('dragover', (e) => { e.preventDefault(); gb.classList.add('over'); });
+gb.addEventListener('dragleave', () => gb.classList.remove('over'));
+gb.addEventListener('drop', (e) => { e.preventDefault(); gb.classList.remove('over'); const k = e.dataTransfer.getData('text/plain'); if (COLS.some((c) => c[0] === k)) { S.group = k; S.page = 0; load(); } });
+setInterval(() => { const u = $('#utc'); if (u) u.textContent = utcNow().slice(11, 19); }, 1000);
+applyPrefs();
+buildMenus();
+buildToolbars();
+loadConfig().then(load).then(() => { restoreDesk(); if (!wins.size) winAdd(); });

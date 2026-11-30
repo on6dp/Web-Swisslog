@@ -1,0 +1,7 @@
+data/
+*.db
+*.db-wal
+*.db-shm
+cty.dat
+node_modules/
+*.tar.gz

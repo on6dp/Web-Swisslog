@@ -1,0 +1,21 @@
+[Unit]
+Description=ON6DP Log - logger web
+After=network.target
+
+[Service]
+User=on6dplog
+WorkingDirectory=/opt/on6dp-log
+Environment=PORT=9100
+Environment=HOST=127.0.0.1
+Environment=MY_CALL=ON6DP
+Environment=MY_GRID=JO20SM
+Environment=DATA_DIR=/opt/on6dp-log/data
+ExecStart=/usr/bin/env node --disable-warning=ExperimentalWarning /opt/on6dp-log/server.js
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=full
+ReadWritePaths=/opt/on6dp-log/data
+
+[Install]
+WantedBy=multi-user.target

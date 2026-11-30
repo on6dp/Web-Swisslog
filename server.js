@@ -1,0 +1,511 @@
+// ON6DP Log — logger web
+// Serveur sans dépendance externe : Node.js >= 22.5 (module node:sqlite intégré).
+'use strict';
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const { DatabaseSync } = require('node:sqlite');
+
+const PORT = parseInt(process.env.PORT || '9100', 10);
+const HOST = process.env.HOST || '127.0.0.1';
+const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
+const MY_CALL = process.env.MY_CALL || 'ON6DP';
+const MY_GRID = process.env.MY_GRID || 'JO20SM';
+const VERSION = '0.2';
+fs.mkdirSync(DATA, { recursive: true });
+
+// ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
+const SCHEMA = `
+PRAGMA journal_mode=WAL;
+CREATE TABLE IF NOT EXISTS qso (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  qso_date TEXT NOT NULL, time_on TEXT, time_off TEXT,
+  call TEXT NOT NULL, band TEXT, freq REAL, mode TEXT,
+  rst_sent TEXT, rst_rcvd TEXT, name TEXT, qth TEXT, gridsquare TEXT,
+  prop_mode TEXT, sat_name TEXT, cont TEXT, dxcc INTEGER, country TEXT,
+  cqz INTEGER, ituz INTEGER, iota TEXT, wwff TEXT,
+  qsl_sent TEXT DEFAULT 'N', qsl_rcvd TEXT DEFAULT 'N',
+  lotw_sent TEXT DEFAULT 'N', lotw_rcvd TEXT DEFAULT 'N', lotw_status TEXT,
+  eqsl_sent TEXT DEFAULT 'N', eqsl_rcvd TEXT DEFAULT 'N', eqsl_status TEXT,
+  qsl_via TEXT, comment TEXT, station_callsign TEXT, my_grid TEXT, extra TEXT
+);
+CREATE INDEX IF NOT EXISTS i_call ON qso(call);
+CREATE INDEX IF NOT EXISTS i_dup ON qso(call, qso_date, time_on);
+CREATE INDEX IF NOT EXISTS i_country ON qso(country);
+CREATE INDEX IF NOT EXISTS i_date ON qso(qso_date, time_on);
+`;
+const NAME_RE = /^[A-Za-z0-9_-]{1,40}$/;
+const dbFile = (n) => path.join(DATA, n + '.db');
+const CURRENT = path.join(DATA, 'current.txt');
+let db = null, dbName = null, insertStmt = null;
+
+const FIELDS = ['qso_date','time_on','time_off','call','band','freq','mode','rst_sent','rst_rcvd','name','qth',
+  'gridsquare','prop_mode','sat_name','cont','dxcc','country','cqz','ituz','iota','wwff','qsl_sent','qsl_rcvd',
+  'lotw_sent','lotw_rcvd','lotw_status','eqsl_sent','eqsl_rcvd','eqsl_status','qsl_via','comment',
+  'station_callsign','my_grid','extra'];
+const SORTABLE = new Set(['id', ...FIELDS]);
+
+// ---------------------------------------------------------------- bandes
+const BANDS = [['2190m',135.7,137.8],['630m',472,479],['160m',1800,2000],['80m',3500,4000],['60m',5060,5450],
+  ['40m',7000,7300],['30m',10100,10150],['20m',14000,14350],['17m',18068,18168],['15m',21000,21450],
+  ['12m',24890,24990],['10m',28000,29700],['6m',50000,54000],['4m',70000,71000],['2m',144000,148000],
+  ['70cm',420000,450000],['23cm',1240000,1300000],['13cm',2300000,2450000],['3cm',10000000,10500000]];
+const DEFAULT_MODES = [['FT8','-10','-10'],['FT4','-10','-10'],['FT2','-10','-10'],['SSB','59','59'],['CW','599','599'],['RTTY','599','599'],
+  ['PSK31','599','599'],['JT65','-15','-15'],['JTTY','599','599'],['FM','59','59'],['AM','59','59'],['SSTV','595','595'],['DIGITALVOICE','59','59'],
+  ['JS8','-10','-10'],['OLIVIA','599','599'],['PACKET','599','599']];
+const DEFAULT_PLAN = [
+  ['160m',1810,1838,'CW'],['160m',1838,1840,'DIGI'],['160m',1840,2000,'SSB'],
+  ['80m',3500,3570,'CW'],['80m',3570,3600,'DIGI'],['80m',3600,3800,'SSB'],
+  ['40m',7000,7040,'CW'],['40m',7040,7060,'DIGI'],['40m',7060,7200,'SSB'],
+  ['30m',10100,10130,'CW'],['30m',10130,10150,'DIGI'],
+  ['20m',14000,14070,'CW'],['20m',14070,14099,'DIGI'],['20m',14101,14350,'SSB'],
+  ['17m',18068,18095,'CW'],['17m',18095,18109,'DIGI'],['17m',18111,18168,'SSB'],
+  ['15m',21000,21070,'CW'],['15m',21070,21149,'DIGI'],['15m',21151,21450,'SSB'],
+  ['12m',24890,24915,'CW'],['12m',24915,24929,'DIGI'],['12m',24931,24990,'SSB'],
+  ['10m',28000,28070,'CW'],['10m',28070,28190,'DIGI'],['10m',28300,29700,'SSB'],
+  ['6m',50000,50100,'CW'],['6m',50100,50300,'SSB'],['6m',50300,50400,'DIGI'],
+  ['2m',144000,144150,'CW'],['2m',144150,144400,'SSB'],['2m',144500,146000,'FM']];
+const CONFIG_FILE = path.join(DATA, 'config.json');
+let config = { bands: BANDS, modes: DEFAULT_MODES, bandplan: DEFAULT_PLAN };
+try { config = { ...config, ...JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')) }; } catch (_) {}
+const bandOf = (khz) => { for (const [b, lo, hi] of config.bands) if (khz >= lo && khz <= hi) return b; return ''; };
+
+// ---------------------------------------------------------------- géographie
+function gridToLatLon(g) {
+  g = (g || '').trim().toUpperCase();
+  if (!/^[A-R]{2}[0-9]{2}([A-X]{2})?/.test(g)) return null;
+  let lon = (g.charCodeAt(0) - 65) * 20 - 180 + parseInt(g[2], 10) * 2;
+  let lat = (g.charCodeAt(1) - 65) * 10 - 90 + parseInt(g[3], 10);
+  if (g.length >= 6) { lon += (g.charCodeAt(4) - 65) / 12 + 1 / 24; lat += (g.charCodeAt(5) - 65) / 24 + 1 / 48; }
+  else { lon += 1; lat += 0.5; }
+  return { lat, lon };
+}
+function distAz(a, b) {
+  const R = 6371, r = Math.PI / 180;
+  const f1 = a.lat * r, f2 = b.lat * r, dl = (b.lon - a.lon) * r;
+  const d = Math.acos(Math.min(1, Math.sin(f1) * Math.sin(f2) + Math.cos(f1) * Math.cos(f2) * Math.cos(dl))) * R;
+  let az = Math.atan2(Math.sin(dl) * Math.cos(f2), Math.cos(f1) * Math.sin(f2) - Math.sin(f1) * Math.cos(f2) * Math.cos(dl)) / r;
+  az = (az + 360) % 360;
+  return { km: Math.round(d), kmLp: Math.round(2 * Math.PI * R - d), az: +az.toFixed(1), azLp: +((az + 180) % 360).toFixed(1) };
+}
+const HOME = gridToLatLon(MY_GRID);
+
+// ---------------------------------------------------------------- cty.dat (table des pays, AD1C)
+let cty = { exact: new Map(), prefix: new Map(), maxLen: 0, loaded: false, entities: [] };
+function loadCty() {
+  const f = path.join(DATA, 'cty.dat');
+  if (!fs.existsSync(f)) { console.log('cty.dat absent : recherche de pays désactivée'); return; }
+  const out = parseCty(fs.readFileSync(f, 'latin1'));
+  if (!out.prefix.size) { console.log('cty.dat illisible : recherche de pays désactivée'); return; }
+  cty = out;
+  console.log(`cty.dat chargé : ${out.prefix.size} préfixes, ${out.exact.size} indicatifs exacts`);
+}
+function parseCty(txt) {
+  const out = { exact: new Map(), prefix: new Map(), maxLen: 0, loaded: true, entities: [], version: null };
+  const re = /^([^\r\n:]+):\s*(\d+):\s*(\d+):\s*(\w+):\s*([-\d.]+):\s*([-\d.]+):\s*([-\d.]+):\s*(\*?[\w/]+):\s*$([\s\S]*?);/gm;
+  let m;
+  while ((m = re.exec(txt))) {
+    const ent = { country: m[1].trim(), cqz: +m[2], ituz: +m[3], cont: m[4], lat: +m[5], lon: -(+m[6]), utc: -(+m[7]), pfx: m[8].replace('*', ''), waedc: m[8].startsWith('*') };
+    out.entities.push(ent);
+    const vm = m[9].match(/=VER(\d{8})/); if (vm) out.version = vm[1];
+    for (let p of m[9].split(',')) {
+      p = p.trim(); if (!p) continue;
+      const e = { ...ent };
+      const cq = p.match(/\((\d+)\)/); if (cq) e.cqz = +cq[1];
+      const it = p.match(/\[(\d+)\]/); if (it) e.ituz = +it[1];
+      const ct = p.match(/\{(\w+)\}/); if (ct) e.cont = ct[1];
+      const key = p.replace(/[([{<~].*$/, '');
+      if (key.startsWith('=')) out.exact.set(key.slice(1), e);
+      else { out.prefix.set(key, e); out.maxLen = Math.max(out.maxLen, key.length); }
+    }
+  }
+  return out;
+}
+function lookupCty(call) {
+  if (!cty.loaded || !call) return null;
+  call = call.toUpperCase();
+  if (cty.exact.has(call)) return cty.exact.get(call);
+  let base = call;
+  const parts = call.split('/');
+  if (parts.length > 1) {
+    const suffixes = new Set(['P', 'M', 'MM', 'AM', 'QRP', 'A', 'B', 'LH']);
+    const cand = parts.filter((p) => !suffixes.has(p) && !/^\d$/.test(p));
+    base = cand.length > 1 ? cand.reduce((a, b) => (a.length <= b.length ? a : b)) : (cand[0] || parts[0]);
+  }
+  for (let n = Math.min(base.length, cty.maxLen); n > 0; n--) {
+    const e = cty.prefix.get(base.slice(0, n));
+    if (e) return e;
+  }
+  return null;
+}
+loadCty();
+
+// ---------------------------------------------------------------- ADIF
+function parseAdif(txt) {
+  const recs = [];
+  let i = txt.search(/<eoh>/i);
+  i = i >= 0 ? i + 5 : 0;
+  let cur = {};
+  const re = /<(\w+)(?::(\d+)(?::\w)?)?>/g;
+  re.lastIndex = i;
+  let m;
+  while ((m = re.exec(txt))) {
+    const tag = m[1].toLowerCase();
+    if (tag === 'eor') { if (Object.keys(cur).length) recs.push(cur); cur = {}; continue; }
+    if (tag === 'eoh') { cur = {}; continue; }
+    const len = m[2] ? parseInt(m[2], 10) : 0;
+    // le texte est lu en latin1 (longueurs ADIF en octets) ; on retente l'UTF-8 pour les accents
+    const raw = txt.substr(re.lastIndex, len);
+    let val = raw;
+    if (/[\x80-\xff]/.test(raw)) { const u8 = Buffer.from(raw, 'latin1').toString('utf8'); if (!u8.includes('�')) val = u8; }
+    cur[tag] = val;
+    re.lastIndex += len;
+  }
+  return recs;
+}
+const hhmm = (t) => (t ? (t.slice(0, 2) + ':' + t.slice(2, 4) + (t.length >= 6 ? ':' + t.slice(4, 6) : '')) : null);
+const ymd = (d) => (d && d.length === 8 ? `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}` : d || null);
+const yn = (v) => (v ? v.toUpperCase().slice(0, 1) : 'N');
+function adifToRow(r) {
+  const khz = r.freq ? parseFloat(r.freq) * 1000 : null;
+  const known = new Set(['qso_date','time_on','time_off','call','band','freq','mode','submode','rst_sent','rst_rcvd','name','qth',
+    'gridsquare','prop_mode','sat_name','cont','dxcc','country','cqz','ituz','iota','wwff_ref','qsl_sent','qsl_rcvd',
+    'lotw_qsl_sent','lotw_qsl_rcvd','eqsl_qsl_sent','eqsl_qsl_rcvd','qsl_via','comment','station_callsign','my_gridsquare','operator']);
+  const extra = {};
+  for (const k of Object.keys(r)) if (!known.has(k)) extra[k] = r[k];
+  return {
+    qso_date: ymd(r.qso_date), time_on: hhmm(r.time_on), time_off: hhmm(r.time_off),
+    call: (r.call || '').toUpperCase(), band: (r.band || bandOf(khz) || '').toLowerCase(), freq: khz,
+    mode: r.submode && /^(FT4|FT2|JS8|PSK31)$/i.test(r.submode) ? r.submode.toUpperCase() : (r.mode || '').toUpperCase(),
+    rst_sent: r.rst_sent || null, rst_rcvd: r.rst_rcvd || null, name: r.name || null, qth: r.qth || null,
+    gridsquare: (r.gridsquare || '').toUpperCase() || null, prop_mode: r.prop_mode || null, sat_name: r.sat_name || null,
+    cont: r.cont || null, dxcc: r.dxcc ? +r.dxcc : null, country: r.country || null,
+    cqz: r.cqz ? +r.cqz : null, ituz: r.ituz ? +r.ituz : null, iota: r.iota || null, wwff: r.wwff_ref || null,
+    qsl_sent: yn(r.qsl_sent), qsl_rcvd: yn(r.qsl_rcvd), lotw_sent: yn(r.lotw_qsl_sent), lotw_rcvd: yn(r.lotw_qsl_rcvd),
+    lotw_status: yn(r.lotw_qsl_rcvd) === 'Y' ? 'Accepted' : null,
+    eqsl_sent: yn(r.eqsl_qsl_sent), eqsl_rcvd: yn(r.eqsl_qsl_rcvd), eqsl_status: null,
+    qsl_via: r.qsl_via || null, comment: r.comment || null,
+    station_callsign: (r.station_callsign || r.operator || MY_CALL).toUpperCase(), my_grid: r.my_gridsquare || null,
+    extra: Object.keys(extra).length ? JSON.stringify(extra) : null,
+  };
+}
+function rowToAdif(q) {
+  const f = (k, v) => (v === null || v === undefined || v === '' ? '' : `<${k}:${String(v).length}>${v} `);
+  const d = (q.qso_date || '').replace(/-/g, ''), t = (q.time_on || '').replace(/:/g, ''), te = (q.time_off || '').replace(/:/g, '');
+  let s = f('CALL', q.call) + f('QSO_DATE', d) + f('TIME_ON', t) + f('TIME_OFF', te) + f('BAND', q.band) +
+    f('FREQ', q.freq ? (q.freq / 1000).toFixed(6).replace(/0+$/, '').replace(/\.$/, '') : '') + f('MODE', ['FT4', 'FT2'].includes(q.mode) ? 'MFSK' : q.mode) +
+    f('SUBMODE', ['FT4', 'FT2'].includes(q.mode) ? q.mode : '') + f('RST_SENT', q.rst_sent) + f('RST_RCVD', q.rst_rcvd) +
+    f('NAME', q.name) + f('QTH', q.qth) + f('GRIDSQUARE', q.gridsquare) + f('PROP_MODE', q.prop_mode) + f('SAT_NAME', q.sat_name) +
+    f('CONT', q.cont) + f('DXCC', q.dxcc) + f('COUNTRY', q.country) + f('CQZ', q.cqz) + f('ITUZ', q.ituz) + f('IOTA', q.iota) +
+    f('WWFF_REF', q.wwff) + f('QSL_SENT', q.qsl_sent) + f('QSL_RCVD', q.qsl_rcvd) + f('LOTW_QSL_SENT', q.lotw_sent) +
+    f('LOTW_QSL_RCVD', q.lotw_rcvd) + f('EQSL_QSL_SENT', q.eqsl_sent) + f('EQSL_QSL_RCVD', q.eqsl_rcvd) + f('QSL_VIA', q.qsl_via) +
+    f('COMMENT', q.comment) + f('STATION_CALLSIGN', q.station_callsign) + f('MY_GRIDSQUARE', q.my_grid || MY_GRID);
+  if (q.extra) { try { for (const [k, v] of Object.entries(JSON.parse(q.extra))) s += f(k.toUpperCase(), v); } catch (_) {} }
+  return s + '<EOR>\n';
+}
+
+// ---------------------------------------------------------------- enrichissement d'un QSO
+function enrich(q) {
+  const e = lookupCty(q.call);
+  if (e) {
+    q.country ??= e.country; q.cont ??= e.cont; q.cqz ??= e.cqz; q.ituz ??= e.ituz;
+  }
+  if (!q.band && q.freq) q.band = bandOf(q.freq);
+  q.station_callsign ||= MY_CALL;
+  return q;
+}
+const cols = FIELDS.join(',');
+function bindRow(q) { const o = {}; for (const f of FIELDS) o[f] = q[f] ?? null; return o; }
+function openDb(name) {
+  if (!NAME_RE.test(name)) throw new Error('Nom de carnet invalide (lettres, chiffres, - et _ seulement)');
+  const d = new DatabaseSync(dbFile(name));
+  d.exec(SCHEMA);
+  if (db) try { db.close(); } catch (_) {}
+  db = d; dbName = name;
+  insertStmt = db.prepare(`INSERT INTO qso (${cols}) VALUES (${FIELDS.map((f) => ':' + f).join(',')})`);
+  fs.writeFileSync(CURRENT, name);
+}
+function listDbs() {
+  return fs.readdirSync(DATA).filter((f) => f.endsWith('.db') && NAME_RE.test(f.slice(0, -3)))
+    .map((f) => { const st = fs.statSync(path.join(DATA, f)); return { name: f.slice(0, -3), size: st.size, mtime: st.mtime }; })
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+const fileSize = (f) => { try { return fs.statSync(f).size; } catch (_) { return 0; } };
+const dbSize = (n) => fileSize(dbFile(n)) + fileSize(dbFile(n) + '-wal');
+{
+  let start = fs.existsSync(CURRENT) ? fs.readFileSync(CURRENT, 'utf8').trim() : '';
+  if (!start) {
+    // 1er démarrage de la v0.2 : l'ancien log.db devient le carnet de l'indicatif
+    start = MY_CALL;
+    if (fs.existsSync(dbFile('log')) && !fs.existsSync(dbFile(start)))
+      for (const ext of ['', '-wal', '-shm']) if (fs.existsSync(dbFile('log') + ext)) fs.renameSync(dbFile('log') + ext, dbFile(start) + ext);
+  }
+  openDb(NAME_RE.test(start) ? start : MY_CALL);
+}
+
+// ---------------------------------------------------------------- HTTP
+function send(res, code, body, type = 'application/json; charset=utf-8', extra = {}) {
+  res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store', ...extra });
+  res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
+}
+function readBody(req, limit = 300 * 1024 * 1024) {
+  return new Promise((ok, ko) => {
+    const chunks = []; let n = 0;
+    req.on('data', (c) => { n += c.length; if (n > limit) { ko(new Error('trop gros')); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => ok(Buffer.concat(chunks)));
+    req.on('error', ko);
+  });
+}
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
+
+// filtres communs au carnet, à l'export et aux traitements par lot ; p = objet {clé: valeur}
+const LIKE_FIELDS = ['call', 'band', 'mode', 'cont', 'gridsquare', 'country', 'station_callsign', 'name', 'qth'];
+function buildWhere(p = {}) {
+  const where = []; const args = {};
+  for (const f of LIKE_FIELDS) {
+    const v = p[f]; if (v) { where.push(`${f} LIKE :${f}`); args[f] = v.includes('*') ? v.replace(/\*/g, '%') : v + '%'; }
+  }
+  for (const f of ['qsl_sent', 'qsl_rcvd', 'lotw_sent', 'lotw_rcvd', 'eqsl_sent', 'eqsl_rcvd']) if (p[f]) { where.push(`${f} = :${f}`); args[f] = p[f]; }
+  if (p.from) { where.push('qso_date >= :from'); args.from = p.from; }
+  if (p.to) { where.push('qso_date <= :to'); args.to = p.to; }
+  if (Array.isArray(p.ids) && p.ids.length) { where.push(`id IN (${p.ids.map((x) => +x).filter(Number.isFinite).join(',') || 0})`); }
+  return { w: where.length ? 'WHERE ' + where.join(' AND ') : '', args };
+}
+const paramsObj = (u) => Object.fromEntries(u.searchParams.entries());
+function listQso(u) {
+  const p = u.searchParams;
+  const limit = Math.min(5000, Math.max(1, parseInt(p.get('limit') || '200', 10)));
+  const offset = Math.max(0, parseInt(p.get('offset') || '0', 10));
+  const sort = SORTABLE.has(p.get('sort')) ? p.get('sort') : 'id';
+  const dir = p.get('dir') === 'asc' ? 'ASC' : 'DESC';
+  const { w, args } = buildWhere(paramsObj(u));
+  const total = db.prepare(`SELECT COUNT(*) n FROM qso ${w}`).get(args).n;
+  const order = sort === 'id' ? `id ${dir}` : `${sort} ${dir}, id ${dir}`;
+  const rows = db.prepare(`SELECT * FROM qso ${w} ORDER BY ${order} LIMIT ${limit} OFFSET ${offset}`).all(args);
+  return { total, rows };
+}
+
+const server = http.createServer(async (req, res) => {
+  const u = new URL(req.url, 'http://x');
+  const p = u.pathname;
+  try {
+    if (p === '/api/info' && req.method === 'GET') {
+      const all = db.prepare('SELECT COUNT(*) n, COUNT(DISTINCT call) c FROM qso').get();
+      return send(res, 200, { myCall: MY_CALL, myGrid: MY_GRID, qsos: all.n, calls: all.c, cty: cty.loaded, ctyVersion: cty.version || null, db: dbName, dbFile: dbFile(dbName), version: VERSION });
+    }
+    if (p === '/api/qso' && req.method === 'GET') return send(res, 200, listQso(u));
+    if (p === '/api/qso' && req.method === 'POST') {
+      const q = enrich(JSON.parse((await readBody(req)).toString('utf8')));
+      if (!q.call || !q.qso_date) return send(res, 400, { error: 'Indicatif et date obligatoires' });
+      q.call = q.call.toUpperCase();
+      const r = insertStmt.run(bindRow(q));
+      return send(res, 200, { id: Number(r.lastInsertRowid) });
+    }
+    let m = p.match(/^\/api\/qso\/(\d+)$/);
+    if (m && req.method === 'GET') return send(res, 200, db.prepare('SELECT * FROM qso WHERE id=?').get(+m[1]) || {});
+    if (m && req.method === 'PUT') {
+      const q = JSON.parse((await readBody(req)).toString('utf8'));
+      const set = FIELDS.filter((f) => f in q);
+      if (!set.length) return send(res, 400, { error: 'rien à modifier' });
+      const o = { id: +m[1] }; for (const f of set) o[f] = q[f] === '' ? null : q[f];
+      db.prepare(`UPDATE qso SET ${set.map((f) => `${f}=:${f}`).join(',')} WHERE id=:id`).run(o);
+      return send(res, 200, { ok: true });
+    }
+    if (m && req.method === 'DELETE') { db.prepare('DELETE FROM qso WHERE id=?').run(+m[1]); return send(res, 200, { ok: true }); }
+
+    if (p === '/api/lookup' && req.method === 'GET') {
+      const call = (u.searchParams.get('call') || '').toUpperCase();
+      const grid = u.searchParams.get('grid');
+      const e = lookupCty(call);
+      const prev = db.prepare('SELECT id,qso_date,time_on,band,freq,mode,rst_sent,rst_rcvd,name,qth,gridsquare FROM qso WHERE call=? ORDER BY qso_date DESC, time_on DESC LIMIT 50').all(call);
+      const last = prev.find((x) => x.name || x.qth || x.gridsquare) || {};
+      let geo = null;
+      const pos = gridToLatLon(grid || last.gridsquare) || (e ? { lat: e.lat, lon: e.lon } : null);
+      if (pos && HOME) geo = { ...distAz(HOME, pos), lat: +pos.lat.toFixed(3), lon: +pos.lon.toFixed(3) };
+      let worked = null;
+      if (e) {
+        const w = db.prepare('SELECT band, mode, COUNT(*) n FROM qso WHERE country=? GROUP BY band, mode').all(e.country);
+        worked = { qsos: w.reduce((a, b) => a + b.n, 0), bands: [...new Set(w.map((x) => x.band))], modes: [...new Set(w.map((x) => x.mode))] };
+      }
+      return send(res, 200, { call, entity: e, geo, prev, last: { name: last.name, qth: last.qth, gridsquare: last.gridsquare }, worked });
+    }
+
+    if (p === '/api/import-adif' && req.method === 'POST') {
+      const txt = (await readBody(req)).toString('latin1');
+      const recs = parseAdif(txt);
+      const skipDup = u.searchParams.get('dup') !== 'keep';
+      const dup = db.prepare('SELECT 1 FROM qso WHERE call=? AND qso_date=? AND time_on=? AND band=? AND mode=? LIMIT 1');
+      let added = 0, skipped = 0;
+      db.exec('BEGIN');
+      try {
+        for (const r of recs) {
+          const q = adifToRow(r);
+          if (!q.call || !q.qso_date) { skipped++; continue; }
+          if (skipDup && dup.get(q.call, q.qso_date, q.time_on, q.band, q.mode)) { skipped++; continue; }
+          insertStmt.run(bindRow(enrich(q))); added++;
+        }
+        db.exec('COMMIT');
+      } catch (e) { db.exec('ROLLBACK'); throw e; }
+      return send(res, 200, { read: recs.length, added, skipped });
+    }
+    // ---------- index de navigation (barre 0... 9... et A..Z)
+    if (p === '/api/seek' && req.method === 'GET') {
+      const sp = paramsObj(u);
+      const col = SORTABLE.has(sp.sort) ? sp.sort : 'id';
+      const asc = sp.dir === 'asc';
+      const { w, args } = buildWhere(sp);
+      const and = w ? w + ' AND ' : 'WHERE ';
+      const ord = col === 'id' ? `id ${asc ? 'ASC' : 'DESC'}` : `${col} ${asc ? 'ASC' : 'DESC'}, id ${asc ? 'ASC' : 'DESC'}`;
+      const hit = db.prepare(`SELECT id, ${col} v FROM qso ${and} CAST(${col} AS TEXT) LIKE :px ORDER BY ${ord} LIMIT 1`).get({ ...args, px: (sp.prefix || '') + '%' });
+      if (!hit) return send(res, 200, { offset: -1 });
+      const cmp = asc ? '<' : '>';
+      const before = col === 'id'
+        ? db.prepare(`SELECT COUNT(*) n FROM qso ${and} id ${cmp} :hid`).get({ ...args, hid: hit.id }).n
+        : db.prepare(`SELECT COUNT(*) n FROM qso ${and} (${col} ${cmp} :hv OR (${col} = :hv AND id ${cmp} :hid)${asc ? ` OR ${col} IS NULL` : ''})`).get({ ...args, hv: hit.v, hid: hit.id }).n;
+      return send(res, 200, { offset: before });
+    }
+
+    // ---------- carnets (Fichier)
+    if (p === '/api/dbs' && req.method === 'GET') return send(res, 200, { current: dbName, list: listDbs() });
+    if (p === '/api/dbs/open' && req.method === 'POST') {
+      const { name } = JSON.parse((await readBody(req)).toString('utf8'));
+      if (!NAME_RE.test(name || '') || !fs.existsSync(dbFile(name))) return send(res, 404, { error: 'Carnet introuvable' });
+      openDb(name); return send(res, 200, { ok: true, current: dbName });
+    }
+    if (p === '/api/dbs/create' && req.method === 'POST') {
+      const { name } = JSON.parse((await readBody(req)).toString('utf8'));
+      if (!NAME_RE.test(name || '')) return send(res, 400, { error: 'Nom invalide : lettres, chiffres, - et _ seulement (40 max.)' });
+      if (fs.existsSync(dbFile(name))) return send(res, 400, { error: 'Un carnet de ce nom existe déjà' });
+      openDb(name); return send(res, 200, { ok: true, current: dbName });
+    }
+    if (p === '/api/backup' && req.method === 'GET') {
+      const tmp = path.join(DATA, `.backup-${Date.now()}.db`);
+      db.exec(`VACUUM INTO '${tmp.replace(/'/g, "''")}'`);
+      const stamp = new Date().toISOString().slice(0, 16).replace(/[-:]/g, '').replace('T', '-');
+      res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': fs.statSync(tmp).size,
+        'Content-Disposition': `attachment; filename="${dbName}-${stamp}.db"` });
+      const st = fs.createReadStream(tmp); st.pipe(res);
+      st.on('close', () => fs.rm(tmp, () => {}));
+      return;
+    }
+    if (p === '/api/restore' && req.method === 'POST') {
+      const name = u.searchParams.get('name') || dbName;
+      if (!NAME_RE.test(name)) return send(res, 400, { error: 'Nom de carnet invalide' });
+      const buf = await readBody(req);
+      if (buf.subarray(0, 16).toString('latin1') !== 'SQLite format 3\0') return send(res, 400, { error: "Ce fichier n'est pas une sauvegarde de carnet (.db)" });
+      const tmp = path.join(DATA, `.restore-${Date.now()}.db`);
+      fs.writeFileSync(tmp, buf);
+      let n;
+      try { const t = new DatabaseSync(tmp, { readOnly: true }); n = t.prepare('SELECT COUNT(*) n FROM qso').get().n; t.close(); }
+      catch (e) { fs.rmSync(tmp, { force: true }); return send(res, 400, { error: 'Sauvegarde illisible : ' + e.message }); }
+      let kept = null;
+      if (fs.existsSync(dbFile(name))) {
+        if (name === dbName) { db.close(); db = null; }
+        kept = `${name}.db.avant-restauration-${Date.now()}`;
+        fs.renameSync(dbFile(name), path.join(DATA, kept));
+        for (const ext of ['-wal', '-shm']) fs.rmSync(dbFile(name) + ext, { force: true });
+      }
+      fs.renameSync(tmp, dbFile(name));
+      openDb(name);
+      return send(res, 200, { ok: true, qsos: n, current: dbName, kept });
+    }
+    if (p === '/api/compact' && req.method === 'POST') {
+      const before = dbSize(dbName);
+      db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); db.exec('VACUUM'); db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+      return send(res, 200, { before, after: dbSize(dbName) });
+    }
+    if (p === '/api/reconnect' && req.method === 'POST') { openDb(dbName); return send(res, 200, { ok: true }); }
+
+    // ---------- export (Fonctions > Exporte les données, Outils > Export vers WSJT-X/JTDX)
+    if ((p === '/api/export' || p === '/api/export-adif') && req.method === 'GET') {
+      const fmt = u.searchParams.get('fmt') || 'adif';
+      const { w, args } = buildWhere(paramsObj(u));
+      const fname = (u.searchParams.get('filename') || `${dbName}.${fmt === 'csv' ? 'csv' : 'adi'}`).replace(/[^\w.-]/g, '_');
+      const it = db.prepare(`SELECT * FROM qso ${w} ORDER BY qso_date, time_on, id`).iterate(args);
+      res.writeHead(200, { 'Content-Type': (fmt === 'csv' ? 'text/csv' : 'text/plain') + '; charset=utf-8', 'Content-Disposition': `attachment; filename="${fname}"` });
+      if (fmt === 'csv') {
+        const cols = ['id', ...FIELDS.filter((f) => f !== 'extra')];
+        const esc = (v) => (v === null || v === undefined ? '' : /[;"\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+        res.write('﻿' + cols.join(';') + '\n');
+        for (const q of it) res.write(cols.map((c) => esc(q[c])).join(';') + '\n');
+      } else {
+        res.write(`Export ON6DP Log v${VERSION}\n<ADIF_VER:5>3.1.4 <PROGRAMID:9>ON6DP-Log <EOH>\n`);
+        for (const q of it) res.write(rowToAdif(q));
+      }
+      return res.end();
+    }
+
+    // ---------- traitements par lot
+    if (p === '/api/bulk' && req.method === 'POST') {
+      const b = JSON.parse((await readBody(req)).toString('utf8'));
+      const { w, args } = buildWhere(b.filters || {});
+      if (!w && !b.all) return send(res, 400, { error: 'Aucune sélection' });
+      if (b.action === 'count') return send(res, 200, { n: db.prepare(`SELECT COUNT(*) n FROM qso ${w}`).get(args).n });
+      if (b.action === 'delete') { if (!w) return send(res, 400, { error: 'Suppression totale refusée' }); return send(res, 200, { n: Number(db.prepare(`DELETE FROM qso ${w}`).run(args).changes) }); }
+      if (b.action === 'set') {
+        const set = Object.keys(b.set || {}).filter((f) => FIELDS.includes(f) && f !== 'extra');
+        if (!set.length) return send(res, 400, { error: 'rien à modifier' });
+        const o = { ...args }; set.forEach((f, i) => { o['s' + i] = b.set[f]; });
+        return send(res, 200, { n: Number(db.prepare(`UPDATE qso SET ${set.map((f, i) => `${f}=:s${i}`).join(',')} ${w}`).run(o).changes) });
+      }
+      if (b.action === 'refresh-cty') {
+        if (!cty.loaded) return send(res, 400, { error: 'Table des pays absente' });
+        const up = db.prepare('UPDATE qso SET country=?, cont=?, cqz=?, ituz=? WHERE id=?');
+        let n = 0;
+        db.exec('BEGIN');
+        try {
+          for (const q of db.prepare(`SELECT id, call FROM qso ${w}`).all(args)) { const e = lookupCty(q.call); if (e) { up.run(e.country, e.cont, e.cqz, e.ituz, q.id); n++; } }
+          db.exec('COMMIT');
+        } catch (e) { db.exec('ROLLBACK'); throw e; }
+        return send(res, 200, { n });
+      }
+      return send(res, 400, { error: 'action inconnue' });
+    }
+
+    // ---------- réglages (Edite > Bandes, Modes, Plan de bande)
+    if (p === '/api/config' && req.method === 'GET') return send(res, 200, config);
+    if (p === '/api/config' && req.method === 'PUT') {
+      const b = JSON.parse((await readBody(req)).toString('utf8'));
+      const next = { ...config };
+      if (Array.isArray(b.bands)) next.bands = b.bands.filter((r) => r[0] && +r[1] < +r[2]).map((r) => [String(r[0]).trim(), +r[1], +r[2]]);
+      if (Array.isArray(b.modes)) next.modes = b.modes.filter((r) => r[0]).map((r) => [String(r[0]).trim().toUpperCase(), String(r[1] || ''), String(r[2] || '')]);
+      if (Array.isArray(b.bandplan)) next.bandplan = b.bandplan.filter((r) => r[0] && +r[1] < +r[2]).map((r) => [String(r[0]).trim(), +r[1], +r[2], String(r[3] || '').trim()]);
+      config = next; fs.writeFileSync(CONFIG_FILE, JSON.stringify(config, null, 1));
+      return send(res, 200, config);
+    }
+
+    // ---------- table des pays
+    if (p === '/api/cty' && req.method === 'GET') {
+      const q = (u.searchParams.get('q') || '').toUpperCase();
+      const list = cty.entities.filter((e) => !q || e.country.toUpperCase().includes(q) || e.pfx.toUpperCase().startsWith(q));
+      return send(res, 200, { loaded: cty.loaded, version: cty.version || null, total: cty.entities.length, prefixes: cty.prefix.size, exact: cty.exact.size, list: list.slice(0, 500) });
+    }
+    if (p === '/api/cty' && req.method === 'POST') {
+      const txt = (await readBody(req, 5 * 1024 * 1024)).toString('latin1');
+      const out = parseCty(txt);
+      if (out.entities.length < 100) return send(res, 400, { error: "Ce fichier n'est pas un cty.dat valide (page web ou autre format ?)" });
+      fs.writeFileSync(path.join(DATA, 'cty.dat'), txt, 'latin1');
+      cty = out;
+      return send(res, 200, { ok: true, entities: out.entities.length, prefixes: out.prefix.size, exact: out.exact.size, version: out.version });
+    }
+
+    if (p === '/api/stats' && req.method === 'GET') {
+      const byBand = db.prepare('SELECT band, COUNT(*) n, COUNT(DISTINCT country) dxcc FROM qso GROUP BY band ORDER BY n DESC').all();
+      const byMode = db.prepare('SELECT mode, COUNT(*) n, COUNT(DISTINCT country) dxcc FROM qso GROUP BY mode ORDER BY n DESC').all();
+      const dxcc = db.prepare("SELECT COUNT(DISTINCT country) n FROM qso WHERE country IS NOT NULL AND country<>''").get().n;
+      const dxccLotw = db.prepare("SELECT COUNT(DISTINCT country) n FROM qso WHERE lotw_rcvd='Y'").get().n;
+      return send(res, 200, { byBand, byMode, dxcc, dxccLotw });
+    }
+
+    // fichiers statiques
+    let f = p === '/' ? '/index.html' : p;
+    f = path.normalize(path.join(__dirname, 'public', f));
+    if (!f.startsWith(path.join(__dirname, 'public'))) return send(res, 403, 'interdit', 'text/plain');
+    if (fs.existsSync(f) && fs.statSync(f).isFile()) return send(res, 200, fs.readFileSync(f), MIME[path.extname(f)] || 'application/octet-stream');
+    return send(res, 404, { error: 'introuvable' });
+  } catch (e) {
+    console.error(e);
+    return send(res, 500, { error: e.message });
+  }
+});
+server.listen(PORT, HOST, () => console.log(`ON6DP Log v${VERSION} sur http://${HOST}:${PORT} (${MY_CALL} / ${MY_GRID})`));
