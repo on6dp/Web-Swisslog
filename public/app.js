@@ -284,8 +284,18 @@ function buildItems(items, drop) {
       const sd = el('div', { class: 'drop subdrop', role: 'menu' });
       buildItems(o.sub, sd);
       const wrap = el('div', { class: 'subwrap' }, b, sd);
-      b.addEventListener('click', (e) => { e.stopPropagation(); wrap.classList.toggle('open'); });
-      wrap.addEventListener('mouseenter', () => { drop.querySelectorAll(':scope > .subwrap.open').forEach((x) => x !== wrap && x.classList.remove('open')); wrap.classList.add('open'); });
+      // le sous-menu est placé par rapport à l'écran : il n'est jamais coupé par le défilement du menu parent
+      const place = () => {
+        const r = b.getBoundingClientRect();
+        sd.style.visibility = 'hidden'; wrap.classList.add('open');
+        const w = sd.offsetWidth, h = sd.offsetHeight;
+        let x = r.right - 4; if (x + w > innerWidth - 4) x = Math.max(4, r.left - w + 4);
+        let y = r.top - 6; if (y + h > innerHeight - 4) y = Math.max(4, innerHeight - h - 4);
+        sd.style.left = x + 'px'; sd.style.top = y + 'px'; sd.style.visibility = '';
+      };
+      const openSub = () => { drop.querySelectorAll(':scope > .subwrap.open').forEach((x) => x !== wrap && x.classList.remove('open')); place(); };
+      b.addEventListener('click', (e) => { e.stopPropagation(); if (wrap.classList.contains('open')) wrap.classList.remove('open'); else openSub(); });
+      wrap.addEventListener('mouseenter', openSub);
       drop.append(wrap);
     } else {
       b.addEventListener('click', (e) => { e.stopPropagation(); closeMenus(); fn && fn(); });
@@ -300,6 +310,7 @@ function buildMenus() {
     const drop = el('div', { class: 'drop', role: 'menu' });
     const m = el('div', { class: 'menu' });
     const open = () => { drop.replaceChildren(); buildItems(MENUS()[name], drop); m.classList.add('open'); };
+    drop.addEventListener('scroll', () => drop.querySelectorAll('.subwrap.open').forEach((x) => x.classList.remove('open')));
     m.append(el('button', { 'aria-haspopup': 'true', onclick: (e) => { e.stopPropagation(); const was = m.classList.contains('open'); closeMenus(); if (!was) open(); },
       onmouseenter: () => { if ($('.menu.open') && !m.classList.contains('open')) { closeMenus(); open(); } } }, name), drop);
     bar.append(m);

@@ -23,14 +23,14 @@ button.danger{color:#b91c1c;border-color:#b91c1c}
 .menu.open>button{background:#1d4ed8;color:#fff}
 .menu>.drop{display:none;position:absolute;left:0;top:34px;min-width:330px;padding:6px;background:#fff;border:1px solid #94a3b8;border-radius:12px;box-shadow:0 10px 28px rgba(15,23,42,.22);flex-direction:column}
 .menu.open>.drop{display:flex}
-.drop{max-height:calc(100vh - 90px);overflow-y:auto}
+.drop{max-height:calc(100vh - 90px);overflow-y:auto;overflow-x:hidden}
 .drop button{border:0;background:transparent;text-align:left;padding:5px 10px 5px 4px;border-radius:8px;display:flex;align-items:center;gap:8px;width:100%;white-space:nowrap}
 .drop button .chk{width:16px;text-align:center;color:#1d4ed8;font-weight:700}
 .drop button .lab{flex:1}
 .drop button .key{color:#475569;padding-left:24px}
 .drop button.hdr{font-style:italic}
 .subwrap{position:relative}
-.subwrap>.subdrop{display:none;position:absolute;left:calc(100% - 6px);top:-6px;min-width:260px;padding:6px;background:#fff;border:1px solid #94a3b8;border-radius:12px;box-shadow:0 10px 28px rgba(15,23,42,.22);flex-direction:column;z-index:2}
+.subwrap>.subdrop{display:none;position:fixed;max-height:calc(100vh - 8px);overflow-y:auto;min-width:260px;padding:6px;background:#fff;border:1px solid #94a3b8;border-radius:12px;box-shadow:0 10px 28px rgba(15,23,42,.22);flex-direction:column;z-index:6000}
 .subwrap.open>.subdrop{display:flex}
 .subwrap.open>button{background:#dbeafe}
 .drop button:hover:not(:disabled){background:#dbeafe}
