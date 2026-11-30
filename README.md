@@ -97,4 +97,4 @@ Le numéro de version (barre de titre) augmente à chaque mise à jour publiée 
 
 Les rapports sont dans `data/reports/` (sous-dossiers permis). `default.spq` est la requête Power Query de Swisslog
 utilisée par défaut (colonnes du carnet ON6DP). D'autres `.spq` de `C:\Swisslog5\Reports\` s'ajoutent avec
-« Ajouter des rapports… » ; les `.rpt` (ReportBuilder) sont listés mais pas encore lus par la version web.
+« Ajouter des rapports… » ; les `.rpt` (étiquettes, cartes QSL avec images) sont lus aussi. Editer rapport ouvre le Report Wizard (Query, Layout, SQL, Preview).

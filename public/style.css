@@ -313,3 +313,26 @@ button.small{padding:3px 10px;font-size:12px}
 .rfoot{margin-top:auto;border-top:.6pt solid #000}.rtitle{display:flex;align-items:center;white-space:nowrap;overflow:hidden}
 .rtab{border-collapse:collapse;table-layout:fixed;width:auto}.rtab th{border-bottom:.8pt solid #000;padding:0 2pt;white-space:nowrap;overflow:hidden;vertical-align:bottom;background:none;color:#000;text-align:left}
 .rtab td{padding:0 2pt;white-space:nowrap;overflow:hidden;text-overflow:clip;border-bottom:.2pt solid #ccc}
+/* rapports .rpt et Report Wizard */
+.reptools .row{display:flex;gap:10px;align-items:center}
+.wizard{display:flex;flex-direction:column;gap:6px;padding:8px;height:100%;box-sizing:border-box;min-height:0}
+.wizard .tabs{display:flex;gap:4px}.wizard .tab{border-radius:8px 8px 0 0;font-weight:700}.wizard .tab.on{background:#1d4ed8;color:#fff}
+.wiztools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.wiztables{display:flex;gap:12px;align-items:center;flex-wrap:wrap;min-height:70px;padding:8px;background:#f0f9ff;border:1px solid #94a3b8;border-radius:10px}
+.wiztable{border:1px solid #334155;border-radius:8px;background:#fff;min-width:130px}.wiztable .wth{background:#1f2a37;color:#fff;font-weight:800;padding:3px 8px;border-radius:7px 7px 0 0}.wiztable .hint{padding:3px 8px}
+.wizjoin{font-weight:700}.hint.warn{color:#b45309;font-weight:700}
+.wizgrid{overflow:auto;max-height:52vh;margin-top:8px;border:1px solid #94a3b8;border-radius:10px}
+.wiztab{border-collapse:collapse}.wiztab th,.wiztab td{border:1px solid #cbd5e1;padding:1px 2px}
+.wiztab tbody th{background:#e2e8f0;text-align:left;font-weight:700;white-space:nowrap;padding:2px 8px;position:sticky;left:0}
+.wiztab thead th{background:#f1f5f9;white-space:nowrap;position:sticky;top:0}.wiztab th.on{background:#bfdbfe}.wiztab td.on{background:#eff6ff}
+.wiztab input,.wiztab select{width:118px;border-radius:6px;padding:2px 5px;font-size:12px}.wiztab input.nofield{background:#fef3c7}
+.wizlayout{overflow:auto;min-height:0}.wizlayout .sect{margin:6px 0 0}.wizlayout .sectbox{margin:0}
+.wizdesign{display:grid;grid-template-columns:minmax(0,auto) minmax(300px,1fr);gap:14px;align-items:start}
+.wizcwrap{display:flex;flex-direction:column;gap:6px;overflow:auto}.wizcwrap .row{display:flex;gap:6px;flex-wrap:wrap}
+.wizcanvas{position:relative;background:#fff;border:1px dashed #94a3b8;cursor:default}
+.wizcanvas .robj{cursor:move}.wizcanvas .robj.wsel{outline:2px dashed #1d4ed8;outline-offset:1px;z-index:5}
+.wizprops textarea{width:100%;font-family:inherit}.wizprops input[type=color]{width:46px;height:26px;padding:0;border-radius:6px}
+.wizsql{width:100%;font-family:ui-monospace,Consolas,monospace;font-size:13px;border-radius:10px}
+.wizpad{padding:4px}.wizprev{overflow:auto;min-height:0;background:#cbd5e1;padding:10px;border-radius:10px;flex:1}
+.rptpage{display:block}.rcard{position:absolute;overflow:hidden}.rcard.outline{outline:1px solid #e00}
+.robj{position:absolute;margin:0;box-sizing:border-box}img.robj{object-fit:fill}.rlab{white-space:pre;overflow:hidden;line-height:1.15;padding:0 1px}

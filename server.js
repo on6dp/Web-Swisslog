@@ -18,7 +18,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '0.4'; // à augmenter à chaque mise à jour publiée
+const VERSION = '0.5'; // à augmenter à chaque mise à jour publiée
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -404,11 +404,14 @@ function listQso(u) {
   const p = u.searchParams;
   const limit = Math.min(5000, Math.max(1, parseInt(p.get('limit') || '200', 10)));
   const offset = Math.max(0, parseInt(p.get('offset') || '0', 10));
-  const sort = SORTABLE.has(p.get('sort')) ? p.get('sort') : 'id';
-  const dir = p.get('dir') === 'asc' ? 'ASC' : 'DESC';
+  // tri sur un ou plusieurs champs : sort=call,qsl_via & dir=asc,desc (rapports Swisslog)
+  const sorts = String(p.get('sort') || 'id').split(',').map((x) => x.trim()).filter((x) => SORTABLE.has(x)).slice(0, 6);
+  if (!sorts.length) sorts.push('id');
+  const dirs = String(p.get('dir') || 'desc').split(',').map((x) => (x.trim() === 'asc' ? 'ASC' : 'DESC'));
+  const dir = dirs[0];
   const { w, args } = buildWhere(paramsObj(u));
   const total = db.prepare(`SELECT COUNT(*) n FROM qso ${w}`).get(args).n;
-  const order = sort === 'id' ? `id ${dir}` : `${sort} ${dir}, id ${dir}`;
+  const order = [...sorts.map((f, i) => `${f} ${dirs[i] || dir}`), ...(sorts.includes('id') ? [] : [`id ${dir}`])].join(', ');
   const rows = db.prepare(`SELECT * FROM qso ${w} ORDER BY ${order} LIMIT ${limit} OFFSET ${offset}`).all(args);
   return { total, rows };
 }

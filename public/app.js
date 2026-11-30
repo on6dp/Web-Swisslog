@@ -1599,14 +1599,14 @@ function quit() {
     el('button', { class: 'primary', onclick: () => location.reload() }, 'Rouvrir le carnet')));
 }
 
-// ---------------------------------------------------------------- Fichier › Prévisualise : Imprimer/Voir rapports (requêtes .spq de Swisslog)
-// format des fichiers .spq (texte Delphi) : « object X ... end », propriétés « Nom = valeur »
+// ---------------------------------------------------------------- Fichier › Prévisualise : Imprimer/Voir rapports (requêtes .spq et rapports .rpt de Swisslog)
+// format des fichiers (texte Delphi) : « object X ... end », propriétés « Nom = valeur »
 const DFM_START = /^(object|inherited|inline)\s/;
 function dfmStrLit(v) {
   let out = '', j = 0;
   while (j < v.length) {
     if (v[j] === "'") { j++; while (j < v.length) { if (v[j] === "'") { if (v[j + 1] === "'") { out += "'"; j += 2; } else { j++; break; } } else out += v[j++]; } }
-    else if (v[j] === '#') { const m = v.slice(j).match(/^#\$?([0-9A-Fa-f]+)/); if (!m) { j++; continue; } out += String.fromCharCode(m[0][1] === '$' ? parseInt(m[1], 16) : +m[1]); j += m[0].length; }
+    else if (v[j] === '#') { const m = v.slice(j).match(/^#(\$[0-9A-Fa-f]+|\d+)/); if (!m) { j++; continue; } out += String.fromCharCode(m[1][0] === '$' ? parseInt(m[1].slice(1), 16) : +m[1]); j += m[0].length; }
     else j++;
   }
   return out;
@@ -1617,19 +1617,22 @@ function parseDfm(text) {
     const m = header.match(/^(object|inherited|inline)\s+(?:(\w+)\s*:\s*)?(\w+)/) || [];
     const o = { kw: m[1] || 'object', name: m[2] || '', type: m[3] || '', props: {}, raw: {}, order: [], kids: [] };
     while (i < lines.length) {
-      const line = lines[i++], l = line.trim();
+      const l = lines[i++].trim();
       if (!l) continue;
       if (l === 'end') return o;
       if (DFM_START.test(l)) { const k = obj(l); o.kids.push(k); o.order.push({ kid: k }); continue; }
       const eq = l.indexOf('='); if (eq < 0) continue;
       const key = l.slice(0, eq).trim(); let rest = l.slice(eq + 1).trim(); const raw = [rest];
       let val;
-      if (rest === '(' || rest.startsWith('(')) { // liste de chaînes
+      if (rest.startsWith('(')) { // liste de chaînes
         const items = []; let x = rest.slice(1).trim();
         for (;;) { if (x) { const end = x.endsWith(')'); const t = end ? x.slice(0, -1).trim() : x; if (t) items.push(dfmStrLit(t)); if (end) break; } if (i >= lines.length) break; x = lines[i++].trim(); raw.push(x); }
         val = items;
-      } else if (rest.startsWith('{')) { while (!rest.endsWith('}') && i < lines.length) { rest = lines[i++].trim(); raw.push(rest); } val = null; }
-      else if (rest.startsWith('[')) { let all = rest; while (!all.includes(']') && i < lines.length) { const x = lines[i++].trim(); raw.push(x); all += ' ' + x; } val = all.slice(1, all.indexOf(']')).split(',').map((s) => s.trim()).filter(Boolean); }
+      } else if (rest.startsWith('{')) { // données binaires (images) en hexadécimal
+        const parts = [rest.slice(1)];
+        while (!parts[parts.length - 1].trimEnd().endsWith('}') && i < lines.length) { const x = lines[i++].trim(); raw.push(x); parts.push(x); }
+        val = { hex: parts.join('').replace(/[{}\s]/g, '') };
+      } else if (rest.startsWith('[')) { let all = rest; while (!all.includes(']') && i < lines.length) { const x = lines[i++].trim(); raw.push(x); all += ' ' + x; } val = all.slice(1, all.indexOf(']')).split(',').map((s) => s.trim()).filter(Boolean); }
       else if (rest.startsWith("'") || rest.startsWith('#') || rest === '') {
         let s = dfmStrLit(rest); let last = rest;
         while ((last.endsWith('+') || rest === '') && i < lines.length) { last = lines[i++].trim(); raw.push(last); s += dfmStrLit(last); if (rest === '') rest = last; }
@@ -1649,7 +1652,7 @@ function dfmQuote(s) {
   for (const ch of String(s ?? '')) { const c = ch.charCodeAt(0); if (c < 32 || c > 126) { if (lit) { out += "'" + lit + "'"; lit = ''; } out += '#' + c; } else lit += ch === "'" ? "''" : ch; }
   return lit || !out ? out + "'" + lit + "'" : out;
 }
-const dfmVal = (v) => (Array.isArray(v) ? '[' + v.join(', ') + ']' : typeof v === 'number' ? String(v) : typeof v === 'boolean' ? (v ? 'True' : 'False') : v && v.id ? v.id : dfmQuote(v));
+const dfmVal = (v) => (Array.isArray(v) ? '[' + v.join(', ') + ']' : typeof v === 'number' ? String(+v.toFixed(6)) : typeof v === 'boolean' ? (v ? 'True' : 'False') : v && v.id ? v.id : dfmQuote(v));
 // réécrit l'objet : propriétés inchangées telles quelles (fichier relu par Swisslog), modifiées et nouvelles reformatées
 function writeDfm(o, ind = '') {
   const out = [`${ind}${o.kw} ${o.name ? o.name + ': ' : ''}${o.type}`], ind2 = ind + '  ';
@@ -1658,6 +1661,7 @@ function writeDfm(o, ind = '') {
     seen.add(key); const v = o.props[key];
     if (v === undefined) return;
     if (o.raw[key] && !(o.dirty && o.dirty.has(key))) { const r = o.raw[key]; out.push(`${ind2}${key} = ${r[0]}`); for (const x of r.slice(1)) out.push(`${ind2}  ${x}`); return; }
+    if (v && v.hex !== undefined) { out.push(`${ind2}${key} = {`); for (let k = 0; k < v.hex.length; k += 64) out.push(`${ind2}  ${v.hex.slice(k, k + 64)}${k + 64 >= v.hex.length ? '}' : ''}`); return; }
     out.push(`${ind2}${key} = ${dfmVal(v)}`);
   };
   for (const it of o.order) { if (it.key) prop(it.key); else if (o.kids.includes(it.kid)) out.push(writeDfm(it.kid, ind2)); }
@@ -1669,39 +1673,89 @@ function writeDfm(o, ind = '') {
 const dfmSet = (o, key, v) => { o.props[key] = v; (o.dirty || (o.dirty = new Set())).add(key); };
 const dfmNew = (type, props = {}) => ({ kw: 'object', name: '', type, props, raw: {}, order: Object.keys(props).map((key) => ({ key })), kids: [], dirty: new Set(Object.keys(props)) });
 
-// champs des requêtes Swisslog (vue « Qso ») -> champs du carnet
-const SPQ_FIELDS = { L_QSONR: 'id', QSONR: 'id', CALL: 'call', QSODATE: 'qso_date', QSOTIME: 'time_on', QSOENDTIME: 'time_off', DURATION: 'time_off', BAND: 'band', QRG: 'freq', FREQ: 'freq', MODE: 'mode',
-  RSTS: 'rst_sent', RSTR: 'rst_rcvd', OPERATOR: 'name', NAME: 'name', QTH: 'qth', QTHLOCATOR: 'gridsquare', LOCATOR: 'gridsquare', CONTINENT: 'cont', DXCC: 'country', COUNTRY: 'country', CTRY: 'country',
-  WAZ: 'cqz', CQZONE: 'cqz', ITU: 'ituz', ITUZONE: 'ituz', IOTA: 'iota', WWFF: 'wwff', QSLS: 'qsl_sent', QSLR: 'qsl_rcvd', QSLMGR: 'qsl_via', QSL_MGR: 'qsl_via',
+// champs des vues Swisslog (Qso, QSLCard) -> champs du carnet ; « x:… » = champ supplémentaire (extra)
+const SPQ_FIELDS = { L_QSONR: 'id', QSONR: 'id', CALL: 'call', QSODATE: 'qso_date', QSOTIME: 'time_on', QSOENDTIME: 'time_off', DURATION: 'time_off', BAND: 'band', QRG: 'freq', FREQ: 'freq', MHZ: 'mhz', MODE: 'mode',
+  RSTS: 'rst_sent', RSTR: 'rst_rcvd', RSTS_NR: 'x:stx', RSTR_NR: 'x:srx', OPERATOR: 'name', NAME: 'name', QTH: 'qth', QTHLOCATOR: 'gridsquare', LOCATOR: 'gridsquare', CONTINENT: 'cont', DXCC: 'country', COUNTRY: 'country', CTRY: 'country',
+  WAZ: 'cqz', CQZONE: 'cqz', ITU: 'ituz', ITUZONE: 'ituz', IOTA: 'iota', WWFF: 'wwff', REGION: 'x:state', SUB_REGION: 'x:cnty',
+  QSLS: 'qsl_sent', QSLR: 'qsl_rcvd', QSLA: 'x:app_swisslog_qsl_action', QSLMGR: 'qsl_via', QSL_MGR: 'qsl_via', QSL_SEND_DATE: 'x:qslsdate', QSL_RECEIVED_DATE: 'x:qslrdate',
   LOTW_SEND: 'lotw_sent', LOTW_SENT: 'lotw_sent', LOTW_RECEIVED: 'lotw_rcvd', LOTW_STATUS: 'lotw_status', EQSL_SEND: 'eqsl_sent', EQSL_SENT: 'eqsl_sent', EQSL_RECEIVED: 'eqsl_rcvd', EQSL_STATUS: 'eqsl_status',
-  NOTE: 'comment', REMARK: 'comment', COMMENT: 'comment', SAT_NAME: 'sat_name', SAT_MODE: 'prop_mode', MYCALL: 'station_callsign', STATION: 'station_callsign', MYLOCATOR: 'my_grid' };
+  CLUBLOGPROC: 'x:app_swisslog_l_clublogproc', CLUBLOG_QSO_UPLOAD_STATUS: 'x:clublog_qso_upload_status', HRDLOG_QSO_UPLOAD_STATUS: 'x:hrdlog_qso_upload_status', QRZCOM_QSO_UPLOAD_STATUS: 'x:qrzcom_qso_upload_status',
+  HAMQTH_QSO_UPLOAD_STATUS: 'x:hamqth_qso_upload_status', HAMLOG_QSO_UPLOAD_STATUS: 'x:hamlogeu_qso_upload_status',
+  NOTE: 'comment', REMARK: 'comment', COMMENT: 'comment', SPEZ: 'x:app_swisslog_l_spez', CONTEST: 'x:contest_id', SFI: 'x:sfi', QSOSEQNR: 'x:app_swisslog_l_qsoseqnr',
+  SAT_NAME: 'sat_name', SAT_MODE: 'prop_mode', MY_CALL: 'station_callsign', MYCALL: 'station_callsign', STATION: 'station_callsign', MYQTH: 'my_grid', MYLOCATOR: 'my_grid', MY_RIG: 'x:my_rig', MY_ANTENNA: 'x:my_antenna', TX_PWR: 'x:tx_pwr' };
 const SPQ_FLAGS = new Set(['qsl_sent', 'qsl_rcvd', 'lotw_sent', 'lotw_rcvd', 'eqsl_sent', 'eqsl_rcvd']);
-const SPQ_LABEL = Object.fromEntries(COLS.map(([k, l]) => [k, l]));
+const SPQ_LABEL = { ...Object.fromEntries(COLS.map(([k, l]) => [k, l])), mhz: 'Fréquence (MHz)', 'x:stx': 'N° de série envoyé', 'x:srx': 'N° de série reçu', 'x:qslsdate': 'Date QSL envoyée', 'x:qslrdate': 'Date QSL reçue',
+  'x:app_swisslog_qsl_action': 'QSL via (Buro, Direct…)', 'x:contest_id': 'Concours', 'x:my_rig': 'Mon équipement', 'x:my_antenna': 'Mon antenne', comment: 'Remarque' };
 const spqField = (expr) => SPQ_FIELDS[String(expr || '').replace(/^.*\./, '').replace(/[\[\]"]/g, '').toUpperCase()] || null;
-const ptOf = (px) => Math.abs(px || 13) * 0.75; // hauteur Delphi en pixels (96 dpi) -> points
-function spqModel(o) {
+const SORT_FIELD = (f) => (f === 'mhz' ? 'freq' : f && !f.startsWith('x:') ? f : null); // tri côté serveur
+const ptOf = (px) => Math.abs(px || 11) * 0.75; // hauteur Delphi en pixels (96 dpi) -> points
+function repModel(o) {
   const P = o.props, font = (k) => { const st = (P[`Page.${k}Font.Style`] || []); return { name: P[`Page.${k}Font.Name`] || 'Arial', pt: ptOf(P[`Page.${k}Font.Height`]), bold: st.includes('fsBold'), italic: st.includes('fsItalic') }; };
   const q = o.kids.find((k) => k.type === 'TspqQuery') || { kids: [], props: {} };
   const cols = q.kids.filter((k) => k.type === 'TspqQueryValue').map((k) => {
     const v = k.props, field = spqField(v.Expression);
-    return { obj: k, alias: v.ValueAlias || v.Expression || '', expr: v.Expression || '', field, type: (v.DataType && v.DataType.id) || '', width: +v.Width || 0, align: (v.Alignment && v.Alignment.id) || 'taLeftJustify', pos: v.Position ?? 999, format: v.Format || '',
-      hidden: v.Visible === false, filters: k.kids.filter((f) => f.type === 'TspqQueryFilter').map((f) => f.props.Filter).filter(Boolean) };
+    return { obj: k, alias: v.ValueAlias || v.Expression || '', expr: v.Expression || '', table: v.TableAlias || '', field, type: (v.DataType && v.DataType.id) || '', width: +v.Width || 0, align: (v.Alignment && v.Alignment.id) || 'taLeftJustify', pos: v.Position ?? 999, format: v.Format || '',
+      sort: v.Sort && v.Sort.id === 'spqSortDescending' ? 'desc' : v.Sort && v.Sort.id === 'spqSortAscending' ? 'asc' : '', hidden: v.Visible === false || (v.Show && v.Show.id === 'spqHide'),
+      filters: k.kids.filter((f) => f.type === 'TspqQueryFilter').map((f) => ({ pos: f.props.Position || 1, op: (f.props.Operator && f.props.Operator.id) || '', value: String(f.props.Filter || '').replace(/\|$/, '') })) };
   }).sort((a, b) => a.pos - b.pos);
-  return { obj: o, query: q, cols, page: { w: +P['Page.PageWidth'] || 8.5, h: +P['Page.PageHeight'] || 11, mt: P['Page.MarginTop'] ?? 0.5, mb: P['Page.MarginBottom'] ?? 0.5, ml: P['Page.MarginLeft'] ?? 0.5, mr: P['Page.MarginRight'] ?? 0.5 },
+  const lab = P['Labels.Active'] ? { across: P['Labels.NumberAcross'] || 1, down: P['Labels.NumberDown'] || 1, ga: P['Labels.GutterAcross'] || 0, gd: P['Labels.GutterDown'] || 0, w: P['Labels.LabelWidth'] || 2, h: P['Labels.LabelHeight'] || 1 } : null;
+  return { obj: o, kind: o.type === 'TsrwReport' ? 'rpt' : 'spq', query: q, cols, labels: lab, ppi: P.PixelsPerInch || 96,
+    objects: o.kids.filter((k) => /^Tspq(Label|Shape|Image|DBText|Memo)$/.test(k.type)),
+    sections: o.kids.filter((k) => k.type === 'TspqSection').map((k) => k.props),
+    page: { w: +P['Page.PageWidth'] || 8.5, h: +P['Page.PageHeight'] || 11, mt: P['Page.MarginTop'] ?? 0.5, mb: P['Page.MarginBottom'] ?? 0.5, ml: P['Page.MarginLeft'] ?? 0.5, mr: P['Page.MarginRight'] ?? 0.5 },
     fonts: { title: font('Title'), header: font('Header'), record: font('Record'), footer: font('Footer') }, dateOrder: P.DateOrder ?? 1, dateSep: P.DateSeparator || '/', decSep: P.DecimalSeparator || ',' };
 }
+const spqModel = repModel;
+// valeurs : champs du carnet mis en forme comme dans Swisslog (formats Delphi : dd mm yyyy, hh:nn, 0###…)
+function fieldRaw(q, f) {
+  if (!f) return null;
+  if (f === 'id') return q.id;
+  if (f === 'mhz') return q.freq ? q.freq / 1000 : null;
+  if (f.startsWith('x:')) { if (q._x === undefined) { try { q._x = q.extra ? JSON.parse(q.extra) : {}; } catch (_) { q._x = {}; } } return q._x[f.slice(2)] ?? null; }
+  return q[f];
+}
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+function fmtDateD(ymd, fmt) {
+  const [y, mo, d] = ymd.split('-').map(Number);
+  return fmt.replace(/yyyy|yy|mmmm|mmm|mm|m|dd|d|"[^"]*"|'[^']*'/gi, (t) => {
+    const l = t.toLowerCase();
+    if (t[0] === '"' || t[0] === "'") return t.slice(1, -1);
+    return l === 'yyyy' ? String(y) : l === 'yy' ? String(y).slice(-2) : l === 'mmmm' ? MONL[mo - 1] : l === 'mmm' ? MON[mo - 1] : l === 'mm' ? String(mo).padStart(2, '0') : l === 'm' ? String(mo) : l === 'dd' ? String(d).padStart(2, '0') : String(d);
+  });
+}
+function fmtTimeD(t, fmt) {
+  const [h, mi, s] = String(t).split(':').map((x) => +x || 0);
+  return fmt.replace(/hh|h|nn|n|mm|m|ss|s/gi, (k) => { const l = k.toLowerCase(); return l === 'hh' ? String(h).padStart(2, '0') : l === 'h' ? String(h) : l === 'nn' || l === 'mm' ? String(mi).padStart(2, '0') : l === 'n' || l === 'm' ? String(mi) : l === 'ss' ? String(s).padStart(2, '0') : String(s); });
+}
+function fmtNumD(n, fmt, dec) { // FormatFloat simplifié : 0 = chiffre obligatoire, # = chiffre facultatif
+  const [ip, dp = ''] = fmt.replace(/[^0#.]/g, '').split('.');
+  const minInt = ip.includes('0') ? ip.length - ip.indexOf('0') : 0, maxDec = dp.length, minDec = (dp.match(/^0*/) || [''])[0].length;
+  let s = Math.abs(n).toFixed(maxDec);
+  let [a, b = ''] = s.split('.'); b = b.replace(/0+$/, ''); while (b.length < minDec) b += '0';
+  if (minInt === 0 && a === '0' && b) a = ''; a = a.padStart(minInt, '0');
+  return (n < 0 ? '-' : '') + a + (b ? dec + b : '');
+}
 function spqCell(m, c, q) {
-  if (!c.field) return '';
-  let v = c.field === 'id' ? q.id : q[c.field];
+  let v = fieldRaw(q, c.field);
+  if (c.field === 'x:stx' || c.field === 'x:srx') v = v ?? 0; // Swisslog met 0 sans numéro de série
   if (v === null || v === undefined || v === '') return '';
-  if (c.field === 'qso_date') { const [y, mo, d] = String(v).split('-'); return m.dateOrder === 0 ? [mo, d, y].join(m.dateSep) : m.dateOrder === 2 ? [y, mo, d].join(m.dateSep) : [d, mo, y].join(m.dateSep); }
-  if (c.field === 'time_on' || c.field === 'time_off') return /S/i.test(c.format) ? String(v).slice(0, 8) : String(v).slice(0, 5);
-  if (c.field === 'freq') { const n = parseFloat(v); return (Number.isFinite(n) ? String(+n.toFixed(3)) : String(v)).replace('.', m.decSep); }
-  if (SPQ_FLAGS.has(c.field)) return v === 'Y' ? 'X' : v === 'N' ? '' : v;
-  return String(v);
+  let s;
+  if (c.field === 'qso_date' || /date$/.test(c.field)) {
+    const ymd = /^\d{8}$/.test(v) ? `${String(v).slice(0, 4)}-${String(v).slice(4, 6)}-${String(v).slice(6, 8)}` : String(v).slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) s = String(v);
+    else if (c.format) s = fmtDateD(ymd, c.format);
+    else { const [y, mo, d] = ymd.split('-'); s = m.dateOrder === 0 ? [mo, d, y].join(m.dateSep) : m.dateOrder === 2 ? [y, mo, d].join(m.dateSep) : [d, mo, y].join(m.dateSep); }
+  } else if (c.field === 'time_on' || c.field === 'time_off') s = fmtTimeD(v, c.format || 'hh:nn');
+  else if (SPQ_FLAGS.has(c.field)) s = v === 'Y' ? 'X' : v === 'N' ? '' : String(v);
+  else if (typeof v === 'number' || (/^-?\d+(\.\d+)?$/.test(String(v)) && /int|float|bcd|currency|smallint|word/i.test(c.type))) {
+    const n = +v;
+    s = c.format && /[0#]/.test(c.format) ? fmtNumD(n, c.format, m.decSep) : /int|smallint|word/i.test(c.type) ? String(Math.round(n)) : String(+n.toFixed(3)).replace('.', m.decSep);
+  } else s = String(v);
+  return prefs.zero ? s.replace(/0/g, 'Ø') : s; // Options › Imprime / Affichage le 0 barré
 }
 const PAPERS = { A4: [8.27, 11.69], Letter: [8.5, 11], A3: [11.69, 16.54] };
-// mise en page : tailles en points (1/72 pouce)
+// mise en page des listes (.spq) : tailles en points (1/72 pouce)
 function spqLayout(m, opt) {
   let [pw, ph] = opt.paper === 'spq' ? [m.page.w, m.page.h] : PAPERS[opt.paper] || PAPERS.A4;
   if ((opt.orient === 'landscape') !== (pw > ph)) [pw, ph] = [ph, pw];
@@ -1725,22 +1779,113 @@ function spqLayout(m, opt) {
 }
 const fontCss = (f, pt) => `font:${f.italic ? 'italic ' : ''}${f.bold ? '700' : '400'} ${(pt || f.pt).toFixed(2)}pt '${String(f.name).replace(/['"<>;]/g, '')}',Arial,sans-serif`;
 const escH = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const alCss = (a) => (a === 'taCenter' ? 'center' : a === 'taRightJustify' ? 'right' : 'left');
 function spqPageHtml(m, L, rows, k, n, meta) {
-  const al = (a) => (a === 'taCenter' ? 'center' : a === 'taRightJustify' ? 'right' : 'left');
   const colsW = L.cols.map((c) => `<col style="width:${c.w.toFixed(1)}pt">`).join('');
   return `<div class="rpage" style="width:${L.W}pt;height:${L.H}pt;padding:${L.mt}pt ${L.mr}pt ${L.mb}pt ${L.ml}pt">
   <div class="rhead" style="${fontCss(m.fonts.header)};height:${L.headH}pt"><span>${escH(meta.header)}</span><span>${escH(meta.source)}</span></div>
   ${k === 0 ? `<div class="rtitle" style="${fontCss(m.fonts.title)};height:${L.titleH}pt">${escH(meta.title)}</div>` : ''}
   <table class="rtab" style="${fontCss(m.fonts.record, L.rec)};width:${L.cols.reduce((s, c) => s + c.w, 0).toFixed(1)}pt"><colgroup>${colsW}</colgroup>
-  <thead><tr style="height:${L.colH}pt">${L.cols.map((c) => `<th style="text-align:${al(c.align)}">${escH(c.alias)}</th>`).join('')}</tr></thead>
-  <tbody>${rows.map((q) => `<tr style="height:${L.rowH}pt">${L.cols.map((c) => `<td style="text-align:${al(c.align)}">${escH(spqCell(m, c, q))}</td>`).join('')}</tr>`).join('')}</tbody></table>
+  <thead><tr style="height:${L.colH}pt">${L.cols.map((c) => `<th style="text-align:${alCss(c.align)}">${escH(c.alias)}</th>`).join('')}</tr></thead>
+  <tbody>${rows.map((q) => `<tr style="height:${L.rowH}pt">${L.cols.map((c) => `<td style="text-align:${alCss(c.align)}">${escH(spqCell(m, c, q))}</td>`).join('')}</tr>`).join('')}</tbody></table>
   <div class="rfoot" style="${fontCss(m.fonts.footer)};height:${L.footH}pt"><span>${escH(meta.footer)}</span><span>Page ${k + 1} de ${n}</span></div></div>`;
+}
+// ---- rapports .rpt : étiquettes (Labels.Active) ou une carte par page ; objets placés en pixels (96 ppp) depuis le coin de la page
+const DCOL = { clBlack: '#000000', clMaroon: '#800000', clGreen: '#008000', clOlive: '#808000', clNavy: '#000080', clPurple: '#800080', clTeal: '#008080', clGray: '#808080', clSilver: '#c0c0c0',
+  clRed: '#ff0000', clLime: '#00ff00', clYellow: '#ffff00', clBlue: '#0000ff', clFuchsia: '#ff00ff', clAqua: '#00ffff', clWhite: '#ffffff', clMoneyGreen: '#c0dcc0', clSkyBlue: '#a6caf0', clCream: '#fffbf0', clMedGray: '#a0a0a4',
+  clWindowText: '#000000', clWindow: '#ffffff', clBtnFace: '#f0f0f0', clBtnText: '#000000', clHighlight: '#0078d7', clHighlightText: '#ffffff', clGrayText: '#6d6d6d', clInfoBk: '#ffffe1', clInfoText: '#000000', clNone: 'transparent' };
+function dcolor(v, def) {
+  if (v === undefined || v === null) return def;
+  if (v && v.id) { if (DCOL[v.id]) return DCOL[v.id]; if (/^\$[0-9A-F]+$/i.test(v.id)) v = parseInt(v.id.slice(1), 16); else return def; }
+  if (typeof v === 'number') { if (v < 0) return def; const n = v & 0xffffff; return '#' + [n & 255, (n >> 8) & 255, (n >> 16) & 255].map((x) => x.toString(16).padStart(2, '0')).join(''); }
+  return def;
+}
+const COL_NAME = Object.fromEntries(Object.entries(DCOL).map(([k, v]) => [v, k]));
+const imgCache = new WeakMap();
+function dfmImageUrl(o) {
+  if (imgCache.has(o)) return imgCache.get(o);
+  let url = '';
+  const h = o.props['Image.Data'] || o.props['Picture.Data'];
+  if (h && h.hex) {
+    const b = new Uint8Array(h.hex.length >> 1); for (let k = 0; k < b.length; k++) b[k] = parseInt(h.hex.substr(k * 2, 2), 16);
+    const sig = [[[0x42, 0x4d], 'image/bmp'], [[0xff, 0xd8, 0xff], 'image/jpeg'], [[0x89, 0x50, 0x4e, 0x47], 'image/png'], [[0x47, 0x49, 0x46, 0x38], 'image/gif']];
+    outer: for (let off = 0; off < Math.min(64, b.length); off++) for (const [s, type] of sig) if (s.every((x, j) => b[off + j] === x)) {
+      let end = b.length; if (type === 'image/bmp') { const sz = b[off + 2] | (b[off + 3] << 8) | (b[off + 4] << 16) | (b[off + 5] << 24); if (sz > 0 && off + sz <= b.length) end = off + sz; }
+      url = URL.createObjectURL(new Blob([b.subarray(off, end)], { type })); break outer;
+    }
+  }
+  imgCache.set(o, url); return url;
+}
+function rptLayout(m) {
+  const L = { W: m.page.w * 72, H: m.page.h * 72, rpt: true };
+  if (m.labels) {
+    const lb = m.labels; L.slots = lb.across * lb.down;
+    L.box = (i) => ({ x: m.page.ml + (i % lb.across) * (lb.w + lb.ga), y: m.page.mt + Math.floor(i / lb.across) * (lb.h + lb.gd), w: lb.w, h: lb.h });
+  } else { L.slots = 1; L.box = () => ({ x: m.page.ml, y: m.page.mt, w: m.page.w - m.page.ml - m.page.mr, h: m.page.h - m.page.mt - m.page.mb }); }
+  return L;
+}
+// pages d'un rapport .rpt : sauts de page des groupes (TspqSection StartPage) respectés
+function rptPaginate(m, L, rows, groups = true) {
+  const byAlias = (a) => m.cols.find((c) => c.alias.toUpperCase() === String(a || '').toUpperCase());
+  const gs = m.sections.filter((s) => s.GroupField).map((s) => ({ col: byAlias(s.GroupField), start: !!s.StartPage })).filter((g) => g.col);
+  const pages = []; let cur = [], prev = null;
+  for (const q of rows) {
+    const key = gs.map((g) => String(fieldRaw(q, g.col.field) ?? ''));
+    if (groups && prev && cur.length) { const ch = key.findIndex((v, i) => v !== prev[i]); if (ch >= 0 && gs.slice(ch).some((g) => g.start)) { pages.push(cur); cur = []; } }
+    cur.push(q); prev = key;
+    if (cur.length >= L.slots) { pages.push(cur); cur = []; prev = key; }
+  }
+  if (cur.length || !pages.length) pages.push(cur);
+  return pages;
+}
+function rptValue(m, q, name, k, n) {
+  const c = m.cols.find((x) => x.alias.toUpperCase() === name.toUpperCase()) || m.cols.find((x) => x.expr.toUpperCase() === name.toUpperCase());
+  if (c) return spqCell(m, c, q);
+  const u = name.toUpperCase();
+  if (u === 'PAGE' || u === 'PAGENUMBER') return String(k + 1);
+  if (u === 'PAGES' || u === 'PAGECOUNT') return String(n);
+  if (u === 'TODAY' || u === 'SYSDATE') return new Date().toLocaleDateString('fr-BE');
+  const f = spqField(name); if (f) return spqCell(m, { field: f, format: '', type: '' }, q);
+  return '[' + name + ']';
+}
+function rptObjHtml(m, ob, q, ox, oy, k, n, sel) {
+  const P = ob.props, ppi = m.ppi;
+  const x = (P.Left || 0) / ppi - ox, y = (P.Top || 0) / ppi - oy, w = (P.Width || 0) / ppi, h = (P.Height || 0) / ppi;
+  const pos = `left:${x.toFixed(4)}in;top:${y.toFixed(4)}in;width:${w.toFixed(4)}in;height:${h.toFixed(4)}in`;
+  const tag = sel !== undefined ? ` data-i="${sel}"` : '';
+  if (ob.type === 'TspqImage') { const u = dfmImageUrl(ob); return u ? `<img class="robj"${tag} src="${u}" alt="" style="${pos}">` : `<div class="robj noimg"${tag} style="${pos}"></div>`; }
+  if (ob.type === 'TspqShape') {
+    const t = (P.ObjectType && P.ObjectType.id) || 'spqObjectRectangle', pen = dcolor(P['Pen.Color'], '#000000'), pw = P['Pen.Width'] || 1;
+    const clearPen = P['Pen.Style'] && P['Pen.Style'].id === 'psClear', fill = P['Brush.Style'] && P['Brush.Style'].id === 'bsClear' ? 'transparent' : dcolor(P['Brush.Color'], '#ffffff');
+    const line = clearPen ? 'none' : `${pw}px solid ${pen}`;
+    if (t === 'spqObjectVertLine') return `<div class="robj"${tag} style="${pos}"><div style="position:absolute;left:50%;top:0;bottom:0;border-left:${line}"></div></div>`;
+    if (t === 'spqObjectHorzLine') return `<div class="robj"${tag} style="${pos}"><div style="position:absolute;top:50%;left:0;right:0;border-top:${line}"></div></div>`;
+    return `<div class="robj"${tag} style="${pos};box-sizing:border-box;border:${line};background:${fill};${t === 'spqObjectEllipse' ? 'border-radius:50%;' : t === 'spqObjectRoundRect' ? 'border-radius:8px;' : ''}"></div>`;
+  }
+  const st = P['Font.Style'] || [], fpt = ptOf(P['Font.Height'] ?? -11);
+  const bg = P.Transparent === true ? 'transparent' : dcolor(P.Color, 'transparent');
+  const txt = String(P.Caption ?? '').replace(/\[([^\]\r\n]{1,40})\]/g, (_, nm) => (q ? rptValue(m, q, nm.trim(), k, n) : `[${nm}]`)).replace(/(\r?\n)+$/, '');
+  return `<div class="robj rlab"${tag} style="${pos};background:${bg};color:${dcolor(P['Font.Color'], '#000000')};text-align:${alCss(P.Alignment && P.Alignment.id)};font:${st.includes('fsItalic') ? 'italic ' : ''}${st.includes('fsBold') ? '700' : '400'} ${fpt.toFixed(2)}pt '${String(P['Font.Name'] || 'Arial').replace(/['"<>;]/g, '')}',Arial,sans-serif;${st.includes('fsUnderline') ? 'text-decoration:underline;' : ''}${P.WordWrap ? 'white-space:pre-wrap;' : ''}">${escH(txt)}</div>`;
+}
+// ordre de dessin : images au fond, puis formes, puis textes (dans l'ordre du fichier pour chaque sorte)
+const rptZ = (list) => [...list].sort((a, b) => (a.type === 'TspqImage' ? 0 : a.type === 'TspqShape' ? 1 : 2) - (b.type === 'TspqImage' ? 0 : b.type === 'TspqShape' ? 1 : 2));
+function rptPageHtml(m, L, rows, k, n, opt = {}) {
+  const ox = m.page.ml, oy = m.page.mt; // les coordonnées du dessin partent du coin de la page (marges comprises)
+  const boxes = [];
+  for (let i = 0; i < L.slots; i++) {
+    const q = rows[i]; if (!q && !opt.empty) continue;
+    const b = L.box(i);
+    boxes.push(`<div class="rcard${opt.outline ? ' outline' : ''}" style="left:${b.x}in;top:${b.y}in;width:${b.w}in;height:${b.h}in">${rptZ(m.objects).map((ob) => rptObjHtml(m, ob, q, ox, oy, k, n)).join('')}</div>`);
+  }
+  return `<div class="rpage rptpage" style="width:${L.W}pt;height:${L.H}pt">${boxes.join('')}</div>`;
 }
 const REP_CSS = `.rpage{box-sizing:border-box;background:#fff;color:#000;position:relative;display:flex;flex-direction:column;overflow:hidden}
 .rhead,.rfoot{display:flex;justify-content:space-between;align-items:center;gap:12pt;white-space:nowrap;overflow:hidden}.rhead{border-bottom:.6pt solid #000}
 .rfoot{margin-top:auto;border-top:.6pt solid #000}.rtitle{display:flex;align-items:center;white-space:nowrap;overflow:hidden}
 .rtab{border-collapse:collapse;table-layout:fixed;width:auto}.rtab th{border-bottom:.8pt solid #000;padding:0 2pt;white-space:nowrap;overflow:hidden;vertical-align:bottom}
-.rtab td{padding:0 2pt;white-space:nowrap;overflow:hidden;text-overflow:clip;border-bottom:.2pt solid #ccc}`;
+.rtab td{padding:0 2pt;white-space:nowrap;overflow:hidden;text-overflow:clip;border-bottom:.2pt solid #ccc}
+.rptpage{display:block}.rcard{position:absolute;overflow:hidden}.rcard.outline{outline:1px solid #e00}
+.robj{position:absolute;margin:0;box-sizing:border-box}img.robj{object-fit:fill}.rlab{white-space:pre;overflow:hidden;line-height:1.15;padding:0 1px}`;
 
 // sources de données (Sélectionner la source des données)
 function repSources() {
@@ -1751,49 +1896,70 @@ function repSources() {
     { id: 'qsl', label: "QSO's sélectionnés pour imprimer les cartes QSL's (QSL envoyée = R)", params: () => ({ qsl_sent: 'R', sort: 'id', dir: 'asc' }) },
   ];
 }
+// paramètres de la source, triés comme le demande le rapport (Sort = Ascending / Descending)
+function repParams(src, m) {
+  const p = src.params();
+  const s = m ? m.cols.filter((c) => c.sort && SORT_FIELD(c.field)) : [];
+  if (s.length) { p.sort = s.map((c) => SORT_FIELD(c.field)).join(','); p.dir = s.map((c) => c.sort).join(','); }
+  return p;
+}
 async function repFetch(params, offset, limit) {
   const p = new URLSearchParams({ ...params, offset, limit });
   for (const [k, v] of [...p]) if (v === '' || v === undefined) p.delete(k);
   return api('/api/qso?' + p);
 }
 const repRowsCache = new Map();
-async function repRows(src, offset, limit) {
-  const key = JSON.stringify([src.params(), offset, limit]);
-  if (!repRowsCache.has(key)) { if (repRowsCache.size > 60) repRowsCache.clear(); repRowsCache.set(key, repFetch(src.params(), offset, limit)); }
+async function repRows(params, offset, limit) {
+  const key = JSON.stringify([params, offset, limit]);
+  if (!repRowsCache.has(key)) { if (repRowsCache.size > 60) repRowsCache.clear(); repRowsCache.set(key, repFetch(params, offset, limit)); }
   try { return await repRowsCache.get(key); } catch (e) { repRowsCache.delete(key); throw e; }
 }
+const RPT_MAX = 20000;
+async function repAllRows(params, onProgress) {
+  const all = []; let total = 0;
+  for (let o = 0; ; o += 5000) { const r = await repRows(params, o, 5000); total = r.total; all.push(...r.rows); if (onProgress) onProgress(all.length, total); if (r.rows.length < 5000 || all.length >= Math.min(total, RPT_MAX)) break; }
+  return { rows: all.slice(0, RPT_MAX), total };
+}
+async function loadRepFile(p) { const r = await fetch('/api/reports/file?path=' + encodeURIComponent(p)); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.status); return parseDfm(await r.text()); }
+const isRep = (p) => /\.(spq|rpt)$/i.test(p || '');
 
 function winReports(opt = {}) {
   const id = 'reports';
   if (wins.has(id)) { const w = makeWin(id); if (opt.show) w.win.showReport && w.win.showReport(); return w; }
-  const R = { tree: [], open: new Set(store.get('repOpen', [])), cur: store.get('repCur', 'default.spq'), model: null, src: null, page: 0, total: 0, L: null, recPage: 0 };
-  const prefs = store.get('repPrefs', { paper: 'A4', orient: 'auto', fit: true, zoom: 'width' });
+  if (!document.getElementById('repcss')) document.head.append(el('style', { id: 'repcss' }, REP_CSS));
+  const R = { tree: [], open: new Set(store.get('repOpen', [])), cur: store.get('repCur', 'default.spq'), shown: null, model: null, src: null, page: 0, total: 0, L: null, recPage: 0, pages: null, nPages: 1 };
+  const prefs0 = store.get('repPrefs', { paper: 'A4', orient: 'auto', fit: true, zoom: 'width', outline: true, groups: true });
   const srcList = el('select', { size: 6, class: 'replist', 'aria-label': 'Source des données' });
   const tree = el('div', { class: 'reptree', role: 'tree', 'aria-label': 'Rapports' });
   const unit = el('select', { 'aria-label': 'Unité' }, el('option', {}, 'Rapports du serveur (data/reports)'));
   const upl = el('input', { type: 'file', accept: '.spq,.rpt,.rtm', multiple: true, hidden: true });
   const aRep = el('span', { class: 'val' }), aSrc = el('span', { class: 'val' });
   const status = el('span', { class: 'repstat', 'aria-live': 'polite' }, 'Prêt');
-  const zoom = el('select', { 'aria-label': 'Zoom' }, [['width', 'Largeur de page'], ['page', 'Page entière'], ...[25, 50, 75, 100, 125, 150, 200].map((z) => [String(z), z + '%'])].map(([v, l]) => el('option', { value: v, selected: v === String(prefs.zoom) }, l)));
-  const paper = el('select', { 'aria-label': 'Papier' }, [['A4', 'A4'], ['Letter', 'Letter'], ['A3', 'A3'], ['spq', 'du rapport']].map(([v, l]) => el('option', { value: v, selected: v === prefs.paper }, l)));
-  const orient = el('select', { 'aria-label': 'Orientation' }, [['auto', 'auto'], ['portrait', 'Portrait'], ['landscape', 'Paysage']].map(([v, l]) => el('option', { value: v, selected: v === prefs.orient }, l)));
-  const fit = el('input', { type: 'checkbox', checked: prefs.fit });
+  const zoom = el('select', { 'aria-label': 'Zoom' }, [['width', 'Largeur de page'], ['page', 'Page entière'], ...[25, 50, 75, 100, 125, 150, 200].map((z) => [String(z), z + '%'])].map(([v, l]) => el('option', { value: v, selected: v === String(prefs0.zoom) }, l)));
+  const paper = el('select', { 'aria-label': 'Papier' }, [['A4', 'A4'], ['Letter', 'Letter'], ['A3', 'A3'], ['spq', 'du rapport']].map(([v, l]) => el('option', { value: v, selected: v === prefs0.paper }, l)));
+  const orient = el('select', { 'aria-label': 'Orientation' }, [['auto', 'auto'], ['portrait', 'Portrait'], ['landscape', 'Paysage']].map(([v, l]) => el('option', { value: v, selected: v === prefs0.orient }, l)));
+  const fit = el('input', { type: 'checkbox', checked: prefs0.fit !== false });
+  const outline = el('input', { type: 'checkbox', checked: prefs0.outline !== false });
+  const groups = el('input', { type: 'checkbox', checked: prefs0.groups !== false });
+  const listOpts = el('span', { class: 'row' }, el('label', { class: 'inl' }, 'Papier', paper), el('label', { class: 'inl' }, 'Orientation', orient), el('label', { class: 'chk' }, fit, ' Ajuster à la largeur'));
+  const rptOpts = el('span', { class: 'row', hidden: true }, el('label', { class: 'chk', title: 'Contours des étiquettes à l’écran (non imprimés)' }, outline, ' Contours'), el('label', { class: 'chk', title: 'Nouvelle page quand un groupe « StartPage » change' }, groups, ' Sauts de page des groupes'));
   const pageBox = el('div', { class: 'reppage' });
   const rulerT = el('div', { class: 'ruler rt' }), rulerL = el('div', { class: 'ruler rl' });
   const scroller = el('div', { class: 'repscroll' }, el('div', { class: 'rcorner' }), rulerT, rulerL, el('div', { class: 'reppad' }, pageBox));
   const recBox = el('div', { class: 'reprec', hidden: true });
   const tabP = el('button', { class: 'tab on', onclick: () => tab('p') }, 'Prévisualiser'), tabE = el('button', { class: 'tab', onclick: () => tab('e') }, 'Enregistrements');
-  const savePrefs = () => store.set('repPrefs', { paper: paper.value, orient: orient.value, fit: fit.checked, zoom: zoom.value });
+  const savePrefs = () => store.set('repPrefs', { paper: paper.value, orient: orient.value, fit: fit.checked, zoom: zoom.value, outline: outline.checked, groups: groups.checked });
   const findNode = (p, list = R.tree) => { for (const n of list) { if (n.path === p) return n; if (n.kids) { const x = findNode(p, n.kids); if (x) return x; } } return null; };
+  const idle = (t) => { pageBox.replaceChildren(el('div', { class: 'repmsg' }, t)); pageBox.style.zoom = 1; status.textContent = 'Prêt'; };
 
   function drawTree() {
     const rows = [];
     const walk = (list, depth) => { for (const n of list) {
       const isOpen = R.open.has(n.path);
-      const icon = n.dir ? (isOpen ? '📂' : '📁') : /\.spq$/i.test(n.name) ? '❓' : '📄';
-      const row = el('div', { class: 'trow2' + (n.path === R.cur ? ' on' : ''), role: 'treeitem', style: `padding-left:${6 + depth * 16}px`, title: n.dir ? '' : /\.spq$/i.test(n.name) ? 'Requête Power Query (liste en colonnes)' : 'Rapport ReportBuilder : pas encore lu par la version web',
-        onclick: () => { if (n.dir) { isOpen ? R.open.delete(n.path) : R.open.add(n.path); store.set('repOpen', [...R.open]); drawTree(); } else { R.cur = n.path; store.set('repCur', n.path); drawTree(); loadReport(); } },
-        ondblclick: () => { if (!n.dir) { tab('p'); } } },
+      const icon = n.dir ? (isOpen ? '📂' : '📁') : /\.spq$/i.test(n.name) ? '❓' : '🗎';
+      const row = el('div', { class: 'trow2' + (n.path === R.cur ? ' on' : ''), role: 'treeitem', title: n.dir ? '' : /\.spq$/i.test(n.name) ? 'Requête Power Query (liste en colonnes)' : 'Rapport (étiquettes, cartes QSL…)', style: `padding-left:${6 + depth * 16}px`,
+        onclick: () => { if (n.dir) { isOpen ? R.open.delete(n.path) : R.open.add(n.path); store.set('repOpen', [...R.open]); drawTree(); } else select(n.path); },
+        ondblclick: () => { if (!n.dir) { select(n.path); show(); } } },
         el('span', { class: 'tg' }, n.dir ? (isOpen ? '⊟' : '⊞') : ''), el('span', {}, icon), ' ', n.name);
       rows.push(row);
       if (n.dir && isOpen) walk(n.kids, depth + 1);
@@ -1801,21 +1967,31 @@ function winReports(opt = {}) {
     walk(R.tree, 0);
     tree.replaceChildren(el('div', { class: 'trhead' }, 'Rapport'), ...rows);
   }
-  async function loadTree() { const r = await api('/api/reports'); R.tree = r.tree; if (!findNode(R.cur)) R.cur = 'default.spq'; drawTree(); }
+  async function loadTree() { const r = await api('/api/reports'); R.tree = r.tree; if (!findNode(R.cur)) R.cur = 'default.spq'; drawTree(); aRep.textContent = R.cur; }
   function fillSources() {
     const keep = srcList.value || store.get('repSrc', 'win');
     srcList.replaceChildren(...repSources().map((s) => el('option', { value: s.id, selected: s.id === keep }, s.label)));
     if (!srcList.value) srcList.selectedIndex = 0;
+    R.src = repSources().find((s) => s.id === srcList.value);
+    aSrc.textContent = `${R.src.label}, [${R.cur}]`;
   }
-  async function loadReport() {
+  // un clic choisit le rapport actif ; « Afficher rapport » (ou un double-clic) le montre
+  function select(p) {
+    R.cur = p; store.set('repCur', p); drawTree(); aRep.textContent = p; aSrc.textContent = `${R.src.label}, [${p}]`;
+    if (R.shown !== p) idle(`Rapport actif : ${p}. Cliquez sur « Afficher rapport ».`);
+  }
+  async function show() {
+    tab('p', true);
+    if (!isRep(R.cur)) return idle(`${R.cur} : format non géré.`);
     status.textContent = 'Lecture du rapport…';
-    aRep.textContent = R.cur;
-    if (!/\.spq$/i.test(R.cur)) { R.model = null; pageBox.replaceChildren(el('div', { class: 'repmsg' }, `${R.cur} est un rapport ReportBuilder (.rpt) : la version web ne lit pour l’instant que les requêtes Power Query (.spq). Choisissez un .spq, par exemple default.spq.`)); status.textContent = 'Rapport non géré'; return; }
-    try { R.model = spqModel(parseDfm(await (await fetch('/api/reports/file?path=' + encodeURIComponent(R.cur))).text())); }
-    catch (e) { R.model = null; pageBox.replaceChildren(el('div', { class: 'repmsg' }, 'Erreur : ' + e.message)); status.textContent = 'Erreur'; return; }
-    R.page = 0; await render();
+    try { R.model = repModel(await loadRepFile(R.cur)); } catch (e) { R.model = null; return idle('Erreur : ' + e.message); }
+    R.shown = R.cur; R.page = 0; R.pages = null;
+    for (const x of [paper, orient, fit]) x.disabled = R.model.kind === 'rpt';
+    listOpts.hidden = R.model.kind === 'rpt'; rptOpts.hidden = R.model.kind !== 'rpt';
+    await render();
   }
   function layout() {
+    if (R.model.kind === 'rpt') return rptLayout(R.model);
     const base = { paper: paper.value, fit: fit.checked };
     if (orient.value !== 'auto') return spqLayout(R.model, { ...base, orient: orient.value });
     const pl = spqLayout(R.model, { ...base, orient: 'portrait' });
@@ -1834,75 +2010,97 @@ function winReports(opt = {}) {
     rulerT.style.width = wcm * pxPerCm + 'px'; rulerT.style.backgroundSize = `${pxPerCm / 10}px 4px, ${pxPerCm / 2}px 7px, ${pxPerCm}px 10px`; rulerT.replaceChildren(...mk(wcm, true));
     rulerL.style.height = hcm * pxPerCm + 'px'; rulerL.style.backgroundSize = `4px ${pxPerCm / 10}px, 7px ${pxPerCm / 2}px, 10px ${pxPerCm}px`; rulerL.replaceChildren(...mk(hcm, false));
   }
+  // pages d'un .rpt : toutes les lignes de la source sont lues (étiquettes, cartes QSL : quelques centaines en général)
+  async function rptPages() {
+    const params = repParams(R.src, R.model), key = JSON.stringify([params, groups.checked, R.shown]);
+    if (R.pages && R.pagesKey === key) return R.pages;
+    const r = await repAllRows(params, (a, t) => { status.textContent = `Lecture des QSO : ${a.toLocaleString('fr-BE')} / ${t.toLocaleString('fr-BE')}…`; });
+    R.total = r.total; R.cut = r.total > r.rows.length;
+    R.pages = rptPaginate(R.model, R.L, r.rows, groups.checked); R.pagesKey = key;
+    return R.pages;
+  }
   let rendering = 0;
   async function render() {
-    if (!R.model) return;
+    if (!R.model || R.shown !== R.cur) return;
     const my = ++rendering;
     R.src = repSources().find((s) => s.id === srcList.value) || repSources()[0];
     aSrc.textContent = `${R.src.label}, [${R.cur}]`;
     const L = R.L = layout();
     status.textContent = 'Préparation…';
     try {
-      const first = await repRows(R.src, L.offset(R.page), L.count(R.page));
-      if (my !== rendering) return;
-      R.total = first.total;
-      const n = L.pages(R.total);
-      if (R.page > n - 1) { R.page = n - 1; return render(); }
+      let html;
+      if (R.model.kind === 'rpt') {
+        const pages = await rptPages(); if (my !== rendering) return;
+        R.nPages = pages.length; R.page = Math.min(R.page, R.nPages - 1);
+        html = rptPageHtml(R.model, L, pages[R.page], R.page, R.nPages, { outline: outline.checked });
+      } else {
+        const first = await repRows(repParams(R.src, R.model), L.offset(R.page), L.count(R.page));
+        if (my !== rendering) return;
+        R.total = first.total; R.nPages = L.pages(R.total);
+        if (R.page > R.nPages - 1) { R.page = R.nPages - 1; return render(); }
+        html = spqPageHtml(R.model, L, first.rows, R.page, R.nPages, meta());
+      }
       const z = zoomFactor(L);
-      pageBox.innerHTML = spqPageHtml(R.model, L, first.rows, R.page, n, meta());
-      pageBox.style.zoom = z;
+      pageBox.innerHTML = html; pageBox.style.zoom = z;
       rulers(L, z);
-      status.textContent = `Page ${R.page + 1} de ${n.toLocaleString('fr-BE')} — ${R.total.toLocaleString('fr-BE')} QSO — ${L.W > L.H ? 'paysage' : 'portrait'}${L.scale < 1 ? `, réduit à ${Math.round(L.scale * 100)} %` : ''}`;
-      const miss = R.model.cols.filter((c) => !c.field).map((c) => c.alias);
-      if (miss.length) status.textContent += ` — colonnes sans équivalent : ${miss.join(', ')}`;
+      status.textContent = `Page ${R.page + 1} de ${R.nPages.toLocaleString('fr-BE')} — ${R.total.toLocaleString('fr-BE')} QSO` +
+        (R.model.kind === 'rpt' ? (R.model.labels ? ` — ${R.model.labels.across} × ${R.model.labels.down} étiquettes par page` : ' — une carte par page') + (R.cut ? ` (les ${RPT_MAX.toLocaleString('fr-BE')} premiers)` : '')
+          : ` — ${L.W > L.H ? 'paysage' : 'portrait'}${L.scale < 1 ? `, réduit à ${Math.round(L.scale * 100)} %` : ''}`);
+      const miss = R.model.cols.filter((c) => !c.field && !c.hidden).map((c) => c.alias);
+      if (miss.length) status.title = 'Colonnes sans équivalent dans le carnet : ' + miss.join(', '); else status.title = '';
     } catch (e) { status.textContent = 'Erreur : ' + e.message; }
   }
-  const go = (k) => { if (!R.L) return; const n = R.L.pages(R.total); R.page = Math.max(0, Math.min(n - 1, k)); render(); };
+  const go = (k) => { if (!R.model) return; R.page = Math.max(0, Math.min(R.nPages - 1, k)); render(); };
   async function drawRecords() {
-    if (!R.model) { recBox.replaceChildren(); return; }
+    if (!R.model) { recBox.replaceChildren(el('div', { class: 'repmsg' }, 'Cliquez d’abord sur « Afficher rapport ».')); return; }
     R.src = repSources().find((s) => s.id === srcList.value) || repSources()[0];
-    const N = 200, r = await repRows(R.src, R.recPage * N, N), cols = R.model.cols.filter((c) => !c.hidden), pages = Math.max(1, Math.ceil(r.total / N));
+    const N = 200, r = await repRows(repParams(R.src, R.model), R.recPage * N, N), cols = R.model.cols.filter((c) => !c.hidden), pages = Math.max(1, Math.ceil(r.total / N));
     recBox.replaceChildren(el('div', { class: 'repbar' }, el('button', { onclick: () => { R.recPage = Math.max(0, R.recPage - 1); drawRecords(); } }, '◀'),
       el('strong', {}, `Enregistrements ${(R.recPage * N + 1).toLocaleString('fr-BE')} à ${Math.min(r.total, (R.recPage + 1) * N).toLocaleString('fr-BE')} sur ${r.total.toLocaleString('fr-BE')}`),
       el('button', { onclick: () => { R.recPage = Math.min(pages - 1, R.recPage + 1); drawRecords(); } }, '▶')),
     el('div', { class: 'recscroll' }, el('table', { class: 'mini-table' }, el('thead', {}, el('tr', {}, cols.map((c) => el('th', { title: c.expr }, c.alias)))),
       el('tbody', {}, r.rows.map((q) => el('tr', {}, cols.map((c) => el('td', {}, spqCell(R.model, c, q)))))))));
   }
-  function tab(t) {
+  function tab(t, quiet) {
     tabP.classList.toggle('on', t === 'p'); tabE.classList.toggle('on', t === 'e');
     scroller.hidden = t !== 'p'; tools.hidden = t !== 'p'; recBox.hidden = t !== 'e';
-    if (t === 'e') drawRecords().catch((e) => recBox.replaceChildren(el('div', { class: 'repmsg' }, 'Erreur : ' + e.message))); else render();
+    if (t === 'e') drawRecords().catch((e) => recBox.replaceChildren(el('div', { class: 'repmsg' }, 'Erreur : ' + e.message))); else if (!quiet) render();
   }
   // impression (et PDF : « Enregistrer au format PDF » dans la fenêtre d'impression du navigateur)
   async function printPages(from, to) {
-    if (!R.model) return alertWin('Choisissez d’abord un rapport .spq.');
-    const L = R.L || layout(), n = L.pages(R.total);
+    if (!R.model) return alertWin('Cliquez d’abord sur « Afficher rapport ».');
+    const L = R.L || layout(), n = R.nPages;
     from = Math.max(0, from); to = Math.min(n - 1, to);
     if (to - from + 1 > 400) return alertWin(`${(to - from + 1).toLocaleString('fr-BE')} pages : imprimez par parties de 400 pages au plus (Imprimer rapport › De … à …), ou réduisez la source des données (période, filtres).`);
     status.textContent = 'Préparation de l’impression…';
-    const html = [], all = [];
-    const off0 = L.offset(from), cnt = L.offset(to) + L.count(to) - off0;
-    for (let o = 0; o < cnt; o += 5000) { const r = await repFetch(R.src.params(), off0 + o, Math.min(5000, cnt - o)); all.push(...r.rows); status.textContent = `Préparation de l’impression : ${all.length.toLocaleString('fr-BE')} QSO…`; if (r.rows.length < Math.min(5000, cnt - o)) break; }
-    let p = 0; for (let k = from; k <= to; k++) { const c = L.count(k); html.push(spqPageHtml(R.model, L, all.slice(p, p + c), k, n, meta())); p += c; }
+    const html = [];
+    if (R.model.kind === 'rpt') { const pages = await rptPages(); for (let k = from; k <= to; k++) html.push(rptPageHtml(R.model, L, pages[k], k, n)); }
+    else {
+      const all = [], off0 = L.offset(from), cnt = L.offset(to) + L.count(to) - off0;
+      for (let o = 0; o < cnt; o += 5000) { const r = await repFetch(repParams(R.src, R.model), off0 + o, Math.min(5000, cnt - o)); all.push(...r.rows); status.textContent = `Préparation de l’impression : ${all.length.toLocaleString('fr-BE')} QSO…`; if (r.rows.length < Math.min(5000, cnt - o)) break; }
+      let p = 0; for (let k = from; k <= to; k++) { const c = L.count(k); html.push(spqPageHtml(R.model, L, all.slice(p, p + c), k, n, meta())); p += c; }
+    }
     const fr = el('iframe', { class: 'printframe', title: 'impression' }); document.body.append(fr);
     const d = fr.contentDocument;
-    d.open(); d.write(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${escH(R.cur)}</title><style>@page{size:${L.W}pt ${L.H}pt;margin:0}body{margin:0}${REP_CSS}.rpage{page-break-after:always;break-after:page}</style></head><body>${html.join('')}</body></html>`); d.close();
+    d.open(); d.write(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${escH(R.cur)}</title><style>@page{size:${L.W}pt ${L.H}pt;margin:0}body{margin:0}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}${REP_CSS}.rpage{page-break-after:always;break-after:page}</style></head><body>${html.join('')}</body></html>`); d.close();
+    const imgs = [...d.images].map((im) => (im.complete ? 0 : new Promise((ok) => { im.onload = im.onerror = ok; })));
+    await Promise.all(imgs);
     setTimeout(() => { fr.contentWindow.focus(); fr.contentWindow.print(); status.textContent = 'Prêt'; setTimeout(() => fr.remove(), 60000); }, 300);
   }
   function printDialog() {
-    if (!R.L) return alertWin('Choisissez d’abord un rapport .spq.');
-    const n = R.L.pages(R.total), did = 'repprint';
+    if (!R.model) return alertWin('Cliquez d’abord sur « Afficher rapport ».');
+    const n = R.nPages, did = 'repprint';
     const rAll = el('input', { type: 'radio', name: 'rp', checked: n <= 400 }), rCur = el('input', { type: 'radio', name: 'rp', checked: n > 400 }), rRange = el('input', { type: 'radio', name: 'rp' });
     const a = el('input', { type: 'number', min: 1, max: n, value: 1, style: 'width:90px' }), b = el('input', { type: 'number', min: 1, max: n, value: Math.min(n, 400), style: 'width:90px' });
     makeWin(did, 'Imprimer rapport', el('div', {}, el('div', { class: 'msg' },
       el('label', { class: 'chk' }, rAll, ` Toutes les pages (${n.toLocaleString('fr-BE')})`), el('br'), el('label', { class: 'chk' }, rCur, ` Page actuelle (${R.page + 1})`), el('br'),
       el('label', { class: 'chk' }, rRange, ' Pages de '), a, ' à ', b,
-      el('p', { class: 'hint' }, 'Le navigateur ouvre ensuite sa fenêtre d’impression : choisissez l’imprimante, ou « Enregistrer au format PDF ».')),
+      el('p', { class: 'hint' }, 'Le navigateur ouvre ensuite sa fenêtre d’impression : choisissez l’imprimante (marges : aucune, échelle 100 %), ou « Enregistrer au format PDF ».')),
     el('div', { class: 'wbtns' }, el('button', { class: 'primary', onclick: () => { closeWin(did); if (rAll.checked) printPages(0, n - 1); else if (rCur.checked) printPages(R.page, R.page); else printPages(+a.value - 1, +b.value - 1); } }, 'Imprimer'),
-      el('button', { onclick: () => closeWin(did) }, 'Annuler'))), { w: 440, x: 320, y: 120 });
+      el('button', { onclick: () => closeWin(did) }, 'Annuler'))), { w: 460, x: 320, y: 120 });
   }
   async function exportDialog() {
-    if (!R.model) return alertWin('Choisissez d’abord un rapport .spq.');
+    if (!R.model) return alertWin('Cliquez d’abord sur « Afficher rapport ».');
     const did = 'repexp';
     const fmt = el('select', { 'aria-label': 'Format' }, [['csv', 'CSV (Excel, LibreOffice) — valeurs séparées par « ; »'], ['html', 'Page HTML (tableau)'], ['pdf', 'PDF (par la fenêtre d’impression)']].map(([v, l]) => el('option', { value: v }, l)));
     const msg = el('div', { class: 'hint' }, `${R.total.toLocaleString('fr-BE')} QSO de la source « ${R.src.label} », colonnes du rapport ${R.cur}.`);
@@ -1910,7 +2108,7 @@ function winReports(opt = {}) {
       el('div', { class: 'wbtns' }, el('button', { class: 'primary', onclick: async () => {
         if (fmt.value === 'pdf') { closeWin(did); return printDialog(); }
         const cols = R.model.cols.filter((c) => !c.hidden), all = [];
-        for (let o = 0; o < R.total; o += 5000) { const r = await repFetch(R.src.params(), o, 5000); all.push(...r.rows); msg.textContent = `Lecture : ${all.length.toLocaleString('fr-BE')} / ${R.total.toLocaleString('fr-BE')}`; if (!r.rows.length) break; }
+        for (let o = 0; o < R.total; o += 5000) { const r = await repFetch(repParams(R.src, R.model), o, 5000); all.push(...r.rows); msg.textContent = `Lecture : ${all.length.toLocaleString('fr-BE')} / ${R.total.toLocaleString('fr-BE')}`; if (!r.rows.length) break; }
         const base = R.cur.replace(/^.*\//, '').replace(/\.\w+$/, '');
         let blob;
         if (fmt.value === 'csv') { const q = (v) => (/[;"\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v); blob = new Blob(['﻿' + [cols.map((c) => q(c.alias)).join(';'), ...all.map((r) => cols.map((c) => q(spqCell(R.model, c, r))).join(';'))].join('\r\n')], { type: 'text/csv;charset=utf-8' }); }
@@ -1920,117 +2118,257 @@ function winReports(opt = {}) {
       } }, 'Exporter'), el('button', { onclick: () => closeWin(did) }, 'Annuler'))), { w: 520, x: 300, y: 120 });
   }
   upl.addEventListener('change', async () => {
-    const dir = (findNode(R.cur) && R.cur.includes('/')) ? R.cur.replace(/\/[^/]*$/, '') : '';
-    for (const f of upl.files) { try { await api(`/api/reports/file?path=${encodeURIComponent((dir ? dir + '/' : '') + f.name)}`, { method: 'PUT', body: f }); R.cur = (dir ? dir + '/' : '') + f.name; } catch (e) { alertWin(`${f.name} : ${e.message}`); } }
-    upl.value = ''; store.set('repCur', R.cur); await loadTree(); loadReport();
+    const dir = R.cur.includes('/') ? R.cur.replace(/\/[^/]*$/, '') : '';
+    let last = null;
+    for (const f of upl.files) { const p = (dir ? dir + '/' : '') + f.name; try { await api(`/api/reports/file?path=${encodeURIComponent(p)}`, { method: 'PUT', body: f }); last = p; } catch (e) { alertWin(`${f.name} : ${e.message}`); } }
+    upl.value = ''; await loadTree(); if (last) select(last);
   });
-  srcList.addEventListener('change', () => { store.set('repSrc', srcList.value); R.page = 0; R.recPage = 0; tabE.classList.contains('on') ? drawRecords() : render(); });
-  for (const x of [paper, orient, fit]) x.addEventListener('change', () => { savePrefs(); R.page = 0; render(); });
+  srcList.addEventListener('change', () => { store.set('repSrc', srcList.value); R.page = 0; R.recPage = 0; R.pages = null; fillSources(); tabE.classList.contains('on') ? drawRecords() : render(); });
+  for (const x of [paper, orient, fit, outline, groups]) x.addEventListener('change', () => { savePrefs(); if (x !== outline) { R.page = 0; R.pages = null; } render(); });
   zoom.addEventListener('change', () => { savePrefs(); render(); });
   const tools = el('div', { class: 'reptools' },
     el('button', { title: 'Imprimer', 'aria-label': 'Imprimer', onclick: printDialog }, '🖶'),
     el('button', { title: 'Première page', 'aria-label': 'Première page', onclick: () => go(0) }, '⏮'), el('button', { title: 'Page précédente', 'aria-label': 'Page précédente', onclick: () => go(R.page - 1) }, '◀'),
     status, el('button', { title: 'Page suivante', 'aria-label': 'Page suivante', onclick: () => go(R.page + 1) }, '▶'), el('button', { title: 'Dernière page', 'aria-label': 'Dernière page', onclick: () => go(Infinity) }, '⏭'),
-    el('label', { class: 'inl' }, 'Zoom', zoom), el('label', { class: 'inl' }, 'Papier', paper), el('label', { class: 'inl' }, 'Orientation', orient), el('label', { class: 'chk' }, fit, ' Ajuster à la largeur'));
+    el('label', { class: 'inl' }, 'Zoom', zoom), listOpts, rptOpts);
   const left = el('div', { class: 'repleft' },
-    el('div', { class: 'repbtns' }, el('button', { onclick: () => tab('p') }, '🔍 Afficher rapport'), el('button', { onclick: printDialog }, '🖶 Imprimer rapport'),
-      el('button', { onclick: () => editReport(R.cur, false) }, '✎ Editer rapport'), el('button', { onclick: () => editReport(null, true) }, '＋ Créer rapport'), el('button', { onclick: exportDialog }, '⇪ Exporter')),
+    el('div', { class: 'repbtns' }, el('button', { onclick: () => show() }, '🔍 Afficher rapport'), el('button', { onclick: printDialog }, '🖶 Imprimer rapport'),
+      el('button', { onclick: () => (isRep(R.cur) ? winWizard(R.cur) : alertWin('Choisissez un rapport .spq ou .rpt.')) }, '✎ Editer rapport'), el('button', { onclick: () => createReport() }, '＋ Créer rapport'), el('button', { onclick: exportDialog }, '⇪ Exporter')),
     el('div', { class: 'sect' }, 'Sélectionner la source des données'), el('div', { class: 'sectbox' }, srcList),
     el('div', { class: 'sect' }, 'Sélectionner le rapport'), el('div', { class: 'sectbox' },
       el('div', { class: 'row' }, el('span', { class: 'lbl' }, 'Unité:'), unit, el('button', { class: 'small', title: 'Relire la liste', 'aria-label': 'Relire la liste', onclick: () => loadTree() }, '⟳')),
       tree, el('div', { class: 'row' }, el('button', { class: 'small', onclick: () => upl.click() }, 'Ajouter des rapports…'), upl,
-        el('button', { class: 'small', onclick: () => { const n = findNode(R.cur); if (!n || n.dir) return; confirmWin(`Supprimer le rapport ${R.cur} ?`, 'Supprimer', async () => { await api('/api/reports/file?path=' + encodeURIComponent(R.cur), { method: 'DELETE' }); R.cur = 'default.spq'; await loadTree(); loadReport(); }); } }, 'Supprimer'))));
+        el('button', { class: 'small', onclick: () => { const n = findNode(R.cur); if (!n || n.dir) return; confirmWin(`Supprimer le rapport ${R.cur} ?`, 'Supprimer', async () => { await api('/api/reports/file?path=' + encodeURIComponent(R.cur), { method: 'DELETE' }); await loadTree(); select('default.spq'); }); } }, 'Supprimer'))));
   const right = el('div', { class: 'repright' },
     el('div', { class: 'repinfo' }, el('span', { class: 'lbl' }, 'Rapport actif:'), aRep, el('span', { class: 'lbl' }, 'Source de données active:'), aSrc),
     el('div', { class: 'tabs' }, tabP, tabE), tools, scroller, recBox);
   const d = $('#desk');
   const { win } = makeWin(id, 'Imprimer/Voir rapports', el('div', { class: 'repwin' }, left, right), { w: d.clientWidth - 8, h: d.clientHeight - 8, x: 2, y: 2 });
   win.classList.add('repframe');
-  win.showReport = () => tab('p');
-  win.reload = async (p) => { if (p) { R.cur = p; store.set('repCur', p); } await loadTree(); await loadReport(); };
+  win.showReport = () => show();
+  win.reload = async (p) => { await loadTree(); if (p) select(p); if (R.shown === R.cur || p) await show(); };
+  win.source = () => R.src;
   new ResizeObserver(() => { if (!scroller.hidden && R.model && (zoom.value === 'width' || zoom.value === 'page')) { clearTimeout(win._rt); win._rt = setTimeout(render, 150); } }).observe(scroller);
   fillSources();
-  loadTree().then(loadReport).catch((e) => { status.textContent = 'Erreur : ' + e.message; });
+  loadTree().then(() => { if (opt.show) show(); else idle(`Rapport actif : ${R.cur}. Cliquez sur « Afficher rapport ».`); }).catch((e) => { status.textContent = 'Erreur : ' + e.message; });
 }
 
-// Editer rapport / Créer rapport : colonnes et page d'une requête .spq
-async function editReport(pathRel, create) {
-  const id = 'repedit';
-  if (wins.has(id)) closeWin(id);
-  let o, name = pathRel || '';
-  if (create) {
-    o = dfmNew('TspqPowerQuery', { 'Page.MarginBottom': 0.3, 'Page.MarginLeft': 0.3, 'Page.MarginRight': 0.3, 'Page.MarginTop': 0.3, 'Page.PageHeight': 11.69, 'Page.PageWidth': 8.27,
-      'Page.TitleFont.Height': -32, 'Page.TitleFont.Name': 'Arial', 'Page.TitleFont.Style': ['fsBold'], 'Page.HeaderFont.Height': -15, 'Page.HeaderFont.Name': 'Arial', 'Page.HeaderFont.Style': ['fsBold'],
-      'Page.RecordFont.Height': -11, 'Page.RecordFont.Name': 'Arial', 'Page.RecordFont.Style': [], 'Page.FooterFont.Height': -13, 'Page.FooterFont.Name': 'Arial', 'Page.FooterFont.Style': [],
-      Version: '4.0 rev E2', DateOrder: 1, DateSeparator: '/', DecimalSeparator: ',' });
-    const q = dfmNew('TspqQuery', { QueryName: 'Step 1', QueryType: { id: 'spqSelect' } }); q.kids.push(dfmNew('TspqQueryTable', { TableAlias: 'QSO', TableName: 'Qso' }));
-    const REV = {}; for (const [k, v] of Object.entries(SPQ_FIELDS)) if (!REV[v]) REV[v] = k;
-    REV.id = 'L_QSONR'; REV.freq = 'QRG';
-    shownCols().forEach(([k, l], i) => { if (REV[k]) q.kids.push(dfmNew('TspqQueryValue', { ValueAlias: l, TableAlias: 'QSO', Expression: REV[k], DataType: { id: k === 'qso_date' || k === 'time_on' ? 'ftDateTime' : SPQ_FLAGS.has(k) ? 'ftSmallint' : k === 'id' ? 'ftInteger' : 'ftString' }, Width: 0, Position: i, ...(k === 'time_on' ? { Format: 'HH:MM' } : {}), ...(SPQ_FLAGS.has(k) ? { Alignment: { id: 'taCenter' } } : {}) })); });
-    o.kids.push(q);
-  } else {
-    if (!/\.spq$/i.test(name)) return alertWin('Seules les requêtes Power Query (.spq) peuvent être éditées dans la version web.');
-    o = parseDfm(await (await fetch('/api/reports/file?path=' + encodeURIComponent(name))).text());
-  }
-  const m = spqModel(o), q = m.query;
-  const fileName = el('input', { value: create ? 'nouveau.spq' : name, 'aria-label': 'Nom du fichier' });
-  const EXPRS = [...new Set(Object.keys(SPQ_FIELDS))];
-  const ALIGN = [['taLeftJustify', 'gauche'], ['taCenter', 'centre'], ['taRightJustify', 'droite']];
-  let rows = m.cols.map((c) => ({ ...c }));
-  const tb = el('tbody');
-  function draw() {
-    tb.replaceChildren(...rows.map((c, i) => {
-      const alias = el('input', { value: c.alias, 'aria-label': 'Libellé', oninput: () => { c.alias = alias.value; } });
-      const expr = el('select', { 'aria-label': 'Champ', onchange: () => { c.expr = expr.value; c.field = spqField(expr.value); } }, ...[...new Set([c.expr, ...EXPRS])].filter(Boolean).map((x) => el('option', { value: x, selected: x === c.expr }, `${x}${spqField(x) ? ' — ' + (SPQ_LABEL[spqField(x)] || spqField(x)) : ' (sans équivalent)'}`)));
-      const w = el('input', { type: 'number', min: 0, max: 80, value: c.width, style: 'width:70px', 'aria-label': 'Largeur', oninput: () => { c.width = +w.value || 0; } });
-      const al = el('select', { 'aria-label': 'Alignement', onchange: () => { c.align = al.value; } }, ALIGN.map(([v, l]) => el('option', { value: v, selected: v === c.align }, l)));
-      const vis = el('input', { type: 'checkbox', checked: !c.hidden, 'aria-label': 'Imprimée', onchange: () => { c.hidden = !vis.checked; } });
-      const mv = (d) => { const j = i + d; if (j < 0 || j >= rows.length) return; [rows[i], rows[j]] = [rows[j], rows[i]]; draw(); };
-      return el('tr', {}, el('td', {}, vis), el('td', {}, alias), el('td', {}, expr), el('td', {}, w), el('td', {}, al),
-        el('td', { class: 'nowrap' }, el('button', { class: 'small', 'aria-label': 'Monter', onclick: () => mv(-1) }, '▲'), el('button', { class: 'small', 'aria-label': 'Descendre', onclick: () => mv(1) }, '▼'),
-          el('button', { class: 'small danger', 'aria-label': 'Retirer', onclick: () => { rows.splice(i, 1); draw(); } }, '✕')));
-    }));
-  }
-  draw();
-  const P = o.props;
-  const num = (k, step = 0.05) => el('input', { type: 'number', step, value: P[k] ?? '', style: 'width:80px', 'aria-label': k, oninput: (e) => dfmSet(o, k, +e.target.value) });
-  const fsz = (k) => el('input', { type: 'number', min: 4, max: 60, value: Math.round(ptOf(P[`Page.${k}Font.Height`]) * 10) / 10, style: 'width:70px', 'aria-label': `Taille ${k} (pt)`, oninput: (e) => dfmSet(o, `Page.${k}Font.Height`, -Math.round((+e.target.value || 8) / 0.75)) });
-  const fb = (k) => { const st = P[`Page.${k}Font.Style`] || []; const c = el('input', { type: 'checkbox', checked: st.includes('fsBold'), onchange: () => { const s = (o.props[`Page.${k}Font.Style`] || []).filter((x) => x !== 'fsBold'); if (c.checked) s.unshift('fsBold'); dfmSet(o, `Page.${k}Font.Style`, s); } }); return el('label', { class: 'chk' }, c, ' gras'); };
-  const save = async () => {
-    let f = fileName.value.trim(); if (!/\.spq$/i.test(f)) f += '.spq';
-    if (!REP_NAME_OK(f)) return alertWin('Nom de fichier invalide.');
-    // colonnes : objets existants mis à jour (le reste de leurs propriétés est gardé), nouveaux créés
-    const keep = new Set();
-    rows.forEach((c, i) => {
-      const k = c.obj || dfmNew('TspqQueryValue', { ValueAlias: '', TableAlias: 'QSO', Expression: '', DataType: { id: 'ftString' }, Width: 0, Position: 0 });
-      if (!c.obj) { q.kids.push(k); c.obj = k; }
-      keep.add(k);
-      const set = (key, v) => { if (JSON.stringify(k.props[key]) !== JSON.stringify(v)) dfmSet(k, key, v); };
-      set('ValueAlias', c.alias); set('Expression', c.expr); set('Width', c.width); set('Position', i);
-      if (c.align !== 'taLeftJustify' || k.props.Alignment) set('Alignment', { id: c.align });
-      if (c.hidden) set('Visible', false); else if (k.props.Visible === false) set('Visible', true);
-    });
-    q.kids = q.kids.filter((k) => k.type !== 'TspqQueryValue' || keep.has(k));
-    try {
-      await api(`/api/reports/file?path=${encodeURIComponent(f)}${f !== name ? '&new=1' : ''}`, { method: 'PUT', headers: { 'Content-Type': 'text/plain; charset=utf-8' }, body: writeDfm(o) + '\r\n' });
-      closeWin(id); store.set('repCur', f);
-      const w = wins.get('reports'); if (w && w.reload) { await w.reload(f); } else winReports();
-    } catch (e) { alertWin('Enregistrement impossible : ' + e.message); }
-  };
-  const add = () => { rows.push({ alias: 'Nouvelle colonne', expr: 'CALL', field: 'call', width: 0, align: 'taLeftJustify', hidden: false }); draw(); };
-  makeWin(id, create ? 'Créer rapport' : `Editer rapport — ${name}`, el('div', {},
-    el('div', { class: 'grid2 repedit' }, el('span', { class: 'lbl' }, 'Fichier:'), fileName),
-    el('div', { class: 'sect' }, 'Colonnes (dans l’ordre d’impression)'),
-    el('div', { class: 'sectbox' }, el('div', { class: 'recscroll' }, el('table', { class: 'mini-table edit' }, el('thead', {}, el('tr', {}, ['Imprimée', 'Libellé', 'Champ Swisslog', 'Largeur (car.)', 'Alignement', ''].map((h) => el('th', {}, h)))), tb)),
-      el('button', { class: 'small', onclick: add }, '＋ Ajouter une colonne')),
-    el('div', { class: 'sect' }, 'Page'),
-    el('div', { class: 'sectbox repfonts' },
-      el('span', { class: 'lbl' }, 'Marges (pouces) :'), el('span', {}, 'haut ', num('Page.MarginTop'), ' bas ', num('Page.MarginBottom'), ' gauche ', num('Page.MarginLeft'), ' droite ', num('Page.MarginRight')),
-      el('span', { class: 'lbl' }, 'Titre :'), el('span', {}, fsz('Title'), ' pt ', fb('Title')), el('span', { class: 'lbl' }, 'Entête :'), el('span', {}, fsz('Header'), ' pt ', fb('Header')),
-      el('span', { class: 'lbl' }, 'Lignes :'), el('span', {}, fsz('Record'), ' pt ', fb('Record')), el('span', { class: 'lbl' }, 'Pied de page :'), el('span', {}, fsz('Footer'), ' pt ', fb('Footer'))),
-    el('div', { class: 'wbtns' }, el('button', { class: 'primary', onclick: save }, 'Enregistrer'), el('button', { onclick: () => closeWin(id) }, 'Annuler'))), { w: 820, x: 160, y: 20 });
+// ---------------------------------------------------------------- Créer rapport / Editer rapport : « Report Wizard » (Query, Layout, SQL, Preview)
+function newSpq() {
+  const o = dfmNew('TspqPowerQuery', { 'Page.FooterFont.Height': -13, 'Page.FooterFont.Name': 'Arial', 'Page.FooterFont.Style': [], 'Page.HeaderFont.Height': -15, 'Page.HeaderFont.Name': 'Arial', 'Page.HeaderFont.Style': ['fsBold'],
+    'Page.MarginBottom': 0.3, 'Page.MarginLeft': 0.3, 'Page.MarginRight': 0.3, 'Page.MarginTop': 0.3, 'Page.PageHeight': 11.69, 'Page.PageWidth': 8.27,
+    'Page.RecordFont.Height': -11, 'Page.RecordFont.Name': 'Arial', 'Page.RecordFont.Style': [], 'Page.TitleFont.Height': -32, 'Page.TitleFont.Name': 'Arial', 'Page.TitleFont.Style': ['fsBold'],
+    Version: '4.0 rev E2', DateOrder: 1, DateSeparator: '/', DecimalSeparator: ',' });
+  const q = dfmNew('TspqQuery', { QueryName: 'Step 1', QueryType: { id: 'spqSelect' } }); q.kids.push(dfmNew('TspqQueryTable', { TableAlias: 'QSO', TableName: 'Qso' }));
+  const REV = { id: 'L_QSONR', freq: 'QRG' }; for (const [k, v] of Object.entries(SPQ_FIELDS)) if (!REV[v]) REV[v] = k;
+  shownCols().forEach(([k, l], i) => { if (REV[k]) q.kids.push(dfmNew('TspqQueryValue', { ValueAlias: l, TableAlias: 'QSO', Expression: REV[k], DataType: { id: k === 'qso_date' || k === 'time_on' ? 'ftDateTime' : SPQ_FLAGS.has(k) ? 'ftSmallint' : k === 'id' ? 'ftInteger' : 'ftString' }, Width: 0, Position: i, ...(k === 'time_on' ? { Format: 'HH:MM' } : {}), ...(SPQ_FLAGS.has(k) ? { Alignment: { id: 'taCenter' } } : {}) })); });
+  o.kids.push(q); return o;
 }
-const REP_NAME_OK = (f) => /^([\w .()+&'-]+\/)*[\w .()+&'-]+\.spq$/i.test(f) && !f.split('/').some((x) => x === '..' || x.startsWith('.'));
+function newRpt() {
+  const o = dfmNew('TsrwReport', { 'Page.MarginBottom': 0.5, 'Page.MarginLeft': 0.1, 'Page.MarginRight': 0.1, 'Page.MarginTop': 0.1, 'Page.PageHeight': 11.69, 'Page.PageWidth': 8.27, 'Page.PageSize': { id: 'spqPageA4' },
+    'Page.RecordFont.Height': -12, 'Page.RecordFont.Name': 'Arial', 'Page.TitleCaption': 'Report', Version: '4.0 rev E2',
+    'Labels.Active': true, 'Labels.NumberAcross': 2, 'Labels.NumberDown': 8, 'Labels.GutterAcross': 0.04, 'Labels.GutterDown': 0.1, 'Labels.LabelHeight': 1.36, 'Labels.LabelWidth': 4.13,
+    HasSWLV3Dimensions: false, DateOrder: 1, DateSeparator: '/', DecimalSeparator: '.', PixelsPerInch: 96 });
+  const q = dfmNew('TspqQuery', { QueryName: 'Step 1', QueryType: { id: 'spqSelect' } }); q.kids.push(dfmNew('TspqQueryTable', { TableAlias: 'QSO', TableName: 'Qso' }));
+  [['CALL', 'CALL', 'ftString', 15, { Sort: { id: 'spqSortAscending' } }], ['DATE', 'QSODATE', 'ftDateTime', 7, { Format: 'dd mm yyyy' }], ['TIME', 'QSOTIME', 'ftDateTime', 7, { Format: 'hh:nn' }],
+    ['QRG', 'QRG', 'ftInteger', 0, {}], ['MODE', 'MODE', 'ftString', 7, {}], ['RSTS', 'RSTS', 'ftString', 6, {}]].forEach(([a, e, t, w, x], i) =>
+    q.kids.push(dfmNew('TspqQueryValue', { ValueAlias: a, TableAlias: 'QSO', Expression: e, ...x, DataType: { id: t }, Width: w, Position: i })));
+  o.kids.push(q);
+  const lab = (n, top, left, w, cap, extra = {}) => dfmNew('TspqLabel', { Name: n, Top: top, Left: left, Height: 17, Width: w, Alignment: { id: 'taCenter' }, Caption: cap, 'Font.Name': 'Arial', 'Font.Height': -11, 'Font.Style': ['fsBold'], ...extra });
+  o.kids.push(lab('Label1', 14, 17, 200, `${S.info.myCall || 'ON6DP'} confirming QSO with [CALL]`, { Alignment: { id: 'taLeftJustify' }, 'Font.Height': -15 }),
+    dfmNew('TspqShape', { Name: 'Rectangle1', Top: 40, Left: 17, Height: 40, Width: 357, 'Brush.Style': { id: 'bsClear' }, ObjectType: { id: 'spqObjectRectangle' } }),
+    ...[['Date', '[DATE]', 70], ['UTC', '[TIME]', 60], ['kHz', '[QRG]', 60], ['Mode', '[MODE]', 60], ['RST', '[RSTS]', 60]].flatMap(([h, v, w], i, arr) => { const x = 19 + arr.slice(0, i).reduce((s, a) => s + a[2], 0); return [lab('H' + i, 42, x, w, h, { 'Font.Style': [] }), lab('V' + i, 60, x, w, v)]; }));
+  return o;
+}
+function createReport() {
+  const id = 'repnew';
+  makeWin(id, 'Créer rapport', el('div', {}, el('div', { class: 'msg' }, el('p', {}, 'Quel genre de rapport ?')),
+    el('div', { class: 'wbtns' }, el('button', { class: 'primary', onclick: () => { closeWin(id); winWizard(null, newSpq(), 'nouveau.spq'); } }, 'Liste en colonnes (.spq)'),
+      el('button', { class: 'primary', onclick: () => { closeWin(id); winWizard(null, newRpt(), 'nouveau.rpt'); } }, 'Étiquettes / cartes QSL (.rpt)'), el('button', { onclick: () => closeWin(id) }, 'Annuler'))), { w: 520, x: 300, y: 120 });
+}
+const FILTER_OPS = [['spqFilterGE', '>='], ['spqFilterLE', '<='], ['spqFilterNE', '<>'], ['spqFilterGT', '>'], ['spqFilterLT', '<'], ['spqFilterLike', 'LIKE']];
+const filterText = (f) => (f ? `${(FILTER_OPS.find((x) => x[0] === f.op) || [, ''])[1]}${(FILTER_OPS.find((x) => x[0] === f.op) ? ' ' : '')}${f.value}` : '');
+async function winWizard(pathRel, created, defName) {
+  const id = 'wizard';
+  if (wins.has(id)) closeWin(id);
+  let o;
+  try { o = created || await loadRepFile(pathRel); } catch (e) { return alertWin('Lecture impossible : ' + e.message); }
+  const q = o.kids.find((k) => k.type === 'TspqQuery') || (() => { const x = dfmNew('TspqQuery', { QueryName: 'Step 1', QueryType: { id: 'spqSelect' } }); o.kids.unshift(x); return x; })();
+  const isRpt = o.type === 'TsrwReport';
+  const fileName = el('input', { value: pathRel || defName, 'aria-label': 'Nom du fichier', style: 'min-width:280px' });
+  const tables = () => q.kids.filter((k) => k.type === 'TspqQueryTable').map((k) => k.props.TableAlias || k.props.TableName);
+  const vals = () => q.kids.filter((k) => k.type === 'TspqQueryValue').sort((a, b) => (a.props.Position ?? 0) - (b.props.Position ?? 0));
+  const renumber = () => vals().forEach((k, i) => { if (k.props.Position !== i) dfmSet(k, 'Position', i); });
+  const EXPRS = [...new Set(Object.keys(SPQ_FIELDS))];
+  const dl = el('datalist', { id: 'wizfields' }, EXPRS.map((x) => el('option', { value: x }, SPQ_LABEL[SPQ_FIELDS[x]] || SPQ_FIELDS[x])));
+  let selCol = 0;
+  const gridBox = el('div', { class: 'wizgrid' });
+  const ROWS = ['Header', 'Table', 'Field', 'Show', 'Sort', 'Filter 1', 'Filter 2', 'Filter 3', 'Filter 4', 'Largeur', 'Alignement', 'Format'];
+  function setFilter(k, n, txt) {
+    let f = k.kids.find((x) => x.type === 'TspqQueryFilter' && (x.props.Position || 1) === n);
+    txt = txt.trim();
+    if (!txt) { if (f) k.kids = k.kids.filter((x) => x !== f); return; }
+    const m = txt.match(/^(>=|<=|<>|>|<|=|LIKE\s)\s*(.*)$/i); const opTxt = m ? m[1].trim().toUpperCase() : '', val = m ? m[2] : txt;
+    const op = (FILTER_OPS.find((x) => x[1] === opTxt) || [])[0];
+    if (!f) { f = dfmNew('TspqQueryFilter', { Position: n }); k.kids.push(f); }
+    if (op) dfmSet(f, 'Operator', { id: op }); else if (f.props.Operator) dfmSet(f, 'Operator', undefined);
+    dfmSet(f, 'Filter', val + '|');
+  }
+  function drawGrid() {
+    const V = vals();
+    const cell = (k, row) => {
+      const P = k.props;
+      const inp = (key, attrs = {}) => el('input', { value: P[key] ?? '', ...attrs, oninput: (e) => dfmSet(k, key, attrs.type === 'number' ? +e.target.value || 0 : e.target.value) });
+      const sel = (val, opts, on) => el('select', { onchange: (e) => on(e.target.value) }, opts.map(([v, l]) => el('option', { value: v, selected: v === val }, l)));
+      switch (row) {
+        case 'Header': return inp('ValueAlias');
+        case 'Table': return sel(P.TableAlias || '', [...new Set([P.TableAlias || '', ...tables()])].map((t) => [t, t || '—']), (v) => dfmSet(k, 'TableAlias', v));
+        case 'Field': return el('input', { value: P.Expression || '', list: 'wizfields', title: SPQ_LABEL[spqField(P.Expression)] || (spqField(P.Expression) ? '' : 'sans équivalent dans le carnet'), class: spqField(P.Expression) ? '' : 'nofield', oninput: (e) => { dfmSet(k, 'Expression', e.target.value); e.target.classList.toggle('nofield', !spqField(e.target.value)); } });
+        case 'Show': return sel(P.Show && P.Show.id === 'spqHide' ? 'hide' : 'show', [['show', 'Show'], ['hide', 'Hide']], (v) => dfmSet(k, 'Show', v === 'hide' ? { id: 'spqHide' } : undefined));
+        case 'Sort': return sel(P.Sort ? P.Sort.id : '', [['', ''], ['spqSortAscending', 'Ascending'], ['spqSortDescending', 'Descending']], (v) => dfmSet(k, 'Sort', v ? { id: v } : undefined));
+        case 'Largeur': return inp('Width', { type: 'number', min: 0, max: 255 });
+        case 'Alignement': return sel(P.Alignment ? P.Alignment.id : 'taLeftJustify', [['taLeftJustify', 'gauche'], ['taCenter', 'centre'], ['taRightJustify', 'droite']], (v) => dfmSet(k, 'Alignment', v === 'taLeftJustify' && !P.Alignment ? undefined : { id: v }));
+        case 'Format': return inp('Format', { placeholder: 'dd/mm/yyyy, hh:nn, 0###…' });
+        default: { const n = +row.slice(-1); const f = k.kids.find((x) => x.type === 'TspqQueryFilter' && (x.props.Position || 1) === n);
+          return el('input', { value: f ? filterText({ op: f.props.Operator && f.props.Operator.id, value: String(f.props.Filter || '').replace(/\|$/, '') }) : '', placeholder: '', title: 'ex. 5   >= 01/11/1995   <> CW', onchange: (e) => setFilter(k, n, e.target.value) }); }
+      }
+    };
+    const head = el('tr', {}, el('th', {}, ''), ...V.map((k, i) => el('th', { class: i === selCol ? 'on' : '', onclick: () => { selCol = i; drawGrid(); } },
+      el('button', { class: 'small', title: 'Vers la gauche', 'aria-label': 'Vers la gauche', onclick: (e) => { e.stopPropagation(); if (i > 0) { const a = V[i - 1]; dfmSet(a, 'Position', i); dfmSet(k, 'Position', i - 1); selCol = i - 1; drawGrid(); } } }, '◀'),
+      el('button', { class: 'small', title: 'Vers la droite', 'aria-label': 'Vers la droite', onclick: (e) => { e.stopPropagation(); if (i < V.length - 1) { const a = V[i + 1]; dfmSet(a, 'Position', i); dfmSet(k, 'Position', i + 1); selCol = i + 1; drawGrid(); } } }, '▶'),
+      el('button', { class: 'small danger', title: 'Supprimer la colonne', 'aria-label': 'Supprimer la colonne', onclick: (e) => { e.stopPropagation(); q.kids = q.kids.filter((x) => x !== k); renumber(); drawGrid(); } }, '✕'))),
+    el('th', {}, el('button', { class: 'small', onclick: () => { q.kids.push(dfmNew('TspqQueryValue', { ValueAlias: 'NOUVEAU', TableAlias: tables()[0] || 'QSO', Expression: 'CALL', DataType: { id: 'ftString' }, Width: 0, Position: V.length })); selCol = V.length; drawGrid(); } }, '＋ Colonne')));
+    gridBox.replaceChildren(el('table', { class: 'wiztab' }, el('thead', {}, head), el('tbody', {}, ROWS.map((r) => el('tr', {}, el('th', {}, r), ...V.map((k, i) => el('td', { class: i === selCol ? 'on' : '' }, cell(k, r))), el('td'))))));
+  }
+  const tabsInfo = el('div', { class: 'wiztables' });
+  function drawTables() {
+    const T = q.kids.filter((k) => k.type === 'TspqQueryTable'), J = q.kids.filter((k) => k.type === 'TspqJoin');
+    tabsInfo.replaceChildren(...T.map((t) => el('div', { class: 'wiztable' }, el('div', { class: 'wth' }, t.props.TableAlias || t.props.TableName), el('div', { class: 'hint' }, `table ${t.props.TableName || ''}`))),
+      ...J.map((j) => { const f = j.kids.find((x) => x.type === 'TspqJoinField'); return el('div', { class: 'wizjoin hint' }, `${j.props.LeftTableAlias}.${f ? f.props.LeftFieldAlias : '?'} = ${j.props.RightTableAlias}.${f ? f.props.RightFieldAlias : '?'}`); }),
+      ...(T.some((t) => /QSOGRP/i.test(t.props.TableName || '')) ? [el('div', { class: 'hint warn' }, 'Groupes de QSO (QSOGRP) : pas encore repris dans la version web, le filtre de groupe est ignoré.')] : []));
+  }
+  // Layout : page (et étiquettes) ; pour un .rpt, dessin de l'étiquette ou de la carte avec ses objets
+  const layoutBox = el('div', { class: 'wizlayout' });
+  let selObj = -1;
+  function drawLayout() {
+    const P = o.props;
+    const num = (k, step = 0.01, w = 80) => el('input', { type: 'number', step, value: P[k] ?? '', style: `width:${w}px`, 'aria-label': k, oninput: (e) => { dfmSet(o, k, +e.target.value); if (isRpt) drawCanvas(); } });
+    const fsz = (k) => el('input', { type: 'number', min: 4, max: 60, value: Math.round(ptOf(P[`Page.${k}Font.Height`]) * 10) / 10, style: 'width:70px', 'aria-label': `Taille ${k} (pt)`, oninput: (e) => dfmSet(o, `Page.${k}Font.Height`, -Math.round((+e.target.value || 8) / 0.75)) });
+    const fb = (k) => { const st = P[`Page.${k}Font.Style`] || []; const c = el('input', { type: 'checkbox', checked: st.includes('fsBold'), onchange: () => { const s = (o.props[`Page.${k}Font.Style`] || []).filter((x) => x !== 'fsBold'); if (c.checked) s.unshift('fsBold'); dfmSet(o, `Page.${k}Font.Style`, s); } }); return el('label', { class: 'chk' }, c, ' gras'); };
+    const pageBoxEl = el('div', { class: 'sectbox repfonts' },
+      el('span', { class: 'lbl' }, 'Page (pouces) :'), el('span', {}, 'largeur ', num('Page.PageWidth'), ' hauteur ', num('Page.PageHeight')),
+      el('span', { class: 'lbl' }, 'Marges (pouces) :'), el('span', {}, 'haut ', num('Page.MarginTop'), ' bas ', num('Page.MarginBottom'), ' gauche ', num('Page.MarginLeft'), ' droite ', num('Page.MarginRight')),
+      ...(isRpt ? [el('span', { class: 'lbl' }, 'Étiquettes :'), el('span', {}, el('label', { class: 'chk' }, el('input', { type: 'checkbox', checked: !!P['Labels.Active'], onchange: (e) => { dfmSet(o, 'Labels.Active', e.target.checked); drawCanvas(); } }), ' actives'),
+        ' par ligne ', num('Labels.NumberAcross', 1, 60), ' par colonne ', num('Labels.NumberDown', 1, 60)),
+        el('span', { class: 'lbl' }, 'Étiquette (pouces) :'), el('span', {}, 'largeur ', num('Labels.LabelWidth'), ' hauteur ', num('Labels.LabelHeight'), ' espace horizontal ', num('Labels.GutterAcross'), ' vertical ', num('Labels.GutterDown'))]
+        : [el('span', { class: 'lbl' }, 'Titre :'), el('span', {}, fsz('Title'), ' pt ', fb('Title')), el('span', { class: 'lbl' }, 'Entête :'), el('span', {}, fsz('Header'), ' pt ', fb('Header')),
+          el('span', { class: 'lbl' }, 'Lignes :'), el('span', {}, fsz('Record'), ' pt ', fb('Record')), el('span', { class: 'lbl' }, 'Pied de page :'), el('span', {}, fsz('Footer'), ' pt ', fb('Footer'))]));
+    layoutBox.replaceChildren(el('div', { class: 'sect' }, 'Page'), pageBoxEl, ...(isRpt ? [el('div', { class: 'sect' }, isRpt && P['Labels.Active'] ? 'Étiquette' : 'Carte'), el('div', { class: 'sectbox wizdesign' }, canvasWrap, propBox)] : []));
+    if (isRpt) drawCanvas();
+  }
+  const canvas = el('div', { class: 'wizcanvas' }), canvasWrap = el('div', { class: 'wizcwrap' },
+    el('div', { class: 'row' }, ...[['＋ Libellé', 'TspqLabel'], ['＋ Rectangle', 'spqObjectRectangle'], ['＋ Ligne verticale', 'spqObjectVertLine'], ['＋ Ligne horizontale', 'spqObjectHorzLine']].map(([l, t]) => el('button', { class: 'small', onclick: () => addObj(t) }, l)),
+      el('button', { class: 'small danger', onclick: () => { if (selObj < 0) return; const ob = objs()[selObj]; o.kids = o.kids.filter((x) => x !== ob); selObj = -1; drawCanvas(); } }, 'Supprimer l’objet')),
+    canvas, el('div', { class: 'hint' }, 'Cliquez un objet pour le choisir, faites-le glisser pour le déplacer. Les champs s’écrivent entre crochets, par ex. [CALL].'));
+  const propBox = el('div', { class: 'wizprops' });
+  const objs = () => o.kids.filter((k) => /^Tspq(Label|Shape|Image)$/.test(k.type));
+  function addObj(t) {
+    const m = repModel(o), x = Math.round(m.page.ml * m.ppi + 10), y = Math.round(m.page.mt * m.ppi + 10);
+    const ob = t === 'TspqLabel' ? dfmNew('TspqLabel', { Name: 'Label' + (objs().length + 1), Top: y, Left: x, Height: 17, Width: 80, Alignment: { id: 'taLeftJustify' }, Caption: '[CALL]', 'Font.Name': 'Arial', 'Font.Height': -12, 'Font.Style': ['fsBold'] })
+      : dfmNew('TspqShape', { Name: 'Shape' + (objs().length + 1), Top: y, Left: x, Height: t === 'spqObjectRectangle' ? 30 : 30, Width: t === 'spqObjectRectangle' ? 120 : 10, 'Brush.Style': { id: 'bsClear' }, ObjectType: { id: t } });
+    o.kids.push(ob); selObj = objs().indexOf(ob); drawCanvas();
+  }
+  const sample = null; // dans le dessin, les champs restent affichés entre crochets
+  function drawCanvas() {
+    const m = repModel(o), L = rptLayout(m), b = L.box(0), z = 1.5;
+    canvas.style.width = b.w * 96 * z + 'px'; canvas.style.height = b.h * 96 * z + 'px';
+    canvas.innerHTML = `<div class="rcard outline" style="left:0;top:0;width:${b.w}in;height:${b.h}in;zoom:${z}">${rptZ(m.objects).map((ob) => rptObjHtml(m, ob, sample, m.page.ml, m.page.mt, 0, 1, objs().indexOf(ob))).join('')}</div>`;
+    canvas.querySelectorAll('.robj').forEach((d) => { if (+d.dataset.i === selObj) d.classList.add('wsel'); });
+    drawProps();
+  }
+  canvas.addEventListener('mousedown', (e) => {
+    const t = e.target.closest('.robj'); if (!t) { selObj = -1; drawCanvas(); return; }
+    e.preventDefault(); selObj = +t.dataset.i; const ob = objs()[selObj]; const sx = e.clientX, sy = e.clientY, L0 = ob.props.Left || 0, T0 = ob.props.Top || 0;
+    canvas.querySelectorAll('.wsel').forEach((x) => x.classList.remove('wsel')); t.classList.add('wsel'); drawProps();
+    const mv = (ev) => { const dx = Math.round((ev.clientX - sx) / 1.5), dy = Math.round((ev.clientY - sy) / 1.5); t.style.transform = `translate(${dx}px,${dy}px)`; t._d = [dx, dy]; };
+    const up = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', up); if (t._d && (t._d[0] || t._d[1])) { dfmSet(ob, 'Left', L0 + t._d[0]); dfmSet(ob, 'Top', T0 + t._d[1]); drawCanvas(); } };
+    addEventListener('mousemove', mv); addEventListener('mouseup', up);
+  });
+  function drawProps() {
+    const ob = objs()[selObj];
+    if (!ob) { propBox.replaceChildren(el('div', { class: 'hint' }, 'Aucun objet choisi.')); return; }
+    const P = ob.props, re = () => drawCanvas();
+    const num = (k) => el('input', { type: 'number', value: P[k] ?? 0, style: 'width:80px', oninput: (e) => { dfmSet(ob, k, Math.round(+e.target.value || 0)); re(); } });
+    const color = (k, def) => { const cur = dcolor(P[k], def); const i = el('input', { type: 'color', value: cur === 'transparent' ? '#ffffff' : cur, oninput: (e) => { const v = e.target.value.toLowerCase(); dfmSet(ob, k, COL_NAME[v] ? { id: COL_NAME[v] } : parseInt(v.slice(5, 7) + v.slice(3, 5) + v.slice(1, 3), 16)); re(); } }); return i; };
+    const rows = [['Nom', el('input', { value: P.Name || '', oninput: (e) => dfmSet(ob, 'Name', e.target.value) })], ['Gauche / haut (px)', el('span', {}, num('Left'), ' ', num('Top'))], ['Largeur / hauteur (px)', el('span', {}, num('Width'), ' ', num('Height'))]];
+    if (ob.type === 'TspqLabel') {
+      const st = P['Font.Style'] || [];
+      const tog = (s, l) => { const c = el('input', { type: 'checkbox', checked: st.includes(s), onchange: () => { const x = (ob.props['Font.Style'] || []).filter((y) => y !== s); if (c.checked) x.push(s); dfmSet(ob, 'Font.Style', x); re(); } }); return el('label', { class: 'chk' }, c, ' ' + l); };
+      const cap = el('textarea', { rows: 3, value: P.Caption || '', oninput: (e) => { dfmSet(ob, 'Caption', e.target.value.replace(/\r?\n/g, '\r\n')); re(); } }); cap.value = String(P.Caption || '').replace(/\r\n/g, '\n');
+      const ins = el('select', { onchange: (e) => { if (!e.target.value) return; cap.setRangeText(`[${e.target.value}]`, cap.selectionStart, cap.selectionEnd, 'end'); cap.dispatchEvent(new Event('input')); e.target.value = ''; } }, el('option', { value: '' }, 'Insérer un champ…'), ...repModel(o).cols.map((c) => el('option', { value: c.alias }, c.alias)));
+      const trans = el('input', { type: 'checkbox', checked: P.Color === undefined || P.Transparent === true, onchange: (e) => { if (e.target.checked) dfmSet(ob, 'Color', undefined); else { dfmSet(ob, 'Color', P.Color || { id: 'clWhite' }); if (P.Transparent === true) dfmSet(ob, 'Transparent', false); } re(); } });
+      rows.push(['Texte', el('div', {}, cap, ins)],
+        ['Police', el('span', {}, el('input', { value: P['Font.Name'] || 'Arial', style: 'width:150px', oninput: (e) => { dfmSet(ob, 'Font.Name', e.target.value); re(); } }), ' ', el('input', { type: 'number', min: 4, max: 72, value: Math.round(ptOf(P['Font.Height'] ?? -11) * 10) / 10, style: 'width:64px', oninput: (e) => { dfmSet(ob, 'Font.Height', -Math.round((+e.target.value || 8) / 0.75)); re(); } }), ' pt')],
+        ['Style', el('span', {}, tog('fsBold', 'gras'), ' ', tog('fsItalic', 'italique'), ' ', tog('fsUnderline', 'souligné'))],
+        ['Couleur du texte', color('Font.Color', '#000000')], ['Fond', el('span', {}, color('Color', '#ffffff'), ' ', el('label', { class: 'chk' }, trans, ' transparent'))],
+        ['Alignement', el('select', { onchange: (e) => { dfmSet(ob, 'Alignment', { id: e.target.value }); re(); } }, [['taLeftJustify', 'gauche'], ['taCenter', 'centre'], ['taRightJustify', 'droite']].map(([v, l]) => el('option', { value: v, selected: v === ((P.Alignment && P.Alignment.id) || 'taLeftJustify') }, l)))]);
+    } else if (ob.type === 'TspqShape') {
+      rows.push(['Forme', el('select', { onchange: (e) => { dfmSet(ob, 'ObjectType', { id: e.target.value }); re(); } }, [['spqObjectRectangle', 'rectangle'], ['spqObjectRoundRect', 'rectangle arrondi'], ['spqObjectEllipse', 'ellipse'], ['spqObjectVertLine', 'ligne verticale'], ['spqObjectHorzLine', 'ligne horizontale']].map(([v, l]) => el('option', { value: v, selected: v === ((P.ObjectType && P.ObjectType.id) || 'spqObjectRectangle') }, l)))],
+        ['Trait', el('span', {}, color('Pen.Color', '#000000'), ' épaisseur ', el('input', { type: 'number', min: 0, max: 20, value: P['Pen.Width'] || 1, style: 'width:60px', oninput: (e) => { dfmSet(ob, 'Pen.Width', +e.target.value || 1); re(); } }))],
+        ['Remplissage', el('span', {}, color('Brush.Color', '#ffffff'), ' ', el('label', { class: 'chk' }, el('input', { type: 'checkbox', checked: P['Brush.Style'] && P['Brush.Style'].id === 'bsClear', onchange: (e) => { dfmSet(ob, 'Brush.Style', e.target.checked ? { id: 'bsClear' } : undefined); re(); } }), ' transparent'))]);
+    } else rows.push(['Image', el('span', { class: 'hint' }, 'image du rapport (déplacer / redimensionner)')]);
+    propBox.replaceChildren(el('div', { class: 'grid2' }, ...rows.flatMap(([l, c]) => [el('span', { class: 'lbl' }, l), c])));
+  }
+  // SQL équivalent (lecture seule)
+  const sqlBox = el('textarea', { class: 'wizsql', readonly: true, rows: 14, 'aria-label': 'SQL' });
+  function drawSql() {
+    const V = vals(), T = q.kids.filter((k) => k.type === 'TspqQueryTable'), J = q.kids.filter((k) => k.type === 'TspqJoin');
+    const fld = (k) => `${k.props.TableAlias ? k.props.TableAlias + '.' : ''}${k.props.Expression}`;
+    const where = V.flatMap((k) => k.kids.filter((f) => f.type === 'TspqQueryFilter').map((f) => `${fld(k)} ${(FILTER_OPS.find((x) => x[0] === (f.props.Operator && f.props.Operator.id)) || [, '='])[1]} '${String(f.props.Filter || '').replace(/\|$/, '')}'`));
+    const order = V.filter((k) => k.props.Sort).map((k) => `${fld(k)}${k.props.Sort.id === 'spqSortDescending' ? ' DESC' : ''}`);
+    let from = T[0] ? `${T[0].props.TableName} ${T[0].props.TableAlias || ''}`.trim() : 'Qso';
+    for (const j of J) { const f = j.kids.find((x) => x.type === 'TspqJoinField'); const t = T.find((x) => x.props.TableAlias === j.props.RightTableAlias); from += `\n  INNER JOIN ${t ? t.props.TableName : j.props.RightTableAlias} ${j.props.RightTableAlias} ON ${j.props.LeftTableAlias}.${f && f.props.LeftFieldAlias} = ${j.props.RightTableAlias}.${f && f.props.RightFieldAlias}`; }
+    sqlBox.value = `SELECT ${V.map((k) => `${fld(k)}${k.props.ValueAlias && k.props.ValueAlias !== k.props.Expression ? ` AS "${k.props.ValueAlias}"` : ''}`).join(',\n       ')}\n  FROM ${from}${where.length ? '\n WHERE ' + where.join('\n   AND ') : ''}${order.length ? '\n ORDER BY ' + order.join(', ') : ''}`;
+  }
+  // Preview : première page avec la source choisie dans Imprimer/Voir rapports
+  const prevBox = el('div', { class: 'wizprev' });
+  async function drawPreview() {
+    const rw = wins.get('reports'), src = (rw && rw.source && rw.source()) || repSources()[0], m = repModel(o);
+    prevBox.replaceChildren(el('div', { class: 'hint' }, 'Préparation…'));
+    try {
+      let html;
+      if (m.kind === 'rpt') { const L = rptLayout(m); const r = await repRows(repParams(src, m), 0, L.slots); html = rptPageHtml(m, L, r.rows, 0, 1, { outline: true }); }
+      else { const L = spqLayout(m, { paper: 'A4', orient: m.cols.length > 12 ? 'landscape' : 'portrait', fit: true }); const r = await repRows(repParams(src, m), 0, L.count(0)); html = spqPageHtml(m, L, r.rows, 0, L.pages(r.total), { title: `Carnet de trafic ${S.info.myCall || ''}`, header: fileName.value, source: src.label.replace(/ \(.*$/, ''), footer: '' }); }
+      const pg = el('div', { class: 'reppage' }); pg.innerHTML = html; pg.style.zoom = Math.min(1, (prevBox.clientWidth - 30) / (pg.firstChild ? parseFloat(pg.firstChild.style.width) * 96 / 72 : 800));
+      prevBox.replaceChildren(el('div', { class: 'hint' }, `Source : ${src.label}`), pg);
+    } catch (e) { prevBox.replaceChildren(el('div', { class: 'repmsg' }, 'Erreur : ' + e.message)); }
+  }
+  const panes = { Query: el('div', {}, tabsInfo, gridBox, dl), Layout: layoutBox, SQL: el('div', { class: 'wizpad' }, sqlBox), Preview: prevBox };
+  const tabBtns = Object.keys(panes).map((t) => el('button', { class: 'tab' + (t === 'Query' ? ' on' : ''), onclick: () => showTab(t) }, t));
+  function showTab(t) {
+    tabBtns.forEach((b) => b.classList.toggle('on', b.textContent === t));
+    for (const [k, p] of Object.entries(panes)) p.hidden = k !== t;
+    if (t === 'Query') { drawTables(); drawGrid(); } else if (t === 'Layout') drawLayout(); else if (t === 'SQL') drawSql(); else drawPreview();
+  }
+  const save = async (asNew) => {
+    let f = fileName.value.trim(); const ext = isRpt ? '.rpt' : '.spq';
+    if (!new RegExp(`\\${ext}$`, 'i').test(f)) f += ext;
+    if (!REP_NAME_OK(f)) return alertWin('Nom de fichier invalide.');
+    renumber();
+    try {
+      await api(`/api/reports/file?path=${encodeURIComponent(f)}${f !== pathRel || asNew ? '&new=1' : ''}`, { method: 'PUT', headers: { 'Content-Type': 'text/plain; charset=utf-8' }, body: writeDfm(o) + '\r\n' });
+      pathRel = f; wins.get(id).setTitle(`Report Wizard: ${f}`);
+      const w = wins.get('reports'); if (w && w.reload) await w.reload(f); else winReports({ show: true });
+      alertWin(`Rapport ${f} enregistré.`);
+    } catch (e) { alertWin('Enregistrement impossible : ' + e.message + (/existe/.test(e.message) ? ' — changez le nom du fichier.' : '')); }
+  };
+  makeWin(id, `Report Wizard: ${pathRel || defName}`, el('div', { class: 'wizard' },
+    el('div', { class: 'wiztools row' }, el('span', { class: 'lbl' }, 'Fichier:'), fileName,
+      el('button', { class: 'primary', onclick: () => save(false) }, '💾 Enregistrer'), el('button', { onclick: () => showTab('Preview') }, '👁 Aperçu'), el('button', { onclick: () => closeWin(id) }, 'Fermer')),
+    el('div', { class: 'tabs' }, ...tabBtns), ...Object.values(panes)), { w: Math.min(1250, $('#desk').clientWidth - 20), h: Math.min(720, $('#desk').clientHeight - 20), x: 10, y: 10 });
+  showTab('Query');
+}
+const REP_NAME_OK = (f) => /^([\w .()+&'-]+\/)*[\w .()+&'-]+\.(spq|rpt)$/i.test(f) && !f.split('/').some((x) => x === '..' || x.startsWith('.'));
 
 // ---------------------------------------------------------------- impression
 async function printPreview(pageOnly) {
@@ -2517,6 +2855,10 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.5'),
+    el('ul', {}, ['Rapports .rpt de Swisslog : étiquettes QSL (QSL ON6DP.rpt) et cartes QSL avec images (QSL ON6DP-1.rpt), champs [CALL], [DATE]…, formats de date et de nombre, 0 barré',
+      'Un clic choisit le rapport, « Afficher rapport » (ou un double-clic) le montre, comme dans Swisslog ; tri du rapport (Ascending / Descending) et sauts de page des groupes',
+      'Editer rapport : Report Wizard avec onglets Query (Header, Table, Field, Show, Sort, Filter 1 à 4…), Layout (page, étiquettes, dessin des objets), SQL et Preview'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.4'),
     el('ul', {}, ['Fichier › Prévisualise : fenêtre Imprimer/Voir rapports comme dans Swisslog (sources des données, arbre des rapports, aperçu page par page avec zoom et règles, onglet Enregistrements)',
       'Requêtes Power Query de Swisslog (.spq) lues et réécrites : default.spq = la mise en page du carnet ON6DP ; vos autres .spq s’ajoutent avec « Ajouter des rapports… »',
