@@ -2587,9 +2587,10 @@ function swGrid(cols, rows, opt = {}) {
     const r = shown();
     if (st.cur && !r.includes(st.cur)) st.cur = r[0] || null;
     tbody.replaceChildren(...r.map((row, k) => {
+      const pick = () => { if (st.cur !== row) { st.cur = row; tbody.querySelectorAll('tr.cur').forEach((x) => { x.classList.remove('cur'); x.firstChild.textContent = ''; }); tr.classList.add('cur'); tr.firstChild.textContent = '▶'; if (opt.onSelect) opt.onSelect(row); } };
       const tr = el('tr', { class: (k % 2 ? 'alt' : '') + (row === st.cur ? ' cur' : '') }, el('td', { class: 'ind' }, row === st.cur ? '▶' : ''),
-        ...cols.map((c, j) => el('td', {}, el('input', { value: row[j] ?? '', type: c.type === 'n' ? 'number' : 'text', step: 'any', class: c.align === 'right' || c.type === 'n' ? 'num' : '', 'aria-label': c.label,
-          onfocus: () => { if (st.cur !== row) { st.cur = row; tbody.querySelectorAll('tr.cur').forEach((x) => { x.classList.remove('cur'); x.firstChild.textContent = ''; }); tr.classList.add('cur'); tr.firstChild.textContent = '▶'; } },
+        ...cols.map((c, j) => el('td', {}, c.ro ? el('div', { class: 'ro', tabindex: 0, role: 'button', onclick: () => pick(), onfocus: () => pick() }, String(row[j] ?? '')) : el('input', { value: row[j] ?? '', type: c.type === 'n' ? 'number' : 'text', step: 'any', class: c.align === 'right' || c.type === 'n' ? 'num' : '', 'aria-label': c.label,
+          onfocus: () => pick(),
           oninput: (e) => { row[j] = c.type === 'n' ? (e.target.value === '' ? '' : +e.target.value) : e.target.value; if (opt.onChange) opt.onChange(); } }))));
       return tr;
     }));
@@ -2598,7 +2599,8 @@ function swGrid(cols, rows, opt = {}) {
   const box = el('div', { class: 'swgrid' }, el('table', {}, thead, tbody));
   return {
     el: box, redraw: draw, current: () => st.cur,
-    add(row) { rows.push(row); st.cur = row; st.filt = {}; draw(); const tr = tbody.querySelector('tr.cur'); if (tr) { tr.scrollIntoView({ block: 'nearest' }); tr.querySelector('input').focus(); } },
+    select(row) { st.cur = row; draw(); if (opt.onSelect) opt.onSelect(row); },
+    add(row) { rows.push(row); st.cur = row; st.filt = {}; draw(); if (opt.onSelect) opt.onSelect(row); const tr = tbody.querySelector('tr.cur'); if (tr) { tr.scrollIntoView({ block: 'nearest' }); const f = tr.querySelector('input'); if (f) f.focus(); } },
     remove(row) { const i = rows.indexOf(row); if (i >= 0) rows.splice(i, 1); st.cur = null; draw(); },
     set(newRows) { rows.length = 0; rows.push(...newRows); st.cur = rows[0] || null; draw(); },
   };
@@ -2630,18 +2632,49 @@ async function winBands() {
     catch (e) { msg.textContent = 'Erreur : ' + e.message; return false; }
   };
   const tabQ = el('button', { class: 'tab on', onclick: () => tab('q') }, 'Bandes du QSO'), tabR = el('button', { class: 'tab', onclick: () => tab('r') }, 'Rapport de bandes');
-  const paneR = el('div', { class: 'msg', hidden: true }, 'Rapport de bandes : envoyez-moi la capture de cet onglet dans Swisslog pour que je le reproduise.');
+  // Rapport de bandes : listes nommées de bandes (5Band, HF…) et leur règle
+  const reps = (CONFIG.repbands || []).map((r) => [r.name, r.bands.slice(), r.rule || 'any']);
+  let repDirty = false;
+  const rName = el('input', { 'aria-label': 'Nom du rapport de bandes', oninput: () => { const r = rg.current(); if (r) { r[0] = rName.value; repDirty = true; rg.redraw(); } } });
+  const checks = el('div', { class: 'bchecks' });
+  const ruleAny = el('input', { type: 'radio', name: 'brule', value: 'any' }), ruleAll = el('input', { type: 'radio', name: 'brule', value: 'all' });
+  for (const x of [ruleAny, ruleAll]) x.addEventListener('change', () => { const r = rg.current(); if (r) { r[2] = ruleAll.checked ? 'all' : 'any'; repDirty = true; } });
+  function showRep(r) {
+    rName.value = r ? r[0] : ''; rName.disabled = !r;
+    const all = r && r[1].includes('*');
+    const names = rows.map((b) => String(b[0] || '').trim()).filter(Boolean).sort((x, y) => { const f = (n) => +((rows.find((b) => b[0] === n) || [])[1]) || 0; return f(x) - f(y); });
+    checks.replaceChildren(...names.map((n) => { const c = el('input', { type: 'checkbox', checked: !!r && (all || r[1].includes(n)), disabled: !r, onchange: () => { if (!r) return; let l = r[1].includes('*') ? names.slice() : r[1].slice(); l = c.checked ? [...new Set([...l, n])] : l.filter((x) => x !== n); r[1] = l; repDirty = true; } }); return el('label', { class: 'chk' }, c, ' ' + n); }));
+    ruleAny.checked = !r || r[2] !== 'all'; ruleAll.checked = !!r && r[2] === 'all';
+  }
+  const rg = swGrid([{ label: 'Nom', type: 't', ro: true }], reps, { sort: 0, onSelect: showRep });
+  const saveRep = async () => {
+    const seen = new Set();
+    for (const r of reps) { const n = String(r[0] || '').trim(); if (!n) { msg.textContent = 'Un rapport de bandes n’a pas de nom.'; return false; } if (seen.has(n.toLowerCase())) { msg.textContent = `Le rapport de bandes ${n} existe deux fois.`; return false; } seen.add(n.toLowerCase()); }
+    try { CONFIG = await jpost('/api/config', { repbands: reps.map((r) => ({ name: String(r[0]).trim(), bands: r[1], rule: r[2] })) }, 'PUT'); repDirty = false; msg.textContent = 'Rapports de bandes enregistrés.'; return true; }
+    catch (e) { msg.textContent = 'Erreur : ' + e.message; return false; }
+  };
+  const paneR = el('div', { class: 'repbands', hidden: true },
+    el('div', { class: 'rbleft' }, el('div', { class: 'sect' }, 'Rapport de bandes'), el('div', { class: 'sectbox rbgrid' }, rg.el),
+      el('div', { class: 'sectbox rbname' }, el('span', { class: 'lbl' }, 'Nom du rapport de bandes :'), rName)),
+    el('div', { class: 'rbright' }, el('div', { class: 'sect' }, 'Bandes de QSO sélectionnées'), el('div', { class: 'sectbox rbchecks' }, checks),
+      el('div', { class: 'sectbox' }, el('span', { class: 'lbl' }, 'Règle :'), el('label', { class: 'chk' }, ruleAny, ' Une bande en-dehors de la liste est demandée'), el('label', { class: 'chk' }, ruleAll, ' Besoin de toutes les bandes de la liste'))));
   const paneQ = el('div', { class: 'gpane' }, g.el);
-  function tab(t) { tabQ.classList.toggle('on', t === 'q'); tabR.classList.toggle('on', t === 'r'); paneQ.hidden = t !== 'q'; paneR.hidden = t !== 'r'; }
+  const btnsR = el('div', { class: 'gbtns', hidden: true },
+    el('button', { onclick: () => { const r = rg.current(); if (!r) return; confirmWin(`Supprimer le rapport de bandes ${r[0]} ?`, 'Supprime', () => { rg.remove(r); repDirty = true; showRep(rg.current()); }); } }, '⇆ Supprime'),
+    el('button', { onclick: () => { rg.add(['Nouveau', [], 'any']); repDirty = true; rName.focus(); rName.select(); } }, '⇄ Nouveau'),
+    el('button', { onclick: () => saveRep() }, '💾 Sauve'),
+    el('button', { class: 'ok', onclick: async () => { if ((!repDirty || await saveRep()) && (!dirty || await save())) close(); } }, '✔ OK'));
+  let btnsQ;
+  function tab(t) { tabQ.classList.toggle('on', t === 'q'); tabR.classList.toggle('on', t === 'r'); paneQ.hidden = t !== 'q'; paneR.hidden = t !== 'r'; btnsQ.hidden = t !== 'q'; btnsR.hidden = t !== 'r'; if (t === 'r') showRep(rg.current()); }
   const close = () => closeWin(id);
-  makeWin(id, 'Ajoute ou Edite des définitions de bandes', el('div', { class: 'gwin' }, el('div', { class: 'tabs' }, tabQ, tabR), paneQ, paneR, msg,
-    el('div', { class: 'gbtns' },
+  makeWin(id, 'Ajoute ou Edite des définitions de bandes', el('div', { class: 'gwin' }, el('div', { class: 'tabs' }, tabQ, tabR), paneQ, paneR, msg, btnsR,
+    btnsQ = el('div', { class: 'gbtns' },
       el('button', { onclick: () => { const mx = Math.max(0, ...rows.map((x) => +x[3] || 0)); g.add(['', '', '', mx + 1]); dirty = true; } }, '⇄ Nouveau'),
       el('button', { onclick: () => { const r = g.current(); if (!r) return; confirmWin(`Supprimer la bande ${r[0] || '(sans nom)'} ?`, 'Supprime', () => { g.remove(r); dirty = true; }); } }, '⇆ Supprime'),
       el('button', { onclick: () => save() }, '💾 Sauve'),
       el('button', { onclick: async () => { await loadConfig(); g.set(fromCfg()); dirty = false; msg.textContent = 'Table relue.'; } }, '⟳ Rafraîchit'),
-      el('button', { class: 'ok', onclick: async () => { if (!dirty || await save()) close(); } }, '✔ OK'),
-      el('button', { class: 'danger', onclick: close }, '✖ Annuler'))), { w: 640, h: 560, x: 200, y: 20 });
+      el('button', { class: 'ok', onclick: async () => { if ((!dirty || await save()) && (!repDirty || await saveRep())) close(); } }, '✔ OK'),
+      el('button', { class: 'danger', onclick: close }, '✖ Annuler'))), { w: 660, h: 580, x: 200, y: 20 });
 }
 async function winBandplan() {
   const id = 'bandplan';
@@ -3083,6 +3116,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.11'),
+    el('ul', {}, ['Edite › Bandes › onglet Rapport de bandes : listes nommées (5Band, HF, VHF…), bandes cochées, règle (une bande ou toutes les bandes de la liste)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.10'),
     el('ul', {}, ['Edite › Ajoute / Edite les Modes : fenêtre comme Swisslog (Mode, ID ; RST par défaut gardés à droite)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.9'),

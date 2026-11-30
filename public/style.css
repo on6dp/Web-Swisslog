@@ -355,3 +355,9 @@ button.small{padding:3px 10px;font-size:12px}
 .gbtns{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.gbtns button{font-weight:700}
 .gbtns button.ok{grid-column:3}.gmsg{font-weight:700;min-height:1.2em}
 .gbtns.g3{grid-template-columns:repeat(3,1fr)}.gbtns.g3 button.ok{grid-column:auto}
+.repbands{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rbleft,.rbright{display:flex;flex-direction:column;min-height:0}.repbands .sect{margin:0}.repbands .sectbox{margin:0}
+.rbgrid{flex:1;min-height:0;display:flex;padding:4px}.rbname{margin-top:6px!important;border-top:1px solid #94a3b8!important;border-radius:10px!important;display:flex;flex-direction:column;gap:4px}
+.rbchecks{flex:1;min-height:0;overflow:auto}.bchecks{display:flex;flex-direction:column;gap:2px}
+.rbright>.sectbox:last-child{margin-top:6px;border-top:1px solid #94a3b8;border-radius:10px;display:flex;flex-direction:column;gap:4px}
+.swgrid td .ro{padding:3px 6px;font-weight:600;cursor:pointer;outline:none}

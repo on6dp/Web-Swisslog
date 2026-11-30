@@ -18,7 +18,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '0.10'; // à augmenter à chaque mise à jour publiée
+const VERSION = '0.11'; // à augmenter à chaque mise à jour publiée
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -51,6 +51,15 @@ const DEFAULT_PLAN = [
   ['10m',28000,28070,'CW'],['10m',28070,28190,'RTTY'],['10m',28300,29700,'USB'],
   ['6m',50000,50100,'CW'],['6m',50100,50300,'USB'],['6m',50300,50400,'RTTY'],
   ['2m',144000,144150,'CW'],['2m',144150,144400,'USB'],['2m',144500,146000,'FM']];
+// rapports de bandes (Edite › Bandes › Rapport de bandes) : listes de bandes utilisées par les statistiques
+const DEFAULT_REPBANDS = [
+  { name: '5Band', bands: ['80m', '40m', '20m', '15m', '10m'], rule: 'any' },
+  { name: 'ALLBands', bands: ['*'], rule: 'any' },
+  { name: 'Challenge', bands: ['160m', '80m', '60m', '40m', '30m', '20m', '17m', '15m', '12m', '10m', '6m'], rule: 'any' },
+  { name: 'HF', bands: ['160m', '80m', '60m', '40m', '30m', '20m', '17m', '15m', '12m', '10m'], rule: 'any' },
+  { name: 'SHF', bands: ['13cm', '3cm'], rule: 'any' },
+  { name: 'UHF', bands: ['70cm', '23cm'], rule: 'any' },
+  { name: 'VHF', bands: ['6m', '4m', '2m'], rule: 'any' }];
 const CONFIG_FILE = path.join(DATA, 'config.json');
 let config = { bands: BANDS, modes: DEFAULT_MODES, bandplan: DEFAULT_PLAN };
 try { config = { ...config, ...JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')) }; } catch (_) {}
@@ -59,7 +68,7 @@ let cfgCache = null;
 function cfg() {
   if (cfgCache && cfgCache.db === dbName) return cfgCache.v;
   const j = (k) => { try { const v = getMeta('cfg_' + k); return v ? JSON.parse(v) : null; } catch (_) { return null; } };
-  const v = { bands: j('bands') || config.bands, modes: j('modes') || config.modes, bandplan: j('bandplan') || config.bandplan };
+  const v = { bands: j('bands') || config.bands, modes: j('modes') || config.modes, bandplan: j('bandplan') || config.bandplan, repbands: j('repbands') || config.repbands || DEFAULT_REPBANDS };
   cfgCache = { db: dbName, v }; return v;
 }
 const bandOf = (khz) => { for (const [b, lo, hi] of cfg().bands) if (khz >= lo && khz <= hi) return b; return ''; };
@@ -805,7 +814,8 @@ const server = http.createServer(async (req, res) => {
       if (Array.isArray(b.modes)) next.modes = b.modes.filter((r) => r[0]).map((r) => { const x = [String(r[0]).trim().toUpperCase(), String(r[1] || ''), String(r[2] || '')]; if (r[3] !== undefined && r[3] !== null && r[3] !== '' && Number.isFinite(+r[3])) x.push(+r[3]); return x; });
       // plan de bande : [bande (déduite de la fréquence), début kHz, fin kHz, mode]
       if (Array.isArray(b.bandplan)) next.bandplan = b.bandplan.filter((r) => (r[0] || r[3]) && +r[1] < +r[2]).map((r) => [String(r[0] || bandOf((+r[1] + +r[2]) / 2) || '').trim(), +r[1], +r[2], String(r[3] || '').trim().toUpperCase()]);
-      for (const k of ['bands', 'modes', 'bandplan']) if (Array.isArray(b[k])) setMeta(db, 'cfg_' + k, JSON.stringify(next[k]));
+      if (Array.isArray(b.repbands)) next.repbands = b.repbands.filter((r) => r && String(r.name || '').trim()).map((r) => ({ name: String(r.name).trim().slice(0, 40), bands: (Array.isArray(r.bands) ? r.bands : []).map(String), rule: r.rule === 'all' ? 'all' : 'any' }));
+      for (const k of ['bands', 'modes', 'bandplan', 'repbands']) if (Array.isArray(b[k])) setMeta(db, 'cfg_' + k, JSON.stringify(next[k]));
       cfgCache = null;
       return send(res, 200, { ...cfg(), carnet: dbName });
     }
