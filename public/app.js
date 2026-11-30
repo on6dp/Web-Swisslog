@@ -2921,11 +2921,11 @@ async function winSwlCtry() {
     const c = xCall.value.trim().toUpperCase(); if (!c) return;
     const t = await api(`/api/ctry/test?call=${encodeURIComponent(c)}&date=${xDate.value}`);
     xNd.value = t.found ? 1 : 0; xNr.value = t.found ? t.regions.length : 0;
-    xDl.replaceChildren(...(t.found ? [el('div', {}, `${t.dxcc.abbr}  ${t.dxcc.name || ''}${t.dxcc.code ? '  (ADIF ' + t.dxcc.code + ')' : ''}`)] : [el('div', {}, 'aucun DXCC trouvé')]));
-    xRl.replaceChildren(...(t.found ? t.regions.map((r) => el('div', {}, `${r.abbr}  ${r.name || ''}`)) : []));
+    xDl.replaceChildren(...(t.found ? [el('div', { class: 'cti cur' }, `${t.dxcc.abbr},${t.dxcc.name || ''},${t.dxcc.deleted || 'N'},`)] : []));
+    xRl.replaceChildren(...(t.found ? t.regions.map((r, k) => el('div', { class: 'cti' + (k ? '' : ' cur') }, `${r.abbr || ''},${r.name || ''},${r.nr ?? 0},`)) : []));
     const i = t.info || {};
     xo.ITU.value = num(i.itu ?? 0); xo.WAZ.value = num(i.waz ?? 0); xo.WAE.value = i.wae || ''; xo['Dif. Heure'].value = num(i.utc ?? 0, 2); xo.Longitude.value = num(i.lon ?? 0, 2); xo.Latitude.value = num(i.lat ?? 0, 2);
-    xo.Continent.value = (CONT.find((x) => x.id === i.cont) || {}).abbr || '';
+    xo.Continent.value = i.contName || (CONT.find((x) => x.id === i.cont) || {}).abbr || '';
     gX.set(t.dxccRows.map((r) => [r.pattern, r.res, r.quali, r.dxcc, r.name || '', dmy(r.from), dmy(r.to), r.del, r.country || '']));
     gXr.set(t.regionRows.map((r) => [r.pattern, r.res, r.quali, r.abbr || '', r.name || '', r.nr || '']));
     say(t.found ? `${c} → ${t.dxcc.abbr} ${t.dxcc.name} (règle ${t.rule}${t.used !== c ? ', testé comme ' + t.used : ''})` : `${c} : aucune règle ne correspond à cette date.`);
@@ -3050,6 +3050,7 @@ async function winSwlCtry() {
   await Promise.all([reloadList(), reloadPats(), loadStr()]);
   const first = list.find((d) => d.abbr === (S.info && S.info.myDxcc)) || list.find((d) => d.abbr === 'ON') || list[0];
   if (first) await loadDx(first.id);
+  say('');
   dxSearch.focus();
 }
 async function winCty(updateMode) {
@@ -3428,6 +3429,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.14'),
+    el('ul', {}, ['Table des pays › Test en cours comme Swisslog : toutes les règles valides de la même première lettre avec Res < = >, listes « VR,Hongkong,N, », position et zones de la première région trouvée, nom du continent'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.13'),
     el('ul', {}, ['Edite › Table des pays : maintenance de la table des pays de Swisslog (Swlctry.mdb) avec ses 5 onglets — Définitions DXCC, Argument de recherche DXCC, Définition de Régions, Argument de recherche Région, Test en cours',
       'Les règles de préfixes Swisslog (*, #, >, @, +, (A..Z), dates de validité) sont appliquées pour trouver DXCC et régions d’un indicatif'].map((t) => el('li', {}, t))),
