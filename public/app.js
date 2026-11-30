@@ -124,7 +124,7 @@ const MENUS = () => ({
     ['Modifier le plan de bande', () => winBandplan()],
     ['Ajoute / Edite les Modes', () => winModes()],
     ['Table des pays', () => winSwlCtry()],
-    ['Définit les Statistiques', NA],
+    ['Définit les Statistiques', () => winStatDef()],
     ['Editer les règles de tri', NA],
     ['Editition QSL Pse/Tnx', NA], SEP,
     ['Coupe', () => clip('cut'), { k: 'Ctrl+X' }],
@@ -2757,6 +2757,148 @@ async function winModes() {
       el('button', { class: 'ok', onclick: async () => { if ((!dirty || await save()) && (!RP.dirty() || await RP.save())) close(); } }, '✔ OK'),
       el('button', { class: 'danger', onclick: close }, '✖ Annuler'))), { w: 660, h: 580, x: 220, y: 20 });
 }
+// ---------------------------------------------------------------- Edite › Définit les Statistiques : « Crée / Modifie définition des statistiques » de Swisslog
+const SDEF_COLS = [['STATID', 'STATID', 70], ['NAME', 'Nom', 110], ['STATTYPE', 'STATTYPE', 70], ['DBTABLE', 'DBTABLE', 100], ['FIELD', 'FIELD', 100], ['PROMPT', 'PROMPT', 80],
+  ['STATTABLE', 'STATTABLE', 100], ['DESCDB', 'DESCDB', 100], ['DESCTABLE', 'DESCTABLE', 100], ['DESCKEY', 'DESCKEY', 100], ['DESCFIELD', 'DESCFIELD', 110], ['KEYLENGTH', 'KEYLENGTH', 76],
+  ['KEYSTART', 'KEYSTART', 70], ['CHECKSQL', 'CHECKSQL', 200], ['REPORTSRC', 'REPORTSRC', 200], ['STATSTATUS', 'STATSTATUS', 80], ['DESCCALL', 'DESCCALL', 100], ['DESCRIPTION', 'Description', 260],
+  ['LOTW', 'LOTW', 50], ['EQSL', 'eQSL', 50]];
+const yes = (v) => /^(1|-1|y|o|t|true|oui|yes)$/i.test(String(v ?? '').trim());
+async function winStatDef() {
+  const id = 'statdef';
+  if (wins.has(id)) return makeWin(id);
+  let type = 'P', data = null, cur = null, dirty = new Set(), quiet = false;
+  const msg = el('span', { class: 'ctmsg', 'aria-live': 'polite' }), say = (t) => { msg.textContent = t || ''; };
+  const K = SDEF_COLS.map((c) => c[0]), ix = (k) => K.indexOf(k);
+  const toRow = (r) => Object.assign(K.map((k) => r[k] ?? ''), { o: r.STATID, isNew: false });
+  const rowObj = (row) => Object.fromEntries(K.map((k, i) => [k, row[i]]));
+  const rows = [];
+  const gcols = SDEF_COLS.map(([k, l, w]) => ({ label: l, w, ro: k === 'STATID', type: k === 'STATID' || k === 'KEYLENGTH' || k === 'KEYSTART' ? 'n' : 't' }));
+  const g = swGrid(gcols, rows,
+    { sort: 1, onChange: () => { const r = g.current(); if (r) dirty.add(r); }, onSelect: async (r) => { if (quiet) return; await flush(); cur = r; tabName.textContent = r ? r[ix('NAME')] || '(sans nom)' : ''; fillForm(); } });
+  // ---------- table d'information (bas de l'Aperçu)
+  const infoHost = el('div', { class: 'sdinfo' });
+  const infoLbl = el('div', { class: 'sdbar' }, 'Affiche la table statistique (presser affiche)');
+  async function showInfo() {
+    if (!cur) return;
+    await flush();
+    const t = cur[ix('DESCTABLE')]; if (!t) { infoHost.replaceChildren(); return say('Cette statistique n’a pas de table d’information (DESCTABLE).'); }
+    const r = await api('/api/statdef/table?name=' + encodeURIComponent(t));
+    if (!r.exists) { infoHost.replaceChildren(); return say(`La table ${t} n’existe pas dans la base des statistiques.`); }
+    const gi = swGrid(r.columns.map((c) => ({ label: c, ro: true })), r.rows);
+    infoHost.replaceChildren(gi.el);
+    infoLbl.textContent = `Table ${r.table} : ${r.total.toLocaleString('fr-BE')} lignes` + (r.total > r.rows.length ? ` (${r.rows.length} premières affichées)` : '');
+    say('');
+  }
+  // ---------- enregistrement automatique (comme la grille de Swisslog) : en quittant la ligne, l'onglet ou la fenêtre
+  async function saveRow(r) {
+    const o = rowObj(r); if (r.isNew) delete o.STATID;
+    const saved = await jpost('/api/statdef', { type, row: o, oldId: r.isNew ? null : r.o }, 'PUT');
+    r.o = saved.STATID; r[ix('STATID')] = saved.STATID; r.isNew = false; dirty.delete(r);
+  }
+  async function flush() {
+    if (type === 'S') { dirty.clear(); return true; }
+    for (const r of [...dirty]) {
+      try { await saveRow(r); say(`Statistique ${r[ix('NAME')]} enregistrée.`); }
+      catch (e) { say('Erreur : ' + e.message); return false; }
+    }
+    g.redraw(); return true;
+  }
+  // ---------- onglet détail (nom de la statistique)
+  const F = {};
+  const inp = (k, w, attrs = {}) => (F[k] = el('input', { 'aria-label': k, style: w ? `width:${w}px` : '', ...attrs }));
+  const area = (k, h) => (F[k] = el('textarea', { 'aria-label': k, rows: h, spellcheck: 'false' }));
+  const chk = (k, label) => { F[k] = el('input', { type: 'checkbox', 'aria-label': label }); return el('label', { class: 'chk' }, F[k], ' ' + label); };
+  const fieldsList = el('datalist', { id: 'sdfields' }), tablesList = el('datalist', { id: 'sdtables' }), colsList = el('datalist', { id: 'sdcols' });
+  const dbTable = el('select', { 'aria-label': 'Table-Log' }, ...['PQTH', 'CALLBOOK', 'QSO'].map((t) => el('option', { value: t }, t))); F.DBTABLE = dbTable;
+  inp('NAME', 220); inp('FIELD', 120, { list: 'sdfields' }); inp('KEYSTART', 50, { class: 'num' }); inp('KEYLENGTH', 50, { class: 'num' }); inp('STATTABLE', 220); inp('PROMPT', 240);
+  area('CHECKSQL', 4); area('DESCRIPTION', 4);
+  inp('DESCTABLE', 160, { list: 'sdtables' }); inp('DESCKEY', 160, { list: 'sdcols' }); inp('DESCFIELD', 160, { list: 'sdcols' }); inp('DESCCALL', 160, { list: 'sdcols' });
+  const cVar = chk('VAR', 'Statistique variable'), cSub = chk('SUB', 'Sous-statistique'), cLotw = chk('LOTW', 'LOTW'), cEqsl = chk('EQSL', 'eQSL'), cCall = chk('CALL', 'Recherche par Indicatif');
+  const bSave = el('button', { disabled: true, onclick: () => saveForm() }, '💾 Sauve');
+  const bCalc = el('button', { disabled: true, title: 'Le calcul des statistiques viendra avec Affiche › Statistiques' }, '🧮 Calcule');
+  let formDirty = false;
+  const markForm = () => { if (type === 'S') return; formDirty = true; bSave.disabled = false; };
+  async function loadCols() { const t = F.DESCTABLE.value.trim(); colsList.replaceChildren(); if (!t) return; try { const r = await api(`/api/statdef/table?limit=0&name=${encodeURIComponent(t)}`); colsList.replaceChildren(...r.columns.map((c) => el('option', { value: c }))); } catch (_) {} }
+  F.DESCTABLE.addEventListener('change', loadCols);
+  // STATTYPE : V = variable, S = sous-statistique, M = recherche par indicatif (liste de membres)
+  function fillForm() {
+    const r = cur, v = (k) => (r ? r[ix(k)] ?? '' : '');
+    for (const k of ['NAME', 'FIELD', 'KEYSTART', 'KEYLENGTH', 'STATTABLE', 'PROMPT', 'CHECKSQL', 'DESCRIPTION', 'DESCTABLE', 'DESCKEY', 'DESCFIELD', 'DESCCALL']) F[k].value = v(k);
+    const db = String(v('DBTABLE') || 'PQTH'); if (![...dbTable.options].some((o) => o.value === db)) dbTable.append(el('option', { value: db }, db)); dbTable.value = db;
+    const st = String(v('STATTYPE')).toUpperCase();
+    F.VAR.checked = st.includes('V'); F.SUB.checked = st.includes('S'); F.CALL.checked = st.includes('M'); F.LOTW.checked = yes(v('LOTW')); F.EQSL.checked = yes(v('EQSL'));
+    formDirty = false; bSave.disabled = true;
+    for (const f of Object.values(F)) f.disabled = type === 'S' || !r;
+    loadCols();
+  }
+  for (const f of Object.values(F)) { f.addEventListener('input', markForm); f.addEventListener('change', markForm); }
+  async function saveForm() {
+    if (!cur || type === 'S') return;
+    for (const k of ['NAME', 'FIELD', 'KEYSTART', 'KEYLENGTH', 'STATTABLE', 'PROMPT', 'CHECKSQL', 'DESCRIPTION', 'DESCTABLE', 'DESCKEY', 'DESCFIELD', 'DESCCALL']) cur[ix(k)] = F[k].value.trim();
+    cur[ix('NAME')] = cur[ix('NAME')].toUpperCase();
+    cur[ix('DBTABLE')] = dbTable.value;
+    const old = String(cur[ix('STATTYPE')] || '').toUpperCase().replace(/[VSM]/g, '');
+    cur[ix('STATTYPE')] = old + (F.VAR.checked ? 'V' : '') + (F.SUB.checked ? 'S' : '') + (F.CALL.checked ? 'M' : '');
+    cur[ix('LOTW')] = F.LOTW.checked ? '1' : '0'; cur[ix('EQSL')] = F.EQSL.checked ? '1' : '0';
+    try { await saveRow(cur); formDirty = false; bSave.disabled = true; tabName.textContent = cur[ix('NAME')]; g.redraw(); say(`Statistique ${cur[ix('NAME')]} enregistrée.`); }
+    catch (e) { say('Erreur : ' + e.message); }
+  }
+  // bouton Création : construit le contrôle SQL (champ = valeur) dans la forme de Swisslog
+  function sqlBuilder() {
+    if (!cur || type === 'S') return;
+    const wid = 'sdsql', t = dbTable.value;
+    const fld = el('input', { list: 'sdfields', value: 'P_DXCC' }), op = el('select', {}, ...['=', '<>', 'LIKE', '>=', '<='].map((o) => el('option', { value: o }, o))), val = el('input', { placeholder: "ex. I" });
+    const ok = () => { const f = fld.value.trim().toUpperCase(), x = val.value.trim().replace(/'/g, "''"); if (!f) return;
+      F.CHECKSQL.value = `SELECT ${t}.${f}\r\n FROM ${t}\r\n WHERE (((${t}.${f} ${op.value} '${x}')))`; markForm(); closeWin(wid); };
+    makeWin(wid, 'Création du contrôle SQL', el('div', {}, el('div', { class: 'msg' }, `Seuls les QSO de la table ${t} qui remplissent cette condition comptent pour la statistique.`),
+      el('div', { class: 'form' }, el('label', {}, 'Champ', fld), el('label', {}, 'Opérateur', op), el('label', { class: 's2' }, 'Valeur', val)),
+      el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: ok }, '✔ OK'), el('button', { onclick: () => closeWin(wid) }, 'Annuler'))), { w: 520, x: 320, y: 160 });
+    val.focus();
+  }
+  const L = (t, ...f) => el('label', { class: 'ctf' }, el('span', {}, t), ...f);
+  const paneD = el('div', { class: 'sdform', hidden: true },
+    el('div', { class: 'sdrow' }, L('Nom :', F.NAME), cVar, cSub),
+    el('div', { class: 'sdrow' }, L('Table-Log :', dbTable), L('Champ :', F.FIELD), L('Début champ :', F.KEYSTART), L('Long. champ :', F.KEYLENGTH)),
+    el('div', { class: 'sdrow' }, L('Table statistique :', F.STATTABLE), L('Prompt :', F.PROMPT)),
+    el('div', { class: 'sdrow' }, el('span', { class: 'sdl' }, 'QSL acceptée :'), cLotw, cEqsl),
+    el('div', { class: 'sdrow top' }, el('div', { class: 'sdl col' }, el('span', {}, 'Contrôle SQL :'), el('button', { onclick: sqlBuilder }, '🛠 Création')), F.CHECKSQL),
+    el('div', { class: 'sdrow top' }, el('span', { class: 'sdl' }, 'Description :'), F.DESCRIPTION),
+    el('div', { class: 'sdrow top' }, el('div', { class: 'sdl col' }, bCalc, bSave),
+      el('fieldset', { class: 'sdfs' }, el('legend', {}, 'Information sur la description'),
+        el('div', { class: 'sdgrid' }, L('Table :', F.DESCTABLE), L('Clé du champ :', F.DESCKEY), cCall, L('Description :', F.DESCFIELD), el('span'), L('Champ Indicatif :', F.DESCCALL)))),
+    fieldsList, tablesList, colsList);
+  // ---------- onglets du haut : Aperçu | <nom>
+  const tabA = el('button', { class: 'on', onclick: () => tab('a') }, 'Aperçu'), tabName = el('button', { onclick: () => tab('d') }, '');
+  const std = el('input', { type: 'checkbox', onchange: async () => { await flush(); type = std.checked ? 'S' : 'P'; await load(); } });
+  const bDel = el('button', { onclick: () => { if (!cur) return; if (type === 'S') return say('Les statistiques standard ne se suppriment pas ici.');
+    confirmWin(`Supprimer la définition de la statistique ${cur[ix('NAME')]} ? (sa table d’information reste dans la base)`, 'Supprime', async () => {
+      if (!cur.isNew) await api(`/api/statdef?type=${type}&statid=${encodeURIComponent(cur.o)}`, { method: 'DELETE' }); dirty.delete(cur); g.remove(cur); cur = g.current(); fillForm(); say('Définition supprimée.'); }); } }, '⇆ Supprime');
+  const bNew = el('button', { onclick: async () => { if (type === 'S') return say('Cochez d’abord « Statistique standard » pour revenir aux statistiques privées.'); if (!(await flush())) return;
+    const r = toRow({ NAME: '', DBTABLE: 'PQTH', DESCDB: 'SWISSLOG', CHECKSQL: '', STATSTATUS: '0' }); r.isNew = true; quiet = true; g.add(r); quiet = false; cur = r; tabName.textContent = '(nouvelle)'; await tab('d'); F.NAME.focus(); say('Nouvelle statistique : donnez-lui un nom puis Sauve.'); } }, '⇄ Nouveau');
+  const close = async () => { if (formDirty) await saveForm(); if (await flush()) closeWin(id); };
+  const paneA = el('div', { class: 'sdpane' }, el('div', { class: 'sdgridbox' }, g.el), infoLbl, infoHost,
+    el('div', { class: 'sdbtns' }, el('button', { onclick: close }, '🚪 Fermer'), bDel, bNew, el('button', { onclick: showInfo }, '🔍 Affiche'), el('label', { class: 'chk' }, std, ' Statistique standard')));
+  async function tab(k) {
+    if (k === 'd' && !(await flush())) return;
+    if (k === 'a' && formDirty) await saveForm();
+    tabA.classList.toggle('on', k === 'a'); tabName.classList.toggle('on', k === 'd'); paneA.hidden = k !== 'a'; paneD.hidden = k !== 'd';
+    if (k === 'd') fillForm();
+  }
+  async function load() {
+    data = await api('/api/statdef?type=' + type);
+    fieldsList.replaceChildren(...data.fields.map((f) => el('option', { value: f })));
+    tablesList.replaceChildren(...data.tables.map((t) => el('option', { value: t })));
+    gcols.forEach((c, i) => { c.ro = SDEF_COLS[i][0] === 'STATID' || type === 'S'; });
+    quiet = true; g.set(data.rows.map(toRow)); quiet = false; dirty.clear();
+    cur = g.current(); tabName.textContent = cur ? cur[ix('NAME')] : ''; infoHost.replaceChildren(); infoLbl.textContent = 'Affiche la table statistique (presser affiche)';
+    fillForm();
+    say(type === 'S' ? `${data.rows.length} statistiques standard (lecture seule : elles viennent de Swlstat.mdb).` : `${data.rows.length} statistiques privées.`);
+  }
+  const { win } = makeWin(id, 'Crée / Modifie définition des statistiques', el('div', { class: 'ctwin' },
+    el('div', { class: 'tabs swltabs sdtabs' }, tabA, tabName), el('div', { class: 'ctbody' }, paneA, paneD), el('div', { class: 'ctstatus' }, msg)), { w: 1180, h: 720, x: 40, y: 4 });
+  win.onclose = () => { flush(); };
+  try { await load(); } catch (e) { say('Erreur : ' + e.message); }
+}
 // ---------------------------------------------------------------- Edite › Table des pays : « Maintenance de la table des pays » de Swisslog (Swlctry)
 async function winSwlCtryLoad(st, reopen) {
   const id = 'swlctry';
@@ -3429,6 +3571,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.16'),
+    el('ul', {}, ['Edite › Définit les Statistiques : « Crée / Modifie définition des statistiques » — onglet Aperçu (toutes les colonnes, table d’information avec Affiche, Statistique standard) et onglet de la statistique (Nom, Table-Log, Champ, Contrôle SQL avec Création, Information sur la description)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.15'),
     el('ul', {}, ['Test en cours : la grille ne montre plus que les règles qui correspondent à l’indicatif (X = retenue, « date » = hors période)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.14'),

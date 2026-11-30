@@ -19,7 +19,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '0.15'; // à augmenter à chaque mise à jour publiée
+const VERSION = '0.16'; // à augmenter à chaque mise à jour publiée
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -842,6 +842,19 @@ const server = http.createServer(async (req, res) => {
       const dxccLotw = db.prepare("SELECT COUNT(DISTINCT country) n FROM qso WHERE lotw_rcvd='Y'").get().n;
       return send(res, 200, { byBand, byMode, dxcc, dxccLotw });
     }
+
+    // ---------- Edite › Définit les Statistiques (Crée / Modifie définition des statistiques)
+    if (p === '/api/statdef' && req.method === 'GET') {
+      const d = sdbOpen(), type = u.searchParams.get('type') === 'S' ? 'S' : 'P';
+      const fields = [...new Set([...statdb.defRows(d, 'S'), ...statdb.defRows(d, 'P')].map((r) => r.FIELD).filter(Boolean))].sort();
+      return send(res, 200, { type, rows: statdb.defRows(d, type), tables: statdb.infoTables(d), fields });
+    }
+    if (p === '/api/statdef' && req.method === 'PUT') {
+      try { const b = JSON.parse((await readBody(req)).toString('utf8')); return send(res, 200, statdb.saveDefRow(sdbOpen(), b.type === 'S' ? 'S' : 'P', b.row || {}, b.oldId)); }
+      catch (e) { return send(res, 400, { error: e.message }); }
+    }
+    if (p === '/api/statdef' && req.method === 'DELETE') { statdb.deleteDef(sdbOpen(), u.searchParams.get('type') === 'S' ? 'S' : 'P', u.searchParams.get('statid')); return send(res, 200, { ok: true }); }
+    if (p === '/api/statdef/table' && req.method === 'GET') return send(res, 200, statdb.tableRows(sdbOpen(), u.searchParams.get('name') || '', +(u.searchParams.get('limit') ?? 5000)));
 
     // ---------- statistiques : Fichier › Importe / Exporte Statistiques
     if (p === '/api/statdb' && req.method === 'GET') return send(res, 200, statInfo());
