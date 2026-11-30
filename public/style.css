@@ -361,3 +361,5 @@ button.small{padding:3px 10px;font-size:12px}
 .rbchecks{flex:1;min-height:0;overflow:auto}.bchecks{display:flex;flex-direction:column;gap:2px}
 .rbright>.sectbox:last-child{margin-top:6px;border-top:1px solid #94a3b8;border-radius:10px;display:flex;flex-direction:column;gap:4px}
 .swgrid td .ro{padding:3px 6px;font-weight:600;cursor:pointer;outline:none}
+.gbtns.one button.ok{grid-column:auto}
+.rbright>.sectbox:last-child{align-items:flex-start;text-align:left}

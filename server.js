@@ -18,7 +18,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '0.11'; // à augmenter à chaque mise à jour publiée
+const VERSION = '0.12'; // à augmenter à chaque mise à jour publiée
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -30,13 +30,12 @@ let db = null, dbName = null, insertStmt = null;
 const SORTABLE = new Set(['id', ...FIELDS]);
 
 // ---------------------------------------------------------------- bandes
-const BANDS = [['2190m',135.7,137.8],['630m',472,479],['160m',1810,2000],['80m',3500,4000],['60m',5351,5367],
-  ['40m',7000,7300],['30m',10100,10150],['20m',14000,14350],['17m',18068,18168],['15m',21000,21450],
-  ['12m',24890,24990],['10m',28000,29700],['6m',50000,54000],['4m',69900,70200],['2m',144000,148000],
-  ['70cm',430000,450000],['23cm',1240000,1300000],['13cm',2300000,2450000],['3cm',10000000,10500000]];
-const DEFAULT_MODES = [['FT8','-10','-10'],['FT4','-10','-10'],['FT2','-10','-10'],['SSB','59','59'],['CW','599','599'],['RTTY','599','599'],
-  ['PSK31','599','599'],['JT65','-15','-15'],['JTTY','599','599'],['FM','59','59'],['AM','59','59'],['SSTV','595','595'],['DIGITALVOICE','59','59'],
-  ['JS8','-10','-10'],['OLIVIA','599','599'],['PACKET','599','599']];
+// bandes par défaut = table BANDS de Swisslog (ON6DP) : [nom, début kHz, fin kHz, Band-ID]
+const BANDS = [['160m',1810,2000,1],['80m',3500,4000,2],['60m',5351,5367,32],['40m',7000,7300,3],['30m',10100,10150,4],
+  ['20m',14000,14350,5],['17m',18068,18168,6],['15m',21000,21450,7],['12m',24890,24990,8],['10m',28000,29700,9],
+  ['6m',50000,54000,10],['4m',69900,70200,30],['2m',144000,148000,11],['70cm',430000,450000,12],['13cm',2400000,2400500,33]];
+// modes par défaut = table MODES de Swisslog (ON6DP) : [mode, RST envoyé, RST reçu, ID] ; JTTY ajouté (JTDX-ON)
+const DEFAULT_MODES = [["AM", "59", "59", 1], ["ATV", "59", "59", 2], ["CW", "599", "599", 3], ["FM", "59", "59", 4], ["FAX", "599", "599", 5], ["PACKET", "599", "599", 6], ["PACTOR", "599", "599", 7], ["RTTY", "599", "599", 8], ["SSB", "59", "59", 9], ["SSTV", "595", "595", 10], ["AMTORFEC", "599", "599", 11], ["PSK31", "599", "599", 12], ["MT63", "599", "599", 13], ["HELL", "599", "599", 14], ["OLIVIA", "599", "599", 15], ["PSK63", "599", "599", 16], ["MFSK", "599", "599", 17], ["PSK125", "599", "599", 18], ["ROS", "599", "599", 19], ["PSK250", "599", "599", 20], ["PSK500", "599", "599", 21], ["QPSK31", "599", "599", 22], ["QPSK63", "599", "599", 23], ["QPSK125", "599", "599", 24], ["QPSK250", "599", "599", 25], ["QPSK500", "599", "599", 26], ["FT8", "-10", "-10", 28], ["FT8CALL", "-10", "-10", 29], ["FT2", "-10", "-10", 30], ["DOMINO", "599", "599", 104], ["FSK31", "599", "599", 105], ["FSK441", "599", "599", 106], ["HFSK", "599", "599", 109], ["JT4", "-10", "-10", 111], ["JT65", "-10", "-10", 112], ["JT6M", "-10", "-10", 113], ["JT9", "-10", "-10", 114], ["MFSK16", "599", "599", 115], ["MFSK8", "599", "599", 116], ["PSK10", "599", "599", 122], ["PSK2K", "599", "599", 124], ["RTTYM", "599", "599", 135], ["THOR", "599", "599", 136], ["THRBX", "599", "599", 137], ["WSPR", "-10", "-10", 140], ["FSQCALL", "599", "599", 141], ["IFKP", "599", "599", 142], ["8PSK", "599", "599", 143], ["PSKR", "599", "599", 144], ["SIM31", "599", "599", 145], ["SIM63", "599", "599", 146], ["ARDOP", "599", "599", 147], ["DIGITALVOICE", "59", "59", 148], ["DSTAR", "59", "59", 149], ["JT44", "-10", "-10", 150], ["MSK144", "-10", "-10", 151], ["QRA64", "-10", "-10", 152], ["V4", "599", "599", 153], ["T10", "-10", "-10", 154], ["PSK1000", "599", "599", 155], ["PSKAM10", "599", "599", 156], ["PSKAM31", "599", "599", 157], ["PSKAM50", "599", "599", 158], ["MFSK4", "599", "599", 159], ["MFSK11", "599", "599", 160], ["MFSK22", "599", "599", 161], ["MFSK31", "599", "599", 162], ["MFSK32", "599", "599", 163], ["MFSK64", "599", "599", 164], ["MFSK128", "599", "599", 165], ["FMHELL", "599", "599", 166], ["FSKHELL", "599", "599", 167], ["HELL80", "599", "599", 168], ["PSKHELL", "599", "599", 169], ["C4FM", "59", "59", 170], ["JS8", "-10", "-10", 171], ["FT4", "-10", "-10", 172], ["FST4", "-10", "-10", 173], ["Q65", "-10", "-10", 174], ["FST4W", "-10", "-10", 175], ["JTMS", "-10", "-10", 176], ["DMR", "59", "59", 177], ["VARA HF", "599", "599", 178], ["VARA SATELLITE", "599", "599", 179], ["VARA FM 1200", "599", "599", 180], ["VARA FM 9600", "599", "599", 181], ["FREEDV", "59", "59", 182], ["M17", "59", "59", 183], ["FSKH105", "599", "599", 184], ["FSKH245", "599", "599", 185], ["HELLX5", "599", "599", 186], ["HELLX9", "599", "599", 187], ["RIBBIT_PIX", "599", "599", 188], ["RIBBIT_SMS", "599", "599", 189], ["JTTY", "599", "599", 190]];
 // plan de bande par défaut, comme celui de Swisslog (CW / RTTY / LSB / USB / FM)
 const DEFAULT_PLAN = [
   ['160m',1810,1838,'CW'],['160m',1838,1843,'RTTY'],['160m',1843,2000,'LSB'],
@@ -52,14 +51,9 @@ const DEFAULT_PLAN = [
   ['6m',50000,50100,'CW'],['6m',50100,50300,'USB'],['6m',50300,50400,'RTTY'],
   ['2m',144000,144150,'CW'],['2m',144150,144400,'USB'],['2m',144500,146000,'FM']];
 // rapports de bandes (Edite › Bandes › Rapport de bandes) : listes de bandes utilisées par les statistiques
-const DEFAULT_REPBANDS = [
-  { name: '5Band', bands: ['80m', '40m', '20m', '15m', '10m'], rule: 'any' },
-  { name: 'ALLBands', bands: ['*'], rule: 'any' },
-  { name: 'Challenge', bands: ['160m', '80m', '60m', '40m', '30m', '20m', '17m', '15m', '12m', '10m', '6m'], rule: 'any' },
-  { name: 'HF', bands: ['160m', '80m', '60m', '40m', '30m', '20m', '17m', '15m', '12m', '10m'], rule: 'any' },
-  { name: 'SHF', bands: ['13cm', '3cm'], rule: 'any' },
-  { name: 'UHF', bands: ['70cm', '23cm'], rule: 'any' },
-  { name: 'VHF', bands: ['6m', '4m', '2m'], rule: 'any' }];
+const DEFAULT_REPBANDS = [{"name": "5Band", "bands": ["80m", "40m", "20m", "15m", "10m"], "rule": "any"}, {"name": "Challenge", "bands": ["160m", "80m", "40m", "30m", "20m", "17m", "15m", "12m", "10m", "6m"], "rule": "any"}, {"name": "HF", "bands": ["160m", "80m", "40m", "30m", "20m", "17m", "15m", "12m", "10m", "6m", "60m"], "rule": "any"}, {"name": "SHF", "bands": [], "rule": "any"}, {"name": "UHF", "bands": ["70cm", "13cm"], "rule": "any"}, {"name": "VHF", "bands": ["6m", "2m", "4m"], "rule": "any"}, {"name": "ALLBands", "bands": ["160m", "80m", "40m", "30m", "20m", "17m", "15m", "12m", "10m", "6m", "2m", "70cm", "4m", "60m", "13cm"], "rule": "any"}];
+// rapports de modes (Edite › Modes › Modes de rapport) : tables REPMNAME / REPMODE de Swisslog
+const DEFAULT_REPMODES = [{"name": "DATA", "modes": ["PACKET", "PACTOR", "RTTY", "AMTORFEC", "PSK31", "MT63", "HELL", "OLIVIA", "PSK63", "PSK125", "ROS", "PSK250", "PSK500", "QPSK31", "QPSK63", "QPSK125", "QPSK250", "QPSK500", "FT8", "FT2", "DOMINO", "FSK31", "FSK441", "HFSK", "JT4", "JT65", "JT6M", "JT9", "MFSK16", "MFSK8", "PSK10", "PSK2K", "RTTYM", "THOR", "THRBX", "WSPR", "FSQCALL", "IFKP", "8PSK", "PSKR", "SIM31", "SIM63", "ARDOP", "JT44", "MSK144", "QRA64", "V4", "T10", "PSK1000", "PSKAM10", "PSKAM31", "PSKAM50", "MFSK4", "MFSK11", "MFSK22", "MFSK31", "MFSK32", "MFSK64", "MFSK128", "FMHELL", "FSKHELL", "HELL80", "PSKHELL", "JS8", "FT4", "FST4", "Q65", "FST4W", "JTMS", "VARA HF", "VARA SATELLITE", "VARA FM 1200", "VARA FM 9600", "FSKH105", "FSKH245", "HELLX5", "HELLX9", "RIBBIT_PIX", "RIBBIT_SMS"], "rule": "any"}, {"name": "IMAGE", "modes": ["ATV", "FAX", "SSTV"], "rule": "any"}, {"name": "MIXED", "modes": ["AM", "CW", "FM", "SSB"], "rule": "any"}, {"name": "PHONE", "modes": ["AM", "FM", "SSB", "DIGITALVOICE", "DSTAR", "C4FM", "DMR"], "rule": "any"}, {"name": "ALLModes", "modes": ["AM", "ATV", "CW", "FM", "FAX", "PACKET", "PACTOR", "RTTY", "SSB", "SSTV", "AMTORFEC", "PSK31", "MT63", "HELL", "OLIVIA", "PSK63", "MFSK", "PSK125", "ROS", "PSK250", "PSK500", "QPSK31", "QPSK63", "QPSK125", "QPSK250", "QPSK500", "FT8", "FT8CALL", "FT2", "DOMINO", "FSK31", "FSK441", "HFSK", "JT4", "JT65", "JT6M", "JT9", "MFSK16", "MFSK8", "PSK10", "PSK2K", "RTTYM", "THOR", "THRBX", "WSPR", "FSQCALL", "IFKP", "8PSK", "PSKR", "SIM31", "SIM63", "ARDOP", "DIGITALVOICE", "DSTAR", "JT44", "MSK144", "QRA64", "V4", "T10", "PSK1000", "PSKAM10", "PSKAM31", "PSKAM50", "MFSK4", "MFSK11", "MFSK22", "MFSK31", "MFSK32", "MFSK64", "MFSK128", "FMHELL", "FSKHELL", "HELL80", "PSKHELL", "C4FM", "JS8", "FT4", "FST4", "Q65", "FST4W", "JTMS", "DMR", "VARA HF", "VARA SATELLITE", "VARA FM 1200", "VARA FM 9600", "FREEDV", "M17", "FSKH105", "FSKH245", "HELLX5", "HELLX9", "RIBBIT_PIX", "RIBBIT_SMS"], "rule": "any"}];
 const CONFIG_FILE = path.join(DATA, 'config.json');
 let config = { bands: BANDS, modes: DEFAULT_MODES, bandplan: DEFAULT_PLAN };
 try { config = { ...config, ...JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')) }; } catch (_) {}
@@ -68,7 +62,7 @@ let cfgCache = null;
 function cfg() {
   if (cfgCache && cfgCache.db === dbName) return cfgCache.v;
   const j = (k) => { try { const v = getMeta('cfg_' + k); return v ? JSON.parse(v) : null; } catch (_) { return null; } };
-  const v = { bands: j('bands') || config.bands, modes: j('modes') || config.modes, bandplan: j('bandplan') || config.bandplan, repbands: j('repbands') || config.repbands || DEFAULT_REPBANDS };
+  const v = { bands: j('bands') || config.bands, modes: j('modes') || config.modes, bandplan: j('bandplan') || config.bandplan, repbands: j('repbands') || config.repbands || DEFAULT_REPBANDS, repmodes: j('repmodes') || config.repmodes || DEFAULT_REPMODES };
   cfgCache = { db: dbName, v }; return v;
 }
 const bandOf = (khz) => { for (const [b, lo, hi] of cfg().bands) if (khz >= lo && khz <= hi) return b; return ''; };
@@ -815,7 +809,8 @@ const server = http.createServer(async (req, res) => {
       // plan de bande : [bande (déduite de la fréquence), début kHz, fin kHz, mode]
       if (Array.isArray(b.bandplan)) next.bandplan = b.bandplan.filter((r) => (r[0] || r[3]) && +r[1] < +r[2]).map((r) => [String(r[0] || bandOf((+r[1] + +r[2]) / 2) || '').trim(), +r[1], +r[2], String(r[3] || '').trim().toUpperCase()]);
       if (Array.isArray(b.repbands)) next.repbands = b.repbands.filter((r) => r && String(r.name || '').trim()).map((r) => ({ name: String(r.name).trim().slice(0, 40), bands: (Array.isArray(r.bands) ? r.bands : []).map(String), rule: r.rule === 'all' ? 'all' : 'any' }));
-      for (const k of ['bands', 'modes', 'bandplan', 'repbands']) if (Array.isArray(b[k])) setMeta(db, 'cfg_' + k, JSON.stringify(next[k]));
+      if (Array.isArray(b.repmodes)) next.repmodes = b.repmodes.filter((r) => r && String(r.name || '').trim()).map((r) => ({ name: String(r.name).trim().slice(0, 40), modes: (Array.isArray(r.modes) ? r.modes : []).map(String), rule: r.rule === 'all' ? 'all' : 'any' }));
+      for (const k of ['bands', 'modes', 'bandplan', 'repbands', 'repmodes']) if (Array.isArray(b[k])) setMeta(db, 'cfg_' + k, JSON.stringify(next[k]));
       cfgCache = null;
       return send(res, 200, { ...cfg(), carnet: dbName });
     }

@@ -2605,8 +2605,44 @@ function swGrid(cols, rows, opt = {}) {
     set(newRows) { rows.length = 0; rows.push(...newRows); st.cur = rows[0] || null; draw(); },
   };
 }
+// onglets « Rapport de bandes » / « Modes de rapport » : listes nommées (5Band, PHONE…), éléments cochés, règle
+function repGroupPane({ what, groups, items, cfgKey, key, msg, onSaved }) {
+  const reps = (groups || []).map((r) => [r.name, (r[key] || []).slice(), r.rule || 'any']);
+  let dirty = false;
+  const rName = el('input', { 'aria-label': `Nom du rapport de ${what}`, oninput: () => { const r = rg.current(); if (r) { r[0] = rName.value; dirty = true; rg.redraw(); } } });
+  const checks = el('div', { class: 'bchecks' });
+  const nm = 'rule' + cfgKey;
+  const ruleAny = el('input', { type: 'radio', name: nm }), ruleAll = el('input', { type: 'radio', name: nm });
+  for (const x of [ruleAny, ruleAll]) x.addEventListener('change', () => { const r = rg.current(); if (r) { r[2] = ruleAll.checked ? 'all' : 'any'; dirty = true; } });
+  function show(r) {
+    rName.value = r ? r[0] : ''; rName.disabled = !r;
+    const names = items(), all = r && r[1].includes('*');
+    checks.replaceChildren(...names.map((n) => { const c = el('input', { type: 'checkbox', checked: !!r && (all || r[1].includes(n)), disabled: !r, onchange: () => { if (!r) return; let l = r[1].includes('*') ? names.slice() : r[1].slice(); l = c.checked ? [...new Set([...l, n])] : l.filter((x) => x !== n); r[1] = l; dirty = true; } }); return el('label', { class: 'chk' }, c, ' ' + n); }));
+    ruleAny.checked = !r || r[2] !== 'all'; ruleAll.checked = !!r && r[2] === 'all';
+  }
+  const rg = swGrid([{ label: 'Nom', type: 't', ro: true }], reps, { sort: 0, onSelect: show });
+  const save = async () => {
+    const seen = new Set();
+    for (const r of reps) { const n = String(r[0] || '').trim(); if (!n) { msg.textContent = `Un rapport de ${what} n’a pas de nom.`; return false; } if (seen.has(n.toLowerCase())) { msg.textContent = `Le rapport ${n} existe deux fois.`; return false; } seen.add(n.toLowerCase()); }
+    try { CONFIG = await jpost('/api/config', { [cfgKey]: reps.map((r) => ({ name: String(r[0]).trim(), [key]: r[1], rule: r[2] })) }, 'PUT'); dirty = false; msg.textContent = `Rapports de ${what} enregistrés.`; if (onSaved) onSaved(); return true; }
+    catch (e) { msg.textContent = 'Erreur : ' + e.message; return false; }
+  };
+  const Sel = what === 'bandes' ? 'Bandes de QSO sélectionnées' : 'Modes de QSO sélectionnés';
+  const pane = el('div', { class: 'repbands', hidden: true },
+    el('div', { class: 'rbleft' }, el('div', { class: 'sect' }, what === 'bandes' ? 'Rapport de bandes' : 'Modes de rapport'), el('div', { class: 'sectbox rbgrid' }, rg.el),
+      el('div', { class: 'sectbox rbname' }, el('span', { class: 'lbl' }, `Nom du rapport de ${what} :`), rName)),
+    el('div', { class: 'rbright' }, el('div', { class: 'sect' }, Sel), el('div', { class: 'sectbox rbchecks' }, checks),
+      el('div', { class: 'sectbox' }, el('span', { class: 'lbl' }, 'Règle :'),
+        el('label', { class: 'chk' }, ruleAny, what === 'bandes' ? ' Une bande en-dehors de la liste est demandée' : ' Un mode en-dehors de la liste est demandé'),
+        el('label', { class: 'chk' }, ruleAll, what === 'bandes' ? ' Besoin de toutes les bandes de la liste' : ' Besoin de tous les modes de la liste'))));
+  return {
+    pane, save, dirty: () => dirty, show: () => show(rg.current()),
+    del() { const r = rg.current(); if (!r) return; confirmWin(`Supprimer le rapport ${r[0]} ?`, 'Supprime', () => { rg.remove(r); dirty = true; show(rg.current()); }); },
+    add() { rg.add(['Nouveau', [], 'any']); dirty = true; rName.focus(); rName.select(); },
+  };
+}
 // numéros de bande de Swisslog (Band-ID) pour les bandes courantes
-const SWL_BAND_ID = { '160m': 1, '80m': 2, '40m': 3, '30m': 4, '20m': 5, '17m': 6, '15m': 7, '12m': 8, '10m': 9, '6m': 10, '2m': 11, '70cm': 12, '23cm': 13, '13cm': 14, '4m': 30, '60m': 32 };
+const SWL_BAND_ID = { '160m': 1, '80m': 2, '40m': 3, '30m': 4, '20m': 5, '17m': 6, '15m': 7, '12m': 8, '10m': 9, '6m': 10, '2m': 11, '70cm': 12, '4m': 30, '60m': 32, '13cm': 33 };
 async function winBands() {
   const id = 'bands';
   if (wins.has(id)) return makeWin(id);
@@ -2632,40 +2668,17 @@ async function winBands() {
     catch (e) { msg.textContent = 'Erreur : ' + e.message; return false; }
   };
   const tabQ = el('button', { class: 'tab on', onclick: () => tab('q') }, 'Bandes du QSO'), tabR = el('button', { class: 'tab', onclick: () => tab('r') }, 'Rapport de bandes');
-  // Rapport de bandes : listes nommées de bandes (5Band, HF…) et leur règle
-  const reps = (CONFIG.repbands || []).map((r) => [r.name, r.bands.slice(), r.rule || 'any']);
-  let repDirty = false;
-  const rName = el('input', { 'aria-label': 'Nom du rapport de bandes', oninput: () => { const r = rg.current(); if (r) { r[0] = rName.value; repDirty = true; rg.redraw(); } } });
-  const checks = el('div', { class: 'bchecks' });
-  const ruleAny = el('input', { type: 'radio', name: 'brule', value: 'any' }), ruleAll = el('input', { type: 'radio', name: 'brule', value: 'all' });
-  for (const x of [ruleAny, ruleAll]) x.addEventListener('change', () => { const r = rg.current(); if (r) { r[2] = ruleAll.checked ? 'all' : 'any'; repDirty = true; } });
-  function showRep(r) {
-    rName.value = r ? r[0] : ''; rName.disabled = !r;
-    const all = r && r[1].includes('*');
-    const names = rows.map((b) => String(b[0] || '').trim()).filter(Boolean).sort((x, y) => { const f = (n) => +((rows.find((b) => b[0] === n) || [])[1]) || 0; return f(x) - f(y); });
-    checks.replaceChildren(...names.map((n) => { const c = el('input', { type: 'checkbox', checked: !!r && (all || r[1].includes(n)), disabled: !r, onchange: () => { if (!r) return; let l = r[1].includes('*') ? names.slice() : r[1].slice(); l = c.checked ? [...new Set([...l, n])] : l.filter((x) => x !== n); r[1] = l; repDirty = true; } }); return el('label', { class: 'chk' }, c, ' ' + n); }));
-    ruleAny.checked = !r || r[2] !== 'all'; ruleAll.checked = !!r && r[2] === 'all';
-  }
-  const rg = swGrid([{ label: 'Nom', type: 't', ro: true }], reps, { sort: 0, onSelect: showRep });
-  const saveRep = async () => {
-    const seen = new Set();
-    for (const r of reps) { const n = String(r[0] || '').trim(); if (!n) { msg.textContent = 'Un rapport de bandes n’a pas de nom.'; return false; } if (seen.has(n.toLowerCase())) { msg.textContent = `Le rapport de bandes ${n} existe deux fois.`; return false; } seen.add(n.toLowerCase()); }
-    try { CONFIG = await jpost('/api/config', { repbands: reps.map((r) => ({ name: String(r[0]).trim(), bands: r[1], rule: r[2] })) }, 'PUT'); repDirty = false; msg.textContent = 'Rapports de bandes enregistrés.'; return true; }
-    catch (e) { msg.textContent = 'Erreur : ' + e.message; return false; }
-  };
-  const paneR = el('div', { class: 'repbands', hidden: true },
-    el('div', { class: 'rbleft' }, el('div', { class: 'sect' }, 'Rapport de bandes'), el('div', { class: 'sectbox rbgrid' }, rg.el),
-      el('div', { class: 'sectbox rbname' }, el('span', { class: 'lbl' }, 'Nom du rapport de bandes :'), rName)),
-    el('div', { class: 'rbright' }, el('div', { class: 'sect' }, 'Bandes de QSO sélectionnées'), el('div', { class: 'sectbox rbchecks' }, checks),
-      el('div', { class: 'sectbox' }, el('span', { class: 'lbl' }, 'Règle :'), el('label', { class: 'chk' }, ruleAny, ' Une bande en-dehors de la liste est demandée'), el('label', { class: 'chk' }, ruleAll, ' Besoin de toutes les bandes de la liste'))));
+  const bandNames = () => rows.map((b) => String(b[0] || '').trim()).filter(Boolean).sort((x, y) => { const f = (n) => +((rows.find((b) => b[0] === n) || [])[1]) || 0; return f(x) - f(y); });
+  const RP = repGroupPane({ what: 'bandes', groups: CONFIG.repbands, items: bandNames, cfgKey: 'repbands', key: 'bands', msg });
+  const paneR = RP.pane, saveRep = RP.save;
   const paneQ = el('div', { class: 'gpane' }, g.el);
-  const btnsR = el('div', { class: 'gbtns', hidden: true },
-    el('button', { onclick: () => { const r = rg.current(); if (!r) return; confirmWin(`Supprimer le rapport de bandes ${r[0]} ?`, 'Supprime', () => { rg.remove(r); repDirty = true; showRep(rg.current()); }); } }, '⇆ Supprime'),
-    el('button', { onclick: () => { rg.add(['Nouveau', [], 'any']); repDirty = true; rName.focus(); rName.select(); } }, '⇄ Nouveau'),
+  const btnsR = el('div', { class: 'gbtns one', hidden: true },
+    el('button', { onclick: () => RP.del() }, '⇆ Supprime'),
+    el('button', { onclick: () => RP.add() }, '⇄ Nouveau'),
     el('button', { onclick: () => saveRep() }, '💾 Sauve'),
-    el('button', { class: 'ok', onclick: async () => { if ((!repDirty || await saveRep()) && (!dirty || await save())) close(); } }, '✔ OK'));
+    el('button', { class: 'ok', onclick: async () => { if ((!RP.dirty() || await saveRep()) && (!dirty || await save())) close(); } }, '✔ OK'));
   let btnsQ;
-  function tab(t) { tabQ.classList.toggle('on', t === 'q'); tabR.classList.toggle('on', t === 'r'); paneQ.hidden = t !== 'q'; paneR.hidden = t !== 'r'; btnsQ.hidden = t !== 'q'; btnsR.hidden = t !== 'r'; if (t === 'r') showRep(rg.current()); }
+  function tab(t) { tabQ.classList.toggle('on', t === 'q'); tabR.classList.toggle('on', t === 'r'); paneQ.hidden = t !== 'q'; paneR.hidden = t !== 'r'; btnsQ.hidden = t !== 'q'; btnsR.hidden = t !== 'r'; if (t === 'r') RP.show(); }
   const close = () => closeWin(id);
   makeWin(id, 'Ajoute ou Edite des définitions de bandes', el('div', { class: 'gwin' }, el('div', { class: 'tabs' }, tabQ, tabR), paneQ, paneR, msg, btnsR,
     btnsQ = el('div', { class: 'gbtns' },
@@ -2673,7 +2686,7 @@ async function winBands() {
       el('button', { onclick: () => { const r = g.current(); if (!r) return; confirmWin(`Supprimer la bande ${r[0] || '(sans nom)'} ?`, 'Supprime', () => { g.remove(r); dirty = true; }); } }, '⇆ Supprime'),
       el('button', { onclick: () => save() }, '💾 Sauve'),
       el('button', { onclick: async () => { await loadConfig(); g.set(fromCfg()); dirty = false; msg.textContent = 'Table relue.'; } }, '⟳ Rafraîchit'),
-      el('button', { class: 'ok', onclick: async () => { if ((!dirty || await save()) && (!repDirty || await saveRep())) close(); } }, '✔ OK'),
+      el('button', { class: 'ok', onclick: async () => { if ((!dirty || await save()) && (!RP.dirty() || await saveRep())) close(); } }, '✔ OK'),
       el('button', { class: 'danger', onclick: close }, '✖ Annuler'))), { w: 660, h: 580, x: 200, y: 20 });
 }
 async function winBandplan() {
@@ -2706,7 +2719,7 @@ async function winBandplan() {
       el('button', { class: 'danger', onclick: close }, '✖ Annuler'))), { w: 600, h: 520, x: 220, y: 30 });
 }
 // numéros de mode de Swisslog (ID) connus
-const SWL_MODE_ID = { AM: 1, ATV: 2, CW: 3, FM: 4, FAX: 5, AMTORFEC: 11, DOMINO: 104, ARDOP: 147, DIGITALVOICE: 148, DSTAR: 149, FMHELL: 166, C4FM: 170, DMR: 177, FREEDV: 182 };
+const SWL_MODE_ID = {"AM": 1, "ATV": 2, "CW": 3, "FM": 4, "FAX": 5, "PACKET": 6, "PACTOR": 7, "RTTY": 8, "SSB": 9, "SSTV": 10, "AMTORFEC": 11, "PSK31": 12, "MT63": 13, "HELL": 14, "OLIVIA": 15, "PSK63": 16, "MFSK": 17, "PSK125": 18, "ROS": 19, "PSK250": 20, "PSK500": 21, "QPSK31": 22, "QPSK63": 23, "QPSK125": 24, "QPSK250": 25, "QPSK500": 26, "FT8": 28, "FT8CALL": 29, "FT2": 30, "DOMINO": 104, "FSK31": 105, "FSK441": 106, "HFSK": 109, "JT4": 111, "JT65": 112, "JT6M": 113, "JT9": 114, "MFSK16": 115, "MFSK8": 116, "PSK10": 122, "PSK2K": 124, "RTTYM": 135, "THOR": 136, "THRBX": 137, "WSPR": 140, "FSQCALL": 141, "IFKP": 142, "8PSK": 143, "PSKR": 144, "SIM31": 145, "SIM63": 146, "ARDOP": 147, "DIGITALVOICE": 148, "DSTAR": 149, "JT44": 150, "MSK144": 151, "QRA64": 152, "V4": 153, "T10": 154, "PSK1000": 155, "PSKAM10": 156, "PSKAM31": 157, "PSKAM50": 158, "MFSK4": 159, "MFSK11": 160, "MFSK22": 161, "MFSK31": 162, "MFSK32": 163, "MFSK64": 164, "MFSK128": 165, "FMHELL": 166, "FSKHELL": 167, "HELL80": 168, "PSKHELL": 169, "C4FM": 170, "JS8": 171, "FT4": 172, "FST4": 173, "Q65": 174, "FST4W": 175, "JTMS": 176, "DMR": 177, "VARA HF": 178, "VARA SATELLITE": 179, "VARA FM 1200": 180, "VARA FM 9600": 181, "FREEDV": 182, "M17": 183, "FSKH105": 184, "FSKH245": 185, "HELLX5": 186, "HELLX9": 187, "RIBBIT_PIX": 188, "RIBBIT_SMS": 189, "JTTY": 190};
 async function winModes() {
   const id = 'modes';
   if (wins.has(id)) return makeWin(id);
@@ -2728,17 +2741,21 @@ async function winModes() {
     catch (e) { msg.textContent = 'Erreur : ' + e.message; return false; }
   };
   const tabQ = el('button', { class: 'tab on', onclick: () => tab('q') }, 'Modes du QSO'), tabR = el('button', { class: 'tab', onclick: () => tab('r') }, 'Modes de rapport');
-  const paneQ = el('div', { class: 'gpane' }, g.el), paneR = el('div', { class: 'msg', hidden: true }, 'Modes de rapport : envoyez-moi la capture de cet onglet dans Swisslog pour que je le reproduise.');
-  function tab(t) { tabQ.classList.toggle('on', t === 'q'); tabR.classList.toggle('on', t === 'r'); paneQ.hidden = t !== 'q'; paneR.hidden = t !== 'r'; }
+  const RP = repGroupPane({ what: 'modes', groups: CONFIG.repmodes, items: () => rows.map((m) => String(m[0] || '').trim().toUpperCase()).filter(Boolean).sort((x, y) => x.localeCompare(y)), cfgKey: 'repmodes', key: 'modes', msg });
+  const paneQ = el('div', { class: 'gpane' }, g.el), paneR = RP.pane;
+  const btnsR = el('div', { class: 'gbtns one', hidden: true }, el('button', { onclick: () => RP.del() }, '⇆ Supprime'), el('button', { onclick: () => RP.add() }, '⇄ Nouveau'),
+    el('button', { onclick: () => RP.save() }, '💾 Sauve'), el('button', { class: 'ok', onclick: async () => { if ((!RP.dirty() || await RP.save()) && (!dirty || await save())) close(); } }, '✔ OK'));
+  let btnsQ;
+  function tab(t) { tabQ.classList.toggle('on', t === 'q'); tabR.classList.toggle('on', t === 'r'); paneQ.hidden = t !== 'q'; paneR.hidden = t !== 'r'; btnsQ.hidden = t !== 'q'; btnsR.hidden = t !== 'r'; if (t === 'r') RP.show(); }
   const close = () => closeWin(id);
-  makeWin(id, 'Ajoute ou Edite des Définitions de Modes', el('div', { class: 'gwin' }, el('div', { class: 'tabs' }, tabQ, tabR), paneQ, paneR, msg,
-    el('div', { class: 'gbtns' },
+  makeWin(id, 'Ajoute ou Edite des Définitions de Modes', el('div', { class: 'gwin' }, el('div', { class: 'tabs' }, tabQ, tabR), paneQ, paneR, msg, btnsR,
+    btnsQ = el('div', { class: 'gbtns' },
       el('button', { onclick: () => { const mx = Math.max(0, ...rows.map((x) => +x[1] || 0)); g.add(['', mx + 1, '', '']); dirty = true; } }, '⇄ Nouveau'),
       el('button', { onclick: () => { const r = g.current(); if (!r) return; confirmWin(`Supprimer le mode ${r[0] || '(sans nom)'} ?`, 'Supprime', () => { g.remove(r); dirty = true; }); } }, '⇆ Supprime'),
       el('button', { onclick: () => save() }, '💾 Sauve'),
       el('button', { onclick: async () => { await loadConfig(); g.set(fromCfg()); dirty = false; msg.textContent = 'Table relue.'; } }, '⟳ Rafraîchit'),
-      el('button', { class: 'ok', onclick: async () => { if (!dirty || await save()) close(); } }, '✔ OK'),
-      el('button', { class: 'danger', onclick: close }, '✖ Annuler'))), { w: 640, h: 560, x: 220, y: 20 });
+      el('button', { class: 'ok', onclick: async () => { if ((!dirty || await save()) && (!RP.dirty() || await RP.save())) close(); } }, '✔ OK'),
+      el('button', { class: 'danger', onclick: close }, '✖ Annuler'))), { w: 660, h: 580, x: 220, y: 20 });
 }
 async function winCty(updateMode) {
   closeWin('cty');
@@ -3116,6 +3133,9 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.12'),
+    el('ul', {}, ['Bandes, modes, rapports de bandes et modes de rapport par défaut repris des tables de Swisslog ON6DP (15 bandes, 94 modes avec leurs ID ; 5Band, Challenge, HF… ; DATA, IMAGE, MIXED, PHONE…)',
+      'Edite › Modes › onglet Modes de rapport'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.11'),
     el('ul', {}, ['Edite › Bandes › onglet Rapport de bandes : listes nommées (5Band, HF, VHF…), bandes cochées, règle (une bande ou toutes les bandes de la liste)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.10'),
