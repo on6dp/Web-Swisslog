@@ -69,7 +69,11 @@ function distAz(a, b) {
   az = (az + 360) % 360;
   return { km: Math.round(d), kmLp: Math.round(2 * Math.PI * R - d), az: +az.toFixed(1), azLp: +((az + 180) % 360).toFixed(1) };
 }
-const HOME = gridToLatLon(MY_GRID);
+const getMeta = (k) => { try { const r = db.prepare('SELECT v FROM meta WHERE k=?').get(k); return r ? r.v : null; } catch (_) { return null; } };
+const setMeta = (d, k, v) => d.prepare('INSERT INTO meta (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v=excluded.v').run(k, v);
+const stationCall = () => getMeta('station_call') || MY_CALL;
+const stationGrid = () => getMeta('station_grid') || MY_GRID;
+const home = () => gridToLatLon(stationGrid());
 
 // ---------------------------------------------------------------- cty.dat (table des pays, AD1C)
 let cty = { exact: new Map(), prefix: new Map(), maxLen: 0, loaded: false, entities: [] };
@@ -129,7 +133,7 @@ function adifToRow(r) {
     lotw_status: yn(r.lotw_qsl_rcvd) === 'Y' ? 'Accepted' : null,
     eqsl_sent: yn(r.eqsl_qsl_sent), eqsl_rcvd: yn(r.eqsl_qsl_rcvd), eqsl_status: null,
     qsl_via: r.qsl_via || null, comment: r.comment || null,
-    station_callsign: (r.station_callsign || r.operator || MY_CALL).toUpperCase(), my_grid: r.my_gridsquare || null,
+    station_callsign: (r.station_callsign || r.operator || stationCall()).toUpperCase(), my_grid: r.my_gridsquare || null,
     extra: Object.keys(extra).length ? JSON.stringify(extra) : null,
   };
 }
@@ -143,7 +147,7 @@ function rowToAdif(q) {
     f('CONT', q.cont) + f('DXCC', q.dxcc) + f('COUNTRY', q.country) + f('CQZ', q.cqz) + f('ITUZ', q.ituz) + f('IOTA', q.iota) +
     f('WWFF_REF', q.wwff) + f('QSL_SENT', q.qsl_sent) + f('QSL_RCVD', q.qsl_rcvd) + f('LOTW_QSL_SENT', q.lotw_sent) +
     f('LOTW_QSL_RCVD', q.lotw_rcvd) + f('EQSL_QSL_SENT', q.eqsl_sent) + f('EQSL_QSL_RCVD', q.eqsl_rcvd) + f('QSL_VIA', q.qsl_via) +
-    f('COMMENT', q.comment) + f('STATION_CALLSIGN', q.station_callsign) + f('MY_GRIDSQUARE', q.my_grid || MY_GRID);
+    f('COMMENT', q.comment) + f('STATION_CALLSIGN', q.station_callsign) + f('MY_GRIDSQUARE', q.my_grid || stationGrid());
   if (q.extra) { try { for (const [k, v] of Object.entries(JSON.parse(q.extra))) s += f(k.toUpperCase(), v); } catch (_) {} }
   return s + '<EOR>\n';
 }
@@ -155,7 +159,8 @@ function enrich(q) {
     q.country ??= e.country; q.cont ??= e.cont; q.cqz ??= e.cqz; q.ituz ??= e.ituz;
   }
   if (!q.band && q.freq) q.band = bandOf(q.freq);
-  q.station_callsign ||= MY_CALL;
+  q.station_callsign ||= stationCall();
+  q.my_grid ||= stationGrid();
   return q;
 }
 const cols = FIELDS.join(',');
@@ -300,7 +305,7 @@ const server = http.createServer(async (req, res) => {
   try {
     if (p === '/api/info' && req.method === 'GET') {
       const all = db.prepare('SELECT COUNT(*) n, COUNT(DISTINCT call) c FROM qso').get();
-      return send(res, 200, { myCall: MY_CALL, myGrid: MY_GRID, qsos: all.n, calls: all.c, cty: cty.loaded, ctyVersion: cty.version || null, db: dbName, dbFile: dbFile(dbName), version: VERSION });
+      return send(res, 200, { myCall: stationCall(), myGrid: stationGrid(), defaultCall: MY_CALL, defaultGrid: MY_GRID, qsos: all.n, calls: all.c, cty: cty.loaded, ctyVersion: cty.version || null, db: dbName, dbFile: dbFile(dbName), version: VERSION });
     }
     if (p === '/api/qso' && req.method === 'GET') return send(res, 200, listQso(u));
     if (p === '/api/qso' && req.method === 'POST') {
@@ -330,6 +335,7 @@ const server = http.createServer(async (req, res) => {
       const last = prev.find((x) => x.name || x.qth || x.gridsquare) || {};
       let geo = null;
       const pos = gridToLatLon(grid || last.gridsquare) || (e ? { lat: e.lat, lon: e.lon } : null);
+      const HOME = home();
       if (pos && HOME) geo = { ...distAz(HOME, pos), lat: +pos.lat.toFixed(3), lon: +pos.lon.toFixed(3) };
       let worked = null;
       if (e) {
@@ -387,17 +393,29 @@ const server = http.createServer(async (req, res) => {
     }
 
     // ---------- carnets (Fichier)
-    if (p === '/api/dbs' && req.method === 'GET') return send(res, 200, { current: dbName, list: listDbs() });
+    if (p === '/api/dbs' && req.method === 'GET') return send(res, 200, { current: dbName, dir: DATA, list: listDbs() });
+    if (p === '/api/station' && req.method === 'PUT') {
+      const { call, grid } = JSON.parse((await readBody(req)).toString('utf8'));
+      if (call) setMeta(db, 'station_call', String(call).toUpperCase());
+      if (grid) setMeta(db, 'station_grid', String(grid).toUpperCase());
+      return send(res, 200, { call: stationCall(), grid: stationGrid() });
+    }
     if (p === '/api/dbs/open' && req.method === 'POST') {
       const { name } = JSON.parse((await readBody(req)).toString('utf8'));
       if (!NAME_RE.test(name || '') || !fs.existsSync(dbFile(name))) return send(res, 404, { error: 'Carnet introuvable' });
       openDb(name); return send(res, 200, { ok: true, current: dbName });
     }
     if (p === '/api/dbs/create' && req.method === 'POST') {
-      const { name } = JSON.parse((await readBody(req)).toString('utf8'));
+      const { name, call, grid, open } = JSON.parse((await readBody(req)).toString('utf8'));
       if (!NAME_RE.test(name || '')) return send(res, 400, { error: 'Nom invalide : lettres, chiffres, - et _ seulement (40 max.)' });
+      if (call && !/^[A-Z0-9/]{3,15}$/i.test(call)) return send(res, 400, { error: 'Indicatif de la station invalide' });
+      if (grid && !/^[A-R]{2}[0-9]{2}([A-X]{2}([0-9]{2})?)?$/i.test(grid)) return send(res, 400, { error: 'Locator invalide (ex. JO20SM)' });
       if (fs.existsSync(dbFile(name))) return send(res, 400, { error: 'Un carnet de ce nom existe déjà' });
-      openDb(name); return send(res, 200, { ok: true, current: dbName });
+      const nd = new DatabaseSync(dbFile(name)); nd.exec(SCHEMA);
+      setMeta(nd, 'station_call', String(call || MY_CALL).toUpperCase()); setMeta(nd, 'station_grid', String(grid || MY_GRID).toUpperCase());
+      setMeta(nd, 'created', new Date().toISOString()); nd.close();
+      if (open !== false) openDb(name);
+      return send(res, 200, { ok: true, current: dbName, file: dbFile(name) });
     }
     // ---------- sauvegardes (Fichier > Sauvegarde... / Restaure...)
     if (p === '/api/backups' && req.method === 'GET') return send(res, 200, { dir: BACKUP_DIR, list: listBackups() });

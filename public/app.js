@@ -107,7 +107,7 @@ const MENUS = () => ({
     ['Ouvre la base de données du Carnet de trafic', () => winDbs()],
     ['Sauvegarde...', () => winBackup()],
     ['Restaure...', () => winRestore()],
-    ['Crée une nouvelle base de données carnet de trafic', () => winDbs(true)],
+    ['Crée une nouvelle base de données carnet de trafic', () => winCreate()],
     ['Compresse la base de données', () => doCompact()], SEP,
     ["Importation QSO's ...", null, { sub: [['Fichier ADIF...', () => winImport()], ['Fichier Cabrillo...', NA], ['Fichier CSV...', NA]] }],
     ['Importe / Exporte...Statistiques', null, { sub: [['Importe des statistiques...', NA], ['Exporte des statistiques...', NA]] }], SEP,
@@ -507,7 +507,7 @@ async function load() {
 async function loadInfo() {
   S.info = await api('/api/info');
   document.title = `${S.info.myCall} Log v${S.info.version}`;
-  $('#tb-title').textContent = `ON6DP Log pour le Web ${S.info.version} licence à : ${S.info.myCall}`;
+  $('#tb-title').textContent = `ON6DP Log pour le Web ${S.info.version} licence à : ${S.info.defaultCall || S.info.myCall}`;
   $('#tb-info').textContent = `[Affichage: Carnet de trafic, ${S.info.db} — ${S.source.label}]`;
   $('#st-left').textContent = `Nombre de QSO's = ${S.info.qsos.toLocaleString('fr-BE')}, Nombre d'Indicatifs = ${S.info.calls.toLocaleString('fr-BE')}, BD = ${S.info.dbFile}` + (S.info.cty ? '' : ' · table des pays absente');
   $('#st-right').textContent = `Nbre d'enregistrements: ${S.total.toLocaleString('fr-BE')}`;
@@ -847,6 +847,65 @@ async function winEdit(id) {
   const t = setInterval(() => { Q.clock.textContent = utcNow().slice(11, 19); }, 1000);
   win.onclose = () => clearInterval(t);
   Q.lookup();
+}
+
+// ---------------------------------------------------------------- Fichier > Crée une nouvelle base de données (assistant en 2 étapes, comme Swisslog)
+async function winCreate() {
+  closeWin('create');
+  const dbs = await api('/api/dbs');
+  const exists = (n) => dbs.list.some((d) => d.name.toLowerCase() === n.toLowerCase());
+  const name = el('input', { 'aria-label': 'Nom de la base de données', maxlength: 40, autocomplete: 'off', spellcheck: 'false' });
+  const err = el('div', { class: 'errline', 'aria-live': 'polite' });
+  const listBox = el('div', { class: 'bklist', hidden: true });
+  const browse = el('button', { class: 'ico2', title: 'Carnets existants', 'aria-label': 'Voir les carnets existants', onclick: () => {
+    listBox.hidden = !listBox.hidden;
+    listBox.replaceChildren(el('table', { class: 'mini-table' }, el('tr', {}, el('th', {}, 'Carnets existants (dossier ' + dbs.dir + ')'), el('th', {}, 'QSO')),
+      dbs.list.map((d) => el('tr', {}, el('td', { class: 'mono' }, d.name + '.db'), el('td', {}, d.qsos != null ? d.qsos.toLocaleString('fr-BE') : '')))));
+  } }, el('span', { 'aria-hidden': 'true' }, '📂'));
+  const call = el('input', { class: 'up mono', 'aria-label': 'Indicatif de la station', maxlength: 15 });
+  const grid = el('input', { class: 'up mono', 'aria-label': 'Locator de la station', maxlength: 8, value: S.info.myGrid || S.info.defaultGrid || '' });
+  const openIt = el('input', { type: 'checkbox', checked: true });
+  const check1 = () => {
+    const n = name.value.trim();
+    if (!n) return 'Entrez un nom.';
+    if (!/^[A-Za-z0-9_-]{1,40}$/.test(n)) return 'Nom invalide : lettres, chiffres, tiret (-) et soulignement (_) seulement, sans espace ni accent.';
+    if (exists(n)) return `Le carnet « ${n} » existe déjà.`;
+    return '';
+  };
+  name.addEventListener('input', () => { err.textContent = name.value.trim() ? check1() : ''; });
+  const step1 = el('div', { class: 'wiz' }, el('p', { class: 'wizq' }, 'Entrez le nom de la base de données que vous voulez créer'),
+    el('label', { class: 'lblblock' }, 'Nom de la base de données:', el('div', { class: 'pair' }, name, browse)), err, listBox,
+    el('p', { class: 'hint' }, 'Exemples : OP0P, ON6DP-portable, Contest-2027. Le fichier sera créé dans ' + dbs.dir + '.'));
+  const sum = el('p', { class: 'hint' });
+  const step2 = el('div', { class: 'wiz', hidden: true }, el('p', { class: 'wizq' }, 'Station de ce carnet de trafic'),
+    el('div', { class: 'grid2' }, el('span', { class: 'lbl' }, 'Indicatif de la station:'), call, el('span', { class: 'lbl' }, 'QTH-Locator:'), grid,
+      el('span'), el('label', { class: 'chk' }, openIt, ' Ouvrir ce carnet après la création')), sum,
+    el('p', { class: 'hint' }, 'L’indicatif est mis d’office dans chaque nouveau QSO de ce carnet ; distances et azimuts sont calculés depuis ce locator.'));
+  const back = el('button', { hidden: true, onclick: () => { step2.hidden = true; step1.hidden = false; back.hidden = true; next.replaceChildren('Continue ', el('span', { 'aria-hidden': 'true' }, '➜')); name.focus(); } }, '← Retour');
+  const next = el('button', { class: 'primary', onclick: async () => {
+    if (!step1.hidden) {
+      const e = check1(); if (e) { err.textContent = e; name.focus(); return; }
+      const n = name.value.trim();
+      if (!call.value) call.value = /^[A-Z0-9]{1,3}\d[A-Z0-9]{1,4}$/i.test(n.split(/[-_]/)[0]) ? n.split(/[-_]/)[0].toUpperCase() : (S.info.myCall || S.info.defaultCall || '');
+      sum.textContent = `Fichier : ${dbs.dir}/${n}.db`;
+      step1.hidden = true; step2.hidden = false; back.hidden = false; next.textContent = 'Crée'; call.focus(); return;
+    }
+    if (!/^[A-Z0-9/]{3,15}$/i.test(call.value.trim())) { alertWin('Indicatif de la station invalide.'); return; }
+    if (grid.value.trim() && !/^[A-R]{2}[0-9]{2}([A-X]{2}([0-9]{2})?)?$/i.test(grid.value.trim())) { alertWin('Locator invalide (ex. JO20SM).'); return; }
+    try {
+      const n = name.value.trim();
+      await jpost('/api/dbs/create', { name: n, call: call.value.trim().toUpperCase(), grid: grid.value.trim().toUpperCase(), open: openIt.checked });
+      closeWin('create');
+      if (openIt.checked) { S.page = 0; S.filters = {}; S.source = { label: 'Tous les QSO' }; await load(); }
+      alertWin(`Carnet « ${n} » créé (station ${call.value.trim().toUpperCase()}${grid.value.trim() ? ' · ' + grid.value.trim().toUpperCase() : ''})${openIt.checked ? ' et ouvert' : ''}.`);
+    } catch (e) { alertWin('Erreur : ' + e.message); }
+  } }, 'Continue ', el('span', { 'aria-hidden': 'true' }, '➜'));
+  const body = el('div', { class: 'wizbody' }, step1, step2, el('div', { class: 'wbtns' }, back, next,
+    el('button', { class: 'danger', onclick: () => closeWin('create') }, 'Annuler'),
+    el('button', { onclick: () => alertWin('Un carnet est une base de données séparée (fichier SQLite .db) : par exemple un pour ON6DP, un pour OP0P, un pour un contest. Fichier › Ouvre la base de données passe de l’un à l’autre. Sauvegarde et Restaure fonctionnent carnet par carnet.') }, 'Aide')));
+  body.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); next.click(); } });
+  makeWin('create', 'Crée une nouvelle base de données', body, { w: 560, x: 220, y: 60 });
+  name.focus();
 }
 
 // ---------------------------------------------------------------- Fichier : carnets, sauvegarde, restauration, compression

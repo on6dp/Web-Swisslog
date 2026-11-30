@@ -201,3 +201,9 @@ button:disabled{opacity:.55;cursor:default}
 .rsrow .mono{overflow:hidden;text-overflow:ellipsis;font-size:12px}
 .rsrow:hover{background:#eff6ff}.rsrow.on{background:#1d4ed8;color:#fff}.rsrow.on .hint{color:#fff}
 .rsq{color:#475569}.rsrow.on .rsq{color:#e0e7ff}
+.wizbody{display:flex;flex-direction:column;min-height:260px}
+.wiz{flex:1;padding:18px 22px 8px;background:#dbeafe}
+.wizq{font-size:1.15em;margin:6px 0 22px}
+.wiz .lblblock{font-size:1.05em}
+.errline{color:#b91c1c;font-weight:700;min-height:1.3em;margin-top:6px}
+.ico2{min-width:40px;padding:3px 8px}

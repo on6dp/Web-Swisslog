@@ -177,6 +177,10 @@ fs.mkdirSync(opt.data, { recursive: true });
 const dst = path.join(opt.data, opt.carnet + '.db');
 const db = new DatabaseSync(dst);
 db.exec(SCHEMA);
+// station du carnet = QTH station Swisslog (MYQTH)
+const meta = db.prepare('INSERT INTO meta (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v=excluded.v');
+if (s(firstMy.MY_CALL)) meta.run('station_call', String(firstMy.MY_CALL).trim().toUpperCase());
+if (s(firstMy.MY_QTHLOCATOR)) meta.run('station_grid', String(firstMy.MY_QTHLOCATOR).trim().toUpperCase());
 const before = db.prepare('SELECT COUNT(*) n FROM qso').get().n;
 if (before > 0 && !opt.remplace) die(`le carnet ${opt.carnet} contient déjà ${before} QSO. Relancez avec --remplace pour le vider (copie de sécurité automatique), ou choisissez un autre --carnet.`);
 if (before > 0) {
