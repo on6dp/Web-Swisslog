@@ -2672,11 +2672,40 @@ async function winBandplan() {
       el('button', { class: 'ok', onclick: async () => { if (!dirty || await save()) close(); } }, '✔ OK'),
       el('button', { class: 'danger', onclick: close }, '✖ Annuler'))), { w: 600, h: 520, x: 220, y: 30 });
 }
+// numéros de mode de Swisslog (ID) connus
+const SWL_MODE_ID = { AM: 1, ATV: 2, CW: 3, FM: 4, FAX: 5, AMTORFEC: 11, DOMINO: 104, ARDOP: 147, DIGITALVOICE: 148, DSTAR: 149, FMHELL: 166, C4FM: 170, DMR: 177, FREEDV: 182 };
 async function winModes() {
+  const id = 'modes';
+  if (wins.has(id)) return makeWin(id);
   await loadConfig();
-  tableEditor('modes', 'Ajoute / Edite les Modes', ['Mode', 'RST envoyé par défaut', 'RST reçu par défaut'], CONFIG.modes, ['t', 't', 't'],
-    async (d) => { CONFIG = await jpost('/api/config', { modes: d }, 'PUT'); MODES = CONFIG.modes.map((m) => m[0]); },
-    'Liste des modes proposés dans Ajout de QSOs, avec les reports par défaut.');
+  const fromCfg = () => { const r = CONFIG.modes.map((m) => [m[0], m[3] ?? SWL_MODE_ID[String(m[0]).toUpperCase()] ?? '', m[1] || '', m[2] || '']); let mx = Math.max(200, ...r.map((x) => +x[1] || 0)); for (const x of r) if (x[1] === '') x[1] = ++mx; return r; };
+  const rows = fromCfg();
+  let dirty = false;
+  const g = swGrid([{ label: 'Mode', type: 't' }, { label: 'ID', type: 'n', w: 90 }, { label: 'RST env. par défaut', type: 't', w: 130 }, { label: 'RST reçu par défaut', type: 't', w: 130 }], rows, { sort: 0, onChange: () => { dirty = true; } });
+  const msg = el('span', { class: 'gmsg', 'aria-live': 'polite' });
+  const save = async () => {
+    const names = new Set(), ids = new Set();
+    for (const r of rows) {
+      const n = String(r[0] || '').trim().toUpperCase();
+      if (!n) { msg.textContent = 'Un mode n’a pas de nom.'; return false; }
+      if (names.has(n)) { msg.textContent = `Le mode ${n} existe deux fois.`; return false; } names.add(n);
+      if (r[1] !== '' && ids.has(+r[1])) { msg.textContent = `ID ${r[1]} utilisé deux fois.`; return false; } ids.add(+r[1]);
+    }
+    try { CONFIG = await jpost('/api/config', { modes: rows.map((r) => [String(r[0]).trim().toUpperCase(), r[2], r[3], r[1] === '' ? null : +r[1]]) }, 'PUT'); MODES = CONFIG.modes.map((m) => m[0]); dirty = false; msg.textContent = 'Modes enregistrés pour le carnet ' + (CONFIG.carnet || S.info.db) + '.'; return true; }
+    catch (e) { msg.textContent = 'Erreur : ' + e.message; return false; }
+  };
+  const tabQ = el('button', { class: 'tab on', onclick: () => tab('q') }, 'Modes du QSO'), tabR = el('button', { class: 'tab', onclick: () => tab('r') }, 'Modes de rapport');
+  const paneQ = el('div', { class: 'gpane' }, g.el), paneR = el('div', { class: 'msg', hidden: true }, 'Modes de rapport : envoyez-moi la capture de cet onglet dans Swisslog pour que je le reproduise.');
+  function tab(t) { tabQ.classList.toggle('on', t === 'q'); tabR.classList.toggle('on', t === 'r'); paneQ.hidden = t !== 'q'; paneR.hidden = t !== 'r'; }
+  const close = () => closeWin(id);
+  makeWin(id, 'Ajoute ou Edite des Définitions de Modes', el('div', { class: 'gwin' }, el('div', { class: 'tabs' }, tabQ, tabR), paneQ, paneR, msg,
+    el('div', { class: 'gbtns' },
+      el('button', { onclick: () => { const mx = Math.max(0, ...rows.map((x) => +x[1] || 0)); g.add(['', mx + 1, '', '']); dirty = true; } }, '⇄ Nouveau'),
+      el('button', { onclick: () => { const r = g.current(); if (!r) return; confirmWin(`Supprimer le mode ${r[0] || '(sans nom)'} ?`, 'Supprime', () => { g.remove(r); dirty = true; }); } }, '⇆ Supprime'),
+      el('button', { onclick: () => save() }, '💾 Sauve'),
+      el('button', { onclick: async () => { await loadConfig(); g.set(fromCfg()); dirty = false; msg.textContent = 'Table relue.'; } }, '⟳ Rafraîchit'),
+      el('button', { class: 'ok', onclick: async () => { if (!dirty || await save()) close(); } }, '✔ OK'),
+      el('button', { class: 'danger', onclick: close }, '✖ Annuler'))), { w: 640, h: 560, x: 220, y: 20 });
 }
 async function winCty(updateMode) {
   closeWin('cty');
@@ -3054,8 +3083,10 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.10'),
+    el('ul', {}, ['Edite › Ajoute / Edite les Modes : fenêtre comme Swisslog (Mode, ID ; RST par défaut gardés à droite)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.9'),
-    el('ul', {}, ['Edite › Ajoute / Edite les Bandes : fenêtre comme Swisslog (Bande, Fréquence inférieure / supérieure, Band-ID ; tri, filtre ▾, Nouveau, Supprime, Sauve, Rafraîchit, OK, Annuler)', 'Edite › Modifier le plan de bande : Mode, Fréquence inférieure / supérieure, plan par défaut repris de Swisslog (CW, RTTY, LSB, USB)'].map((t) => el('li', {}, t))),
+    el('ul', {}, ['Edite › Ajoute / Edite les Bandes : fenêtre comme Swisslog (Bande, Fréquence inférieure / supérieure, Band-ID ; tri, filtre ▾, Nouveau, Supprime, Sauve, Rafraîchit, OK, Annuler)', 'Edite › Modifier le plan de bande : Mode, Fréquence inférieure / supérieure, plan par défaut repris de Swisslog (CW, RTTY, LSB, USB)', 'Edite › Ajoute / Edite les Modes : Mode, ID Swisslog (et RST par défaut), onglets Modes du QSO / Modes de rapport'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.8'),
     el('ul', {}, ['Outils › Séquencer à nouveau les QSOs : renumérotation chronologique (n° 1 = le plus ancien), avec sauvegarde automatique avant',
       'Import ADIF : les QSO sont ajoutés dans l’ordre chronologique, même si le fichier va du plus récent au plus ancien'].map((t) => el('li', {}, t))),

@@ -18,7 +18,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '0.9'; // à augmenter à chaque mise à jour publiée
+const VERSION = '0.10'; // à augmenter à chaque mise à jour publiée
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -801,7 +801,8 @@ const server = http.createServer(async (req, res) => {
       const next = { ...cfg() };
       // bande : [nom, début kHz, fin kHz, Band-ID Swisslog]
       if (Array.isArray(b.bands)) next.bands = b.bands.filter((r) => r[0] && +r[1] < +r[2]).map((r) => { const x = [String(r[0]).trim(), +r[1], +r[2]]; if (r[3] !== undefined && r[3] !== null && r[3] !== '' && Number.isFinite(+r[3])) x.push(+r[3]); return x; });
-      if (Array.isArray(b.modes)) next.modes = b.modes.filter((r) => r[0]).map((r) => [String(r[0]).trim().toUpperCase(), String(r[1] || ''), String(r[2] || '')]);
+      // mode : [nom, RST envoyé par défaut, RST reçu par défaut, ID Swisslog]
+      if (Array.isArray(b.modes)) next.modes = b.modes.filter((r) => r[0]).map((r) => { const x = [String(r[0]).trim().toUpperCase(), String(r[1] || ''), String(r[2] || '')]; if (r[3] !== undefined && r[3] !== null && r[3] !== '' && Number.isFinite(+r[3])) x.push(+r[3]); return x; });
       // plan de bande : [bande (déduite de la fréquence), début kHz, fin kHz, mode]
       if (Array.isArray(b.bandplan)) next.bandplan = b.bandplan.filter((r) => (r[0] || r[3]) && +r[1] < +r[2]).map((r) => [String(r[0] || bandOf((+r[1] + +r[2]) / 2) || '').trim(), +r[1], +r[2], String(r[3] || '').trim().toUpperCase()]);
       for (const k of ['bands', 'modes', 'bandplan']) if (Array.isArray(b[k])) setMeta(db, 'cfg_' + k, JSON.stringify(next[k]));
