@@ -25,6 +25,7 @@ sudo mkdir -p "$APP/lib" "$APP/tools"
 sudo cp -r "$SRC/lib/." "$APP/lib/"
 sudo cp -r "$SRC/tools/." "$APP/tools/"
 sudo cp -r "$SRC/public/." "$APP/public/"
+sudo mkdir -p "$APP/reports" && sudo cp -r "$SRC/reports/." "$APP/reports/"
 
 # 3. table des pays (cty.dat de AD1C) : country-files.com bloque les téléchargements hors navigateur,
 #    on reprend donc une copie déjà présente sur le VPS (Remote Station, DXSpider...)

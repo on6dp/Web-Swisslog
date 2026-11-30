@@ -1,0 +1,223 @@
+object TspqPowerQuery
+  Page.FooterFont.Color = clWindowText
+  Page.FooterFont.Height = -17
+  Page.FooterFont.Name = 'Arial'
+  Page.FooterFont.Style = [fsBold]
+  Page.HeaderFont.Color = clWindowText
+  Page.HeaderFont.Height = -23
+  Page.HeaderFont.Name = 'Arial'
+  Page.HeaderFont.Style = [fsBold]
+  Page.MarginBottom = 0.3
+  Page.MarginLeft = 0.3
+  Page.MarginRight = 0.3
+  Page.MarginTop = 0.3
+  Page.PageHeight = 11.0
+  Page.PageWidth = 8.5
+  Page.RecordFont.Color = clWindowText
+  Page.RecordFont.Height = -11
+  Page.RecordFont.Name = 'Arial'
+  Page.RecordFont.Style = []
+  Page.TitleFont.Color = clWindowText
+  Page.TitleFont.Height = -40
+  Page.TitleFont.Name = 'Arial'
+  Page.TitleFont.Style = [fsBold, fsItalic]
+  Version = '4.0 rev E2'
+  DateOrder = 1
+  DateSeparator = '/'
+  DecimalSeparator = ','
+  object TspqQuery
+    QueryName = 'Step 1'
+    QueryType = spqSelect
+    object TspqQueryTable
+      TableAlias = 'QSO'
+      TableName = 'Qso'
+      Left = 2572
+      Top = 12
+      Height = 207
+      Width = 257
+    end
+    object TspqQueryValue
+      ValueAlias = 'Indicatif'
+      TableAlias = 'QSO'
+      Expression = 'CALL'
+      DataType = ftString
+      Width = 16
+      Position = 4
+    end
+    object TspqQueryValue
+      ValueAlias = 'QSLR'
+      TableAlias = 'QSO'
+      Expression = 'QSLR'
+      DataType = ftSmallint
+      Width = 5
+      Alignment = taCenter
+      Position = 12
+    end
+    object TspqQueryValue
+      ValueAlias = 'QSLS'
+      TableAlias = 'QSO'
+      Expression = 'QSLS'
+      DataType = ftSmallint
+      Width = 5
+      Alignment = taCenter
+      Position = 11
+    end
+    object TspqQueryValue
+      ValueAlias = 'Band'
+      TableAlias = 'QSO'
+      Expression = 'BAND'
+      DataType = ftString
+      Width = 5
+      Position = 5
+    end
+    object TspqQueryValue
+      ValueAlias = 'Mode'
+      TableAlias = 'QSO'
+      Expression = 'MODE'
+      DataType = ftString
+      Width = 7
+      Position = 6
+    end
+    object TspqQueryValue
+      ValueAlias = 'Operator'
+      TableAlias = 'QSO'
+      Expression = 'OPERATOR'
+      DataType = ftString
+      Width = 15
+      Position = 9
+    end
+    object TspqQueryValue
+      ValueAlias = 'QTH-Lokator'
+      TableAlias = 'QSO'
+      Expression = 'QTHLOCATOR'
+      DataType = ftString
+      Width = 12
+      Position = 21
+    end
+    object TspqQueryValue
+      ValueAlias = 'QTH'
+      TableAlias = 'QSO'
+      Expression = 'QTH'
+      DataType = ftString
+      Width = 11
+      Position = 10
+    end
+    object TspqQueryValue
+      ValueAlias = 'RSTS'
+      TableAlias = 'QSO'
+      Expression = 'RSTS'
+      DataType = ftString
+      Width = 7
+      Position = 7
+    end
+    object TspqQueryValue
+      ValueAlias = 'RSTR'
+      TableAlias = 'QSO'
+      Expression = 'RSTR'
+      DataType = ftString
+      Width = 7
+      Position = 8
+    end
+    object TspqQueryValue
+      ValueAlias = 'L_QSONR'
+      TableAlias = 'QSO'
+      Expression = 'L_QSONR'
+      DataType = ftInteger
+      Width = 0
+      Alignment = taRightJustify
+      Position = 1
+    end
+    object TspqQueryValue
+      ValueAlias = 'Continent'
+      TableAlias = 'QSO'
+      Expression = 'Continent'
+      DataType = ftWideString
+      Width = 5
+      Position = 19
+    end
+    object TspqQueryValue
+      ValueAlias = 'QSOTime'
+      TableAlias = 'QSO'
+      Expression = 'QSOTime'
+      Format = 'HH:MM'
+      DataType = ftDateTime
+      Width = 0
+      Position = 3
+    end
+    object TspqQueryValue
+      ValueAlias = 'QSODate'
+      TableAlias = 'QSO'
+      Expression = 'QSODate'
+      DataType = ftDateTime
+      Width = 0
+      Position = 2
+    end
+    object TspqQueryValue
+      ValueAlias = 'LOTW_Send'
+      TableAlias = 'QSO'
+      Expression = 'LOTW_Send'
+      DataType = ftSmallint
+      Width = 0
+      Alignment = taRightJustify
+      Position = 13
+    end
+    object TspqQueryValue
+      ValueAlias = 'eQSL_RECEIVED'
+      TableAlias = 'QSO'
+      Expression = 'eQSL_RECEIVED'
+      DataType = ftSmallint
+      Width = 0
+      Alignment = taRightJustify
+      Position = 17
+    end
+    object TspqQueryValue
+      ValueAlias = 'eQSL_Send'
+      TableAlias = 'QSO'
+      Expression = 'eQSL_Send'
+      DataType = ftSmallint
+      Width = 0
+      Alignment = taRightJustify
+      Position = 16
+    end
+    object TspqQueryValue
+      ValueAlias = 'LOTW_Status'
+      TableAlias = 'QSO'
+      Expression = 'LOTW_Status'
+      DataType = ftWideString
+      Width = 10
+      Position = 15
+    end
+    object TspqQueryValue
+      ValueAlias = 'eQSL_Status'
+      TableAlias = 'QSO'
+      Expression = 'eQSL_Status'
+      DataType = ftWideString
+      Width = 10
+      Position = 18
+    end
+    object TspqQueryValue
+      ValueAlias = 'QSLMGR'
+      TableAlias = 'QSO'
+      Expression = 'QSLMGR'
+      DataType = ftWideString
+      Width = 15
+      Position = 20
+    end
+    object TspqQueryValue
+      ValueAlias = 'LOTW_RECEIVED'
+      TableAlias = 'QSO'
+      Expression = 'LOTW_RECEIVED'
+      DataType = ftSmallint
+      Width = 0
+      Alignment = taRightJustify
+      Position = 14
+    end
+    object TspqQueryValue
+      ValueAlias = 'Frequ'
+      Expression = 'QSO.QRG'
+      DataType = ftString
+      Width = 25
+      Position = 0
+    end
+  end
+end

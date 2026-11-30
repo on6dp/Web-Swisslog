@@ -92,3 +92,9 @@ privées (PRIV_STAT) et tables d'information INF_… (listes de membres, de réf
 - Exporte Statistiques : fichier .INS (définition) et, si « Fichier Info » est rempli, la table d'information (valeurs séparées par « ; »).
 
 Le numéro de version (barre de titre) augmente à chaque mise à jour publiée ; le navigateur recharge alors tout seul les fichiers.
+
+## Rapports (Fichier › Prévisualise)
+
+Les rapports sont dans `data/reports/` (sous-dossiers permis). `default.spq` est la requête Power Query de Swisslog
+utilisée par défaut (colonnes du carnet ON6DP). D'autres `.spq` de `C:\Swisslog5\Reports\` s'ajoutent avec
+« Ajouter des rapports… » ; les `.rpt` (ReportBuilder) sont listés mais pas encore lus par la version web.

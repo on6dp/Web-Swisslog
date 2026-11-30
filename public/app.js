@@ -113,9 +113,9 @@ const MENUS = () => ({
       ['Fichier Cabrillo', () => pickFile('.log,.cbr,.txt', 'Cabrillo')], ['Fichier CSV', () => pickFile('.csv,.txt', 'CSV')],
       ['Importe fichiers Access/DBase/Paradox', () => pickFile('.mdb,.MDB,.dbf,.DBF,.db,.DB', 'Access/DBase/Paradox')], ['Importe fichiers Texte', () => pickFile('.txt,.csv,.tsv,.prn', 'Texte')]] }],
     ['Importe / Exporte...Statistiques', null, { sub: [['Importe des statistiques...', () => winStatImport()], ['Exporte des statistiques...', () => winStatExport()]] }], SEP,
-    ['Prévisualise...', () => printPreview()],
+    ['Prévisualise...', () => winReports()],
     ["Configuration de l'imprimante...", () => printTable()],
-    ['Aperçu', () => printPreview(true)], SEP,
+    ['Aperçu', () => winReports({ show: true })], SEP,
     ['Ferme', () => closeActive()], SEP,
     ['Quitte', () => quit()],
   ],
@@ -144,7 +144,7 @@ const MENUS = () => ({
     ['Modifier les critères de recherche / sélection des champs', () => winFields()],
     ['Rafraîchit la liste', () => load()],
     ['Charge de nouvelles définitions', NA], SEP,
-    ['Imprime le rapport', null, { sub: [['Rapport du carnet affiché', () => printPreview()]] }],
+    ['Imprime le rapport', null, { sub: [['Rapport du carnet affiché', () => winReports({ show: true })]] }],
     ['Imprime le tableau', () => printTable()], SEP,
     ['Edite', null, { sub: [['Le QSO sélectionné', () => editSel()]] }],
     ['Supprime', null, { sub: [['Le QSO sélectionné', () => delSel()], ['Tous les QSO affichés...', () => bulkDeleteShown()]] }], SEP,
@@ -381,7 +381,7 @@ const TB2 = [
   ['⇤', 'Importation ADIF', () => winImport()],
   ['⇩', 'Importation BD SWISSLOG', () => winSwl()],
   ['⇅', 'Tri par N° record (dernier en haut)', () => showLast()],
-  ['🖶', 'Prévisualise', () => printPreview()],
+  ['🖶', 'Prévisualise', () => winReports()],
   ['Σ', 'Statistique', () => winStats()],
   ['🧭', 'Indicateur de direction (Azimut)', () => winCompass()],
   ['🌍', 'Table des pays', () => winCty()],
@@ -1599,6 +1599,439 @@ function quit() {
     el('button', { class: 'primary', onclick: () => location.reload() }, 'Rouvrir le carnet')));
 }
 
+// ---------------------------------------------------------------- Fichier › Prévisualise : Imprimer/Voir rapports (requêtes .spq de Swisslog)
+// format des fichiers .spq (texte Delphi) : « object X ... end », propriétés « Nom = valeur »
+const DFM_START = /^(object|inherited|inline)\s/;
+function dfmStrLit(v) {
+  let out = '', j = 0;
+  while (j < v.length) {
+    if (v[j] === "'") { j++; while (j < v.length) { if (v[j] === "'") { if (v[j + 1] === "'") { out += "'"; j += 2; } else { j++; break; } } else out += v[j++]; } }
+    else if (v[j] === '#') { const m = v.slice(j).match(/^#\$?([0-9A-Fa-f]+)/); if (!m) { j++; continue; } out += String.fromCharCode(m[0][1] === '$' ? parseInt(m[1], 16) : +m[1]); j += m[0].length; }
+    else j++;
+  }
+  return out;
+}
+function parseDfm(text) {
+  const lines = String(text).replace(/^﻿/, '').split(/\r?\n/); let i = 0;
+  function obj(header) {
+    const m = header.match(/^(object|inherited|inline)\s+(?:(\w+)\s*:\s*)?(\w+)/) || [];
+    const o = { kw: m[1] || 'object', name: m[2] || '', type: m[3] || '', props: {}, raw: {}, order: [], kids: [] };
+    while (i < lines.length) {
+      const line = lines[i++], l = line.trim();
+      if (!l) continue;
+      if (l === 'end') return o;
+      if (DFM_START.test(l)) { const k = obj(l); o.kids.push(k); o.order.push({ kid: k }); continue; }
+      const eq = l.indexOf('='); if (eq < 0) continue;
+      const key = l.slice(0, eq).trim(); let rest = l.slice(eq + 1).trim(); const raw = [rest];
+      let val;
+      if (rest === '(' || rest.startsWith('(')) { // liste de chaînes
+        const items = []; let x = rest.slice(1).trim();
+        for (;;) { if (x) { const end = x.endsWith(')'); const t = end ? x.slice(0, -1).trim() : x; if (t) items.push(dfmStrLit(t)); if (end) break; } if (i >= lines.length) break; x = lines[i++].trim(); raw.push(x); }
+        val = items;
+      } else if (rest.startsWith('{')) { while (!rest.endsWith('}') && i < lines.length) { rest = lines[i++].trim(); raw.push(rest); } val = null; }
+      else if (rest.startsWith('[')) { let all = rest; while (!all.includes(']') && i < lines.length) { const x = lines[i++].trim(); raw.push(x); all += ' ' + x; } val = all.slice(1, all.indexOf(']')).split(',').map((s) => s.trim()).filter(Boolean); }
+      else if (rest.startsWith("'") || rest.startsWith('#') || rest === '') {
+        let s = dfmStrLit(rest); let last = rest;
+        while ((last.endsWith('+') || rest === '') && i < lines.length) { last = lines[i++].trim(); raw.push(last); s += dfmStrLit(last); if (rest === '') rest = last; }
+        val = s;
+      } else if (/^-?\d+(\.\d+)?([eE][-+]?\d+)?$/.test(rest)) val = +rest;
+      else if (rest === 'True' || rest === 'False') val = rest === 'True';
+      else val = { id: rest };
+      o.props[key] = val; o.raw[key] = raw; o.order.push({ key });
+    }
+    return o;
+  }
+  while (i < lines.length) { const l = lines[i++].trim(); if (DFM_START.test(l)) return obj(l); }
+  throw new Error('fichier de rapport illisible (pas de « object … end »)');
+}
+function dfmQuote(s) {
+  let out = '', lit = '';
+  for (const ch of String(s ?? '')) { const c = ch.charCodeAt(0); if (c < 32 || c > 126) { if (lit) { out += "'" + lit + "'"; lit = ''; } out += '#' + c; } else lit += ch === "'" ? "''" : ch; }
+  return lit || !out ? out + "'" + lit + "'" : out;
+}
+const dfmVal = (v) => (Array.isArray(v) ? '[' + v.join(', ') + ']' : typeof v === 'number' ? String(v) : typeof v === 'boolean' ? (v ? 'True' : 'False') : v && v.id ? v.id : dfmQuote(v));
+// réécrit l'objet : propriétés inchangées telles quelles (fichier relu par Swisslog), modifiées et nouvelles reformatées
+function writeDfm(o, ind = '') {
+  const out = [`${ind}${o.kw} ${o.name ? o.name + ': ' : ''}${o.type}`], ind2 = ind + '  ';
+  const seen = new Set();
+  const prop = (key) => {
+    seen.add(key); const v = o.props[key];
+    if (v === undefined) return;
+    if (o.raw[key] && !(o.dirty && o.dirty.has(key))) { const r = o.raw[key]; out.push(`${ind2}${key} = ${r[0]}`); for (const x of r.slice(1)) out.push(`${ind2}  ${x}`); return; }
+    out.push(`${ind2}${key} = ${dfmVal(v)}`);
+  };
+  for (const it of o.order) { if (it.key) prop(it.key); else if (o.kids.includes(it.kid)) out.push(writeDfm(it.kid, ind2)); }
+  for (const key of Object.keys(o.props)) if (!seen.has(key)) prop(key);
+  for (const k of o.kids) if (!o.order.some((it) => it.kid === k)) out.push(writeDfm(k, ind2));
+  out.push(`${ind}end`);
+  return out.join('\r\n');
+}
+const dfmSet = (o, key, v) => { o.props[key] = v; (o.dirty || (o.dirty = new Set())).add(key); };
+const dfmNew = (type, props = {}) => ({ kw: 'object', name: '', type, props, raw: {}, order: Object.keys(props).map((key) => ({ key })), kids: [], dirty: new Set(Object.keys(props)) });
+
+// champs des requêtes Swisslog (vue « Qso ») -> champs du carnet
+const SPQ_FIELDS = { L_QSONR: 'id', QSONR: 'id', CALL: 'call', QSODATE: 'qso_date', QSOTIME: 'time_on', QSOENDTIME: 'time_off', DURATION: 'time_off', BAND: 'band', QRG: 'freq', FREQ: 'freq', MODE: 'mode',
+  RSTS: 'rst_sent', RSTR: 'rst_rcvd', OPERATOR: 'name', NAME: 'name', QTH: 'qth', QTHLOCATOR: 'gridsquare', LOCATOR: 'gridsquare', CONTINENT: 'cont', DXCC: 'country', COUNTRY: 'country', CTRY: 'country',
+  WAZ: 'cqz', CQZONE: 'cqz', ITU: 'ituz', ITUZONE: 'ituz', IOTA: 'iota', WWFF: 'wwff', QSLS: 'qsl_sent', QSLR: 'qsl_rcvd', QSLMGR: 'qsl_via', QSL_MGR: 'qsl_via',
+  LOTW_SEND: 'lotw_sent', LOTW_SENT: 'lotw_sent', LOTW_RECEIVED: 'lotw_rcvd', LOTW_STATUS: 'lotw_status', EQSL_SEND: 'eqsl_sent', EQSL_SENT: 'eqsl_sent', EQSL_RECEIVED: 'eqsl_rcvd', EQSL_STATUS: 'eqsl_status',
+  NOTE: 'comment', REMARK: 'comment', COMMENT: 'comment', SAT_NAME: 'sat_name', SAT_MODE: 'prop_mode', MYCALL: 'station_callsign', STATION: 'station_callsign', MYLOCATOR: 'my_grid' };
+const SPQ_FLAGS = new Set(['qsl_sent', 'qsl_rcvd', 'lotw_sent', 'lotw_rcvd', 'eqsl_sent', 'eqsl_rcvd']);
+const SPQ_LABEL = Object.fromEntries(COLS.map(([k, l]) => [k, l]));
+const spqField = (expr) => SPQ_FIELDS[String(expr || '').replace(/^.*\./, '').replace(/[\[\]"]/g, '').toUpperCase()] || null;
+const ptOf = (px) => Math.abs(px || 13) * 0.75; // hauteur Delphi en pixels (96 dpi) -> points
+function spqModel(o) {
+  const P = o.props, font = (k) => { const st = (P[`Page.${k}Font.Style`] || []); return { name: P[`Page.${k}Font.Name`] || 'Arial', pt: ptOf(P[`Page.${k}Font.Height`]), bold: st.includes('fsBold'), italic: st.includes('fsItalic') }; };
+  const q = o.kids.find((k) => k.type === 'TspqQuery') || { kids: [], props: {} };
+  const cols = q.kids.filter((k) => k.type === 'TspqQueryValue').map((k) => {
+    const v = k.props, field = spqField(v.Expression);
+    return { obj: k, alias: v.ValueAlias || v.Expression || '', expr: v.Expression || '', field, type: (v.DataType && v.DataType.id) || '', width: +v.Width || 0, align: (v.Alignment && v.Alignment.id) || 'taLeftJustify', pos: v.Position ?? 999, format: v.Format || '',
+      hidden: v.Visible === false, filters: k.kids.filter((f) => f.type === 'TspqQueryFilter').map((f) => f.props.Filter).filter(Boolean) };
+  }).sort((a, b) => a.pos - b.pos);
+  return { obj: o, query: q, cols, page: { w: +P['Page.PageWidth'] || 8.5, h: +P['Page.PageHeight'] || 11, mt: P['Page.MarginTop'] ?? 0.5, mb: P['Page.MarginBottom'] ?? 0.5, ml: P['Page.MarginLeft'] ?? 0.5, mr: P['Page.MarginRight'] ?? 0.5 },
+    fonts: { title: font('Title'), header: font('Header'), record: font('Record'), footer: font('Footer') }, dateOrder: P.DateOrder ?? 1, dateSep: P.DateSeparator || '/', decSep: P.DecimalSeparator || ',' };
+}
+function spqCell(m, c, q) {
+  if (!c.field) return '';
+  let v = c.field === 'id' ? q.id : q[c.field];
+  if (v === null || v === undefined || v === '') return '';
+  if (c.field === 'qso_date') { const [y, mo, d] = String(v).split('-'); return m.dateOrder === 0 ? [mo, d, y].join(m.dateSep) : m.dateOrder === 2 ? [y, mo, d].join(m.dateSep) : [d, mo, y].join(m.dateSep); }
+  if (c.field === 'time_on' || c.field === 'time_off') return /S/i.test(c.format) ? String(v).slice(0, 8) : String(v).slice(0, 5);
+  if (c.field === 'freq') { const n = parseFloat(v); return (Number.isFinite(n) ? String(+n.toFixed(3)) : String(v)).replace('.', m.decSep); }
+  if (SPQ_FLAGS.has(c.field)) return v === 'Y' ? 'X' : v === 'N' ? '' : v;
+  return String(v);
+}
+const PAPERS = { A4: [8.27, 11.69], Letter: [8.5, 11], A3: [11.69, 16.54] };
+// mise en page : tailles en points (1/72 pouce)
+function spqLayout(m, opt) {
+  let [pw, ph] = opt.paper === 'spq' ? [m.page.w, m.page.h] : PAPERS[opt.paper] || PAPERS.A4;
+  if ((opt.orient === 'landscape') !== (pw > ph)) [pw, ph] = [ph, pw];
+  const L = { W: pw * 72, H: ph * 72, mt: m.page.mt * 72, mb: m.page.mb * 72, ml: m.page.ml * 72, mr: m.page.mr * 72 };
+  const rec = m.fonts.record.pt, cw = rec * 0.56;
+  const cols = m.cols.filter((c) => !c.hidden);
+  // largeur 0 = automatique : la plus grande du contenu habituel et du titre de la colonne
+  const chars = (c) => c.width || Math.max({ qso_date: 10, time_on: 5, time_off: 5, id: 6, freq: 10 }[c.field] || (/int/i.test(c.type) ? 4 : 8), c.alias.length * 1.15);
+  const wsum = cols.reduce((a, c) => a + chars(c) * cw + 6, 0);
+  const avail = L.W - L.ml - L.mr;
+  L.scale = opt.fit ? Math.max(0.35, Math.min(1, avail / wsum)) : 1;
+  L.cols = cols.map((c) => ({ ...c, w: (chars(c) * cw + 6) * L.scale }));
+  L.rec = Math.max(4.5, rec * L.scale); L.rowH = L.rec * 1.32;
+  L.headH = m.fonts.header.pt * 1.5; L.colH = L.rec * 1.7; L.footH = m.fonts.footer.pt * 1.7; L.titleH = m.fonts.title.pt * 1.45;
+  const body = L.H - L.mt - L.mb - L.headH - L.colH - L.footH;
+  L.rpp = Math.max(1, Math.floor(body / L.rowH)); L.rpp1 = Math.max(1, Math.floor((body - L.titleH) / L.rowH));
+  L.pages = (n) => (n <= L.rpp1 ? 1 : 1 + Math.ceil((n - L.rpp1) / L.rpp));
+  L.offset = (k) => (k === 0 ? 0 : L.rpp1 + (k - 1) * L.rpp);
+  L.count = (k) => (k === 0 ? L.rpp1 : L.rpp);
+  return L;
+}
+const fontCss = (f, pt) => `font:${f.italic ? 'italic ' : ''}${f.bold ? '700' : '400'} ${(pt || f.pt).toFixed(2)}pt '${String(f.name).replace(/['"<>;]/g, '')}',Arial,sans-serif`;
+const escH = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+function spqPageHtml(m, L, rows, k, n, meta) {
+  const al = (a) => (a === 'taCenter' ? 'center' : a === 'taRightJustify' ? 'right' : 'left');
+  const colsW = L.cols.map((c) => `<col style="width:${c.w.toFixed(1)}pt">`).join('');
+  return `<div class="rpage" style="width:${L.W}pt;height:${L.H}pt;padding:${L.mt}pt ${L.mr}pt ${L.mb}pt ${L.ml}pt">
+  <div class="rhead" style="${fontCss(m.fonts.header)};height:${L.headH}pt"><span>${escH(meta.header)}</span><span>${escH(meta.source)}</span></div>
+  ${k === 0 ? `<div class="rtitle" style="${fontCss(m.fonts.title)};height:${L.titleH}pt">${escH(meta.title)}</div>` : ''}
+  <table class="rtab" style="${fontCss(m.fonts.record, L.rec)};width:${L.cols.reduce((s, c) => s + c.w, 0).toFixed(1)}pt"><colgroup>${colsW}</colgroup>
+  <thead><tr style="height:${L.colH}pt">${L.cols.map((c) => `<th style="text-align:${al(c.align)}">${escH(c.alias)}</th>`).join('')}</tr></thead>
+  <tbody>${rows.map((q) => `<tr style="height:${L.rowH}pt">${L.cols.map((c) => `<td style="text-align:${al(c.align)}">${escH(spqCell(m, c, q))}</td>`).join('')}</tr>`).join('')}</tbody></table>
+  <div class="rfoot" style="${fontCss(m.fonts.footer)};height:${L.footH}pt"><span>${escH(meta.footer)}</span><span>Page ${k + 1} de ${n}</span></div></div>`;
+}
+const REP_CSS = `.rpage{box-sizing:border-box;background:#fff;color:#000;position:relative;display:flex;flex-direction:column;overflow:hidden}
+.rhead,.rfoot{display:flex;justify-content:space-between;align-items:center;gap:12pt;white-space:nowrap;overflow:hidden}.rhead{border-bottom:.6pt solid #000}
+.rfoot{margin-top:auto;border-top:.6pt solid #000}.rtitle{display:flex;align-items:center;white-space:nowrap;overflow:hidden}
+.rtab{border-collapse:collapse;table-layout:fixed;width:auto}.rtab th{border-bottom:.8pt solid #000;padding:0 2pt;white-space:nowrap;overflow:hidden;vertical-align:bottom}
+.rtab td{padding:0 2pt;white-space:nowrap;overflow:hidden;text-overflow:clip;border-bottom:.2pt solid #ccc}`;
+
+// sources de données (Sélectionner la source des données)
+function repSources() {
+  const f = currentFilters(), nf = Object.keys(f).length;
+  return [
+    { id: 'win', label: `QSO's sélectionnés dans la fenêtre: Affichage: Carnet de trafic (${S.source.label}${nf ? ', ' + nf + ' filtre' + (nf > 1 ? 's' : '') : ''})`, params: () => ({ ...currentFilters(), sort: S.group || S.sort, dir: S.group ? 'asc' : S.dir }) },
+    { id: 'all', label: "TOUS LES QSO'S (Tout le carnet de trafic)", params: () => ({ sort: 'id', dir: 'asc' }) },
+    { id: 'qsl', label: "QSO's sélectionnés pour imprimer les cartes QSL's (QSL envoyée = R)", params: () => ({ qsl_sent: 'R', sort: 'id', dir: 'asc' }) },
+  ];
+}
+async function repFetch(params, offset, limit) {
+  const p = new URLSearchParams({ ...params, offset, limit });
+  for (const [k, v] of [...p]) if (v === '' || v === undefined) p.delete(k);
+  return api('/api/qso?' + p);
+}
+const repRowsCache = new Map();
+async function repRows(src, offset, limit) {
+  const key = JSON.stringify([src.params(), offset, limit]);
+  if (!repRowsCache.has(key)) { if (repRowsCache.size > 60) repRowsCache.clear(); repRowsCache.set(key, repFetch(src.params(), offset, limit)); }
+  try { return await repRowsCache.get(key); } catch (e) { repRowsCache.delete(key); throw e; }
+}
+
+function winReports(opt = {}) {
+  const id = 'reports';
+  if (wins.has(id)) { const w = makeWin(id); if (opt.show) w.win.showReport && w.win.showReport(); return w; }
+  const R = { tree: [], open: new Set(store.get('repOpen', [])), cur: store.get('repCur', 'default.spq'), model: null, src: null, page: 0, total: 0, L: null, recPage: 0 };
+  const prefs = store.get('repPrefs', { paper: 'A4', orient: 'auto', fit: true, zoom: 'width' });
+  const srcList = el('select', { size: 6, class: 'replist', 'aria-label': 'Source des données' });
+  const tree = el('div', { class: 'reptree', role: 'tree', 'aria-label': 'Rapports' });
+  const unit = el('select', { 'aria-label': 'Unité' }, el('option', {}, 'Rapports du serveur (data/reports)'));
+  const upl = el('input', { type: 'file', accept: '.spq,.rpt,.rtm', multiple: true, hidden: true });
+  const aRep = el('span', { class: 'val' }), aSrc = el('span', { class: 'val' });
+  const status = el('span', { class: 'repstat', 'aria-live': 'polite' }, 'Prêt');
+  const zoom = el('select', { 'aria-label': 'Zoom' }, [['width', 'Largeur de page'], ['page', 'Page entière'], ...[25, 50, 75, 100, 125, 150, 200].map((z) => [String(z), z + '%'])].map(([v, l]) => el('option', { value: v, selected: v === String(prefs.zoom) }, l)));
+  const paper = el('select', { 'aria-label': 'Papier' }, [['A4', 'A4'], ['Letter', 'Letter'], ['A3', 'A3'], ['spq', 'du rapport']].map(([v, l]) => el('option', { value: v, selected: v === prefs.paper }, l)));
+  const orient = el('select', { 'aria-label': 'Orientation' }, [['auto', 'auto'], ['portrait', 'Portrait'], ['landscape', 'Paysage']].map(([v, l]) => el('option', { value: v, selected: v === prefs.orient }, l)));
+  const fit = el('input', { type: 'checkbox', checked: prefs.fit });
+  const pageBox = el('div', { class: 'reppage' });
+  const rulerT = el('div', { class: 'ruler rt' }), rulerL = el('div', { class: 'ruler rl' });
+  const scroller = el('div', { class: 'repscroll' }, el('div', { class: 'rcorner' }), rulerT, rulerL, el('div', { class: 'reppad' }, pageBox));
+  const recBox = el('div', { class: 'reprec', hidden: true });
+  const tabP = el('button', { class: 'tab on', onclick: () => tab('p') }, 'Prévisualiser'), tabE = el('button', { class: 'tab', onclick: () => tab('e') }, 'Enregistrements');
+  const savePrefs = () => store.set('repPrefs', { paper: paper.value, orient: orient.value, fit: fit.checked, zoom: zoom.value });
+  const findNode = (p, list = R.tree) => { for (const n of list) { if (n.path === p) return n; if (n.kids) { const x = findNode(p, n.kids); if (x) return x; } } return null; };
+
+  function drawTree() {
+    const rows = [];
+    const walk = (list, depth) => { for (const n of list) {
+      const isOpen = R.open.has(n.path);
+      const icon = n.dir ? (isOpen ? '📂' : '📁') : /\.spq$/i.test(n.name) ? '❓' : '📄';
+      const row = el('div', { class: 'trow2' + (n.path === R.cur ? ' on' : ''), role: 'treeitem', style: `padding-left:${6 + depth * 16}px`, title: n.dir ? '' : /\.spq$/i.test(n.name) ? 'Requête Power Query (liste en colonnes)' : 'Rapport ReportBuilder : pas encore lu par la version web',
+        onclick: () => { if (n.dir) { isOpen ? R.open.delete(n.path) : R.open.add(n.path); store.set('repOpen', [...R.open]); drawTree(); } else { R.cur = n.path; store.set('repCur', n.path); drawTree(); loadReport(); } },
+        ondblclick: () => { if (!n.dir) { tab('p'); } } },
+        el('span', { class: 'tg' }, n.dir ? (isOpen ? '⊟' : '⊞') : ''), el('span', {}, icon), ' ', n.name);
+      rows.push(row);
+      if (n.dir && isOpen) walk(n.kids, depth + 1);
+    } };
+    walk(R.tree, 0);
+    tree.replaceChildren(el('div', { class: 'trhead' }, 'Rapport'), ...rows);
+  }
+  async function loadTree() { const r = await api('/api/reports'); R.tree = r.tree; if (!findNode(R.cur)) R.cur = 'default.spq'; drawTree(); }
+  function fillSources() {
+    const keep = srcList.value || store.get('repSrc', 'win');
+    srcList.replaceChildren(...repSources().map((s) => el('option', { value: s.id, selected: s.id === keep }, s.label)));
+    if (!srcList.value) srcList.selectedIndex = 0;
+  }
+  async function loadReport() {
+    status.textContent = 'Lecture du rapport…';
+    aRep.textContent = R.cur;
+    if (!/\.spq$/i.test(R.cur)) { R.model = null; pageBox.replaceChildren(el('div', { class: 'repmsg' }, `${R.cur} est un rapport ReportBuilder (.rpt) : la version web ne lit pour l’instant que les requêtes Power Query (.spq). Choisissez un .spq, par exemple default.spq.`)); status.textContent = 'Rapport non géré'; return; }
+    try { R.model = spqModel(parseDfm(await (await fetch('/api/reports/file?path=' + encodeURIComponent(R.cur))).text())); }
+    catch (e) { R.model = null; pageBox.replaceChildren(el('div', { class: 'repmsg' }, 'Erreur : ' + e.message)); status.textContent = 'Erreur'; return; }
+    R.page = 0; await render();
+  }
+  function layout() {
+    const base = { paper: paper.value, fit: fit.checked };
+    if (orient.value !== 'auto') return spqLayout(R.model, { ...base, orient: orient.value });
+    const pl = spqLayout(R.model, { ...base, orient: 'portrait' });
+    return pl.scale >= 0.8 ? pl : spqLayout(R.model, { ...base, orient: 'landscape' }); // beaucoup de colonnes : paysage
+  }
+  const meta = () => ({ title: `Carnet de trafic ${S.info.myCall || ''}`, header: `${S.info.db || ''} — ${R.cur.replace(/^.*\//, '')}`, source: R.src.label.replace(/ \(.*$/, ''), footer: `${S.info.myCall || ''} · imprimé le ${new Date().toLocaleString('fr-BE')}` });
+  function zoomFactor(L) {
+    const avail = scroller.clientWidth - 60, availH = scroller.clientHeight - 60, px = 96 / 72;
+    if (zoom.value === 'width') return Math.max(0.1, avail / (L.W * px));
+    if (zoom.value === 'page') return Math.max(0.1, Math.min(avail / (L.W * px), availH / (L.H * px)));
+    return +zoom.value / 100;
+  }
+  function rulers(L, z) {
+    const pxPerCm = (96 / 2.54) * z, wcm = (L.W / 72) * 2.54, hcm = (L.H / 72) * 2.54;
+    const mk = (len, horiz) => { const d = []; for (let c = 0; c <= Math.floor(len); c++) d.push(el('span', { class: 'rt-n', style: `${horiz ? 'left' : 'top'}:${c * pxPerCm}px` }, String(c))); return d; };
+    rulerT.style.width = wcm * pxPerCm + 'px'; rulerT.style.backgroundSize = `${pxPerCm / 10}px 4px, ${pxPerCm / 2}px 7px, ${pxPerCm}px 10px`; rulerT.replaceChildren(...mk(wcm, true));
+    rulerL.style.height = hcm * pxPerCm + 'px'; rulerL.style.backgroundSize = `4px ${pxPerCm / 10}px, 7px ${pxPerCm / 2}px, 10px ${pxPerCm}px`; rulerL.replaceChildren(...mk(hcm, false));
+  }
+  let rendering = 0;
+  async function render() {
+    if (!R.model) return;
+    const my = ++rendering;
+    R.src = repSources().find((s) => s.id === srcList.value) || repSources()[0];
+    aSrc.textContent = `${R.src.label}, [${R.cur}]`;
+    const L = R.L = layout();
+    status.textContent = 'Préparation…';
+    try {
+      const first = await repRows(R.src, L.offset(R.page), L.count(R.page));
+      if (my !== rendering) return;
+      R.total = first.total;
+      const n = L.pages(R.total);
+      if (R.page > n - 1) { R.page = n - 1; return render(); }
+      const z = zoomFactor(L);
+      pageBox.innerHTML = spqPageHtml(R.model, L, first.rows, R.page, n, meta());
+      pageBox.style.zoom = z;
+      rulers(L, z);
+      status.textContent = `Page ${R.page + 1} de ${n.toLocaleString('fr-BE')} — ${R.total.toLocaleString('fr-BE')} QSO — ${L.W > L.H ? 'paysage' : 'portrait'}${L.scale < 1 ? `, réduit à ${Math.round(L.scale * 100)} %` : ''}`;
+      const miss = R.model.cols.filter((c) => !c.field).map((c) => c.alias);
+      if (miss.length) status.textContent += ` — colonnes sans équivalent : ${miss.join(', ')}`;
+    } catch (e) { status.textContent = 'Erreur : ' + e.message; }
+  }
+  const go = (k) => { if (!R.L) return; const n = R.L.pages(R.total); R.page = Math.max(0, Math.min(n - 1, k)); render(); };
+  async function drawRecords() {
+    if (!R.model) { recBox.replaceChildren(); return; }
+    R.src = repSources().find((s) => s.id === srcList.value) || repSources()[0];
+    const N = 200, r = await repRows(R.src, R.recPage * N, N), cols = R.model.cols.filter((c) => !c.hidden), pages = Math.max(1, Math.ceil(r.total / N));
+    recBox.replaceChildren(el('div', { class: 'repbar' }, el('button', { onclick: () => { R.recPage = Math.max(0, R.recPage - 1); drawRecords(); } }, '◀'),
+      el('strong', {}, `Enregistrements ${(R.recPage * N + 1).toLocaleString('fr-BE')} à ${Math.min(r.total, (R.recPage + 1) * N).toLocaleString('fr-BE')} sur ${r.total.toLocaleString('fr-BE')}`),
+      el('button', { onclick: () => { R.recPage = Math.min(pages - 1, R.recPage + 1); drawRecords(); } }, '▶')),
+    el('div', { class: 'recscroll' }, el('table', { class: 'mini-table' }, el('thead', {}, el('tr', {}, cols.map((c) => el('th', { title: c.expr }, c.alias)))),
+      el('tbody', {}, r.rows.map((q) => el('tr', {}, cols.map((c) => el('td', {}, spqCell(R.model, c, q)))))))));
+  }
+  function tab(t) {
+    tabP.classList.toggle('on', t === 'p'); tabE.classList.toggle('on', t === 'e');
+    scroller.hidden = t !== 'p'; tools.hidden = t !== 'p'; recBox.hidden = t !== 'e';
+    if (t === 'e') drawRecords().catch((e) => recBox.replaceChildren(el('div', { class: 'repmsg' }, 'Erreur : ' + e.message))); else render();
+  }
+  // impression (et PDF : « Enregistrer au format PDF » dans la fenêtre d'impression du navigateur)
+  async function printPages(from, to) {
+    if (!R.model) return alertWin('Choisissez d’abord un rapport .spq.');
+    const L = R.L || layout(), n = L.pages(R.total);
+    from = Math.max(0, from); to = Math.min(n - 1, to);
+    if (to - from + 1 > 400) return alertWin(`${(to - from + 1).toLocaleString('fr-BE')} pages : imprimez par parties de 400 pages au plus (Imprimer rapport › De … à …), ou réduisez la source des données (période, filtres).`);
+    status.textContent = 'Préparation de l’impression…';
+    const html = [], all = [];
+    const off0 = L.offset(from), cnt = L.offset(to) + L.count(to) - off0;
+    for (let o = 0; o < cnt; o += 5000) { const r = await repFetch(R.src.params(), off0 + o, Math.min(5000, cnt - o)); all.push(...r.rows); status.textContent = `Préparation de l’impression : ${all.length.toLocaleString('fr-BE')} QSO…`; if (r.rows.length < Math.min(5000, cnt - o)) break; }
+    let p = 0; for (let k = from; k <= to; k++) { const c = L.count(k); html.push(spqPageHtml(R.model, L, all.slice(p, p + c), k, n, meta())); p += c; }
+    const fr = el('iframe', { class: 'printframe', title: 'impression' }); document.body.append(fr);
+    const d = fr.contentDocument;
+    d.open(); d.write(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${escH(R.cur)}</title><style>@page{size:${L.W}pt ${L.H}pt;margin:0}body{margin:0}${REP_CSS}.rpage{page-break-after:always;break-after:page}</style></head><body>${html.join('')}</body></html>`); d.close();
+    setTimeout(() => { fr.contentWindow.focus(); fr.contentWindow.print(); status.textContent = 'Prêt'; setTimeout(() => fr.remove(), 60000); }, 300);
+  }
+  function printDialog() {
+    if (!R.L) return alertWin('Choisissez d’abord un rapport .spq.');
+    const n = R.L.pages(R.total), did = 'repprint';
+    const rAll = el('input', { type: 'radio', name: 'rp', checked: n <= 400 }), rCur = el('input', { type: 'radio', name: 'rp', checked: n > 400 }), rRange = el('input', { type: 'radio', name: 'rp' });
+    const a = el('input', { type: 'number', min: 1, max: n, value: 1, style: 'width:90px' }), b = el('input', { type: 'number', min: 1, max: n, value: Math.min(n, 400), style: 'width:90px' });
+    makeWin(did, 'Imprimer rapport', el('div', {}, el('div', { class: 'msg' },
+      el('label', { class: 'chk' }, rAll, ` Toutes les pages (${n.toLocaleString('fr-BE')})`), el('br'), el('label', { class: 'chk' }, rCur, ` Page actuelle (${R.page + 1})`), el('br'),
+      el('label', { class: 'chk' }, rRange, ' Pages de '), a, ' à ', b,
+      el('p', { class: 'hint' }, 'Le navigateur ouvre ensuite sa fenêtre d’impression : choisissez l’imprimante, ou « Enregistrer au format PDF ».')),
+    el('div', { class: 'wbtns' }, el('button', { class: 'primary', onclick: () => { closeWin(did); if (rAll.checked) printPages(0, n - 1); else if (rCur.checked) printPages(R.page, R.page); else printPages(+a.value - 1, +b.value - 1); } }, 'Imprimer'),
+      el('button', { onclick: () => closeWin(did) }, 'Annuler'))), { w: 440, x: 320, y: 120 });
+  }
+  async function exportDialog() {
+    if (!R.model) return alertWin('Choisissez d’abord un rapport .spq.');
+    const did = 'repexp';
+    const fmt = el('select', { 'aria-label': 'Format' }, [['csv', 'CSV (Excel, LibreOffice) — valeurs séparées par « ; »'], ['html', 'Page HTML (tableau)'], ['pdf', 'PDF (par la fenêtre d’impression)']].map(([v, l]) => el('option', { value: v }, l)));
+    const msg = el('div', { class: 'hint' }, `${R.total.toLocaleString('fr-BE')} QSO de la source « ${R.src.label} », colonnes du rapport ${R.cur}.`);
+    makeWin(did, 'Exporter', el('div', {}, el('div', { class: 'msg' }, el('label', {}, el('strong', {}, 'Format '), fmt), msg),
+      el('div', { class: 'wbtns' }, el('button', { class: 'primary', onclick: async () => {
+        if (fmt.value === 'pdf') { closeWin(did); return printDialog(); }
+        const cols = R.model.cols.filter((c) => !c.hidden), all = [];
+        for (let o = 0; o < R.total; o += 5000) { const r = await repFetch(R.src.params(), o, 5000); all.push(...r.rows); msg.textContent = `Lecture : ${all.length.toLocaleString('fr-BE')} / ${R.total.toLocaleString('fr-BE')}`; if (!r.rows.length) break; }
+        const base = R.cur.replace(/^.*\//, '').replace(/\.\w+$/, '');
+        let blob;
+        if (fmt.value === 'csv') { const q = (v) => (/[;"\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v); blob = new Blob(['﻿' + [cols.map((c) => q(c.alias)).join(';'), ...all.map((r) => cols.map((c) => q(spqCell(R.model, c, r))).join(';'))].join('\r\n')], { type: 'text/csv;charset=utf-8' }); }
+        else blob = new Blob([`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${escH(base)}</title><style>body{font-family:Arial,sans-serif;font-size:10pt}table{border-collapse:collapse}th,td{border:1px solid #999;padding:1px 5px;white-space:nowrap}th{background:#ddd}</style></head><body><h1>${escH(meta().title)}</h1><p>${escH(R.src.label)}</p><table><thead><tr>${cols.map((c) => `<th>${escH(c.alias)}</th>`).join('')}</tr></thead><tbody>${all.map((r) => `<tr>${cols.map((c) => `<td>${escH(spqCell(R.model, c, r))}</td>`).join('')}</tr>`).join('')}</tbody></table></body></html>`], { type: 'text/html' });
+        const a = el('a', { href: URL.createObjectURL(blob), download: `${base}.${fmt.value}` }); document.body.append(a); a.click(); a.remove();
+        closeWin(did);
+      } }, 'Exporter'), el('button', { onclick: () => closeWin(did) }, 'Annuler'))), { w: 520, x: 300, y: 120 });
+  }
+  upl.addEventListener('change', async () => {
+    const dir = (findNode(R.cur) && R.cur.includes('/')) ? R.cur.replace(/\/[^/]*$/, '') : '';
+    for (const f of upl.files) { try { await api(`/api/reports/file?path=${encodeURIComponent((dir ? dir + '/' : '') + f.name)}`, { method: 'PUT', body: f }); R.cur = (dir ? dir + '/' : '') + f.name; } catch (e) { alertWin(`${f.name} : ${e.message}`); } }
+    upl.value = ''; store.set('repCur', R.cur); await loadTree(); loadReport();
+  });
+  srcList.addEventListener('change', () => { store.set('repSrc', srcList.value); R.page = 0; R.recPage = 0; tabE.classList.contains('on') ? drawRecords() : render(); });
+  for (const x of [paper, orient, fit]) x.addEventListener('change', () => { savePrefs(); R.page = 0; render(); });
+  zoom.addEventListener('change', () => { savePrefs(); render(); });
+  const tools = el('div', { class: 'reptools' },
+    el('button', { title: 'Imprimer', 'aria-label': 'Imprimer', onclick: printDialog }, '🖶'),
+    el('button', { title: 'Première page', 'aria-label': 'Première page', onclick: () => go(0) }, '⏮'), el('button', { title: 'Page précédente', 'aria-label': 'Page précédente', onclick: () => go(R.page - 1) }, '◀'),
+    status, el('button', { title: 'Page suivante', 'aria-label': 'Page suivante', onclick: () => go(R.page + 1) }, '▶'), el('button', { title: 'Dernière page', 'aria-label': 'Dernière page', onclick: () => go(Infinity) }, '⏭'),
+    el('label', { class: 'inl' }, 'Zoom', zoom), el('label', { class: 'inl' }, 'Papier', paper), el('label', { class: 'inl' }, 'Orientation', orient), el('label', { class: 'chk' }, fit, ' Ajuster à la largeur'));
+  const left = el('div', { class: 'repleft' },
+    el('div', { class: 'repbtns' }, el('button', { onclick: () => tab('p') }, '🔍 Afficher rapport'), el('button', { onclick: printDialog }, '🖶 Imprimer rapport'),
+      el('button', { onclick: () => editReport(R.cur, false) }, '✎ Editer rapport'), el('button', { onclick: () => editReport(null, true) }, '＋ Créer rapport'), el('button', { onclick: exportDialog }, '⇪ Exporter')),
+    el('div', { class: 'sect' }, 'Sélectionner la source des données'), el('div', { class: 'sectbox' }, srcList),
+    el('div', { class: 'sect' }, 'Sélectionner le rapport'), el('div', { class: 'sectbox' },
+      el('div', { class: 'row' }, el('span', { class: 'lbl' }, 'Unité:'), unit, el('button', { class: 'small', title: 'Relire la liste', 'aria-label': 'Relire la liste', onclick: () => loadTree() }, '⟳')),
+      tree, el('div', { class: 'row' }, el('button', { class: 'small', onclick: () => upl.click() }, 'Ajouter des rapports…'), upl,
+        el('button', { class: 'small', onclick: () => { const n = findNode(R.cur); if (!n || n.dir) return; confirmWin(`Supprimer le rapport ${R.cur} ?`, 'Supprimer', async () => { await api('/api/reports/file?path=' + encodeURIComponent(R.cur), { method: 'DELETE' }); R.cur = 'default.spq'; await loadTree(); loadReport(); }); } }, 'Supprimer'))));
+  const right = el('div', { class: 'repright' },
+    el('div', { class: 'repinfo' }, el('span', { class: 'lbl' }, 'Rapport actif:'), aRep, el('span', { class: 'lbl' }, 'Source de données active:'), aSrc),
+    el('div', { class: 'tabs' }, tabP, tabE), tools, scroller, recBox);
+  const d = $('#desk');
+  const { win } = makeWin(id, 'Imprimer/Voir rapports', el('div', { class: 'repwin' }, left, right), { w: d.clientWidth - 8, h: d.clientHeight - 8, x: 2, y: 2 });
+  win.classList.add('repframe');
+  win.showReport = () => tab('p');
+  win.reload = async (p) => { if (p) { R.cur = p; store.set('repCur', p); } await loadTree(); await loadReport(); };
+  new ResizeObserver(() => { if (!scroller.hidden && R.model && (zoom.value === 'width' || zoom.value === 'page')) { clearTimeout(win._rt); win._rt = setTimeout(render, 150); } }).observe(scroller);
+  fillSources();
+  loadTree().then(loadReport).catch((e) => { status.textContent = 'Erreur : ' + e.message; });
+}
+
+// Editer rapport / Créer rapport : colonnes et page d'une requête .spq
+async function editReport(pathRel, create) {
+  const id = 'repedit';
+  if (wins.has(id)) closeWin(id);
+  let o, name = pathRel || '';
+  if (create) {
+    o = dfmNew('TspqPowerQuery', { 'Page.MarginBottom': 0.3, 'Page.MarginLeft': 0.3, 'Page.MarginRight': 0.3, 'Page.MarginTop': 0.3, 'Page.PageHeight': 11.69, 'Page.PageWidth': 8.27,
+      'Page.TitleFont.Height': -32, 'Page.TitleFont.Name': 'Arial', 'Page.TitleFont.Style': ['fsBold'], 'Page.HeaderFont.Height': -15, 'Page.HeaderFont.Name': 'Arial', 'Page.HeaderFont.Style': ['fsBold'],
+      'Page.RecordFont.Height': -11, 'Page.RecordFont.Name': 'Arial', 'Page.RecordFont.Style': [], 'Page.FooterFont.Height': -13, 'Page.FooterFont.Name': 'Arial', 'Page.FooterFont.Style': [],
+      Version: '4.0 rev E2', DateOrder: 1, DateSeparator: '/', DecimalSeparator: ',' });
+    const q = dfmNew('TspqQuery', { QueryName: 'Step 1', QueryType: { id: 'spqSelect' } }); q.kids.push(dfmNew('TspqQueryTable', { TableAlias: 'QSO', TableName: 'Qso' }));
+    const REV = {}; for (const [k, v] of Object.entries(SPQ_FIELDS)) if (!REV[v]) REV[v] = k;
+    REV.id = 'L_QSONR'; REV.freq = 'QRG';
+    shownCols().forEach(([k, l], i) => { if (REV[k]) q.kids.push(dfmNew('TspqQueryValue', { ValueAlias: l, TableAlias: 'QSO', Expression: REV[k], DataType: { id: k === 'qso_date' || k === 'time_on' ? 'ftDateTime' : SPQ_FLAGS.has(k) ? 'ftSmallint' : k === 'id' ? 'ftInteger' : 'ftString' }, Width: 0, Position: i, ...(k === 'time_on' ? { Format: 'HH:MM' } : {}), ...(SPQ_FLAGS.has(k) ? { Alignment: { id: 'taCenter' } } : {}) })); });
+    o.kids.push(q);
+  } else {
+    if (!/\.spq$/i.test(name)) return alertWin('Seules les requêtes Power Query (.spq) peuvent être éditées dans la version web.');
+    o = parseDfm(await (await fetch('/api/reports/file?path=' + encodeURIComponent(name))).text());
+  }
+  const m = spqModel(o), q = m.query;
+  const fileName = el('input', { value: create ? 'nouveau.spq' : name, 'aria-label': 'Nom du fichier' });
+  const EXPRS = [...new Set(Object.keys(SPQ_FIELDS))];
+  const ALIGN = [['taLeftJustify', 'gauche'], ['taCenter', 'centre'], ['taRightJustify', 'droite']];
+  let rows = m.cols.map((c) => ({ ...c }));
+  const tb = el('tbody');
+  function draw() {
+    tb.replaceChildren(...rows.map((c, i) => {
+      const alias = el('input', { value: c.alias, 'aria-label': 'Libellé', oninput: () => { c.alias = alias.value; } });
+      const expr = el('select', { 'aria-label': 'Champ', onchange: () => { c.expr = expr.value; c.field = spqField(expr.value); } }, ...[...new Set([c.expr, ...EXPRS])].filter(Boolean).map((x) => el('option', { value: x, selected: x === c.expr }, `${x}${spqField(x) ? ' — ' + (SPQ_LABEL[spqField(x)] || spqField(x)) : ' (sans équivalent)'}`)));
+      const w = el('input', { type: 'number', min: 0, max: 80, value: c.width, style: 'width:70px', 'aria-label': 'Largeur', oninput: () => { c.width = +w.value || 0; } });
+      const al = el('select', { 'aria-label': 'Alignement', onchange: () => { c.align = al.value; } }, ALIGN.map(([v, l]) => el('option', { value: v, selected: v === c.align }, l)));
+      const vis = el('input', { type: 'checkbox', checked: !c.hidden, 'aria-label': 'Imprimée', onchange: () => { c.hidden = !vis.checked; } });
+      const mv = (d) => { const j = i + d; if (j < 0 || j >= rows.length) return; [rows[i], rows[j]] = [rows[j], rows[i]]; draw(); };
+      return el('tr', {}, el('td', {}, vis), el('td', {}, alias), el('td', {}, expr), el('td', {}, w), el('td', {}, al),
+        el('td', { class: 'nowrap' }, el('button', { class: 'small', 'aria-label': 'Monter', onclick: () => mv(-1) }, '▲'), el('button', { class: 'small', 'aria-label': 'Descendre', onclick: () => mv(1) }, '▼'),
+          el('button', { class: 'small danger', 'aria-label': 'Retirer', onclick: () => { rows.splice(i, 1); draw(); } }, '✕')));
+    }));
+  }
+  draw();
+  const P = o.props;
+  const num = (k, step = 0.05) => el('input', { type: 'number', step, value: P[k] ?? '', style: 'width:80px', 'aria-label': k, oninput: (e) => dfmSet(o, k, +e.target.value) });
+  const fsz = (k) => el('input', { type: 'number', min: 4, max: 60, value: Math.round(ptOf(P[`Page.${k}Font.Height`]) * 10) / 10, style: 'width:70px', 'aria-label': `Taille ${k} (pt)`, oninput: (e) => dfmSet(o, `Page.${k}Font.Height`, -Math.round((+e.target.value || 8) / 0.75)) });
+  const fb = (k) => { const st = P[`Page.${k}Font.Style`] || []; const c = el('input', { type: 'checkbox', checked: st.includes('fsBold'), onchange: () => { const s = (o.props[`Page.${k}Font.Style`] || []).filter((x) => x !== 'fsBold'); if (c.checked) s.unshift('fsBold'); dfmSet(o, `Page.${k}Font.Style`, s); } }); return el('label', { class: 'chk' }, c, ' gras'); };
+  const save = async () => {
+    let f = fileName.value.trim(); if (!/\.spq$/i.test(f)) f += '.spq';
+    if (!REP_NAME_OK(f)) return alertWin('Nom de fichier invalide.');
+    // colonnes : objets existants mis à jour (le reste de leurs propriétés est gardé), nouveaux créés
+    const keep = new Set();
+    rows.forEach((c, i) => {
+      const k = c.obj || dfmNew('TspqQueryValue', { ValueAlias: '', TableAlias: 'QSO', Expression: '', DataType: { id: 'ftString' }, Width: 0, Position: 0 });
+      if (!c.obj) { q.kids.push(k); c.obj = k; }
+      keep.add(k);
+      const set = (key, v) => { if (JSON.stringify(k.props[key]) !== JSON.stringify(v)) dfmSet(k, key, v); };
+      set('ValueAlias', c.alias); set('Expression', c.expr); set('Width', c.width); set('Position', i);
+      if (c.align !== 'taLeftJustify' || k.props.Alignment) set('Alignment', { id: c.align });
+      if (c.hidden) set('Visible', false); else if (k.props.Visible === false) set('Visible', true);
+    });
+    q.kids = q.kids.filter((k) => k.type !== 'TspqQueryValue' || keep.has(k));
+    try {
+      await api(`/api/reports/file?path=${encodeURIComponent(f)}${f !== name ? '&new=1' : ''}`, { method: 'PUT', headers: { 'Content-Type': 'text/plain; charset=utf-8' }, body: writeDfm(o) + '\r\n' });
+      closeWin(id); store.set('repCur', f);
+      const w = wins.get('reports'); if (w && w.reload) { await w.reload(f); } else winReports();
+    } catch (e) { alertWin('Enregistrement impossible : ' + e.message); }
+  };
+  const add = () => { rows.push({ alias: 'Nouvelle colonne', expr: 'CALL', field: 'call', width: 0, align: 'taLeftJustify', hidden: false }); draw(); };
+  makeWin(id, create ? 'Créer rapport' : `Editer rapport — ${name}`, el('div', {},
+    el('div', { class: 'grid2 repedit' }, el('span', { class: 'lbl' }, 'Fichier:'), fileName),
+    el('div', { class: 'sect' }, 'Colonnes (dans l’ordre d’impression)'),
+    el('div', { class: 'sectbox' }, el('div', { class: 'recscroll' }, el('table', { class: 'mini-table edit' }, el('thead', {}, el('tr', {}, ['Imprimée', 'Libellé', 'Champ Swisslog', 'Largeur (car.)', 'Alignement', ''].map((h) => el('th', {}, h)))), tb)),
+      el('button', { class: 'small', onclick: add }, '＋ Ajouter une colonne')),
+    el('div', { class: 'sect' }, 'Page'),
+    el('div', { class: 'sectbox repfonts' },
+      el('span', { class: 'lbl' }, 'Marges (pouces) :'), el('span', {}, 'haut ', num('Page.MarginTop'), ' bas ', num('Page.MarginBottom'), ' gauche ', num('Page.MarginLeft'), ' droite ', num('Page.MarginRight')),
+      el('span', { class: 'lbl' }, 'Titre :'), el('span', {}, fsz('Title'), ' pt ', fb('Title')), el('span', { class: 'lbl' }, 'Entête :'), el('span', {}, fsz('Header'), ' pt ', fb('Header')),
+      el('span', { class: 'lbl' }, 'Lignes :'), el('span', {}, fsz('Record'), ' pt ', fb('Record')), el('span', { class: 'lbl' }, 'Pied de page :'), el('span', {}, fsz('Footer'), ' pt ', fb('Footer'))),
+    el('div', { class: 'wbtns' }, el('button', { class: 'primary', onclick: save }, 'Enregistrer'), el('button', { onclick: () => closeWin(id) }, 'Annuler'))), { w: 820, x: 160, y: 20 });
+}
+const REP_NAME_OK = (f) => /^([\w .()+&'-]+\/)*[\w .()+&'-]+\.spq$/i.test(f) && !f.split('/').some((x) => x === '..' || x.startsWith('.'));
+
 // ---------------------------------------------------------------- impression
 async function printPreview(pageOnly) {
   const p = new URLSearchParams({ limit: pageOnly ? S.pageSize : 5000, offset: pageOnly ? S.page * S.pageSize : 0, sort: S.sort, dir: S.dir });
@@ -2084,6 +2517,10 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.4'),
+    el('ul', {}, ['Fichier › Prévisualise : fenêtre Imprimer/Voir rapports comme dans Swisslog (sources des données, arbre des rapports, aperçu page par page avec zoom et règles, onglet Enregistrements)',
+      'Requêtes Power Query de Swisslog (.spq) lues et réécrites : default.spq = la mise en page du carnet ON6DP ; vos autres .spq s’ajoutent avec « Ajouter des rapports… »',
+      'Imprimer rapport (toutes les pages, page actuelle ou de … à …, PDF par la fenêtre d’impression), Exporter en CSV / HTML / PDF, Editer et Créer rapport (colonnes, largeurs, alignement, marges, polices)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.3'),
     el('ul', {}, ['Fichier › Importation QSO’s : BD SWISSLOG, ADIF, Cabrillo, CSV, Access / dBase et Texte dans la même fenêtre',
       'Fichier › Importe / Exporte Statistiques : base des statistiques (Swlstat), tables d’information depuis des fichiers texte, CSV, Excel .xls / .xlsx ou dBase, définitions .INS',

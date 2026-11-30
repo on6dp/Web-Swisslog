@@ -18,7 +18,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '0.3'; // à augmenter à chaque mise à jour publiée
+const VERSION = '0.4'; // à augmenter à chaque mise à jour publiée
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -342,6 +342,34 @@ function statInfo() {
   const d = sdbOpen(); const l = statdb.list(d);
   return { file: STATDB, std: l.filter((x) => x.type === 'S').length, priv: l.filter((x) => x.type === 'P').length, stats: l, job: statJob, mdbtools: mdbAvailable() };
 }
+
+// ---------------------------------------------------------------- rapports (Fichier › Prévisualise) : DATA/reports
+const REPORTS = path.join(DATA, 'reports');
+function ensureReports() {
+  fs.mkdirSync(REPORTS, { recursive: true });
+  const def = path.join(REPORTS, 'default.spq'), src = path.join(__dirname, 'reports', 'default.spq');
+  if (!fs.existsSync(def) && fs.existsSync(src)) fs.copyFileSync(src, def);
+}
+ensureReports();
+const REP_RE = /^[\w .()+&'-]+\.(spq|rpt|rtm)$/i;
+function repPath(rel, file = true) {
+  const parts = String(rel || '').split(/[\\/]+/).filter(Boolean);
+  if (parts.some((x) => x === '..' || x.startsWith('.'))) throw new Error('chemin interdit');
+  if (file && !REP_RE.test(parts[parts.length - 1] || '')) throw new Error('nom de rapport invalide (.spq, .rpt ou .rtm)');
+  return path.join(REPORTS, ...parts);
+}
+function reportTree(dir = REPORTS, rel = '') {
+  const out = [];
+  for (const e of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => (b.isDirectory() - a.isDirectory()) || a.name.localeCompare(b.name, 'fr', { sensitivity: 'base' }))) {
+    if (e.name.startsWith('.')) continue;
+    const r = rel ? rel + '/' + e.name : e.name;
+    if (e.isDirectory()) out.push({ name: e.name, path: r, dir: true, kids: reportTree(path.join(dir, e.name), r) });
+    else if (REP_RE.test(e.name)) out.push({ name: e.name, path: r, size: fs.statSync(path.join(dir, e.name)).size });
+  }
+  return out;
+}
+// fichiers Delphi (ANSI Windows) ou UTF-8
+const decodeAnsi = (b) => { const u = b.toString('utf8'); return u.includes('�') ? new TextDecoder('windows-1252').decode(b) : u.replace(/^﻿/, ''); };
 
 // ---------------------------------------------------------------- HTTP
 function send(res, code, body, type = 'application/json; charset=utf-8', extra = {}) {
@@ -843,6 +871,21 @@ const server = http.createServer(async (req, res) => {
       })().catch((e) => { job.phase = 'erreur'; job.error = e.message; }).finally(() => fs.rm(dir, { recursive: true, force: true }, () => {}));
       return send(res, 200, { ok: true });
     }
+
+    // ---------- rapports : Fichier › Prévisualise (Imprimer/Voir rapports)
+    if (p === '/api/reports' && req.method === 'GET') return send(res, 200, { unit: REPORTS, tree: reportTree() });
+    if (p === '/api/reports/file') {
+      const f = repPath(u.searchParams.get('path'));
+      if (req.method === 'GET') { if (!fs.existsSync(f)) return send(res, 404, { error: 'rapport introuvable' }); return send(res, 200, decodeAnsi(fs.readFileSync(f)), 'text/plain; charset=utf-8'); }
+      if (req.method === 'PUT' || req.method === 'POST') {
+        const b = await readBody(req, 20 * 1024 * 1024);
+        if (u.searchParams.get('new') === '1' && fs.existsSync(f)) return send(res, 409, { error: 'Ce rapport existe déjà' });
+        fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, b);
+        return send(res, 200, { ok: true, path: path.relative(REPORTS, f).split(path.sep).join('/') });
+      }
+      if (req.method === 'DELETE') { if (path.basename(f).toLowerCase() === 'default.spq') return send(res, 400, { error: 'default.spq ne peut pas être supprimé' }); fs.rmSync(f, { force: true }); return send(res, 200, { ok: true }); }
+    }
+    if (p === '/api/reports/dir' && req.method === 'POST') { fs.mkdirSync(repPath(u.searchParams.get('path'), false), { recursive: true }); return send(res, 200, { ok: true }); }
 
     // fichiers statiques
     let f = p === '/' ? '/index.html' : p;
