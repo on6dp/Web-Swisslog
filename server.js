@@ -293,6 +293,31 @@ function swlData(extra) {
   let dxccMap = null; try { dxccMap = Object.entries(JSON.parse(fs.readFileSync(DXCC_JSON, 'utf8'))); } catch (_) {}
   return { src: swl.file, data: DATA, dxccMap, ...extra };
 }
+// ---------------------------------------------------------------- import de lignes déjà découpées (CSV, Cabrillo, dBase, table Access)
+// session : le contrôle des doublons « par exemplaire » se fait sur tout le fichier, même envoyé en plusieurs morceaux
+const rowSessions = new Map();
+const T6Q = "(CASE WHEN length(time_on)=5 THEN time_on||':00' ELSE time_on END)";
+function normRow(r) {
+  const q = {}, x = {};
+  for (const [k0, v0] of Object.entries(r || {})) {
+    if (v0 === null || v0 === undefined || String(v0).trim() === '') continue;
+    const k = String(k0).toLowerCase().trim(), v = typeof v0 === 'string' ? v0.trim() : v0;
+    if (k === 'id' || k === 'extra') continue;
+    if (FIELDS.includes(k)) q[k] = v; else if (/^[a-z0-9_]{1,40}$/.test(k)) x[k] = String(v);
+  }
+  if (q.call) q.call = String(q.call).toUpperCase().replace(/\s+/g, '');
+  if (q.mode) q.mode = String(q.mode).toUpperCase();
+  if (q.band) q.band = String(q.band).toLowerCase().replace(/\s+/g, '');
+  if (q.gridsquare) q.gridsquare = String(q.gridsquare).toUpperCase();
+  if (q.freq !== undefined) { q.freq = parseFloat(String(q.freq).replace(',', '.')); if (!Number.isFinite(q.freq)) delete q.freq; }
+  for (const k of ['cqz', 'ituz', 'dxcc']) if (q[k] !== undefined) { q[k] = parseInt(q[k], 10); if (!Number.isFinite(q[k])) delete q[k]; }
+  for (const k of ['qsl_sent', 'qsl_rcvd', 'lotw_sent', 'lotw_rcvd', 'eqsl_sent', 'eqsl_rcvd']) if (q[k] !== undefined) {
+    const v = String(q[k]).trim().toUpperCase(); q[k] = /^(Y|YES|O|OUI|1|-1|TRUE|VRAI|X)$/.test(v) ? 'Y' : /^[RQIV]$/.test(v) ? v : 'N';
+  }
+  if (!q.band && q.freq) q.band = bandOf(q.freq);
+  if (Object.keys(x).length) q.extra = JSON.stringify(x);
+  return q;
+}
 const fileSize = (f) => { try { return fs.statSync(f).size; } catch (_) { return 0; } };
 const dbSize = (n) => fileSize(dbFile(n)) + fileSize(dbFile(n) + '-wal');
 {
@@ -394,6 +419,63 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { call, entity: e, geo, prev, last: { name: last.name, qth: last.qth, gridsquare: last.gridsquare }, worked });
     }
 
+    if (p === '/api/import-rows' && req.method === 'POST') {
+      const b = JSON.parse((await readBody(req, 200 * 1024 * 1024)).toString('utf8'));
+      const sid = String(b.session || ''); if (!/^[\w-]{4,40}$/.test(sid)) return send(res, 400, { error: 'session invalide' });
+      let ses = rowSessions.get(sid);
+      if (!ses) {
+        ses = { have: new Map(), seen: new Map(), added: 0, dup: 0, bad: 0, multi: 0, errors: [], carnet: dbName, t: Date.now() };
+        if (b.skipDup !== false) for (const r of db.prepare(`SELECT call, qso_date, ${T6Q} t, IFNULL(band,'') b, IFNULL(mode,'') m, COUNT(*) n FROM qso GROUP BY 1,2,3,4,5`).iterate())
+          ses.have.set([r.call, r.qso_date, r.t || '', r.b, r.m].join('|'), r.n);
+        rowSessions.set(sid, ses);
+        for (const [k, v] of rowSessions) if (Date.now() - v.t > 3600e3) rowSessions.delete(k);
+      }
+      if (ses.carnet !== dbName) return send(res, 409, { error: 'Le carnet ouvert a changé pendant l’import' });
+      db.exec('BEGIN');
+      try {
+        for (const [i, r] of (b.rows || []).entries()) {
+          const q = normRow(r);
+          if (!q.call || !q.qso_date || !/^\d{4}-\d{2}-\d{2}$/.test(q.qso_date)) { ses.bad++; if (ses.errors.length < 2000) ses.errors.push({ line: (b.offset || 0) + i + 1, call: q.call || '', date: q.qso_date || '', reason: !q.call ? 'sans indicatif' : 'date illisible' }); continue; }
+          if (b.skipDup !== false) {
+            const t6 = q.time_on ? (q.time_on.length === 5 ? q.time_on + ':00' : q.time_on) : '';
+            const key = [q.call, q.qso_date, t6, q.band || '', q.mode || ''].join('|');
+            const k = (ses.seen.get(key) || 0) + 1; ses.seen.set(key, k); if (k > 1) ses.multi++;
+            if ((ses.have.get(key) || 0) >= k) { ses.dup++; continue; }
+          }
+          insertStmt.run(bindRow(enrich(q))); ses.added++;
+        }
+        db.exec('COMMIT');
+      } catch (e) { db.exec('ROLLBACK'); throw e; }
+      const out = { added: ses.added, dup: ses.dup, bad: ses.bad, multi: ses.multi, errors: b.final ? ses.errors : undefined };
+      if (b.final) rowSessions.delete(sid);
+      return send(res, 200, out);
+    }
+    // ---------- tables d'une base Access quelconque (Importe fichiers Access/DBase/Paradox)
+    if (p === '/api/mdb/open' && req.method === 'POST') {
+      if (!mdbAvailable()) return send(res, 400, { error: 'mdbtools absent du serveur : sudo apt install -y mdbtools sqlite3' });
+      const token = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      const dir = path.join(DATA, '.mdb-' + token); fs.mkdirSync(dir, { recursive: true });
+      const f = path.join(dir, 'source.mdb');
+      try { await saveBody(req, f); } catch (e) { fs.rmSync(dir, { recursive: true, force: true }); return send(res, 400, { error: e.message }); }
+      if (fileKind(f) !== 'mdb') { fs.rmSync(dir, { recursive: true, force: true }); return send(res, 400, { error: "Ce fichier n'est pas une base Access (.mdb)" }); }
+      setTimeout(() => fs.rm(dir, { recursive: true, force: true }, () => {}), 3600e3);
+      const { spawnSync } = require('node:child_process');
+      const tl = spawnSync('mdb-tables', ['-1', f], { encoding: 'utf8' });
+      const tables = tl.stdout.split('\n').map((x) => x.trim()).filter(Boolean);
+      return send(res, 200, { token, tables });
+    }
+    if (p === '/api/mdb/table' && req.method === 'GET') {
+      const token = u.searchParams.get('token') || '', name = u.searchParams.get('name') || '';
+      if (!/^[a-z0-9]{6,30}$/.test(token)) return send(res, 400, { error: 'jeton invalide' });
+      const f = path.join(DATA, '.mdb-' + token, 'source.mdb');
+      if (!fs.existsSync(f)) return send(res, 404, { error: 'base expirée : choisissez à nouveau le fichier' });
+      const { spawnSync } = require('node:child_process');
+      // dates au format AAAA-MM-JJ ; repli sans -T pour les versions de mdbtools qui ne le connaissent pas
+      let r = spawnSync('mdb-export', ['-b', 'strip', '-D', '%Y-%m-%d %H:%M:%S', '-T', '%Y-%m-%d %H:%M:%S', f, name], { maxBuffer: 1024 ** 3 });
+      if (r.status !== 0) r = spawnSync('mdb-export', ['-b', 'strip', '-D', '%Y-%m-%d %H:%M:%S', f, name], { maxBuffer: 1024 ** 3 });
+      if (r.status !== 0) return send(res, 400, { error: 'lecture de la table impossible : ' + String(r.stderr || '').trim().split('\n').pop() });
+      return send(res, 200, r.stdout, 'text/csv; charset=utf-8');
+    }
     if (p === '/api/import-adif' && req.method === 'POST') {
       const txt = (await readBody(req)).toString('latin1');
       const recs = parseAdif(txt);

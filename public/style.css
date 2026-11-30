@@ -245,3 +245,11 @@ button:disabled{opacity:.55;cursor:default}
 .swlprog{display:grid;grid-template-columns:auto minmax(0,1fr);max-width:780px;gap:10px;align-items:center;padding:6px 12px;border-top:1px solid #94a3b8}
 .swlstatus{padding:5px 12px;background:#1e4f8f;color:#fff;font-weight:600}
 .tabs.swltabs button.hot{color:#dc2626}
+.mapwin{padding-bottom:4px}
+.mapgridhead,.mapgrid{display:grid;grid-template-columns:minmax(120px,1fr) minmax(0,1.4fr) minmax(200px,1fr);gap:4px 10px;align-items:center}
+.mapgridhead{font-weight:800;padding-bottom:4px;border-bottom:1px solid #94a3b8;margin-bottom:4px}
+.mapgrid{max-height:300px;overflow:auto}
+.maph{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mapsample{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mapprev{overflow:auto;max-height:230px}
+.mini-table td.bad{background:#fee2e2}
