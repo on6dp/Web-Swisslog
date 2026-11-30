@@ -889,10 +889,12 @@ async function winCreate() {
   const rows = {};
   const tbox = {};
   const tables = el('div', { class: 'tblist' }, SWT.map(([lab, key]) => {
-    const c = el('input', { type: 'checkbox', disabled: !key });
+    // toutes les tables sont sélectionnables, comme dans Swisslog
+    const c = el('input', { type: 'checkbox' });
+    c.dataset.table = lab;
     (rows[key || '_'] = rows[key || '_'] || []).push(c);
-    if (key) c.addEventListener('change', () => { setKey(key, c.checked); syncToGroups(); });
-    return el('label', { class: 'trow' + (key ? '' : ' off'), title: key ? TIP[key] : 'Pas encore dans ON6DP Log (prochainement)' }, c, ' ', el('span', {}, lab));
+    c.addEventListener('change', () => { if (key) setKey(key, c.checked); syncToGroups(); });
+    return el('label', { class: 'trow', title: key ? TIP[key] : 'Table Swisslog : rien à copier tant que ON6DP Log ne la gère pas' }, c, ' ', el('span', {}, lab));
   }));
   // une « clé » regroupe plusieurs tables Swisslog (ex. LOGBOOK + PQTH + QSLINFO + CALLBOOK = les QSO) ; copiée si l'une d'elles est cochée
   const setKey = (key, on) => { for (const c of rows[key]) c.checked = on; };
@@ -950,7 +952,9 @@ async function winCreate() {
       const r = await jpost('/api/dbs/create', { name: n, copy, call: call.value.trim().toUpperCase(), grid: grid.value.trim().toUpperCase(), open: openIt.checked });
       closeWin('creating'); closeWin('create');
       if (openIt.checked) { S.page = 0; S.filters = {}; S.source = { label: 'Tous les QSO' }; await loadConfig(); await load(); }
-      alertWin(`Base de données « ${n} » créée${r.copied.length ? ' ; copié depuis ' + cur.name + ' : ' + r.copied.join(', ') : ''}${openIt.checked ? '. Elle est maintenant ouverte.' : '.'}`);
+      const later = (rows._ || []).filter((c) => c.checked).map((c) => c.dataset.table);
+      alertWin(`Base de données « ${n} » créée${r.copied.length ? ' ; copié depuis ' + cur.name + ' : ' + r.copied.join(', ') : ''}${openIt.checked ? '. Elle est maintenant ouverte.' : '.'}` +
+        (later.length ? ` Tables cochées pas encore gérées par ON6DP Log (rien à copier pour l’instant) : ${later.join(', ')}.` : ''));
     } catch (e) { closeWin('creating'); next.disabled = false; alertWin('Erreur : ' + e.message); }
   } }, 'Continue', arrowR());
   const help = () => alertWin('Une base de données est un carnet séparé (fichier SQLite .db) : par exemple ON6DP, OP0P ou un contest. ' +
