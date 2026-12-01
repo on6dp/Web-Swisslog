@@ -23,7 +23,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '0.67'; // à augmenter à chaque mise à jour publiée
+const VERSION = '0.68'; // à augmenter à chaque mise à jour publiée
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -1135,7 +1135,7 @@ const server = http.createServer(async (req, res) => {
     // ---------- CallBook QRZ.com : identifiant (le mot de passe reste sur le serveur), test d'un indicatif
     if (p === '/api/callbook' && req.method === 'GET') return send(res, 200, qrz.info());
     if (p === '/api/callbook' && req.method === 'PUT') { const b = JSON.parse((await readBody(req)).toString('utf8')); qrz.save(b.user, b.password); return send(res, 200, qrz.info()); }
-    if (p === '/api/callbook/lookup' && req.method === 'GET') { try { return send(res, 200, { found: true, ...(await qrz.lookup(u.searchParams.get('call') || '')) }); } catch (e) { return send(res, 400, { error: e.message }); } }
+    if (p === '/api/callbook/lookup' && req.method === 'GET') { try { const r = await qrz.lookup(u.searchParams.get('call') || ''); return send(res, 200, r ? { found: true, ...r } : { found: false }); } catch (e) { return send(res, 400, { error: e.message }); } }
 
     // ---------- groupes de QSO (Fonctions › Créer un groupe de QSO's, Source des QSO's › Groupe) : tables GRPNAME / QSOGRP de Swisslog
     if (p === '/api/groups' && req.method === 'GET')

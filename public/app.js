@@ -1667,8 +1667,39 @@ function qsoForm(mode, data = {}) {
     el('div', { class: 'qslright' }, qslInfoT, qslInfoBox, el('div', { class: 'qslr qslmgr' }, L('QSL-Manager'), mgrIn, el('button', { title: 'Rechercher le QSL-Manager', 'aria-label': 'Rechercher le QSL-Manager', onclick: mgrFind }, '🔍'), mgrSt)));
   const comPane = el('div', {}, el('label', { class: 'lblblock' }, 'Commentaires', (f.comment = el('textarea', { rows: 6, 'aria-label': 'Commentaires' }, data.comment || ''))));
   const myPane = el('div', {}, myStation);
-  const cbPane = el('div', { class: 'msg' }, el('p', {}, 'Ouvrir la fiche de l’indicatif saisi :'),
-    el('div', { class: 'wbtns', style: 'justify-content:flex-start;border:0;padding:0' }, ['qrz', 'hamqth', 'hamcall', 'qrzcq'].map((s) => el('button', { onclick: () => callbook(s) }, { qrz: 'QRZ.com', hamqth: 'HamQTH', hamcall: 'HamCall', qrzcq: 'QRZCQ' }[s]))));
+  // --- onglet Callbook (comme Swisslog) : fiche QRZ.com de l'indicatif, boutons Copie / Copie tout / Arrêt
+  const CB = {}; const cbi = (k, l, a2 = {}) => (CB[k] = el('input', { readOnly: true, 'aria-label': l, ...a2 }));
+  CB.addr = el('textarea', { readOnly: true, rows: 2, 'aria-label': 'Nom / QTH' });
+  let cbData = null, cbFor = '', cbStop = store.get('cbStop', false);
+  const cbMsg = el('span', { class: 'cbmsg' }, cbStop ? 'Recherche automatique arrêtée' : '');
+  const cbClear = () => { for (const e of Object.values(CB)) e.value = ''; CB.lon.value = CB.lat.value = CB.tz.value = '0'; };
+  const cbShow = (d) => { cbClear(); if (!d) return;
+    const name = [d.first, d.middle, d.last].filter(Boolean).join(' '); CB.addr.value = [name, d.addr1, d.qth].filter(Boolean).join(', ');
+    Object.assign(CB.state, { value: d.state || '' }); CB.zip.value = d.zip || ''; CB.iota.value = d.iota || ''; CB.county.value = d.county || ''; CB.lon.value = d.lon ?? 0; CB.lat.value = d.lat ?? 0;
+    CB.grid.value = d.grid || ''; CB.tz.value = d.utc ?? 0; CB.country.value = d.country || ''; CB.land.value = d.land || ''; CB.born.value = d.born || ''; CB.area.value = d.areacode || ''; CB.lclass.value = d.lclass || '';
+    CB.exp.value = d.expdate || ''; CB.email.value = d.email || ''; CB.url.value = d.url || ''; CB.qsl.value = d.qslmgr || ''; };
+  async function cbLookup(force) {
+    const c = f.call.value.trim().toUpperCase(); if (c.length < 3) { cbFor = ''; cbData = null; cbShow(null); cbMsg.textContent = ''; return; }
+    if ((cbStop && !force) || (c === cbFor && !force)) return;
+    cbFor = c; cbMsg.textContent = 'Recherche dans QRZ…';
+    try { const r = await api('/api/callbook/lookup?call=' + encodeURIComponent(c)); if (cbFor !== c) return; cbData = r.found ? r : null; cbShow(cbData); cbMsg.textContent = r.found ? 'Indicatif trouvé dans QRZ' : 'Indicatif: N’existe pas'; }
+    catch (e) { if (cbFor === c) { cbData = null; cbShow(null); cbMsg.textContent = /configur|identifiant|username|password/i.test(e.message) ? 'QRZ.com non configuré : Options › Callbook / Paramètres QRZ.com' : e.message; cbFor = ''; } }
+  }
+  // Copie : remplit seulement les champs vides du QSO ; Copie tout : remplace
+  const cbCopy = (all) => { const d = cbData; if (!d) return; const put = (fe, v) => { if (fe && v !== undefined && v !== null && String(v) !== '' && (all || !fe.value)) fe.value = String(v); };
+    put(f.name, d.nick || d.first); put(f.qth, d.qth); put(f.gridsquare, d.grid); put(f.iota, d.iota); put(f.cqz, d.cqz); put(f.ituz, d.ituz); put(f['x:state'], d.state); put(f['x:cnty'], d.county);
+    if (d.qslmgr && d.qslmgr.length <= 15 && /^[A-Z0-9/]+$/i.test(d.qslmgr)) put(f.qsl_via, d.qslmgr.toUpperCase());
+    if (f.gridsquare.value) lookup(); cbMsg.textContent = all ? 'Toutes les données QRZ copiées dans le QSO' : 'Données QRZ copiées dans les champs vides du QSO'; };
+  const bStop = el('button', { class: cbStop ? 'on' : '', onclick: () => { cbStop = !cbStop; store.set('cbStop', cbStop); bStop.classList.toggle('on', cbStop); bStop.textContent = cbStop ? '▶ Reprise' : '⏺ Arrêt'; cbMsg.textContent = cbStop ? 'Recherche automatique arrêtée' : ''; if (!cbStop) cbLookup(true); } }, cbStop ? '▶ Reprise' : '⏺ Arrêt');
+  const LC = (t, e, cls) => el('label', { class: 'agl ' + (cls || '') }, el('span', {}, t), e);
+  const cbPane = el('div', { class: 'cbpane2' },
+    el('div', { class: 'cbbar' }, el('button', { onclick: () => cbCopy(false) }, '📋 Copie'), el('button', { onclick: () => cbCopy(true) }, '📋 Copie tout'), bStop, cbMsg,
+      el('button', { class: 'qrzb', title: 'Ouvrir la fiche sur QRZ.com', onclick: () => callbook('qrz') }, 'QRZ'), el('button', { title: 'HamQTH', onclick: () => callbook('hamqth') }, 'HamQTH')),
+    el('div', { class: 'cbg' }, LC('Nom / QTH:', CB.addr, 'wide'), LC('Etat :', cbi('state', 'Etat')), LC('CP:', cbi('zip', 'CP')), LC('IOTA:', cbi('iota', 'IOTA (QRZ)')), LC('Comté :', cbi('county', 'Comté')),
+      LC('Longitude:', cbi('lon', 'Longitude (QRZ)')), LC('Latitude:', cbi('lat', 'Latitude (QRZ)')), LC('QTH-Locator:', cbi('grid', 'QTH-Locator (QRZ)')), LC('Fuseau horaire:', cbi('tz', 'Fuseau horaire')),
+      LC('Pays DXCC:', cbi('country', 'Pays DXCC'), 'w2'), LC('Pays Postal:', cbi('land', 'Pays Postal'), 'w2'), LC('Date naissance :', cbi('born', 'Date naissance')), LC('Area-Code:', cbi('area', 'Area-Code')),
+      LC('Classe Licence:', cbi('lclass', 'Classe Licence')), LC('Date expir. :', cbi('exp', 'Date expiration')), LC('e-mail:', cbi('email', 'e-mail'), 'w2'), LC('URL:', cbi('url', 'URL'), 'w2'), LC('QSL Info:', cbi('qsl', 'QSL Info'), 'wide')));
+  cbClear();
   const newBox = el('div', {});
   const drawNew = async () => {
     const today = utcNow().slice(0, 10);
@@ -1721,7 +1752,7 @@ function qsoForm(mode, data = {}) {
   const pane = el('div', { class: 'tabpane' });
   const tabs = el('div', { class: 'tabs bottom' });
   let curTab = 'QTH';
-  const showTab = (name) => { curTab = name; pane.replaceChildren(panes[name]); if (name === 'QSL-Info') mgrIn.value = f.qsl_via.value; if (name === 'Station') SF.mgr.value = f.qsl_via.value; tabs.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.t === name)); if (name === 'Nouv.QSOs') drawNew().catch(() => {}); };
+  const showTab = (name) => { curTab = name; pane.replaceChildren(panes[name]); if (name === 'QSL-Info') mgrIn.value = f.qsl_via.value; if (name === 'Station') SF.mgr.value = f.qsl_via.value; if (name === 'Callbook') cbLookup(false); tabs.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.t === name)); if (name === 'Nouv.QSOs') drawNew().catch(() => {}); };
   for (const name of Object.keys(panes)) tabs.append(el('button', { 'data-t': name, onclick: () => showTab(name) }, name));
   showTab(mode === 'add' && store.get('addTab', 'QTH') === 'Nouv.QSOs' ? 'Nouv.QSOs' : 'QTH');
   tabs.addEventListener('click', () => mode === 'add' && store.set('addTab', curTab));
@@ -1749,7 +1780,7 @@ function qsoForm(mode, data = {}) {
       if (mode === 'add') { for (const k of ['name', 'qth', 'gridsquare']) if (!f[k].value && r.last[k]) f[k].value = r.last[k]; }
       try { const cq = await api('/api/callqth?' + new URLSearchParams({ call, exclude: data.id || 0 })); qths = cq.rows; qthList.replaceChildren(...qths.map((x) => el('option', { value: x.name }, [x.qth, x.grid].filter(Boolean).join(' — '))));
         if ((!f['x:qth_name'].value || qthAuto) && qths.length) { f['x:qth_name'].value = cq.last || qths[0].name; qthAuto = true; } else if (qthAuto && !qths.length) { f['x:qth_name'].value = ''; qthAuto = false; } } catch (_) {}
-      drawQslInfo(r.qslInfo); if (call !== cbCall) loadStation(call);
+      drawQslInfo(r.qslInfo); if (call !== cbCall) loadStation(call); if (curTab === 'Callbook') cbLookup(false);
       lastPrev = r.prev.filter((p) => p.id !== data.id);
       { const o = AO(), dup = o.dupe && lastPrev.some((p) => p.band === f.band.value && (!o.dupeMode || p.mode === f.mode.value) && (mode === 'add' ? p.qso_date === toIsoDate(f.qso_date.value || fmtDate(utcNow().slice(0, 10))) : true));
         f.call.classList.toggle('dupe', !!(dup && o.dupeHow === 'color'));
@@ -1799,7 +1830,7 @@ function qsoForm(mode, data = {}) {
     for (const k of ['call', 'rst_sent', 'rst_rcvd', 'name', 'qth', 'gridsquare', 'time_on', 'time_off', 'country', 'cqz', 'ituz', 'iota', 'wwff', 'qsl_via', 'comment']) f[k].value = '';
     f.cont.value = '';
     for (const k of Object.keys(f)) if (k.startsWith('x:')) { if (f[k].type === 'checkbox') f[k].checked = false; else if (k !== 'x:operator' && k !== 'x:my_qth') f[k].value = ''; }
-    clearOut(); out.status.textContent = ''; out.status.className = 'qstatus'; extra = {}; qths = []; qthAuto = false; qthList.replaceChildren(); qslResets.forEach((fn) => fn()); drawQslInfo(null); mgrSt.textContent = ''; cbCall = ''; cbRow = null; cbX = {}; lists = {}; fillStation();
+    clearOut(); out.status.textContent = ''; out.status.className = 'qstatus'; extra = {}; qths = []; qthAuto = false; qthList.replaceChildren(); qslResets.forEach((fn) => fn()); drawQslInfo(null); mgrSt.textContent = ''; cbCall = ''; cbRow = null; cbX = {}; lists = {}; fillStation(); cbFor = ''; cbData = null; cbShow(null); if (!cbStop) cbMsg.textContent = '';
     tabs.querySelector('[data-t="Préc.QSOs"]').classList.remove('hot');
     prevBox.replaceChildren(el('div', { class: 'msg' }, 'Tapez un indicatif pour voir les QSO précédents.'));
     f.id.placeholder = String((S.info.qsos ?? 0) + 1);
@@ -5315,6 +5346,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.68'),
+    el('ul', {}, ['Fenêtre QSO, onglet Callbook comme Swisslog : la fiche QRZ.com de l\'indicatif se charge d\'elle-même (« Indicatif trouvé dans QRZ » / « Indicatif: N\'existe pas ») — Nom / QTH, Etat, CP, IOTA, Comté, Longitude, Latitude, QTH-Locator, Fuseau horaire, Pays DXCC, Pays Postal, Date naissance, Area-Code, Classe Licence, Date expir., e-mail, URL, QSL Info ; Copie (champs vides du QSO), Copie tout, Arrêt / Reprise de la recherche automatique, bouton QRZ'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.67'),
     el('ul', {}, ['Fenêtre QSO, onglet Mon QTH comme Swisslog : « QTH courant » de votre station (Abréviation QTH, Indicatif, Nom opérateur, Indicatif de l\'opérateur, QTH, QTH-Locator, Longitude, Latitude, Diff. heure UTC, Station LOTW, eQSL Nick) ; plusieurs QTH possibles (Nouveau / Enregistre / Supprime), le QTH choisi sert aux QSO suivants et est noté dans le QSO'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.66'),
