@@ -537,3 +537,7 @@ body.carnet-off #st-right{display:none}
 .prsvg{background:#7fffff;border:1px solid #475569;border-radius:8px;min-height:300px}.prchart{width:100%;height:auto;display:block;font-family:Arial,sans-serif}
 .prbot{display:flex;gap:16px;align-items:center;padding:6px;background:#bcd3ef;border-radius:10px}.prseg{display:flex;gap:4px}.prseg button{font-weight:700;min-width:60px}.prseg button.on{background:#1d4ed8;color:#fff}.prtz{display:flex;gap:8px;align-items:center}
 .pcwin{display:flex;flex-direction:column;gap:8px}.pctop{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;padding:8px;background:#bcd3ef;border-radius:10px}.pctab input.num{width:90px}.pctab input[type=color]{width:34px;padding:0;margin-right:4px}
+/* Affiche › Vue du Callbook */
+.cbtwin{display:flex;flex-direction:column;gap:6px;height:100%;min-height:0}.cbtgrid{flex:1;min-height:0;overflow:auto}.cbtgrid td{white-space:nowrap;padding:1px 6px;font-weight:600}.cbtgrid tr{cursor:pointer}.cbtgrid tr.cur td{background:#4f46e5;color:#fff}
+.cbedit{display:flex;flex-direction:column;gap:6px}.cbedit .agl span{min-width:90px}.cbedit .agl input{flex:1}
+.cbhead{display:flex;flex-direction:column;gap:6px;padding:8px;background:#bcd3ef;border-radius:10px}.cbrow{display:flex;gap:12px;align-items:center}.cbrow .agl{flex:1}.cbpane{display:flex;flex-direction:column;gap:6px;padding:8px;background:#bcd3ef;border-radius:10px}.cbpane textarea{width:100%}

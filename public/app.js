@@ -173,7 +173,7 @@ const MENUS = () => ({
     ['Infos statistique rapide', () => winQuickInfo(), { k: 'Ctrl+Alt+V' }],
     ['Prédiction de propagation', () => winProp()],
     ['Table de relations croisées', NA, { k: 'Ctrl+K' }],
-    ['Vue du Callbook', NA], SEP,
+    ['Vue du Callbook', () => winCbTable()], SEP,
     ['Messages DX-Cluster', NA, { k: 'Ctrl+D' }],
     ['Carte de bande', NA],
     ['Carte de bande WSJTX / JTDX / MSHV', NA],
@@ -939,6 +939,70 @@ function winPropConf(after) {
     el('div', { class: 'hint' }, 'Mettre les entrées non désirées à 0.0'),
     el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: ok }, '✔ OK'), el('button', { onclick: () => closeWin(id) }, '✖ Annuler'))), { w: 620, x: 340, y: 30 });
 }
+// Affiche › Vue du Callbook : « Indicatifs dans la table Callbook »
+async function winCbTable() {
+  const id = 'cbtable';
+  if (wins.has(id)) return makeWin(id);
+  const COLSC = [['qslmgr', 'IsQSLMgr', 70], ['call', 'Indicatif', 100], ['operator', 'Opérateur', 130], ['dxcc', 'DXCC', 60], ['name', 'Nom', 170], ['street', 'Street', 170], ['zip', 'CP', 70], ['city', 'City', 130], ['region', 'Région', 90], ['country', 'Pays', 110]];
+  const filt = {}; let page = 0, total = 0, rows = [], cur = null;
+  const PS = 200, msg = el('span', { class: 'gmsg' }), tb = el('tbody'), th = el('thead');
+  const head = () => th.replaceChildren(el('tr', {}, el('th', { class: 'ind' }), ...COLSC.map(([k, l, w]) => el('th', { style: `width:${w}px` }, el('div', { class: 'gh' }, el('span', {}, l),
+    k === 'dxcc' ? '' : el('button', { class: 'gf' + (filt[k] ? ' on' : ''), 'aria-label': 'Filtre ' + l, onclick: (e) => pop(e, k, l) }, '▾'))))));
+  function pop(e, k, l) {
+    e.stopPropagation(); document.querySelectorAll('.gpop').forEach((x) => x.remove());
+    const inp = k === 'qslmgr' ? el('select', {}, ...['', 'No', 'Yes'].map((v) => el('option', { value: v, selected: (filt[k] || '') === v }, v || '(Tout)'))) : el('input', { value: filt[k] || '', placeholder: 'début ou motif avec *' });
+    const apply = () => { const v = inp.value.trim(); if (v) filt[k] = v; else delete filt[k]; p.remove(); page = 0; load(); };
+    const p = el('div', { class: 'fpop gpop', onclick: (ev) => ev.stopPropagation() }, el('div', { class: 'fpt' }, 'Filtre : ' + l), inp, el('button', { onclick: apply }, 'OK'));
+    inp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') apply(); if (ev.key === 'Escape') p.remove(); }); if (k === 'qslmgr') inp.addEventListener('change', apply);
+    const r = e.target.getBoundingClientRect(); p.style.left = r.left - 160 + 'px'; p.style.top = r.bottom + 2 + 'px'; document.body.append(p); inp.focus();
+    setTimeout(() => addEventListener('mousedown', function c(ev) { if (!p.contains(ev.target)) { p.remove(); removeEventListener('mousedown', c); } }), 0);
+  }
+  function draw() {
+    tb.replaceChildren(...rows.map((r, i) => { const tr = el('tr', { class: (i % 2 ? 'alt' : '') + (r === cur ? ' cur' : ''), onclick: () => { cur = r; draw(); }, ondblclick: () => edit(r) }, el('td', { class: 'ind' }, r === cur ? '▶' : ''),
+      ...COLSC.map(([k]) => el('td', {}, k === 'qslmgr' ? (r.qslmgr ? 'Yes' : 'No') : r[k] ?? ''))); return tr; }));
+    const pages = Math.max(1, Math.ceil(total / PS)); pinfo.textContent = `${total.toLocaleString('fr-BE')} indicatifs · page ${page + 1} / ${pages}`; bPrev.disabled = page === 0; bNext.disabled = page >= pages - 1;
+  }
+  async function load() {
+    const p = new URLSearchParams({ limit: PS, offset: page * PS }); for (const [k, v] of Object.entries(filt)) p.set('f_' + k, v);
+    msg.textContent = 'Lecture…'; try { const r = await api('/api/cbtable?' + p); total = r.total; rows = r.rows; cur = rows[0] || null; head(); draw(); msg.textContent = ''; } catch (e) { msg.textContent = 'Erreur : ' + e.message; }
+  }
+  // « Editer une entrée Callbook » : Indicatif, QSL-Manager, est QSL-Manager, Nom, Home-QTH, Home-DXCC ; onglets Commentaires / Adresse
+  async function edit(r) {
+    r = r || cur; if (!r) return; const wid = 'cbedit';
+    let x = {}; try { x = r.extra ? JSON.parse(r.extra) : {}; } catch (_) {}
+    let dxl = []; try { dxl = (await api('/api/ctry/dxcc')).filter((d) => d.deleted !== 'D'); } catch (_) {}
+    const I = (v, l, w) => el('input', { value: v ?? '', 'aria-label': l, style: w ? `width:${w}px` : '' });
+    const F = { call: I(r.call, 'Indicatif', 110), qslvia: I(x.qslvia || '', 'QSL-Manager', 110), qslmgr: el('input', { type: 'checkbox', checked: !!r.qslmgr, 'aria-label': 'est QSL-Manager' }),
+      operator: I(r.operator, 'Nom'), homeqth: el('select', { 'aria-label': 'Home-QTH' }, el('option', { value: '' }, ''), el('option', { value: 'HomeQTH', selected: x.homeqth === 'HomeQTH' }, 'HomeQTH')),
+      homedxcc: el('select', { 'aria-label': 'Home-DXCC' }, el('option', { value: '' }, ''), ...dxl.map((d) => el('option', { value: d.abbr, selected: (x.homedxcc || r.dxcc) === d.abbr }, d.abbr))),
+      comment: el('textarea', { rows: 8, 'aria-label': 'Commentaires' }), name: I(r.name, 'Nom / Prénom'), street: I(r.street, 'Rue'), zip: I(r.zip, 'Code', 90), city: I(r.city, 'Ville'), region: I(r.region, 'Région'), country: I(r.country, 'Pays') };
+    F.call.readOnly = true; F.comment.value = x.comment || '';
+    const init = () => { F.qslvia.value = x.qslvia || ''; F.qslmgr.checked = !!r.qslmgr; F.operator.value = r.operator || ''; F.name.value = r.name || ''; F.street.value = r.street || ''; F.zip.value = r.zip || ''; F.city.value = r.city || ''; F.region.value = r.region || ''; F.country.value = r.country || ''; F.comment.value = x.comment || ''; };
+    const st = el('span', { class: 'gmsg' });
+    const fetchAddr = async () => { st.textContent = 'Recherche QRZ.com…'; try { const q = await api('/api/callbook/lookup?call=' + encodeURIComponent(r.call)); if (!q || !q.call) return (st.textContent = 'Pas trouvé dans QRZ.');
+      F.name.value = [q.first, q.middle, q.last].filter(Boolean).join(' '); F.street.value = q.addr1 || ''; F.zip.value = q.zip || ''; F.city.value = q.qth || ''; F.region.value = q.state || ''; F.country.value = q.country || ''; if (!F.qslvia.value && q.qslmgr && q.qslmgr.length < 15) F.qslvia.value = q.qslmgr; st.textContent = 'Adresse reprise de QRZ.com.'; } catch (e) { st.textContent = 'Erreur : ' + e.message; } };
+    const L = (t, f) => el('label', { class: 'agl' }, el('span', {}, t), f);
+    const pC = el('div', { class: 'cbpane', hidden: true }, F.comment), pA = el('div', { class: 'cbpane' }, el('div', { class: 'cbrow' }, L('Nom / Prénom :', F.name), el('button', { onclick: fetchAddr }, 'Récupère adresse')), L('Rue :', F.street), el('div', { class: 'cbrow' }, L('Code :', F.zip), L('Ville :', F.city)), el('div', { class: 'cbrow' }, L('Région :', F.region), L('Pays :', F.country)));
+    const tC = el('button', { class: 'tab', onclick: () => { tC.classList.add('on'); tA.classList.remove('on'); pC.hidden = false; pA.hidden = true; } }, 'Commentaires'), tA = el('button', { class: 'tab on', onclick: () => { tA.classList.add('on'); tC.classList.remove('on'); pA.hidden = false; pC.hidden = true; } }, 'Adresse');
+    let dirty = false;
+    const save = async () => { const b = {}; for (const [k, f] of Object.entries(F)) if (k !== 'call') b[k] = f.type === 'checkbox' ? f.checked : f.value; try { await jpost('/api/cbtable/' + encodeURIComponent(r.call), b, 'PUT'); dirty = false; closeWin(wid, true); load(); } catch (e) { st.textContent = 'Erreur : ' + e.message; } };
+    makeWin(wid, 'Editer une entrée Callbook ' + r.call, el('div', { class: 'cbedit' },
+      el('div', { class: 'cbhead' }, el('div', { class: 'cbrow' }, L('Indicatif :', F.call), L('QSL-Manager :', F.qslvia), el('label', { class: 'chk' }, F.qslmgr, ' est QSL-Manager')), L('Nom :', F.operator), el('div', { class: 'cbrow' }, L('Home-QTH :', F.homeqth), L('Home-DXCC :', F.homedxcc))),
+      el('div', { class: 'tabs' }, tC, tA), pC, pA, st, el('div', { class: 'wbtns' }, el('button', { onclick: () => { init(); dirty = false; } }, '⊘ Réinitialise'), el('button', { class: 'ok', onclick: save }, '💾 Enregistre'))), { w: 620, x: 340, y: 40 });
+    const w = wins.get(wid); for (const f of Object.values(F)) { f.addEventListener('input', () => { dirty = true; }); f.addEventListener('change', () => { dirty = true; }); }
+    // comme Swisslog : fermer sans enregistrer demande confirmation
+    w.beforeClose = () => { if (!dirty) return false; const cid = 'cbconfirm'; makeWin(cid, 'Confirme', el('div', {}, el('div', { class: 'msg' }, '❓ Les modifications dans Callbook n’ont pas été sauvées, doit-on fermer quand même ?'),
+      el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: () => { closeWin(cid); closeWin(wid, true); } }, 'Oui'), el('button', { onclick: () => closeWin(cid) }, 'Non'))), { w: 520, x: 420, y: 220 }); return true; };
+  }
+  const up = el('input', { type: 'file', hidden: true, accept: '.mdb,.sqlite,.db', onchange: async () => { const f = up.files[0]; if (!f) return; msg.textContent = `Envoi de ${f.name} et lecture de la table CALLBOOK…`;
+    try { const r = await api('/api/cbtable-import', { method: 'POST', body: f }); msg.textContent = `${r.n.toLocaleString('fr-BE')} fiches Callbook reprises de Swisslog.`; load(); } catch (e) { msg.textContent = 'Erreur : ' + e.message; } up.value = ''; } });
+  const pinfo = el('span', { class: 'gmsg' }), bPrev = el('button', { 'aria-label': 'Page précédente', onclick: () => { page--; load(); } }, '◄'), bNext = el('button', { 'aria-label': 'Page suivante', onclick: () => { page++; load(); } }, '►');
+  makeWin(id, 'Indicatifs dans la table Callbook', el('div', { class: 'cbtwin' },
+    el('div', { class: 'sttools' }, el('button', { onclick: () => edit() }, '📝 Editer une entrée Callbook'), el('button', { onclick: () => load() }, '⟳ Rafraîchit les enregistrements'),
+      el('button', { title: 'Reprendre la table CALLBOOK de votre carnet Swisslog .mdb', onclick: () => up.click() }, '📂 Callbook de Swisslog'), up, bPrev, bNext, pinfo, msg),
+    el('div', { class: 'cbtgrid swgrid' }, el('table', {}, th, tb))), { w: Math.min(1250, $('#desk').clientWidth - 20), h: Math.min(760, $('#desk').clientHeight - 20), x: 10, y: 4 });
+  head(); load();
+}
 // Affiche › QSL Manager (Ctrl+M) : « Définitions QSL-Manager » de Swisslog
 async function winQslMgr() {
   const id = 'qslmgr';
@@ -1083,7 +1147,7 @@ function fitWin(w) {
   if (w.offsetTop + w.offsetHeight > dh) w.style.top = Math.max(0, dh - w.offsetHeight) + 'px';
 }
 function front(w) { document.querySelectorAll('.win.front').forEach((x) => x.classList.remove('front')); w.classList.add('front'); w.style.zIndex = ++zTop; }
-function closeWin(id) { const w = wins.get(id); if (!w) return; w.onclose && w.onclose(); w.remove(); wins.delete(id); saveDesk(); }
+function closeWin(id, force) { const w = wins.get(id); if (!w) return; if (!force && w.beforeClose && w.beforeClose()) return; w.onclose && w.onclose(); w.remove(); wins.delete(id); saveDesk(); }
 // Ferme : la fenêtre active ; sans fenêtre ouverte, c'est l'affichage du carnet qui se ferme (comme Swisslog)
 const closeActive = () => { const w = $('.win.front') || [...wins.values()].pop(); if (w) return closeWin(w.dataset.id); if (AUTONOME) return window.close(); closeCarnet(); };
 function closeCarnet() { if (document.body.classList.contains('detached')) return; document.body.classList.add('carnet-off'); $('#st-right').textContent = ''; $('#tb-info').textContent = ''; }
@@ -4670,6 +4734,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.43'),
+    el('ul', {}, ['Affiche › Vue du Callbook : « Indicatifs dans la table Callbook » (IsQSLMgr, Indicatif, Opérateur, DXCC, Nom, Street, CP, City, Région, Pays), filtres, « Editer une entrée Callbook » (QSL-Manager, Home-DXCC, Commentaires, Adresse, Récupère adresse depuis QRZ.com), reprise de la table CALLBOOK de Swisslog ; ses champs spéciaux (C_SP…) servent aux statistiques de membres'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.42'),
     el('ul', {}, ['Affiche › Prédiction de propagation : courbes par fréquence (dBm, uV/m, MUF), S9 / S5 / S1, heures de soleil à l\'origine et chez le partenaire, UTC / Local / Partenaire, Long Path ; Paramètres (taches, flux NOAA, probabilité, fréquences, gain, angle, puissance) ; modèle simplifié'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.41'),

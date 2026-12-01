@@ -21,7 +21,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '0.42'; // à augmenter à chaque mise à jour publiée
+const VERSION = '0.43'; // à augmenter à chaque mise à jour publiée
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -1178,6 +1178,56 @@ const server = http.createServer(async (req, res) => {
         const next = [...cur.filter((r) => !names.has(r.name.toLowerCase())), ...got];
         setMeta(db, 'cfg_statreps', JSON.stringify(next)); cfgCache = null;
         return send(res, 200, { n: got.length, total: next.length });
+      } catch (e) { return send(res, 400, { error: e.message }); } finally { fs.rm(dir, { recursive: true, force: true }, () => {}); }
+    }
+    // ---------- Affiche › Vue du Callbook : « Indicatifs dans la table Callbook » (indicatifs du carnet + fiches CALLBOOK de Swisslog)
+    if (p === '/api/cbtable' && req.method === 'GET') {
+      const q = u.searchParams, lim = Math.min(1000, +(q.get('limit') || 200)), off = Math.max(0, +(q.get('offset') || 0));
+      const F = { call: 'a.call', operator: 'IFNULL(cb.operator, (SELECT name FROM qso WHERE call = a.call AND name IS NOT NULL ORDER BY qso_date DESC LIMIT 1))', name: 'cb.name', street: 'cb.street', zip: 'cb.zip', city: 'cb.city', region: 'cb.region', country: 'cb.country' };
+      const where = [], args = {};
+      for (const [k, col] of Object.entries(F)) { const val = q.get('f_' + k); if (val) { where.push(`${col} LIKE :${k}`); args[k] = val.includes('*') ? val.replace(/\*/g, '%') : val + '%'; } }
+      const mg = q.get('f_qslmgr'); if (mg === 'Yes') where.push('IFNULL(cb.qslmgr, 0) <> 0'); if (mg === 'No') where.push('IFNULL(cb.qslmgr, 0) = 0');
+      const base = `FROM (SELECT DISTINCT call FROM qso UNION SELECT call FROM callbook) a LEFT JOIN callbook cb ON cb.call = a.call ${where.length ? 'WHERE ' + where.join(' AND ') : ''}`;
+      const total = db.prepare(`SELECT COUNT(*) n ${base}`).get(args).n;
+      const rows = db.prepare(`SELECT a.call, IFNULL(cb.qslmgr, 0) qslmgr, ${F.operator} operator, cb.name, cb.street, cb.zip, cb.city, cb.region, cb.country, cb.extra, (cb.call IS NOT NULL) inCb ${base} ORDER BY a.call LIMIT ${lim} OFFSET ${off}`).all(args)
+        .map((r) => { let dx = null; try { const e = swlctry.ok ? swlctry.lookup(r.call) : lookupCty(r.call); dx = e ? e.dxcc || e.pfx : null; } catch (_) {} return { ...r, dxcc: dx }; });
+      return send(res, 200, { total, rows });
+    }
+    const mcb = p.match(/^\/api\/cbtable\/(.+)$/);
+    if (mcb && req.method === 'PUT') {
+      const call = decodeURIComponent(mcb[1]).toUpperCase().trim(), b = JSON.parse((await readBody(req)).toString('utf8')), s = (x) => (x === undefined || x === null || String(x).trim() === '' ? null : String(x).trim().slice(0, 200));
+      const old = db.prepare('SELECT extra FROM callbook WHERE call = ?').get(call); let x = {}; try { x = old && old.extra ? JSON.parse(old.extra) : {}; } catch (_) {}
+      for (const k of ['qslvia', 'comment', 'homedxcc', 'homeqth']) { if (b[k] === undefined) continue; const val = k === 'comment' ? String(b[k] || '').slice(0, 4000) : s(b[k]); if (val) x[k] = val; else delete x[k]; }
+      db.prepare('INSERT INTO callbook (call, qslmgr, operator, name, street, zip, city, region, country, extra) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(call) DO UPDATE SET qslmgr = excluded.qslmgr, operator = excluded.operator, name = excluded.name, street = excluded.street, zip = excluded.zip, city = excluded.city, region = excluded.region, country = excluded.country, extra = excluded.extra')
+        .run(call, b.qslmgr ? 1 : 0, s(b.operator), s(b.name), s(b.street), s(b.zip), s(b.city), s(b.region), s(b.country), Object.keys(x).length ? JSON.stringify(x) : null);
+      return send(res, 200, { ok: true });
+    }
+    if (p === '/api/cbtable-import' && req.method === 'POST') {
+      // table CALLBOOK d'un carnet Swisslog : colonnes reconnues par leur nom, les autres (C_SP1…, e-mail…) gardées dans extra
+      const dir = path.join(DATA, '.cb-' + Date.now().toString(36)); fs.mkdirSync(dir, { recursive: true }); const raw = path.join(dir, 'source');
+      try {
+        await saveBody(req, raw);
+        const kind = fileKind(raw); if (!kind) throw new Error("ce fichier n'est ni un carnet Swisslog (.mdb) ni une base convertie (.sqlite)");
+        let src = raw; if (kind === 'mdb') { if (!mdbAvailable()) throw new Error('mdbtools absent : sudo apt install -y mdbtools sqlite3'); src = path.join(dir, 'c.sqlite'); await convertMdb(raw, src, ['CALLBOOK']); }
+        const s = new DatabaseSync(src); const t = s.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name = 'CALLBOOK' COLLATE NOCASE").get();
+        if (!t) { s.close(); throw new Error('table CALLBOOK absente'); }
+        const cols = s.prepare(`PRAGMA table_info("${t.name}")`).all().map((c) => c.name);
+        const pick = (re, not) => cols.find((c) => re.test(c) && !(not && not.test(c)));
+        const M = { call: pick(/CALL$/i, /ID$/i) || pick(/CALL/i, /ID$/i), qslmgr: pick(/IS_?QSL_?MGR|QSLMGR$/i), operator: pick(/OPERATOR|FIRST|VORNAME/i), name: pick(/(^|_)NAME$/i), street: pick(/STREET|STRASSE|ADDR/i), zip: pick(/ZIP|PLZ|POSTCODE|_CP$/i), city: pick(/CITY|ORT$|TOWN/i), region: pick(/REGION|STATE/i), country: pick(/COUNTRY|LAND$/i) };
+        if (!M.call) { s.close(); throw new Error('colonne de l’indicatif introuvable dans CALLBOOK'); }
+        const used = new Set(Object.values(M).filter(Boolean)), rest = cols.filter((c) => !used.has(c) && !/ID$/i.test(c));
+        const up = db.prepare('INSERT INTO callbook (call, qslmgr, operator, name, street, zip, city, region, country, extra) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(call) DO UPDATE SET qslmgr = excluded.qslmgr, operator = IFNULL(excluded.operator, operator), name = IFNULL(excluded.name, name), street = IFNULL(excluded.street, street), zip = IFNULL(excluded.zip, zip), city = IFNULL(excluded.city, city), region = IFNULL(excluded.region, region), country = IFNULL(excluded.country, country), extra = IFNULL(excluded.extra, extra)');
+        const val = (r, k) => (M[k] && r[M[k]] !== null && String(r[M[k]]).trim() !== '' ? String(r[M[k]]).trim() : null);
+        let n = 0; db.exec('BEGIN');
+        try {
+          for (const r of s.prepare(`SELECT * FROM "${t.name}"`).iterate()) {
+            const call = val(r, 'call'); if (!call) continue;
+            const x = {}; for (const c of rest) if (r[c] !== null && String(r[c]).trim() !== '' && String(r[c]) !== '0') x[c.toLowerCase()] = String(r[c]).trim();
+            up.run(call.toUpperCase(), /^(1|-1|y|yes|true)$/i.test(String(val(r, 'qslmgr') || '')) ? 1 : 0, val(r, 'operator'), val(r, 'name'), val(r, 'street'), val(r, 'zip'), val(r, 'city'), val(r, 'region'), val(r, 'country'), Object.keys(x).length ? JSON.stringify(x) : null); n++;
+          }
+          db.exec('COMMIT');
+        } catch (e) { db.exec('ROLLBACK'); throw e; } finally { s.close(); }
+        return send(res, 200, { n, columns: M });
       } catch (e) { return send(res, 400, { error: e.message }); } finally { fs.rm(dir, { recursive: true, force: true }, () => {}); }
     }
     // ---------- Affiche › Prédiction de propagation : flux solaire et nombre de taches (NOAA SWPC), gardés 3 h ; à défaut, les valeurs des paramètres
