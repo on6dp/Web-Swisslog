@@ -23,7 +23,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '0.58'; // à augmenter à chaque mise à jour publiée
+const VERSION = '0.59'; // à augmenter à chaque mise à jour publiée
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -1281,6 +1281,14 @@ const server = http.createServer(async (req, res) => {
         setMeta(db, 'cfg_statreps', JSON.stringify(next)); cfgCache = null;
         return send(res, 200, { n: got.length, total: next.length });
       } catch (e) { return send(res, 400, { error: e.message }); } finally { fs.rm(dir, { recursive: true, force: true }, () => {}); }
+    }
+    // ---------- Outils › QSO QO-100 : QRG ≥ 2 400 000 kHz → SAT_MODE = SAT, SAT_NAME = QO-100
+    if (p === '/api/fix-qo100' && req.method === 'POST') {
+      const b = JSON.parse((await readBody(req)).toString('utf8') || '{}');
+      const W = "WHERE freq >= 2400000 AND (IFNULL(prop_mode, '') <> 'SAT' OR IFNULL(sat_name, '') <> 'QO-100')";
+      const n = db.prepare(`SELECT COUNT(*) n FROM qso ${W}`).get().n, all = db.prepare('SELECT COUNT(*) n FROM qso WHERE freq >= 2400000').get().n;
+      if (b.dry) return send(res, 200, { n, all });
+      return send(res, 200, { n: Number(db.prepare(`UPDATE qso SET prop_mode = 'SAT', sat_name = 'QO-100' ${W}`).run().changes), all });
     }
     // ---------- QTH d'une station (Nom QTH) : déménagement, opération portable… (comme Swisslog : « nouveau QTH ? »)
     if (p === '/api/callqth' && req.method === 'GET') {

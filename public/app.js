@@ -230,6 +230,7 @@ const MENUS = () => ({
     ['HRDLOG', null, { sub: [['Envoi des QSO...', NA]] }], SEP,
     ['QRZ', null, { sub: [['Envoi des QSO...', NA], ['Recherche de l’indicatif sélectionné', () => callbook('qrz')]] }], SEP,
     ['Export de log vers WSJT-X/JTDX', () => doExport({}, 'adif', 'wsjtx_log.adi')], SEP,
+    ['Compléter les QSO QO-100 (QRG ≥ 2 400 000 : SAT / QO-100)', () => fixQo100()], SEP,
     ['Définit les groupes de QSOs', NA], SEP,
     ["Mise à jour des QSO's basés sur la statistique du call", NA],
     ['Table Information', null, { sub: [['Table des pays', () => winCty()]] }],
@@ -523,6 +524,16 @@ function colDnD(root, tag, onMove) {
   root.addEventListener('dragleave', (e) => { if (!root.contains(e.relatedTarget)) clear(); });
   root.addEventListener('drop', (e) => { const th = target(e); clear(); if (!th || src === null) return; e.preventDefault(); const r = th.getBoundingClientRect(); const s = src; src = null; if (s !== th.dataset.dk) onMove(s, th.dataset.dk, e.clientX > r.left + r.width / 2); });
   root.addEventListener('dragend', () => { src = null; clear(); });
+}
+
+// Outils › QSO via QO-100 : SAT_MODE = SAT et SAT_NAME = QO-100 pour toute QRG ≥ 2 400 000 kHz
+async function fixQo100() {
+  try {
+    const r = await jpost('/api/fix-qo100', { dry: true });
+    if (!r.n) return alertWin(`Les ${r.all.toLocaleString('fr-BE')} QSO avec une QRG ≥ 2 400 000 ont déjà SAT_MODE = SAT et SAT_NAME = QO-100.`);
+    confirmWin(`${r.n.toLocaleString('fr-BE')} QSO (sur ${r.all.toLocaleString('fr-BE')} avec une QRG ≥ 2 400 000) vont recevoir SAT_MODE = SAT et SAT_NAME = QO-100. Continuer ?`, 'Oui, compléter', async () => {
+      const x = await jpost('/api/fix-qo100', {}); alertWin(`${x.n.toLocaleString('fr-BE')} QSO complétés : SAT / QO-100.`); load(); });
+  } catch (e) { alertWin(e.message); }
 }
 
 // ---------------------------------------------------------------- carnet
@@ -1419,7 +1430,8 @@ function qsoForm(mode, data = {}) {
     L('Mode prop.:'), sel('prop_mode', ['', 'SAT', 'ES', 'TR', 'EME', 'MS', 'AUR', 'F2', 'RPT', 'INTERNET'], data.prop_mode ?? (mode === 'add' ? store.get('lastProp', '') : ''), { 'aria-label': 'Mode de propagation' }),
     L('Nom satel.:'), sel('sat_name', ['', 'QO-100', 'AO-91', 'SO-50', 'RS-44', 'ISS', 'IO-117'], data.sat_name ?? (mode === 'add' ? store.get('lastSat', '') : ''), { 'aria-label': 'Nom du satellite' }));
   f.mode.addEventListener('change', () => { f.rst_sent.placeholder = rstDef(f.mode.value, 1); f.rst_rcvd.placeholder = rstDef(f.mode.value, 2); });
-  f.freq.addEventListener('change', () => { const b = bandOf(parseFloat(f.freq.value.replace(/\s/g, '').replace(',', '.'))); if (b) f.band.value = b; });
+  f.freq.addEventListener('change', () => { const k = parseFloat(f.freq.value.replace(/\s/g, '').replace(',', '.')), b = bandOf(k); if (b) f.band.value = b;
+    if (k >= 2400000) { f.prop_mode.value = 'SAT'; f.sat_name.value = 'QO-100'; } }); // QO-100 : SAT / QO-100 comme pour les QSO existants
   // --- onglet QTH
   const qthList = el('datalist', { id: 'qthn-' + mode }); let qths = [];
   const clock = el('div', { class: 'clock' }, '--:--:--');
@@ -5064,6 +5076,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.59'),
+    el('ul', {}, ['Outils › Compléter les QSO QO-100 : tous les QSO avec une QRG ≥ 2 400 000 reçoivent SAT_MODE = SAT et SAT_NAME = QO-100 (après confirmation) ; à la saisie, une QRG ≥ 2 400 000 remplit d\'office Mode prop. = SAT et Nom satel. = QO-100'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.58'),
     el('ul', {}, ['Ajout / édition de QSO : la partie basse des onglets est plus haute — la ligne QSL-Manager / WWFF de l\'onglet QTH est de nouveau visible'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.57'),
