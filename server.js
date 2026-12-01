@@ -19,7 +19,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '0.20'; // à augmenter à chaque mise à jour publiée
+const VERSION = '0.21'; // à augmenter à chaque mise à jour publiée
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -386,6 +386,70 @@ const decodeAnsi = (b) => { const u = b.toString('utf8'); return u.includes('�
 // ---------------------------------------------------------------- table des pays de Swisslog (Swlctry) : DATA/swlctry.db
 const CTRYDB = path.join(DATA, 'swlctry.db');
 const swlctry = new SwlCtry(CTRYDB);
+
+// ---------------------------------------------------------------- Fonctions › Rafraîchit les QSOs (table des pays)
+let refreshJob = null;
+const locToLatLon = (g) => {
+  g = String(g || '').trim().toUpperCase(); if (!/^[A-R]{2}\d{2}([A-X]{2})?/.test(g)) return null;
+  let lon = (g.charCodeAt(0) - 65) * 20 - 180 + (+g[2]) * 2, lat = (g.charCodeAt(1) - 65) * 10 - 90 + (+g[3]);
+  if (/^[A-R]{2}\d{2}[A-X]{2}/.test(g)) { lon += (g.charCodeAt(4) - 65) / 12 + 1 / 24; lat += (g.charCodeAt(5) - 65) / 24 + 1 / 48; } else { lon += 1; lat += 0.5; }
+  return { lat, lon };
+};
+const distKm = (a, b) => { const r = Math.PI / 180, x = Math.sin(a.lat * r) * Math.sin(b.lat * r) + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.cos((b.lon - a.lon) * r); return Math.round(6371 * Math.acos(Math.min(1, Math.max(-1, x)))); };
+const adifLat = (v) => { const a = Math.abs(v), d = Math.floor(a); return `${v < 0 ? 'S' : 'N'}${String(d).padStart(3, '0')} ${((a - d) * 60).toFixed(3).padStart(6, '0')}`; };
+const adifLon = (v) => { const a = Math.abs(v), d = Math.floor(a); return `${v < 0 ? 'W' : 'E'}${String(d).padStart(3, '0')} ${((a - d) * 60).toFixed(3).padStart(6, '0')}`; };
+// préfixe WPX : ce qui précède le dernier groupe de lettres (ON6DP -> ON6, 2E0ABC -> 2E0) ; EA8/ON6DP -> EA8 ; sans chiffre : + 0
+function wpxPrefix(call) {
+  const parts = String(call || '').toUpperCase().split('/').filter(Boolean), SUF = new Set(['P', 'M', 'MM', 'AM', 'QRP', 'A', 'B', 'LH', 'R', 'T']);
+  const main = parts.filter((p) => !SUF.has(p)).sort((a, b) => b.length - a.length)[0] || parts[0] || '';
+  const other = parts.find((p) => p !== main && !SUF.has(p) && !/^\d$/.test(p));
+  if (other && other.length < main.length) return /\d/.test(other) ? other : other + '0';
+  const m = main.match(/^(.*\d)[A-Z]+$/); let pfx = m ? m[1] : (main.match(/^[A-Z]+/) || [''])[0].slice(0, 2) + '0';
+  const dg = parts.find((p) => /^\d$/.test(p)); if (dg) pfx = pfx.replace(/\d+$/, dg);
+  return pfx;
+}
+async function runRefresh(job, ids, F) {
+  const my0 = locToLatLon(stationGrid());
+  const up = db.prepare('UPDATE qso SET cont=:cont, country=:country, dxcc=:dxcc, cqz=:cqz, ituz=:ituz, extra=:extra WHERE id=:id');
+  const get = db.prepare('SELECT id, call, qso_date, gridsquare, my_grid, cont, country, dxcc, cqz, ituz, extra FROM qso WHERE id = ?');
+  const emp = (v) => v === null || v === undefined || String(v).trim() === '' || (typeof v === 'number' && v === 0);
+  for (let i = 0; i < ids.length; i += 2000) {
+    db.exec('BEGIN');
+    try {
+      for (const id of ids.slice(i, i + 2000)) {
+        const q = get.get(id); if (!q) continue;
+        let e;
+        if (swlctry.ok) e = swlctry.lookup(q.call, q.qso_date);
+        else { const c = lookupCty(q.call); e = c && { dxcc: c.pfx, name: c.country, code: null, region: null, cont: c.cont, itu: c.ituz, waz: c.cqz, wae: null, lat: c.lat, lon: c.lon, utc: c.utc }; }
+        job.done++;
+        if (!e) { job.notFound++; continue; }
+        let x = {}; try { x = q.extra ? JSON.parse(q.extra) : {}; } catch (_) { x = {}; }
+        const before = JSON.stringify([q.cont, q.country, q.dxcc, q.cqz, q.ituz, x]);
+        const put = (k, cur, val, setter) => { if (val === null || val === undefined || val === '') return; if (F[k] === 'replace' || emp(cur)) setter(val); };
+        if (F.cont) put('cont', q.cont, e.cont, (v) => { q.cont = v; });
+        if (F.dxcc) { put('dxcc', q.country, e.name, (v) => { q.country = v; }); put('dxcc', q.dxcc, e.code, (v) => { q.dxcc = +v; }); }
+        if (F.itu) put('itu', q.ituz, e.itu, (v) => { q.ituz = +v; });
+        if (F.waz) put('waz', q.cqz, e.waz, (v) => { q.cqz = +v; });
+        if (F.region) put('region', x.state, e.region, (v) => { x.state = v; });
+        if (F.tz) put('tz', x.app_swisslog_p_timediff, e.utc, (v) => { x.app_swisslog_p_timediff = String(v); });
+        if (F.wae) put('wae', x.app_swisslog_p_wae, e.wae, (v) => { x.app_swisslog_p_wae = v; });
+        if (F.wpx) put('wpx', x.pfx, wpxPrefix(q.call), (v) => { x.pfx = v; });
+        if (F.coord && Number.isFinite(e.lat) && Number.isFinite(e.lon)) put('coord', x.lat, adifLat(e.lat), () => { x.lat = adifLat(e.lat); x.lon = adifLon(e.lon); });
+        if (F.dist) {
+          const me = locToLatLon(q.my_grid) || my0, him = locToLatLon(q.gridsquare) || (Number.isFinite(e.lat) && Number.isFinite(e.lon) ? { lat: e.lat, lon: e.lon } : null);
+          if (me && him) put('dist', x.distance, String(distKm(me, him)), (v) => { x.distance = v; });
+        }
+        if (JSON.stringify([q.cont, q.country, q.dxcc, q.cqz, q.ituz, x]) !== before) {
+          up.run({ id: q.id, cont: q.cont ?? null, country: q.country ?? null, dxcc: q.dxcc ?? null, cqz: q.cqz ?? null, ituz: q.ituz ?? null, extra: Object.keys(x).length ? JSON.stringify(x) : null });
+          job.changed++;
+        }
+      }
+      db.exec('COMMIT');
+    } catch (e) { db.exec('ROLLBACK'); throw e; }
+    await new Promise((r) => setImmediate(r));
+  }
+  job.phase = 'terminé';
+}
 
 // ---------------------------------------------------------------- HTTP
 function send(res, code, body, type = 'application/json; charset=utf-8', extra = {}) {
@@ -813,8 +877,18 @@ const server = http.createServer(async (req, res) => {
         } catch (e) { db.exec('ROLLBACK'); throw e; }
         return send(res, 200, { n });
       }
+      if (b.action === 'refresh-ctry') {
+        // Fonctions › Rafraîchit les QSOs : champs choisis, depuis la table des pays de Swisslog (Swlctry) ou à défaut cty.dat
+        if (refreshJob && refreshJob.phase === 'en cours') return send(res, 409, { error: 'Un rafraîchissement est déjà en cours' });
+        const F = b.fields || {}; if (!Object.keys(F).length) return send(res, 400, { error: 'Cochez au moins un champ' });
+        const ids = db.prepare(`SELECT id FROM qso ${w} ORDER BY id`).all(args).map((r) => r.id);
+        const job = refreshJob = { id: Date.now().toString(36), phase: 'en cours', done: 0, total: ids.length, changed: 0, notFound: 0, source: swlctry.ok ? 'Swlctry' : 'cty.dat' };
+        setImmediate(() => runRefresh(job, ids, F).catch((e) => { job.phase = 'erreur'; job.error = e.message; }));
+        return send(res, 200, job);
+      }
       return send(res, 400, { error: 'action inconnue' });
     }
+    if (p === '/api/refresh-job' && req.method === 'GET') return send(res, 200, refreshJob || {});
 
     // ---------- groupes de QSO (Fonctions › Créer un groupe de QSO's, Source des QSO's › Groupe) : tables GRPNAME / QSOGRP de Swisslog
     if (p === '/api/groups' && req.method === 'GET')

@@ -148,8 +148,8 @@ const MENUS = () => ({
       ["Place l'indicateur QSL Envoyée dans les QSOs sélectionnés", () => qslSentWin(false)],
       ['Place l\'indicateur de QSL envoyée pour tous les QSOs', () => qslSentWin(true)]] }], SEP,
     ['Rafraîchit les QSOs depuis les données de la Table des Pays et/ou du CD CallBook / Bases de donnés Internet', null, { sub: [
-      ['Rafraîchit les QSOs sélectionnés', () => bulkCty(sel1(), S.selIds && S.selIds.size > 1)],
-      ['Rafraîchit tous les QSOs', () => bulkCty(currentFilters(), true)]] }], SEP,
+      ['Rafraîchit les QSOs sélectionnés', () => winRefresh(false)],
+      ['Rafraîchit tous les QSOs', () => winRefresh(true)]] }], SEP,
     ['Appliquer automatiquement le meilleur ajustement', () => togglePref('autoFit'), { chk: 'autoFit' }],
     ['Mise à jour automatique des Statistiques rapides', () => togglePref('quickStats'), { chk: 'quickStats' }],
     ['Rafraîchit la vue automatiquement', () => togglePref('autoRefresh'), { chk: 'autoRefresh' }], SEP,
@@ -687,6 +687,43 @@ async function qslSentWin(all) {
   makeWin(wid, 'Sélectionnez Action QSL', el('div', { class: 'qsawin' }, el('div', { class: 'qsah' }, 'Entrez la valeur du champ Action QSL'), inp, el('datalist', { id: 'qsla-list' }, ...vals.map((v) => el('option', { value: v }))), lb,
     el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: ok }, '✔ OK'), el('button', { onclick: () => closeWin(wid) }, '✖ Annuler'))), { w: 300, x: 420, y: 120 });
   inp.focus();
+}
+// Fonctions › Rafraîchit les QSOs depuis les données de la Table des Pays et/ou du CD CallBook / Bases de données Internet
+async function winRefresh(all) {
+  const id = 'refresh';
+  if (wins.has(id)) closeWin(id);
+  const f = all ? currentFilters() : sel1();
+  if (!f) return alertWin('Sélectionnez d’abord des QSO dans le carnet.');
+  const { n } = await jpost('/api/bulk', { filters: f, all: all && !hasFilter(f), action: 'count' });
+  const saved = store.get('refreshFields', {});
+  const row = (k, t, rep = 'Remplace les valeurs existantes', disabled) => {
+    const c = el('input', { type: 'checkbox', disabled, checked: !disabled && !!saved[k] }), r = el('input', { type: 'checkbox', disabled, checked: !disabled && saved[k] === 'replace' });
+    return { k, c, r, el: [el('label', { class: 'chk' }, c, ' ' + t), rep ? el('label', { class: 'chk' }, r, ' ' + rep) : el('span')] };
+  };
+  const L = [row('cont', 'Continent'), row('coord', 'Coordonnées géographiques'), row('dist', 'Distance'), row('dxcc', 'DXCC'), row('itu', 'ITU'), row('region', 'Régions'), row('tz', 'Fuseau horaire'), row('wae', 'WAE'), row('waz', 'WAZ'), row('wpx', 'WPX')];
+  const R = [row('fname', 'Prénom', '', true), row('fname2', 'Second Prénom', 'Remplace de Nom existant', true), row('lname', 'Nom de famille', '', true), row('qth', 'Ville (QTH)', undefined, true), row('state', 'Etat (Région)', undefined, true),
+    row('cnty', 'Comté (Sous-Région)', undefined, true), row('tz2', 'Fuseau horaire', undefined, true), row('coord2', 'Coordonnées géographiques', undefined, true), row('waz2', 'WAZ', undefined, true), row('itu2', 'ITU', undefined, true), row('iota', 'IOTA', undefined, true), row('via', 'QSL Manager', undefined, true)];
+  const msg = el('div', { class: 'gmsg', 'aria-live': 'polite' });
+  const go = async () => {
+    const fields = {}; for (const x of L) if (x.c.checked) fields[x.k] = x.r.checked ? 'replace' : 'add';
+    if (!Object.keys(fields).length) return (msg.textContent = 'Cochez au moins un champ de la table des pays.');
+    store.set('refreshFields', fields);
+    try {
+      let j = await jpost('/api/bulk', { filters: f, all: all && !hasFilter(f), action: 'refresh-ctry', fields });
+      bGo.disabled = true;
+      while (j.phase === 'en cours') { msg.textContent = `Rafraîchissement (${j.source}) : ${j.done.toLocaleString('fr-BE')} / ${j.total.toLocaleString('fr-BE')} QSO…`; await new Promise((r) => setTimeout(r, 700)); j = await api('/api/refresh-job'); }
+      if (j.phase === 'erreur') throw new Error(j.error);
+      closeWin(id); alertWin(`${j.total.toLocaleString('fr-BE')} QSO lus avec ${j.source === 'Swlctry' ? 'la table des pays de Swisslog' : 'cty.dat'} : ${j.changed.toLocaleString('fr-BE')} modifiés` + (j.notFound ? `, ${j.notFound.toLocaleString('fr-BE')} sans pays trouvé.` : '.')); load();
+    } catch (e) { msg.textContent = 'Erreur : ' + e.message; bGo.disabled = false; }
+  };
+  const bGo = el('button', { class: 'ok', onclick: go }, '⟳ Rafraîchit les QSOs');
+  makeWin(id, 'Rafraîchit les QSOs depuis les données de la Table des Pays et/ou du CD CallBook / Bases de donnés Internet', el('div', { class: 'rfwin' },
+    el('div', { class: 'rfinfo' }, el('div', {}, `Vous allez rafraîchir ${n.toLocaleString('fr-BE')} QSOs avec les informations de la table des pays et/ou le CD CallBook / Base de donnés internet`), el('div', {}, 'Sélectionnez SVP les champs que vous voulez mettre à jour et la source que vous désirez utiliser')),
+    el('div', { class: 'rfcols' },
+      el('fieldset', { class: 'srfs rfgrid' }, el('legend', {}, 'Mise à jour depuis la table des pays'), ...L.flatMap((x) => x.el)),
+      el('fieldset', { class: 'srfs rfgrid off', title: 'Pas encore disponible : il faut un accès CallBook (QRZ.com XML ou HamQTH)' }, el('legend', {}, 'Mise à jour depuis le CD CallBook / base de donnés internet'), ...R.flatMap((x) => x.el),
+        el('div', { class: 'hint', style: 'grid-column:span 2' }, 'Pas encore disponible : dites-moi quel CallBook vous utilisez (QRZ.com, HamQTH…).'))),
+    msg, el('div', { class: 'rfbtns' }, bGo, el('button', { onclick: () => closeWin(id) }, '✖ Annuler'))), { w: 1040, x: 60, y: 10 });
 }
 async function bulkCty(f, ask) {
   if (!f) return alertWin('Sélectionnez d’abord un QSO dans le carnet.');
@@ -3912,6 +3949,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.21'),
+    el('ul', {}, ['Fonctions › Rafraîchit les QSOs… : fenêtre de Swisslog ; Continent, Coordonnées, Distance, DXCC, ITU, Régions, Fuseau horaire, WAE, WAZ et WPX depuis la table des pays de Swisslog (Swlctry), avec « Remplace les valeurs existantes »'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.20'),
     el('ul', {}, ['Fonctions › Exporte les données comme Swisslog (« … éléments d\'exportation ») : HTML, XML, Excel, Texte, Texte Rich, CSV, tabulations, DIF, ADIF, SYLK, presse-papier ; vue sur l\'écran ou fichier ; N° de lignes, lignes sélectionnées, titre des colonnes, mode détail',
       'Fonctions › Rafraîchit les QSOs : les QSOs sélectionnés / tous les QSOs'].map((t) => el('li', {}, t))),
