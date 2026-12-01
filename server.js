@@ -20,7 +20,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '0.30'; // à augmenter à chaque mise à jour publiée
+const VERSION = '0.31'; // à augmenter à chaque mise à jour publiée
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -987,7 +987,7 @@ const server = http.createServer(async (req, res) => {
       try {
         const id = db.prepare('SELECT IFNULL(MAX(id), 0) + 1 n FROM qso_grp').get().n;
         db.prepare('INSERT INTO qso_grp (id, name, description, created) VALUES (?, ?, ?, ?)').run(id, name, String(b.description || '').trim().slice(0, 200), new Date().toISOString().slice(0, 10));
-        const n = Number(db.prepare(`INSERT OR IGNORE INTO qso_grp_qso (grp, qso) SELECT ${id}, id FROM qso ${w}`).run(args).changes);
+        const n = b.empty ? 0 : Number(db.prepare(`INSERT OR IGNORE INTO qso_grp_qso (grp, qso) SELECT ${id}, id FROM qso ${w}`).run(args).changes);
         db.exec('COMMIT');
         return send(res, 200, { id, n });
       } catch (e) { db.exec('ROLLBACK'); throw e; }

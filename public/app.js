@@ -162,7 +162,7 @@ const MENUS = () => ({
     ['Affichage du Log (dernier)', () => showLast(), { k: 'Ctrl+L' }],
     ['Visualisation du log (sélection)', () => viewSelect(), { k: 'Alt+W' }],
     ['Rapports', () => winReports({ src: 'all' }), { k: 'Ctrl+R' }],
-    ['Groupe de QSOs', () => winGroups('select'), { k: 'Ctrl+G' }],
+    ['Groupe de QSOs', () => showGroupView(), { k: 'Ctrl+G' }],
     ['Callbook', () => callbook('qrz'), { k: 'Ctrl+B' }],
     ['QSL Manager', NA, { k: 'Ctrl+M' }],
     ['Agenda / Rendez-vous / DX Alertes', NA], SEP,
@@ -329,7 +329,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'F2') { e.preventDefault(); return winAdd(); }
   if (e.key === 'Escape') closeMenus();
   if (e.ctrlKey && !e.altKey && !e.shiftKey) {
-    const map = { l: showLast, s: winStats, u: winStats, b: () => callbook('qrz'), q: () => winReports({ show: true, src: 'win' }), r: () => winReports({ src: 'all' }), g: () => winGroups('select'), p: () => winReports({ show: true, src: 'all' }) };
+    const map = { l: showLast, s: winStats, u: winStats, b: () => callbook('qrz'), q: () => winReports({ show: true, src: 'win' }), r: () => winReports({ src: 'all' }), g: () => showGroupView(), p: () => winReports({ show: true, src: 'all' }) };
     if (k === 'a' && !inField(e)) { e.preventDefault(); return winAdd(); }
     if (map[k]) { e.preventDefault(); return map[k](); }
   }
@@ -413,23 +413,33 @@ async function loadGroups() {
   $('#grp-nr').value = sel.value;
 }
 const grpTarget = () => GROUPS.find((g) => String(g.id) === $('#grp-target').value) || null;
+// Affiche › Groupe de QSOs (Ctrl+G) : le carnet n'affiche que les QSO du groupe choisi dans « Groupe : »
+function showGroupView() {
+  openCarnet();
+  const g = grpTarget() || GROUPS[0]; if (!g) return winGroups('create');
+  if ($('#grp-target').value !== String(g.id)) { $('#grp-target').value = g.id; $('#grp-nr').value = g.id; store.set('grpTarget', String(g.id)); }
+  S.groupView = true; $('#tb3').classList.add('gview'); $('#grp-lbl').textContent = 'Groupe :';
+  S.sort = 'call'; S.dir = 'asc'; S.filters = {};
+  setSource({ label: 'Groupe ' + g.name, grp: g.id });
+}
+function endGroupView() { if (!S.groupView) return; S.groupView = false; $('#tb3').classList.remove('gview'); $('#grp-lbl').textContent = 'Groupe cible :'; }
 async function grpAdd(all) {
   const g = grpTarget(); if (!g) return alertWin('Choisissez d’abord le groupe cible (ou créez-en un avec « Nouv. grpe »).');
   const run = async (body) => { const r = await jpost(`/api/groups/${g.id}/qso`, body); await loadGroups(); $('#st-left').textContent = `Groupe ${g.name} : ${r.n} QSO ajouté${r.n > 1 ? 's' : ''}, ${r.total} QSO dans le groupe.`; if (S.source.grp === g.id) load(); };
-  if (!all) { if (!S.selId) return alertWin('Sélectionnez d’abord un QSO dans le carnet.'); return run({ ids: [S.selId] }); }
+  if (!all) { const ids = [...(S.selIds.size ? S.selIds : S.selId ? [S.selId] : [])]; if (!ids.length) return alertWin('Sélectionnez d’abord des QSO dans le carnet (clic, Ctrl+clic, Maj+clic).'); return run({ ids }); }
   const f = currentFilters(); const { n } = await jpost('/api/bulk', { filters: f, all: !hasFilter(f), action: 'count' });
   confirmWin(`Ajouter les ${n.toLocaleString('fr-BE')} QSO affichés au groupe « ${g.name} » ?`, 'Ajouter', () => run({ filters: f }));
 }
 function buildGroupBar() {
   const t3 = $('#tb3');
-  const sel = el('select', { id: 'grp-target', 'aria-label': 'Groupe cible', onchange: () => { store.set('grpTarget', sel.value); $('#grp-nr').value = sel.value; } });
+  const sel = el('select', { id: 'grp-target', 'aria-label': 'Groupe cible', onchange: () => { store.set('grpTarget', sel.value); $('#grp-nr').value = sel.value; if (S.groupView) showGroupView(); } });
   const nr = el('input', { id: 'grp-nr', class: 'num', 'aria-label': 'Numéro du groupe', onchange: () => { if (GROUPS.some((g) => String(g.id) === nr.value.trim())) { sel.value = nr.value.trim(); store.set('grpTarget', sel.value); } else nr.value = sel.value; } });
-  t3.append(el('span', { class: 'lbl' }, 'Groupe cible :'), sel,
+  t3.append(el('span', { class: 'lbl', id: 'grp-lbl' }, 'Groupe cible :'), sel,
     el('button', { class: 'tb', title: 'Créer un nouveau groupe de QSO', onclick: () => winGroups('create') }, '🆕 Nouv. grpe'),
-    el('button', { class: 'tb', title: 'Ajoute le QSO sélectionné au groupe cible', onclick: () => grpAdd(false) }, 'Groupe ⬅'),
-    el('button', { class: 'tb', title: 'Ajoute tous les QSO affichés au groupe cible', onclick: () => grpAdd(true) }, 'Groupe ⇇'),
+    el('button', { class: 'tb gadd', title: 'Ajoute les QSO sélectionnés (Ctrl+clic, Maj+clic) au groupe cible', onclick: () => grpAdd(false) }, 'Groupe ⬅'),
+    el('button', { class: 'tb gadd', title: 'Ajoute tous les QSO affichés au groupe cible', onclick: () => grpAdd(true) }, 'Groupe ⇇'),
     el('span', { class: 'lbl' }, 'Numéro :'), nr,
-    el('button', { class: 'tb', title: 'Affiche les QSO du groupe cible', onclick: () => { const g = grpTarget(); if (!g) return alertWin('Choisissez d’abord le groupe cible.'); setSource({ label: 'Groupe ' + g.name, grp: g.id }); } }, '👁 Affich. du groupe'));
+    el('button', { class: 'tb gadd', title: 'Affiche les QSO du groupe cible', onclick: () => { const g = grpTarget(); if (!g) return alertWin('Choisissez d’abord le groupe cible.'); setSource({ label: 'Groupe ' + g.name, grp: g.id }); } }, '👁 Affich. du groupe'));
   loadGroups();
 }
 // Fonctions › Créer un groupe de QSO's / Source des QSO's › Groupe : « Sélection d'un groupe de QSOs »
@@ -449,13 +459,18 @@ async function winGroups(mode) {
     loadGroups();
   }
   const nouveau = () => { cur = null; isNew = true; fName.value = ''; fId.value = ''; fDate.value = fmtDate(new Date().toLocaleDateString('sv')); fDesc.value = ''; fName.focus();
-    say(`Nouveau groupe : il contiendra les QSO affichés dans le carnet (${S.source.label}${Object.keys(S.filters).length ? ', avec filtres' : ''}). Donnez-lui un nom puis Sauve.`); };
+    say('Nouveau groupe : donnez-lui un nom puis Sauve (groupe vide, ou avec les QSO affichés).'); };
   const sauve = async () => {
     try {
       if (isNew) {
         const f = currentFilters(); const { n } = await jpost('/api/bulk', { filters: f, all: !hasFilter(f), action: 'count' });
-        confirmWin(`Créer le groupe « ${fName.value.trim()} » avec les ${n.toLocaleString('fr-BE')} QSO affichés ?`, 'Créer', async () => {
-          const r = await jpost('/api/groups', { name: fName.value, description: fDesc.value, filters: f }); store.set('grpTarget', String(r.id)); await reload(r.id); say(`Groupe créé avec ${r.n.toLocaleString('fr-BE')} QSO.`); });
+        if (!fName.value.trim()) return say('Donnez un nom au groupe.');
+        const create = async (empty) => { const r = await jpost('/api/groups', { name: fName.value, description: fDesc.value, filters: f, empty }); store.set('grpTarget', String(r.id)); await reload(r.id);
+          say(empty ? `Groupe « ${fName.value.trim()} » créé, vide : c'est maintenant le groupe cible du carnet ; ajoutez-y des QSO avec « Groupe ⬅ » (QSO sélectionnés) ou « Groupe ⇇ » (QSO affichés).` : `Groupe créé avec ${r.n.toLocaleString('fr-BE')} QSO.`); };
+        const wid = 'grpnew';
+        makeWin(wid, 'Nouveau groupe', el('div', {}, el('div', { class: 'msg' }, `Créer le groupe « ${fName.value.trim()} » :`),
+          el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: () => { closeWin(wid); create(true); } }, '✔ Vide (j’y mettrai des QSO ensuite)'),
+            el('button', { onclick: () => { closeWin(wid); create(false); } }, `Avec les ${n.toLocaleString('fr-BE')} QSO affichés`), el('button', { onclick: () => closeWin(wid) }, 'Annuler'))), { w: 560, x: 300, y: 140 });
         return;
       }
       if (!cur) return;
@@ -643,8 +658,8 @@ async function loadInfo() {
   $('#st-right').textContent = `Nbre d'enregistrements: ${S.total.toLocaleString('fr-BE')}`;
 }
 const setPageSize = (n) => { S.pageSize = n; store.set('pageSize', n); S.page = 0; load(); };
-const showLast = () => { openCarnet(); S.filters = {}; S.source = { label: 'Carnet de trafic' }; S.sort = 'id'; S.dir = 'desc'; S.group = null; S.page = 0; store.set('sort', 'id'); store.set('dir', 'desc'); load(); };
-const setSource = (src) => { S.source = src; S.page = 0; load(); };
+const showLast = () => { openCarnet(); endGroupView(); S.filters = {}; S.source = { label: 'Carnet de trafic' }; S.sort = 'id'; S.dir = 'desc'; S.group = null; S.page = 0; store.set('sort', 'id'); store.set('dir', 'desc'); load(); };
+const setSource = (src) => { if (!src.grp) endGroupView(); S.source = src; S.page = 0; load(); };
 const period = (days, label) => ({ label, from: new Date(Date.now() - days * 86400000).toISOString().slice(0, 10) });
 const editSel = () => (S.selId ? winEdit(S.selId) : alertWin('Sélectionnez d’abord un QSO dans le carnet.'));
 async function delSel() {
@@ -4116,6 +4131,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.31'),
+    el('ul', {}, ['Groupes : un nouveau groupe peut être créé vide puis rempli avec « Groupe ⬅ » (QSO sélectionnés) ou « Groupe ⇇ » (QSO affichés)', 'Affiche › Groupe de QSOs (Ctrl+G) : le carnet affiche le groupe choisi dans « Groupe : » (comme Swisslog) ; changer de groupe dans la liste change l\'affichage'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.30'),
     el('ul', {}, ['Affiche › Visualisation du log (sélection) : ouvre le carnet avec le choix de la recherche (.spq), comme Swisslog', 'Affiche › Rapports : source « TOUS LES QSO\'S » ; sans carnet affiché, la source « QSO\'s sélectionnés dans la fenêtre » disparaît', 'Affiche › Tour de Table : tours de table enregistrés avec leurs participants, stations actives (heure de début, dernier actif), Suivant / Précédent / Sur l\'Air (ouvre la saisie du QSO)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.29'),

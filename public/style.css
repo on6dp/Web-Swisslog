@@ -473,3 +473,4 @@ body.carnet-off #st-right{display:none}
 .netarrows{width:52px;display:flex;flex-direction:column;gap:8px;align-items:center;padding-top:40px;background:#bcd3ef;border-radius:10px}.netarrows button{width:40px;font-size:16px}.netarrows .red{color:#dc2626}
 .netbtns{display:flex;gap:4px;flex-wrap:wrap;align-items:center}.netbtns button{font-weight:700}
 .swgrid td.cbx{text-align:center}.swgrid tr.onair td{background:#fde68a!important}
+.grpbar.gview .gadd{display:none}
