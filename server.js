@@ -21,7 +21,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '0.43'; // à augmenter à chaque mise à jour publiée
+const VERSION = '0.44'; // à augmenter à chaque mise à jour publiée
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -1189,7 +1189,7 @@ const server = http.createServer(async (req, res) => {
       const mg = q.get('f_qslmgr'); if (mg === 'Yes') where.push('IFNULL(cb.qslmgr, 0) <> 0'); if (mg === 'No') where.push('IFNULL(cb.qslmgr, 0) = 0');
       const base = `FROM (SELECT DISTINCT call FROM qso UNION SELECT call FROM callbook) a LEFT JOIN callbook cb ON cb.call = a.call ${where.length ? 'WHERE ' + where.join(' AND ') : ''}`;
       const total = db.prepare(`SELECT COUNT(*) n ${base}`).get(args).n;
-      const rows = db.prepare(`SELECT a.call, IFNULL(cb.qslmgr, 0) qslmgr, ${F.operator} operator, cb.name, cb.street, cb.zip, cb.city, cb.region, cb.country, cb.extra, (cb.call IS NOT NULL) inCb ${base} ORDER BY a.call LIMIT ${lim} OFFSET ${off}`).all(args)
+      const rows = db.prepare(`SELECT a.call, IFNULL(cb.qslmgr, 0) qslmgr, ${F.operator} operator, cb.name, cb.street, cb.zip, cb.city, cb.region, cb.country, cb.extra, (cb.call IS NOT NULL) inCb ${base} ORDER BY ${(q.get('group') === '1' ? 'IFNULL(cb.qslmgr, 0) DESC, ' : '') + (q.get('sort') === 'qslmgr' ? 'IFNULL(cb.qslmgr, 0)' : (F[q.get('sort')] || 'a.call')) + (q.get('dir') === 'desc' ? ' DESC' : '') + ' NULLS LAST'}${q.get('sort') && q.get('sort') !== 'call' ? ', a.call' : ''} LIMIT ${lim} OFFSET ${off}`).all(args)
         .map((r) => { let dx = null; try { const e = swlctry.ok ? swlctry.lookup(r.call) : lookupCty(r.call); dx = e ? e.dxcc || e.pfx : null; } catch (_) {} return { ...r, dxcc: dx }; });
       return send(res, 200, { total, rows });
     }

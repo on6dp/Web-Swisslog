@@ -944,9 +944,9 @@ async function winCbTable() {
   const id = 'cbtable';
   if (wins.has(id)) return makeWin(id);
   const COLSC = [['qslmgr', 'IsQSLMgr', 70], ['call', 'Indicatif', 100], ['operator', 'Opérateur', 130], ['dxcc', 'DXCC', 60], ['name', 'Nom', 170], ['street', 'Street', 170], ['zip', 'CP', 70], ['city', 'City', 130], ['region', 'Région', 90], ['country', 'Pays', 110]];
-  const filt = {}; let page = 0, total = 0, rows = [], cur = null;
+  const filt = {}; let page = 0, total = 0, rows = [], cur = null, sort = 'call', dir = 'asc', group = store.get('cbGroup', true);
   const PS = 200, msg = el('span', { class: 'gmsg' }), tb = el('tbody'), th = el('thead');
-  const head = () => th.replaceChildren(el('tr', {}, el('th', { class: 'ind' }), ...COLSC.map(([k, l, w]) => el('th', { style: `width:${w}px` }, el('div', { class: 'gh' }, el('span', {}, l),
+  const head = () => th.replaceChildren(el('tr', {}, el('th', { class: 'ind' }), ...COLSC.map(([k, l, w]) => el('th', { style: `width:${w}px` }, el('div', { class: 'gh' }, el('span', { class: 'cbsort', title: 'Trier', onclick: () => { if (k === 'dxcc') return; dir = sort === k && dir === 'asc' ? 'desc' : 'asc'; sort = k; page = 0; load(); } }, l + (sort === k ? (dir === 'asc' ? ' △' : ' ▽') : '')),
     k === 'dxcc' ? '' : el('button', { class: 'gf' + (filt[k] ? ' on' : ''), 'aria-label': 'Filtre ' + l, onclick: (e) => pop(e, k, l) }, '▾'))))));
   function pop(e, k, l) {
     e.stopPropagation(); document.querySelectorAll('.gpop').forEach((x) => x.remove());
@@ -958,12 +958,15 @@ async function winCbTable() {
     setTimeout(() => addEventListener('mousedown', function c(ev) { if (!p.contains(ev.target)) { p.remove(); removeEventListener('mousedown', c); } }), 0);
   }
   function draw() {
-    tb.replaceChildren(...rows.map((r, i) => { const tr = el('tr', { class: (i % 2 ? 'alt' : '') + (r === cur ? ' cur' : ''), onclick: () => { cur = r; draw(); }, ondblclick: () => edit(r) }, el('td', { class: 'ind' }, r === cur ? '▶' : ''),
-      ...COLSC.map(([k]) => el('td', {}, k === 'qslmgr' ? (r.qslmgr ? 'Yes' : 'No') : r[k] ?? ''))); return tr; }));
+    const out = []; let g = null;
+    rows.forEach((r, i) => { if (group && r.qslmgr !== g) { g = r.qslmgr; out.push(el('tr', { class: 'cbgrp' }, el('td', { colspan: COLSC.length + 1 }, '⊟ IsQSLMgr : ' + (g ? 'Yes' : 'No')))); } out.push(row(r, i)); });
+    tb.replaceChildren(...out);
+    function row(r, i) { const tr = el('tr', { class: (i % 2 ? 'alt' : '') + (r === cur ? ' cur' : ''), onclick: () => { cur = r; draw(); }, ondblclick: () => edit(r) }, el('td', { class: 'ind' }, r === cur ? '▶' : ''),
+      ...COLSC.map(([k]) => el('td', {}, k === 'qslmgr' ? (r.qslmgr ? 'Yes' : 'No') : r[k] ?? ''))); return tr; }
     const pages = Math.max(1, Math.ceil(total / PS)); pinfo.textContent = `${total.toLocaleString('fr-BE')} indicatifs · page ${page + 1} / ${pages}`; bPrev.disabled = page === 0; bNext.disabled = page >= pages - 1;
   }
   async function load() {
-    const p = new URLSearchParams({ limit: PS, offset: page * PS }); for (const [k, v] of Object.entries(filt)) p.set('f_' + k, v);
+    const p = new URLSearchParams({ limit: PS, offset: page * PS, sort, dir, group: group ? 1 : 0 }); for (const [k, v] of Object.entries(filt)) p.set('f_' + k, v);
     msg.textContent = 'Lecture…'; try { const r = await api('/api/cbtable?' + p); total = r.total; rows = r.rows; cur = rows[0] || null; head(); draw(); msg.textContent = ''; } catch (e) { msg.textContent = 'Erreur : ' + e.message; }
   }
   // « Editer une entrée Callbook » : Indicatif, QSL-Manager, est QSL-Manager, Nom, Home-QTH, Home-DXCC ; onglets Commentaires / Adresse
@@ -1000,6 +1003,7 @@ async function winCbTable() {
   makeWin(id, 'Indicatifs dans la table Callbook', el('div', { class: 'cbtwin' },
     el('div', { class: 'sttools' }, el('button', { onclick: () => edit() }, '📝 Editer une entrée Callbook'), el('button', { onclick: () => load() }, '⟳ Rafraîchit les enregistrements'),
       el('button', { title: 'Reprendre la table CALLBOOK de votre carnet Swisslog .mdb', onclick: () => up.click() }, '📂 Callbook de Swisslog'), up, bPrev, bNext, pinfo, msg),
+    el('div', { class: 'cbband' }, el('button', { class: 'cbgb' + (group ? ' on' : ''), title: 'Grouper par IsQSLMgr (cliquer pour activer/désactiver)', onclick: (e) => { group = !group; store.set('cbGroup', group); e.currentTarget.classList.toggle('on', group); page = 0; load(); } }, 'IsQSLMgr ▽')),
     el('div', { class: 'cbtgrid swgrid' }, el('table', {}, th, tb))), { w: Math.min(1250, $('#desk').clientWidth - 20), h: Math.min(760, $('#desk').clientHeight - 20), x: 10, y: 4 });
   head(); load();
 }
@@ -4734,6 +4738,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.44'),
+    el('ul', {}, ['Vue du Callbook : bande jaune de regroupement « IsQSLMgr », tri en cliquant sur le titre d\'une colonne (△ / ▽), confirmation « Les modifications dans Callbook n’ont pas été sauvées, doit-on fermer quand même ? »'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.43'),
     el('ul', {}, ['Affiche › Vue du Callbook : « Indicatifs dans la table Callbook » (IsQSLMgr, Indicatif, Opérateur, DXCC, Nom, Street, CP, City, Région, Pays), filtres, « Editer une entrée Callbook » (QSL-Manager, Home-DXCC, Commentaires, Adresse, Récupère adresse depuis QRZ.com), reprise de la table CALLBOOK de Swisslog ; ses champs spéciaux (C_SP…) servent aux statistiques de membres'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.42'),
