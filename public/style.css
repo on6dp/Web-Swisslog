@@ -448,3 +448,4 @@ button.small{padding:3px 10px;font-size:12px}
 .rfcols{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}.rfgrid{display:grid!important;grid-template-columns:auto auto;gap:8px 14px}.rfgrid.off>label,.rfgrid.off>legend{opacity:.55}
 .rfbtns{display:flex;justify-content:space-between}.rfbtns button{font-weight:700}
 .rfgrid label{white-space:nowrap}.rfgrid{gap:4px 14px}
+.rfgrid .hint{color:#0f172a;font-weight:700;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.rfgrid .hint button{font-weight:700}

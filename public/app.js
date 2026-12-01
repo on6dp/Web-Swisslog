@@ -731,7 +731,7 @@ async function winRefresh(all) {
     el('div', { class: 'rfcols' },
       el('fieldset', { class: 'srfs rfgrid' }, el('legend', {}, 'Mise à jour depuis la table des pays'), ...L.flatMap((x) => x.el)),
       el('fieldset', { class: 'srfs rfgrid' + (cbOff ? ' off' : '') }, el('legend', {}, 'Mise à jour depuis le CD CallBook / base de donnés internet'), ...R.flatMap((x) => x.el),
-        el('div', { class: 'hint', style: 'grid-column:span 2;opacity:1' }, cbOff ? 'CallBook QRZ.com non configuré : ' : `CallBook QRZ.com (${cbInfo.user}) `, el('button', { onclick: () => winCallbook(() => winRefresh(all)) }, '⚙ Paramètres QRZ.com')))),
+        el('div', { class: 'hint', style: 'grid-column:span 2;opacity:1' }, cbOff ? 'CallBook QRZ.com non configuré :' : `✔ CallBook QRZ.com configuré (${cbInfo.user})`, el('button', { onclick: () => winCallbook(() => winRefresh(all)) }, '⚙ Paramètres QRZ.com')))),
     msg, el('div', { class: 'rfbtns' }, bGo, bStop, el('button', { onclick: () => closeWin(id) }, '✖ Annuler'))), { w: 1040, x: 60, y: 10 });
 }
 // paramètres du CallBook QRZ.com (abonnement XML) : le mot de passe est gardé sur le serveur et n'est jamais réaffiché
@@ -3980,6 +3980,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.24'),
+    el('ul', {}, ['Rafraîchit les QSOs : ligne « CallBook QRZ.com configuré » en gras et en noir'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.23'),
     el('ul', {}, ['Rafraîchit les QSOs : le bouton « Paramètres QRZ.com » n’est plus grisé quand le CallBook n’est pas encore configuré'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.22'),
