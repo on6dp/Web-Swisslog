@@ -19,7 +19,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '0.18'; // à augmenter à chaque mise à jour publiée
+const VERSION = '0.19'; // à augmenter à chaque mise à jour publiée
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -784,14 +784,22 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/bulk' && req.method === 'POST') {
       const b = JSON.parse((await readBody(req)).toString('utf8'));
       const { w, args } = buildWhere(b.filters || {});
-      if (!w && !b.all) return send(res, 400, { error: 'Aucune sélection' });
+      if (!w && !b.all && b.action !== 'distinct-extra') return send(res, 400, { error: 'Aucune sélection' });
       if (b.action === 'count') return send(res, 200, { n: db.prepare(`SELECT COUNT(*) n FROM qso ${w}`).get(args).n });
       if (b.action === 'delete') { if (!w) return send(res, 400, { error: 'Suppression totale refusée' }); return send(res, 200, { n: Number(db.prepare(`DELETE FROM qso ${w}`).run(args).changes) }); }
       if (b.action === 'set') {
         const set = Object.keys(b.set || {}).filter((f) => FIELDS.includes(f) && f !== 'extra');
-        if (!set.length) return send(res, 400, { error: 'rien à modifier' });
-        const o = { ...args }; set.forEach((f, i) => { o['s' + i] = b.set[f]; });
-        return send(res, 200, { n: Number(db.prepare(`UPDATE qso SET ${set.map((f, i) => `${f}=:s${i}`).join(',')} ${w}`).run(o).changes) });
+        // champs supplémentaires (extra JSON) : ex. app_swisslog_qsl_action = Action QSL de Swisslog
+        const ex = Object.keys(b.extra || {}).filter((k) => /^[a-z0-9_]{1,60}$/i.test(k));
+        if (!set.length && !ex.length) return send(res, 400, { error: 'rien à modifier' });
+        const o = { ...args }; set.forEach((f, i) => { o['s' + i] = b.set[f]; }); ex.forEach((k, i) => { o['e' + i] = b.extra[k] === '' ? null : b.extra[k]; });
+        const parts = set.map((f, i) => `${f}=:s${i}`);
+        if (ex.length) parts.push('extra=' + ex.reduce((acc, k, i) => `(CASE WHEN :e${i} IS NULL THEN json_remove(${acc}, '$.${k}') ELSE json_set(${acc}, '$.${k}', :e${i}) END)`, "COALESCE(NULLIF(extra,''),'{}')"));
+        return send(res, 200, { n: Number(db.prepare(`UPDATE qso SET ${parts.join(',')} ${w}`).run(o).changes) });
+      }
+      if (b.action === 'distinct-extra') {
+        const k = String(b.key || ''); if (!/^[a-z0-9_]{1,60}$/i.test(k)) return send(res, 400, { error: 'clé invalide' });
+        return send(res, 200, db.prepare(`SELECT DISTINCT json_extract(extra, '$.${k}') v FROM qso WHERE extra IS NOT NULL AND json_valid(extra) AND json_extract(extra, '$.${k}') IS NOT NULL ORDER BY 1 LIMIT 200`).all().map((r) => r.v));
       }
       if (b.action === 'refresh-cty') {
         if (!cty.loaded) return send(res, 400, { error: 'Table des pays absente' });

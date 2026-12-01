@@ -53,7 +53,7 @@ async function loadConfig() {
 // ---------------------------------------------------------------- état
 const S = {
   info: {}, rows: [], total: 0, page: 0, pageSize: store.get('pageSize', 200),
-  sort: store.get('sort', 'id'), dir: store.get('dir', 'desc'), filters: {}, source: { label: 'Carnet de trafic' },
+  selIds: new Set(), selCol: null, sort: store.get('sort', 'id'), dir: store.get('dir', 'desc'), filters: {}, source: { label: 'Carnet de trafic' },
   selId: null, group: null, lastGeo: null, lastField: null,
 };
 const yn = (v) => (v === 'Y' ? '☑' : '☐');
@@ -101,7 +101,7 @@ const currentFilters = () => ({ ...S.filters, ...(S.source.from ? { from: S.sour
 // élément : [libellé, action|null, options]  options : { k: raccourci, sub: [...], chk: 'pref', hdr: true }
 const SEP = '-';
 const NA = null; // pas encore disponible : affiché grisé
-const sel1 = () => (S.selId ? { ids: [S.selId] } : null);
+const sel1 = () => (S.selIds && S.selIds.size ? { ids: [...S.selIds] } : S.selId ? { ids: [S.selId] } : null);
 const MENUS = () => ({
   'Fichier': [
     ['Ouvre la base de données du Carnet de trafic', () => winDbs()],
@@ -142,11 +142,11 @@ const MENUS = () => ({
     ['Charge de nouvelles définitions', NA], SEP,
     ['Imprime le rapport', null, { sub: [['Imprime les QSOs sélectionnés', () => winReports({ show: true, src: 'win' }), { k: 'Ctrl+Q' }], ['Imprime tous les QSOs', () => winReports({ show: true, src: 'all' }), { k: 'Ctrl+P' }]] }],
     ['Imprime le tableau', () => printTable()], SEP,
-    ['Edite', null, { sub: [['Le QSO sélectionné', () => editSel()]] }],
-    ['Supprime', null, { sub: [['Le QSO sélectionné', () => delSel()], ['Tous les QSO affichés...', () => bulkDeleteShown()]] }], SEP,
+    ['Edite', null, { sub: [['Edite le QSO sélectionné', () => editSel()], ["Modifie les QSO's sélectionnés", () => batchEdit(false)], ['Modifier tous les QSOs', () => batchEdit(true)]] }],
+    ['Supprime', null, { sub: [['Supprime les QSOs sélectionnés', () => delSel()], ['Supprime tous les QSOs', () => bulkDeleteShown()]] }], SEP,
     ["Place l'indicateur QSL Envoyée", null, { sub: [
-      ['Pour le QSO sélectionné', () => bulkSet(sel1(), { qsl_sent: 'Y' }, 'QSL envoyée')],
-      ['Pour tous les QSO affichés...', () => bulkSet(currentFilters(), { qsl_sent: 'Y' }, 'QSL envoyée', true)]] }], SEP,
+      ["Place l'indicateur QSL Envoyée dans les QSOs sélectionnés", () => qslSentWin(false)],
+      ['Place l\'indicateur de QSL envoyée pour tous les QSOs', () => qslSentWin(true)]] }], SEP,
     ['Rafraîchit les QSOs depuis les données de la Table des Pays et/ou du CD CallBook / Bases de donnés Internet', null, { sub: [
       ['Le QSO sélectionné (table des pays)', () => bulkCty(sel1())],
       ['Tous les QSO affichés (table des pays)...', () => bulkCty(currentFilters(), true)],
@@ -528,6 +528,52 @@ function renderGroupBar() {
   g.replaceChildren(S.group ? el('span', { class: 'gchip' }, 'Groupé par : ' + COLS.find((c) => c[0] === S.group)[1],
     el('button', { 'aria-label': 'Retirer le groupe', onclick: () => { S.group = null; load(); } }, '✕')) : 'Tirez un entête de colonne ici pour grouper d\'après cette colonne');
 }
+// sélection dans le carnet comme Swisslog : clic = un QSO, Ctrl+clic = ajoute/retire, Maj+clic = plage ; la colonne cliquée sert au traitement par lots
+function pickRow(e, q, tr) {
+  const td = e.target.closest('td'); if (td && td.dataset.k) S.selCol = td.dataset.k;
+  if (e.shiftKey && S.selId) {
+    const a = S.rows.findIndex((x) => x.id === S.selId), b = S.rows.findIndex((x) => x.id === q.id);
+    if (a >= 0 && b >= 0) { S.selIds = new Set(S.rows.slice(Math.min(a, b), Math.max(a, b) + 1).map((x) => x.id)); }
+  } else if (e.ctrlKey || e.metaKey) { if (S.selIds.has(q.id)) S.selIds.delete(q.id); else S.selIds.add(q.id); if (S.selId && !e.shiftKey) S.selIds.add(S.selId); S.selId = q.id; }
+  else { S.selIds = new Set(); S.selId = q.id; }
+  if (!e.shiftKey) S.selId = q.id;
+  if (!S.selIds.size) S.selIds = new Set([q.id]);
+  renderSel();
+}
+function renderSel() {
+  const trs = [...document.querySelectorAll('#grid tbody tr:not(.grow)')];
+  trs.forEach((tr, i) => { const q = S.rows[i]; if (!q) return; const on = S.selIds.has(q.id) || q.id === S.selId; tr.classList.toggle('sel', on);
+    tr.firstChild.textContent = q.id === S.selId ? '▶' : ''; tr.querySelectorAll('td[data-k]').forEach((td) => td.classList.toggle('curcell', q.id === S.selId && td.dataset.k === S.selCol)); });
+  const n = S.selIds.size; $('#st-right').textContent = `Nbre d'enregistrements: ${S.total.toLocaleString('fr-BE')}` + (n > 1 ? ` · ${n} sélectionnés` : '');
+}
+// Fonctions › Edite › Modifie les QSO's sélectionnés / Modifier tous les QSOs : la colonne courante reçoit une même valeur
+const BATCH_FIELDS = new Set(['qso_date', 'time_on', 'time_off', 'call', 'band', 'freq', 'mode', 'rst_sent', 'rst_rcvd', 'name', 'qth', 'gridsquare', 'prop_mode', 'sat_name', 'cont', 'country', 'cqz', 'ituz', 'iota', 'wwff',
+  'qsl_sent', 'qsl_rcvd', 'lotw_sent', 'lotw_rcvd', 'lotw_status', 'eqsl_sent', 'eqsl_rcvd', 'eqsl_status', 'qsl_via', 'comment', 'station_callsign', 'my_grid']);
+async function batchEdit(all) {
+  const k = S.selCol || 'id', col = COLS.find((c) => c[0] === k), lab = col ? col[1] : k;
+  if (k === 'id') return alertWin("Le champ L_QSONR ne peut pas être utilisé pour le traitement par lots ! Utiliser 'Editer Enregistrement' !");
+  if (!BATCH_FIELDS.has(k)) return alertWin(`Le champ « ${lab} » ne peut pas être utilisé pour le traitement par lots ! Utiliser 'Editer Enregistrement' !`);
+  const ids = [...(S.selIds.size ? S.selIds : S.selId ? [S.selId] : [])];
+  if (!all && !ids.length) return alertWin('Sélectionnez d’abord des QSO dans le carnet (Ctrl+clic ou Maj+clic pour en prendre plusieurs).');
+  const f = all ? currentFilters() : { ids };
+  const { n } = await jpost('/api/bulk', { filters: f, all: all && !hasFilter(f), action: 'count' });
+  const flag = SPQ_FLAGS.has(k) || /^(qsl|lotw|eqsl)_(sent|rcvd)$/.test(k);
+  const input = flag ? el('select', { 'aria-label': lab }, ...[['Y', 'Oui (Y)'], ['N', 'Non (N)'], ['R', 'Demandée (R)'], ['', 'Vide']].map(([v, t]) => el('option', { value: v }, t)))
+    : el('input', { 'aria-label': lab, type: k === 'qso_date' ? 'date' : 'text', class: /^(call|band|mode|gridsquare|cont|iota|wwff|qsl_via|station_callsign|my_grid)$/.test(k) ? 'up' : '' });
+  const wid = 'batch';
+  const ok = () => {
+    let v = input.value.trim(); if (input.classList.contains('up')) v = v.toUpperCase();
+    if (k === 'freq') v = v ? Math.round(parseFloat(v.replace(',', '.')) * (/[.,]/.test(v) && parseFloat(v.replace(',', '.')) < 1000 ? 1000 : 1)) : null;
+    closeWin(wid);
+    confirmWin(`Mettre « ${lab} » = « ${v === null || v === '' ? '(vide)' : v} » sur ${n.toLocaleString('fr-BE')} QSO ?`, 'Oui, modifier', async () => {
+      const r = await jpost('/api/bulk', { filters: f, all: all && !hasFilter(f), action: 'set', set: { [k]: v === '' ? null : v } }); alertWin(`${r.n.toLocaleString('fr-BE')} QSO modifiés.`); load(); });
+  };
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') ok(); });
+  makeWin(wid, 'Traitement par lots', el('div', {}, el('div', { class: 'msg' }, el('strong', {}, `${n.toLocaleString('fr-BE')} QSO`), all ? ` affichés (${S.source.label}${Object.keys(S.filters).length ? ', avec filtres' : ''})` : ' sélectionnés', ` : nouvelle valeur pour le champ « ${lab} ».`),
+    el('div', { class: 'form' }, el('label', { class: 's2', style: 'grid-column:span 4' }, lab, input)),
+    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: ok }, '✔ OK'), el('button', { onclick: () => closeWin(wid) }, 'Annuler'))), { w: 520, x: 300, y: 140 });
+  input.focus();
+}
 function renderRows() {
   const tb = $('#grid tbody'); tb.innerHTML = '';
   const frag = document.createDocumentFragment();
@@ -538,10 +584,9 @@ function renderRows() {
       const gv = COLS.find((c) => c[0] === S.group)[2](q) ?? '';
       if (gv !== lastG) { lastG = gv; frag.append(el('tr', { class: 'grow' }, el('td', { colspan: cols.length + 1 }, `${COLS.find((c) => c[0] === S.group)[1]} : ${gv || '(vide)'}`))); }
     }
-    const tr = el('tr', { class: q.id === S.selId ? 'sel' : '', onclick: () => { S.selId = q.id; document.querySelectorAll('#grid tr.sel').forEach((x) => x.classList.remove('sel')); tr.classList.add('sel'); },
-      ondblclick: () => winEdit(q.id) });
+    const tr = el('tr', { class: q.id === S.selId || S.selIds.has(q.id) ? 'sel' : '', onclick: (e) => pickRow(e, q, tr), ondblclick: () => winEdit(q.id) });
     tr.append(el('td', { class: 'ind' }, q.id === S.selId ? '▶' : ''));
-    for (const [, , f, cls] of cols) { const v = f(q); tr.append(el('td', { class: cls || '', title: v && String(v).length > 25 ? v : null }, v ?? '')); }
+    for (const [k, , f, cls] of cols) { const v = f(q); tr.append(el('td', { class: (cls || '') + (k === S.selCol && q.id === S.selId ? ' curcell' : ''), 'data-k': k, title: v && String(v).length > 25 ? v : null }, v ?? '')); }
     frag.append(tr);
   }
   tb.append(frag);
@@ -603,8 +648,9 @@ const period = (days, label) => ({ label, from: new Date(Date.now() - days * 864
 const editSel = () => (S.selId ? winEdit(S.selId) : alertWin('Sélectionnez d’abord un QSO dans le carnet.'));
 async function delSel() {
   if (!S.selId) return alertWin('Sélectionnez d’abord un QSO dans le carnet.');
+  if (S.selIds.size > 1) { const ids = [...S.selIds]; return confirmWin(`Supprimer définitivement les ${ids.length} QSO sélectionnés ?`, `Oui, supprimer ${ids.length} QSO`, async () => { const r = await jpost('/api/bulk', { filters: { ids }, action: 'delete' }); S.selId = null; S.selIds = new Set(); alertWin(`${r.n} QSO supprimés.`); load(); }); }
   const q = S.rows.find((x) => x.id === S.selId);
-  confirmWin(`Supprimer définitivement le QSO n° ${S.selId}${q ? ' avec ' + q.call : ''} ?`, 'Oui, supprimer', async () => { await api('/api/qso/' + S.selId, { method: 'DELETE' }); S.selId = null; load(); });
+  confirmWin(`Supprimer définitivement le QSO n° ${S.selId}${q ? ' avec ' + q.call : ''} ?`, 'Oui, supprimer', async () => { await api('/api/qso/' + S.selId, { method: 'DELETE' }); S.selId = null; S.selIds = new Set(); load(); });
 }
 const hasFilter = (f) => Object.keys(f).length > 0;
 async function bulkDeleteShown() {
@@ -620,6 +666,28 @@ async function bulkSet(f, set, what, ask) {
   if (!ask) return run();
   const { n } = await jpost('/api/bulk', { filters: f, all: !hasFilter(f), action: 'count' });
   confirmWin(`Marquer « ${what} » sur ${n} QSO ?`, 'Oui', run);
+}
+// Fonctions › Place l'indicateur QSL Envoyée : « Sélectionnez Action QSL » (Buro, Direct…) puis QSL envoyée = Y
+const QSL_ACTIONS = ['Buro', 'Direct', 'eQSL', 'EURAO', 'LOTW', 'LOTW+eQSL', 'Non'];
+async function qslSentWin(all) {
+  const f = all ? currentFilters() : sel1();
+  if (!f) return alertWin('Sélectionnez d’abord des QSO dans le carnet.');
+  const wid = 'qslaction';
+  let vals = QSL_ACTIONS.slice();
+  try { const d = await jpost('/api/bulk', { action: 'distinct-extra', key: 'app_swisslog_qsl_action' }); vals = [...new Set([...vals, ...d.map(String)])].sort((x, y) => x.localeCompare(y, 'fr', { sensitivity: 'base' })); } catch (_) {}
+  const inp = el('input', { 'aria-label': 'Action QSL', list: 'qsla-list', value: store.get('qslAction', '') });
+  const lb = el('div', { class: 'ctlist qsla', role: 'listbox', 'aria-label': 'Valeurs' }, el('div', { class: 'cti', role: 'option', tabindex: 0, onclick: () => { inp.value = ''; } }, ' '),
+    ...vals.map((v) => el('div', { class: 'cti', role: 'option', tabindex: 0, onclick: () => { inp.value = v; }, ondblclick: () => { inp.value = v; ok(); } }, v)));
+  const ok = async () => {
+    const v = inp.value.trim(); store.set('qslAction', v); closeWin(wid);
+    const run = async () => { const r = await jpost('/api/bulk', { filters: f, all: all && !hasFilter(f), action: 'set', set: { qsl_sent: 'Y' }, extra: { app_swisslog_qsl_action: v } }); alertWin(`QSL envoyée${v ? ' (' + v + ')' : ''} : ${r.n.toLocaleString('fr-BE')} QSO mis à jour.`); load(); };
+    const { n } = await jpost('/api/bulk', { filters: f, all: all && !hasFilter(f), action: 'count' });
+    if (n > 1) confirmWin(`Marquer « QSL envoyée »${v ? ' avec l’action QSL « ' + v + ' »' : ''} sur ${n.toLocaleString('fr-BE')} QSO ?`, 'Oui', run); else run();
+  };
+  inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') ok(); });
+  makeWin(wid, 'Sélectionnez Action QSL', el('div', { class: 'qsawin' }, el('div', { class: 'qsah' }, 'Entrez la valeur du champ Action QSL'), inp, el('datalist', { id: 'qsla-list' }, ...vals.map((v) => el('option', { value: v }))), lb,
+    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: ok }, '✔ OK'), el('button', { onclick: () => closeWin(wid) }, '✖ Annuler'))), { w: 300, x: 420, y: 120 });
+  inp.focus();
 }
 async function bulkCty(f, ask) {
   if (!f) return alertWin('Sélectionnez d’abord un QSO dans le carnet.');
@@ -3744,6 +3812,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.19'),
+    el('ul', {}, ['Fonctions › Supprime et Place l\'indicateur QSL Envoyée : libellés de Swisslog, QSO sélectionnés ou tous les QSOs, avec « Sélectionnez Action QSL » (Buro, Direct, eQSL…)', 'Fonctions › Edite : Modifie les QSO\'s sélectionnés / Modifier tous les QSOs (traitement par lots sur la colonne cliquée) ; sélection de plusieurs QSO par Ctrl+clic et Maj+clic'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.18'),
     el('ul', {}, ['Groupes de QSO comme Swisslog : Fonctions › Créer un groupe de QSO\'s et Source des QSO\'s › Groupe… (« Sélection d\'un groupe de QSOs »), barre « Groupe cible » du carnet (Nouv. grpe, Groupe ⬅, Groupe ⇇, Numéro, Affich. du groupe), reprise des groupes d\'un carnet Swisslog (.mdb)',
       'Source des QSO\'s : Carnet de trafic / Groupe …, et Imprime le rapport : les QSOs sélectionnés (Ctrl+Q) / tous les QSOs (Ctrl+P), comme Swisslog',
