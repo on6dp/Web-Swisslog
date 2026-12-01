@@ -165,7 +165,7 @@ const MENUS = () => ({
     ['Groupe de QSOs', () => showGroupView(), { k: 'Ctrl+G' }],
     ['Callbook', () => winCallbookLookup(), { k: 'Ctrl+B' }],
     ['QSL Manager', () => winQslMgr(), { k: 'Ctrl+M' }],
-    ['Agenda / Rendez-vous / DX Alertes', NA], SEP,
+    ['Agenda / Rendez-vous / DX Alertes', () => winAgenda()], SEP,
     ['Statistique (nouveau)', NA],
     ['Couleur des statistiques', NA], SEP,
     ['Statistique', () => winStats(), { k: 'Ctrl+S' }],
@@ -2815,6 +2815,51 @@ async function printPreview(pageOnly) {
 }
 function printTable() { window.print(); }
 
+// Affiche › Agenda / Rendez-vous / DX Alertes : « Affichage Agenda / DX Alertes » de Swisslog (table SCHEDULE), par carnet
+async function winAgenda() {
+  const id = 'agenda';
+  if (wins.has(id)) return makeWin(id);
+  await loadConfig();
+  const rows = (CONFIG.agenda || []).map((r) => ({ ...r }));
+  let cur = null, editing = false, isNew = false;
+  const msg = el('span', { class: 'gmsg', 'aria-live': 'polite' });
+  const F = { call: el('input', { class: 'up', 'aria-label': 'Indicatif' }), d1: el('input', { type: 'date', 'aria-label': 'Date début' }), t1: el('input', { type: 'time', 'aria-label': 'Heure début', value: '00:00' }),
+    d2: el('input', { type: 'date', 'aria-label': 'Date de fin' }), t2: el('input', { type: 'time', 'aria-label': 'Heure de fin', value: '00:00' }), status: el('input', { 'aria-label': 'Statut' }),
+    alert: el('input', { type: 'checkbox', 'aria-label': 'Alerte DX' }), desc: el('input', { 'aria-label': 'Description' }), comment: el('textarea', { rows: 3, 'aria-label': 'Commentaires' }) };
+  const dt = (s) => (s ? fmtDate(s.slice(0, 10)) + (s.length > 10 && s.slice(11, 16) !== '00:00' ? ' ' + s.slice(11, 16) : '') : '');
+  const g = swGrid([{ label: 'Indicatif', ro: true, w: 100 }, { label: 'Date', ro: true, w: 110 }, { label: 'Date de fin', ro: true, w: 110 }, { label: 'Description', ro: true, w: 240 }, { label: 'Statut', ro: true, w: 90 }, { label: 'Commentaires', ro: true, w: 90 }, { label: 'Alerte DX', ro: true, w: 70 }], [],
+    { sort: 1, onSelect: (r) => { if (!editing) show(r ? r.o : null); } });
+  const toRow = (r) => Object.assign([r.call, dt(r.start), dt(r.end), r.desc, r.status, r.comment ? '(Memo)' : '', r.alert ? 'Oui' : ''], { o: r });
+  const redraw = (keep) => { g.set(rows.map(toRow)); const r = g._rows().find((x) => x.o === keep); if (r) g.select(r); };
+  const setEdit = (on) => { editing = on; for (const f of Object.values(F)) { if (f.type === 'checkbox') f.disabled = !on; else f.readOnly = !on; f.classList.toggle('ctedit', on); } bSave.disabled = !on; };
+  function show(r) {
+    cur = r; const s = (r && r.start) || '', e = (r && r.end) || '';
+    F.call.value = r ? r.call : ''; F.d1.value = s.slice(0, 10); F.t1.value = s.slice(11, 16) || '00:00'; F.d2.value = e.slice(0, 10); F.t2.value = e.slice(11, 16) || '00:00';
+    F.status.value = r ? r.status : ''; F.alert.checked = !!(r && r.alert); F.desc.value = r ? r.desc : ''; F.comment.value = r ? r.comment : '';
+  }
+  const collect = () => ({ call: F.call.value.trim().toUpperCase(), start: F.d1.value ? `${F.d1.value} ${F.t1.value || '00:00'}` : '', end: F.d2.value ? `${F.d2.value} ${F.t2.value || '00:00'}` : '',
+    status: F.status.value.trim(), alert: F.alert.checked, desc: F.desc.value.trim(), comment: F.comment.value });
+  const persist = async () => { CONFIG = await jpost('/api/config', { agenda: rows }, 'PUT'); };
+  const nouveau = () => { isNew = true; cur = null; show(null); F.d1.value = new Date().toLocaleDateString('sv'); setEdit(true); F.call.focus(); msg.textContent = 'Nouveau rendez-vous : remplissez puis Sauve.'; };
+  const edite = () => { if (!cur) return; isNew = false; setEdit(true); F.call.focus(); };
+  const sauve = async () => {
+    const r = collect(); if (!r.call && !r.desc) return (msg.textContent = 'Indiquez au moins l’indicatif ou une description.');
+    let target = r; if (isNew) rows.push(r); else if (cur) target = Object.assign(cur, r);
+    try { await persist(); setEdit(false); isNew = false; redraw(target); show(target); msg.textContent = 'Enregistré.'; } catch (e) { msg.textContent = 'Erreur : ' + e.message; }
+  };
+  const supprime = () => { if (!cur) return; confirmWin(`Supprimer le rendez-vous ${cur.call || ''} ${cur.desc || ''} ?`, 'Supprime', async () => { rows.splice(rows.indexOf(cur), 1); await persist(); cur = null; redraw(); show(g.current() ? g.current().o : null); }); };
+  const bSave = el('button', { onclick: sauve, disabled: true }, '💾 Sauve');
+  const L = (t, ...f) => el('label', { class: 'agl' }, el('span', {}, t), ...f);
+  makeWin(id, 'Affichage Agenda / DX Alertes', el('div', { class: 'agwin' },
+    el('div', { class: 'agform' },
+      L('Indicatif', F.call), L('Date début', F.d1, F.t1), L('Statut', F.status),
+      el('span'), L('Date de fin', F.d2, F.t2), el('label', { class: 'chk agalert' }, 'Alerte DX ', F.alert),
+      el('label', { class: 'agl wide' }, el('span', {}, 'Description'), F.desc), el('label', { class: 'agl wide' }, el('span', {}, 'Commentaires'), F.comment)),
+    el('div', { class: 'aggrid' }, g.el), msg,
+    el('div', { class: 'agbtns' }, el('button', { onclick: nouveau }, '⇄ Nouveau'), el('button', { onclick: edite }, '📝 Edite'), bSave, el('button', { onclick: supprime }, '⇆ Supprime'),
+      el('button', { class: 'ok', onclick: async () => { if (editing) await sauve(); closeWin(id); } }, '✔ OK'), el('button', { onclick: () => closeWin(id) }, '✖ Annuler'))), { w: 760, h: 560, x: 260, y: 40 });
+  redraw(); setEdit(false); show(g.current() ? g.current().o : null);
+}
 // ---------------------------------------------------------------- Affiche › Tour de Table : participants enregistrés par tour de table, stations actives de la séance
 async function winNet() {
   const id = 'net';
@@ -4211,6 +4256,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.34'),
+    el('ul', {}, ['Affiche › Agenda / Rendez-vous / DX Alertes : « Affichage Agenda / DX Alertes » (Indicatif, dates et heures de début et de fin, Statut, Alerte DX, Description, Commentaires), enregistré dans le carnet'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.33'),
     el('ul', {}, ['Affiche › QSL Manager (Ctrl+M) : « Définitions QSL-Manager » (fichiers RACB / DF6EX, bases Internet QRZ.COM et IK3QAR dans l\'ordre choisi) ; le bouton Rech. QSL-Manager du Callbook les utilise'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.32'),

@@ -486,3 +486,9 @@ body.carnet-off #st-right{display:none}
 .qmtab td.cbx{text-align:center}.qmtab tr{cursor:grab}.qmmv button{padding:0 6px}
 .qmproxy{display:flex;gap:14px;align-items:center}
 .qmwin{padding:4px 8px}.qmproxy label{display:flex;gap:6px;align-items:center}
+/* Affiche › Agenda */
+.agwin{display:flex;flex-direction:column;gap:6px;height:100%;min-height:0}
+.agform{display:grid;grid-template-columns:auto auto auto;gap:6px 14px;padding:8px;background:#bcd3ef;border:1px solid #94a3b8;border-radius:10px}
+.agl{display:flex;gap:6px;align-items:center;font-weight:700}.agl span{min-width:80px}.agl.wide{grid-column:1/-1}.agl.wide input,.agl.wide textarea{flex:1}.agalert{justify-self:end}
+.aggrid{flex:1;min-height:0;display:flex}.aggrid .swgrid{flex:1}
+.agbtns{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}.agbtns button{font-weight:700}
