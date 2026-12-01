@@ -158,10 +158,10 @@ const MENUS = () => ({
   ],
   'Affiche': [
     ['Ajout de QSOs', () => winAdd(), { k: 'Ctrl+A' }],
-    ['Tour de Table', NA], SEP,
+    ['Tour de Table', () => winNet()], SEP,
     ['Affichage du Log (dernier)', () => showLast(), { k: 'Ctrl+L' }],
-    ['Visualisation du log (sélection)', () => winPeriod(), { k: 'Alt+W' }],
-    ['Rapports', () => winReports(), { k: 'Ctrl+R' }],
+    ['Visualisation du log (sélection)', () => viewSelect(), { k: 'Alt+W' }],
+    ['Rapports', () => winReports({ src: 'all' }), { k: 'Ctrl+R' }],
     ['Groupe de QSOs', () => winGroups('select'), { k: 'Ctrl+G' }],
     ['Callbook', () => callbook('qrz'), { k: 'Ctrl+B' }],
     ['QSL Manager', NA, { k: 'Ctrl+M' }],
@@ -329,11 +329,11 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'F2') { e.preventDefault(); return winAdd(); }
   if (e.key === 'Escape') closeMenus();
   if (e.ctrlKey && !e.altKey && !e.shiftKey) {
-    const map = { l: showLast, s: winStats, u: winStats, b: () => callbook('qrz'), q: () => winReports({ show: true, src: 'win' }), r: () => winReports(), g: () => winGroups('select'), p: () => winReports({ show: true, src: 'all' }) };
+    const map = { l: showLast, s: winStats, u: winStats, b: () => callbook('qrz'), q: () => winReports({ show: true, src: 'win' }), r: () => winReports({ src: 'all' }), g: () => winGroups('select'), p: () => winReports({ show: true, src: 'all' }) };
     if (k === 'a' && !inField(e)) { e.preventDefault(); return winAdd(); }
     if (map[k]) { e.preventDefault(); return map[k](); }
   }
-  if (e.altKey && !e.ctrlKey && k === 'w') { e.preventDefault(); return winPeriod(); }
+  if (e.altKey && !e.ctrlKey && k === 'w') { e.preventDefault(); return viewSelect(); }
 });
 document.addEventListener('focusin', (e) => { if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== 'file' && e.target.type !== 'checkbox') S.lastField = e.target; });
 
@@ -1024,8 +1024,10 @@ function qsoForm(mode, data = {}) {
 function qsoBody(Q, buttons, menuItems) {
   return el('div', { class: 'qsobody' }, Q.fmenu(menuItems), Q.head, Q.prop, Q.pane, Q.tabs, el('div', { class: 'wbtns qbtns' }, ...buttons));
 }
-function winAdd() {
-  if (wins.has('add')) { makeWin('add'); const w = wins.get('add'); w.querySelector('.callin')?.focus(); return; }
+function winAdd(pre) {
+  const fillPre = (w) => { if (!pre || !w) return; const c = w.querySelector('.callin'); if (c && pre.call) { c.value = pre.call; c.dispatchEvent(new Event('input', { bubbles: true })); }
+    const n = w.querySelector('input[aria-label="Opérateur"]'); if (n && pre.name && !n.value) n.value = pre.name; };
+  if (wins.has('add')) { makeWin('add'); const w = wins.get('add'); fillPre(w); w.querySelector('.callin')?.focus(); return; }
   const Q = qsoForm('add');
   const msg = el('span', { class: 'savemsg', 'aria-live': 'polite' });
   const save = async () => {
@@ -1053,6 +1055,7 @@ function winAdd() {
   body.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'TEXTAREA') { e.preventDefault(); save(); } if (e.key === 'Escape') abandon(); });
   const t = setInterval(() => { Q.clock.textContent = utcNow().slice(11, 19); }, 1000);
   win.onclose = () => clearInterval(t);
+  fillPre(win);
   Q.f.call.focus();
 }
 async function winEdit(id) {
@@ -2166,8 +2169,9 @@ const REP_CSS = `.rpage{box-sizing:border-box;background:#fff;color:#000;positio
 // sources de données (Sélectionner la source des données)
 function repSources() {
   const f = currentFilters(), nf = Object.keys(f).length;
+  const carnetOn = !document.body.classList.contains('carnet-off');
   return [
-    { id: 'win', label: `QSO's sélectionnés dans la fenêtre: Affichage: Carnet de trafic (${S.source.label}${nf ? ', ' + nf + ' filtre' + (nf > 1 ? 's' : '') : ''})`, params: () => ({ ...currentFilters(), sort: S.group || S.sort, dir: S.group ? 'asc' : S.dir }) },
+    ...[{ id: 'win', label: `QSO's sélectionnés dans la fenêtre: Affichage: Carnet de trafic (${S.source.label}${nf ? ', ' + nf + ' filtre' + (nf > 1 ? 's' : '') : ''})`, params: () => ({ ...currentFilters(), sort: S.group || S.sort, dir: S.group ? 'asc' : S.dir }) }].filter(() => carnetOn),
     { id: 'all', label: "TOUS LES QSO'S (Tout le carnet de trafic)", params: () => ({ sort: 'id', dir: 'asc' }) },
     // ensuite, comme Swisslog : les groupes de QSO (par leur nom) et la sélection des QSL, par ordre alphabétique
     ...[{ id: 'qsl', label: "QSO's sélectionnés pour imprimer les cartes QSL's (QSL envoyée = R)", params: () => ({ qsl_sent: 'R', sort: 'id', dir: 'asc' }) },
@@ -2716,6 +2720,70 @@ async function printPreview(pageOnly) {
 }
 function printTable() { window.print(); }
 
+// ---------------------------------------------------------------- Affiche › Tour de Table : participants enregistrés par tour de table, stations actives de la séance
+async function winNet() {
+  const id = 'net';
+  if (wins.has(id)) return makeWin(id);
+  await loadConfig();
+  let nets = JSON.parse(JSON.stringify(CONFIG.nets || [])), cur = null, dirty = false;
+  const msg = el('span', { class: 'gmsg', 'aria-live': 'polite' }), say = (t) => { msg.textContent = t || ''; };
+  const hm = () => utcNow().slice(11, 16);
+  const sesKey = () => 'net_' + (cur ? cur.name : '');
+  let ses = { active: [], on: -1 };
+  const sel = el('select', { 'aria-label': 'Tour de Table', onchange: () => choose(sel.value) });
+  const gA = swGrid([{ label: 'Indicatif', ro: true, w: 110 }, { label: 'Nom', ro: true, w: 180 }, { label: 'Heure début:', ro: true, w: 90 }, { label: 'Dernier actif', ro: true, w: 90 }], [], {});
+  const gP = swGrid([{ label: 'Au T.de T.', type: 'c', w: 70 }, { label: 'Indicatif', w: 110 }, { label: 'Nom', w: 160 }], [], { sort: 1, onChange: () => { dirty = true; } });
+  const saveSes = () => store.set(sesKey(), ses);
+  function drawActive(keepCall) {
+    gA.set(ses.active.map((s, i) => Object.assign([s.call, s.name || '', s.start || '', s.last || ''], { o: s, i })));
+    const r = gA._rows().find((x) => x.o.call === (keepCall || (ses.active[ses.on] || {}).call)); if (r) gA.select(r);
+    gA.el.querySelectorAll('tbody tr').forEach((tr, k) => tr.classList.toggle('onair', k === ses.on));
+  }
+  function choose(name) {
+    cur = nets.find((n) => n.name === name) || null; store.set('netCur', cur ? cur.name : '');
+    sel.replaceChildren(el('option', { value: '' }, ''), ...nets.map((n) => el('option', { value: n.name }, n.name))); sel.value = cur ? cur.name : '';
+    gP.set(cur ? cur.members.map((m) => [!!m.on, m.call, m.name || '']) : []); dirty = false;
+    ses = cur ? store.get(sesKey(), { active: [], on: -1 }) : { active: [], on: -1 }; drawActive();
+  }
+  const members = () => gP._rows().map((r) => ({ on: !!r[0], call: String(r[1] || '').trim().toUpperCase(), name: String(r[2] || '').trim() })).filter((m) => m.call);
+  async function saveNets(text) {
+    if (cur) cur.members = members();
+    try { CONFIG = await jpost('/api/config', { nets }, 'PUT'); dirty = false; say(text || `Tour de table « ${cur ? cur.name : ''} » enregistré.`); } catch (e) { say('Erreur : ' + e.message); }
+  }
+  const addActive = (m) => { if (!m || !m.call || ses.active.some((s) => s.call === m.call)) return false; ses.active.push({ call: m.call, name: m.name, start: hm(), last: '' }); return true; };
+  const newNet = () => {
+    const wid = 'netnew', inp = el('input', { 'aria-label': 'Nom du tour de table', style: 'width:100%' });
+    const ok = async () => { const n = inp.value.trim(); if (!n) return; if (nets.some((x) => x.name.toLowerCase() === n.toLowerCase())) return alertWin('Ce tour de table existe déjà.'); closeWin(wid); nets.push({ name: n, members: [] }); cur = nets[nets.length - 1]; await saveNets(`Tour de table « ${n} » créé : ajoutez les participants à droite (Nouveau).`); choose(n); };
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') ok(); });
+    makeWin(wid, 'Nouveau Tour de Table', el('div', {}, el('div', { class: 'form' }, el('label', { class: 's2', style: 'grid-column:span 4' }, 'Nom du tour de table', inp)),
+      el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: ok }, '✔ OK'), el('button', { onclick: () => closeWin(wid) }, 'Annuler'))), { w: 440, x: 320, y: 120 }); inp.focus();
+  };
+  const delNet = () => { if (!cur) return; confirmWin(`Supprimer le tour de table « ${cur.name} » et sa liste de participants ?`, 'Supprime', async () => { store.set(sesKey(), null); nets = nets.filter((n) => n !== cur); cur = null; await saveNets('Tour de table supprimé.'); choose(nets[0] ? nets[0].name : ''); }); };
+  const need = () => { if (!cur) { say('Choisissez ou créez d’abord un tour de table.'); return false; } return true; };
+  // flèches du milieu : ⬅ participant choisi vers les stations actives, ➡ station active retirée, ⇇ tous les participants cochés « Au T.de T. »
+  const toActive = () => { if (!need()) return; const r = gP.current(); if (!r) return; if (addActive({ call: String(r[1] || '').trim().toUpperCase(), name: r[2] })) { saveSes(); drawActive(String(r[1]).toUpperCase()); } };
+  const toPart = () => { const r = gA.current(); if (!r) return; ses.active.splice(r.i, 1); if (ses.on >= ses.active.length) ses.on = ses.active.length - 1; saveSes(); drawActive(); };
+  const allActive = () => { if (!need()) return; let n = 0; for (const m of members().filter((x) => x.on)) if (addActive(m)) n++; saveSes(); drawActive(); say(n ? `${n} stations ajoutées au tour de table.` : 'Aucun participant coché « Au T.de T. » à ajouter.'); };
+  // bas gauche : Suivant / Précédent passent la parole, Sur l'Air note l'heure et ouvre la saisie du QSO
+  const move = (d) => { if (!ses.active.length) return; ses.on = ses.on < 0 ? 0 : (ses.on + d + ses.active.length) % ses.active.length; saveSes(); drawActive(); say(`À l'écoute : ${ses.active[ses.on].call}`); };
+  const onAir = () => { const r = gA.current(); if (!r) return say('Choisissez une station active.'); ses.on = r.i; r.o.last = hm(); saveSes(); drawActive(r.o.call); winAdd({ call: r.o.call, name: r.o.name }); };
+  const delActive = () => toPart();
+  const delAll = () => { if (!ses.active.length) return; confirmWin('Retirer toutes les stations actives du tour de table ?', 'Sup. tout', () => { ses = { active: [], on: -1 }; saveSes(); drawActive(); }); };
+  const btn = (t, f, tip) => el('button', { onclick: f, title: tip || t }, t);
+  makeWin(id, 'Tour de Table', el('div', { class: 'netwin' },
+    el('div', { class: 'nettop' }, el('strong', {}, 'Tour de Table'), sel, btn('⇄ Nouv. Tour de T.', newNet), btn('⇆ Supp.Tour de T.', delNet)),
+    el('div', { class: 'netbody' },
+      el('div', { class: 'netcol grow' }, el('div', { class: 'ctcap' }, 'Stations actives dans le Tour de Table'), el('div', { class: 'netgrid' }, gA.el),
+        el('div', { class: 'netbtns' }, btn('⬇ Suivant', () => move(1)), btn('⬆ Précédent', () => move(-1)), btn("💡 Sur l'Air", onAir, "Note l'heure et ouvre la saisie du QSO"), btn('⇆ Supprimer', delActive), btn('⇆ Sup.tout', delAll), msg)),
+      el('div', { class: 'netarrows' }, el('button', { class: 'red', title: 'Ajoute le participant choisi aux stations actives', 'aria-label': 'Ajoute aux stations actives', onclick: toActive }, '⬅'),
+        el('button', { class: 'red', title: 'Retire la station active choisie', 'aria-label': 'Retire des stations actives', onclick: toPart }, '➡'),
+        el('button', { class: 'red', title: 'Ajoute tous les participants cochés « Au T.de T. »', 'aria-label': 'Ajoute tous les participants cochés', onclick: allActive }, '⇇')),
+      el('div', { class: 'netcol' }, el('div', { class: 'ctcap' }, 'Participants'), el('div', { class: 'netgrid' }, gP.el),
+        el('div', { class: 'netbtns' }, btn('⇄ Nouveau', () => { if (!need()) return; const r = [true, '', '']; gP.add(r); dirty = true; }), btn('⇆ Supprimer', () => { const r = gP.current(); if (r) { gP.remove(r); dirty = true; } }), btn('💾 Sauve Tour de T.', () => need() && saveNets()))))),
+    { w: 1100, h: 620, x: 30, y: 10 });
+  wins.get(id).onclose = () => { if (dirty && cur) saveNets(); };
+  choose(store.get('netCur', '') || (nets[0] && nets[0].name) || '');
+}
 // ---------------------------------------------------------------- Fonctions › Charge de nouvelles définitions : le carnet affiché d'après une recherche Swisslog (.spq)
 async function openView(path) {
   const o = await loadRepFile(path), m = repModel(o), warn = [], used = new Set();
@@ -2740,6 +2808,8 @@ async function openView(path) {
   await load();
   if (S.view.warn.length) $('#st-left').textContent = `Recherche ${S.view.name} : non repris (champs Swisslog inconnus) : ${S.view.warn.join(', ')}`;
 }
+// Affiche › Visualisation du log (sélection) : ouvre le carnet puis le choix de la recherche (.spq) qui le définit
+function viewSelect() { openCarnet(); winOpenQuery(); }
 function closeView() { S.view = null; store.set('viewPath', ''); S.sort = store.get('sort', 'id'); S.dir = store.get('dir', 'desc'); S.page = 0; load(); }
 // « Ouvrir rapport ou recherche » : dossiers à gauche, recherches (.spq) à droite
 async function winOpenQuery() {
@@ -2977,7 +3047,7 @@ function swGrid(cols, rows, opt = {}) {
     tbody.replaceChildren(...r.map((row, k) => {
       const pick = () => { if (st.cur !== row) { st.cur = row; tbody.querySelectorAll('tr.cur').forEach((x) => { x.classList.remove('cur'); x.firstChild.textContent = ''; }); tr.classList.add('cur'); tr.firstChild.textContent = '▶'; if (opt.onSelect) opt.onSelect(row); } };
       const tr = el('tr', { class: (k % 2 ? 'alt' : '') + (row === st.cur ? ' cur' : '') }, el('td', { class: 'ind' }, row === st.cur ? '▶' : ''),
-        ...cols.map((c, j) => el('td', {}, c.ro ? el('div', { class: 'ro', tabindex: 0, role: 'button', onclick: () => pick(), onfocus: () => pick() }, String(row[j] ?? '')) : el('input', { value: row[j] ?? '', type: c.type === 'n' ? 'number' : 'text', step: 'any', class: c.align === 'right' || c.type === 'n' ? 'num' : '', 'aria-label': c.label,
+        ...cols.map((c, j) => el('td', { class: c.type === 'c' ? 'cbx' : '' }, c.type === 'c' ? el('input', { type: 'checkbox', checked: !!row[j], 'aria-label': c.label, onfocus: () => pick(), onchange: (e) => { row[j] = e.target.checked; if (opt.onChange) opt.onChange(); } }) : c.ro ? el('div', { class: 'ro', tabindex: 0, role: 'button', onclick: () => pick(), onfocus: () => pick() }, String(row[j] ?? '')) : el('input', { value: row[j] ?? '', type: c.type === 'n' ? 'number' : 'text', step: 'any', class: c.align === 'right' || c.type === 'n' ? 'num' : '', 'aria-label': c.label,
           onfocus: () => pick(),
           oninput: (e) => { row[j] = c.type === 'n' ? (e.target.value === '' ? '' : +e.target.value) : e.target.value; if (opt.onChange) opt.onChange(); } }))));
       return tr;
@@ -4046,6 +4116,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.30'),
+    el('ul', {}, ['Affiche › Visualisation du log (sélection) : ouvre le carnet avec le choix de la recherche (.spq), comme Swisslog', 'Affiche › Rapports : source « TOUS LES QSO\'S » ; sans carnet affiché, la source « QSO\'s sélectionnés dans la fenêtre » disparaît', 'Affiche › Tour de Table : tours de table enregistrés avec leurs participants, stations actives (heure de début, dernier actif), Suivant / Précédent / Sur l\'Air (ouvre la saisie du QSO)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.29'),
     el('ul', {}, ['Affiche › Rapports (Ctrl+R) et Groupe de QSOs (Ctrl+G)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.28'),

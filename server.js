@@ -20,7 +20,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '0.29'; // à augmenter à chaque mise à jour publiée
+const VERSION = '0.30'; // à augmenter à chaque mise à jour publiée
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -68,7 +68,7 @@ let cfgCache = null;
 function cfg() {
   if (cfgCache && cfgCache.db === dbName) return cfgCache.v;
   const j = (k) => { try { const v = getMeta('cfg_' + k); return v ? JSON.parse(v) : null; } catch (_) { return null; } };
-  const v = { bands: j('bands') || config.bands, modes: j('modes') || config.modes, bandplan: j('bandplan') || config.bandplan, repbands: j('repbands') || config.repbands || DEFAULT_REPBANDS, repmodes: j('repmodes') || config.repmodes || DEFAULT_REPMODES, sortrules: j('sortrules') || config.sortrules || DEFAULT_SORTRULES, qsltext: j('qsltext') || config.qsltext || DEFAULT_QSLTEXT };
+  const v = { bands: j('bands') || config.bands, modes: j('modes') || config.modes, bandplan: j('bandplan') || config.bandplan, repbands: j('repbands') || config.repbands || DEFAULT_REPBANDS, repmodes: j('repmodes') || config.repmodes || DEFAULT_REPMODES, sortrules: j('sortrules') || config.sortrules || DEFAULT_SORTRULES, qsltext: j('qsltext') || config.qsltext || DEFAULT_QSLTEXT, nets: j('nets') || [] };
   cfgCache = { db: dbName, v }; return v;
 }
 const bandOf = (khz) => { for (const [b, lo, hi] of cfg().bands) if (khz >= lo && khz <= hi) return b; return ''; };
@@ -1067,6 +1067,11 @@ const server = http.createServer(async (req, res) => {
           .filter((r) => r.dxcc && !seen.has(r.type + '|' + r.dxcc) && seen.add(r.type + '|' + r.dxcc));
       }
       for (const k of ['bands', 'modes', 'bandplan', 'repbands', 'repmodes', 'sortrules']) if (Array.isArray(b[k])) setMeta(db, 'cfg_' + k, JSON.stringify(next[k]));
+      if (Array.isArray(b.nets)) {
+        next.nets = b.nets.filter((n) => n && String(n.name || '').trim()).slice(0, 100).map((n) => ({ name: String(n.name).trim().slice(0, 60),
+          members: (Array.isArray(n.members) ? n.members : []).filter((m) => m && String(m.call || '').trim()).slice(0, 500).map((m) => ({ on: !!m.on, call: String(m.call).trim().toUpperCase().slice(0, 20), name: String(m.name || '').trim().slice(0, 60) })) }));
+        setMeta(db, 'cfg_nets', JSON.stringify(next.nets));
+      }
       if (b.qsltext && typeof b.qsltext === 'object') {
         const one = (x) => ({ pse: String((x && x.pse) || '').slice(0, 10), tnx: String((x && x.tnx) || '').slice(0, 10), text: String((x && x.text) || '').slice(0, 80) });
         next.qsltext = { pse: one(b.qsltext.pse), tnx: one(b.qsltext.tnx) };
