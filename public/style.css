@@ -568,7 +568,7 @@ body.winonly #desk{position:fixed;inset:0;background:#e3e3c0}
 th.dropl{box-shadow:inset 4px 0 0 #2563eb!important}th.dropr{box-shadow:inset -4px 0 0 #2563eb!important}th[draggable="true"]{cursor:grab}
 /* cases QSL du carnet : cliquables et plus grandes */
 .grid td.flagtd{text-align:center;padding:0 4px}
-.flagck{width:20px;height:20px;padding:0;border:2px solid #475569;border-radius:5px;background:#fff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;font:900 15px/1 Arial;color:#fff}
+.flagck{width:17px;height:17px;padding:0;border:2px solid #475569;border-radius:4px;background:#fff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;font:900 12px/1 Arial;color:#fff}
 .flagck:hover{border-color:#2563eb;box-shadow:0 0 0 2px #bfdbfe}.flagck.on{background:#16a34a;border-color:#15803d}.flagck.on::after{content:"✔"}.flagck:disabled{opacity:.5}
 /* indicatifs en gras */
 table.grid td[data-k="call"],table.grid td.call,td.callb{font-weight:900!important;font-family:Arial,"Segoe UI",sans-serif!important;font-size:13.5px}

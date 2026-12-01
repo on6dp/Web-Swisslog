@@ -4985,6 +4985,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.55'),
+    el('ul', {}, ['Carnet : cases QSL / LoTW / eQSL un peu plus petites'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.54'),
     el('ul', {}, ['Indicatifs en gras dans le carnet, la liste des QSO d\'une statistique et la Vue du Callbook'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.53'),
