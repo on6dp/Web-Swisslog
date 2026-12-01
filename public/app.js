@@ -147,7 +147,7 @@ const MENUS = () => ({
     ["Place l'indicateur QSL Envoyée", null, { sub: [
       ["Place l'indicateur QSL Envoyée dans les QSOs sélectionnés", () => qslSentWin(false)],
       ['Place l\'indicateur de QSL envoyée pour tous les QSOs', () => qslSentWin(true)]] }], SEP,
-    ['Rafraîchit les QSOs depuis les données de la Table des Pays et/ou du CD CallBook / Bases de donnés Internet', null, { sub: [
+    ['Rafraîchit les QSOs depuis les données de la Table des Pays et/ou de QRZ.COM', null, { sub: [
       ['Rafraîchit les QSOs sélectionnés', () => winRefresh(false)],
       ['Rafraîchit tous les QSOs', () => winRefresh(true)]] }], SEP,
     ['Appliquer automatiquement le meilleur ajustement', () => togglePref('autoFit'), { chk: 'autoFit' }],
@@ -726,11 +726,11 @@ async function winRefresh(all) {
   };
   const bGo = el('button', { class: 'ok', onclick: go }, '⟳ Rafraîchit les QSOs');
   const bStop = el('button', { class: 'danger', hidden: true, onclick: () => api('/api/refresh-job', { method: 'DELETE' }) }, '■ Arrêter');
-  makeWin(id, 'Rafraîchit les QSOs depuis les données de la Table des Pays et/ou du CD CallBook / Bases de donnés Internet', el('div', { class: 'rfwin' },
-    el('div', { class: 'rfinfo' }, el('div', {}, `Vous allez rafraîchir ${n.toLocaleString('fr-BE')} QSOs avec les informations de la table des pays et/ou le CD CallBook / Base de donnés internet`), el('div', {}, 'Sélectionnez SVP les champs que vous voulez mettre à jour et la source que vous désirez utiliser')),
+  makeWin(id, 'Rafraîchit les QSOs depuis les données de la Table des Pays et/ou de QRZ.COM', el('div', { class: 'rfwin' },
+    el('div', { class: 'rfinfo' }, el('div', {}, `Vous allez rafraîchir ${n.toLocaleString('fr-BE')} QSOs avec les informations de la table des pays et/ou de QRZ.COM`), el('div', {}, 'Sélectionnez SVP les champs que vous voulez mettre à jour et la source que vous désirez utiliser')),
     el('div', { class: 'rfcols' },
       el('fieldset', { class: 'srfs rfgrid' }, el('legend', {}, 'Mise à jour depuis la table des pays'), ...L.flatMap((x) => x.el)),
-      el('fieldset', { class: 'srfs rfgrid' + (cbOff ? ' off' : '') }, el('legend', {}, 'Mise à jour depuis le CD CallBook / base de donnés internet'), ...R.flatMap((x) => x.el),
+      el('fieldset', { class: 'srfs rfgrid' + (cbOff ? ' off' : '') }, el('legend', {}, 'Mise à jour depuis QRZ.COM'), ...R.flatMap((x) => x.el),
         el('div', { class: 'hint', style: 'grid-column:span 2;opacity:1' }, cbOff ? 'CallBook QRZ.com non configuré :' : `✔ CallBook QRZ.com configuré (${cbInfo.user})`, el('button', { onclick: () => winCallbook(() => winRefresh(all)) }, '⚙ Paramètres QRZ.com')))),
     msg, el('div', { class: 'rfbtns' }, bGo, bStop, el('button', { onclick: () => closeWin(id) }, '✖ Annuler'))), { w: 1040, x: 60, y: 10 });
 }
@@ -3980,6 +3980,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.25'),
+    el('ul', {}, ['Rafraîchit les QSOs : « CD CallBook » remplacé par QRZ.COM dans le menu, le titre et le cadre'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.24'),
     el('ul', {}, ['Rafraîchit les QSOs : ligne « CallBook QRZ.com configuré » en gras et en noir'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.23'),
