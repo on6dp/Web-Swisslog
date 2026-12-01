@@ -23,7 +23,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '0.49'; // à augmenter à chaque mise à jour publiée
+const VERSION = '0.50'; // à augmenter à chaque mise à jour publiée
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -1385,6 +1385,20 @@ const server = http.createServer(async (req, res) => {
       const cols = (Array.isArray(b.cols) ? b.cols : []).slice(0, 400).map((c) => ({ band: String(c.band || ''), mode: String(c.mode || ''), bands: (c.bands || []).map(String), modes: (c.modes || []).map(String) })).filter((c) => c.bands.length && c.modes.length);
       if (!cols.length) return send(res, 400, { error: 'Choisissez au moins une bande et un mode' });
       try { return send(res, 200, statMatrix.compute({ db, swlctry, statdb, sdb: sdbOpen(), lookupCty, stat: b.stat, cols, deleted: !!b.deleted })); } catch (e) { return send(res, 400, { error: e.message }); }
+    }
+    // ---------- Statistique : clic sur une case → les QSO de cette référence pour cette bande / ce mode
+    if (p === '/api/stat-qsos' && req.method === 'POST') {
+      const b = JSON.parse((await readBody(req)).toString('utf8')), c = b.col || {};
+      const col = { band: String(c.band || ''), mode: String(c.mode || ''), bands: (c.bands || []).map(String), modes: (c.modes || []).map(String) };
+      if (!b.key || !col.bands.length || !col.modes.length) return send(res, 400, { error: 'case inconnue' });
+      try {
+        const m = statMatrix.compute({ db, swlctry, statdb, sdb: sdbOpen(), lookupCty, stat: b.stat, cols: [col], deleted: true, only: String(b.key).toUpperCase(), collect: 0 });
+        const ids = m.ids.slice(0, 5000), rows = [];
+        const st = db.prepare('SELECT * FROM qso WHERE id = ?');
+        for (const id of ids) { const q = st.get(id); if (q) rows.push(q); }
+        rows.sort((x, y) => (x.qso_date + x.time_on).localeCompare(y.qso_date + y.time_on));
+        return send(res, 200, { rows, eqslAg: rows.map((q) => userLists.eqsl.has(String(q.call).toUpperCase())) });
+      } catch (e) { return send(res, 400, { error: e.message }); }
     }
     // ---------- Edite › Définit les Statistiques (Crée / Modifie définition des statistiques)
     if (p === '/api/statdef' && req.method === 'GET') {

@@ -3263,6 +3263,36 @@ async function winStatNew(classic) {
   const c = statList.querySelector('.cur'); if (c) c.scrollIntoView({ block: 'center' });
 }
 // tableau : onglets Contacté / Attendu / Totaux, menu Fonctions (Rafraîchit, Couleurs, Style, Fermer)
+// Statistique › clic sur une case : « QSOs pour <référence> — <bande> <mode> » (Statut = type de confirmation)
+async function winStatQsos(stat, statName, row, col) {
+  const id = 'statqsos';
+  const qs = (v) => /^(y|v|1|true)$/i.test(String(v ?? ''));
+  // Statut comme dans la statistique : W = contacté, C = carte QSL, L = LoTW / eQSL, CL = carte + LoTW
+  const bitsOf = (q) => 1 | (qs(q.qsl_rcvd) ? 2 : 0) | (qs(q.lotw_rcvd) || qs(q.eqsl_rcvd) ? 4 : 0);
+  const statut = (q) => ({ 1: 'W', 3: 'C', 5: 'L', 7: 'CL' })[bitsOf(q)];
+  const SC = statColors();
+  const ex = (q) => { try { return q.extra ? JSON.parse(q.extra) : {}; } catch (_) { return {}; } };
+  const ck = (v) => el('td', { class: 'c' }, el('span', { class: 'sqck' + (v ? ' on' : '') }, v ? '✔' : ''));
+  const C = [['Statut', (q) => statut(q)], ['Indicatif', (q) => q.call], ['Date', (q) => fmtDate(q.qso_date)], ['Heure', (q) => (q.time_on || '').slice(0, 5)], ['Fin', (q) => (q.time_off || '').slice(0, 5)],
+    ['Action QSL', (q, x) => x.app_swisslog_qsl_action || ''], ['QSL Manager', (q) => q.qsl_via || ''], ['Opérateur', (q) => q.name || ''], ['QRG', (q) => q.freq ?? ''],
+    ['QSL-R', (q) => qs(q.qsl_rcvd), 1], ['LOTW_Reç', (q) => qs(q.lotw_rcvd), 1], ['eQSL-reçue', (q) => qs(q.eqsl_rcvd), 1], ['eQSL AG', (q, x, ag) => ag, 1], ['QSL-S', (q) => qs(q.qsl_sent), 1],
+    ['RST', (q) => q.rst_sent || ''], ['RST e', (q) => q.rst_rcvd || ''], ['Bande', (q) => q.band || ''], ['Mode', (q) => q.mode || ''], ['DXCC', (q) => (String(stat).toUpperCase() === 'DXCC' ? row.key : q.country || '')],
+    ['Continent', (q) => q.cont || ''], ['IOTA', (q) => q.iota || ''], ['ITU', (q) => q.ituz ?? ''], ['QT', (q) => q.gridsquare || ''], ['QTH', (q) => q.qth || '']];
+  const tb = el('tbody'), st = el('span', { class: 'gmsg' }, 'Lecture…');
+  const title = `QSOs ${row.key}${row.desc ? ' (' + row.desc + ')' : ''} — ${col.band} ${col.mode === '*' ? '' : col.mode} — ${statName}`;
+  if (wins.has(id)) { const w = wins.get(id); w.setTitle(title); w.querySelector('.sqbody').replaceChildren(el('table', {}, el('thead', {}, el('tr', {}, ...C.map((c) => el('th', {}, c[0])))), tb)); w.querySelector('.sqinfo').replaceChildren(st); makeWin(id); }
+  else makeWin(id, title, el('div', { class: 'sqwin' }, el('div', { class: 'sttools' }, el('span', { class: 'sqinfo' }, st)),
+    el('div', { class: 'sqbody swgrid' }, el('table', {}, el('thead', {}, el('tr', {}, ...C.map((c) => el('th', {}, c[0])))), tb))), { w: Math.min(1500, $('#desk').clientWidth - 20), h: 360, x: 10, y: Math.max(0, $('#desk').clientHeight - 380) });
+  try {
+    const r = await jpost('/api/stat-qsos', { stat, key: row.key, col });
+    let cur = null;
+    tb.replaceChildren(...r.rows.map((q, i) => { const x = ex(q), tr = el('tr', { class: i % 2 ? 'alt' : '', title: 'Double-clic : édite le QSO', onclick: () => { if (cur) cur.classList.remove('cur'); cur = tr; tr.classList.add('cur'); }, ondblclick: () => winEdit(q.id) },
+      ...C.map(([h, f, isCk]) => { if (isCk) return ck(f(q, x, r.eqslAg[i])); if (h === 'Statut') { const s = SC[statCell(bitsOf(q))] || {}; return el('td', { class: 'sqst', style: `background:${s.bg};color:${s.fg}` }, statut(q)); }
+        return el('td', { class: h === 'QRG' || h === 'ITU' ? 'n' : '' }, String(f(q, x, r.eqslAg[i]) ?? '')); })); return tr; }));
+    const n = r.rows.length, nc = r.rows.filter((q) => bitsOf(q) > 1).length;
+    st.textContent = `${n} QSO${n > 1 ? 's' : ''}, ${nc} confirmé${nc > 1 ? 's' : ''} — double-clic pour éditer un QSO`;
+  } catch (e) { st.textContent = 'Erreur : ' + e.message; }
+}
 async function winStatShow(stat, rep, opt = {}) {
   const classic = !!opt.classic, id = classic ? 'statclassic' : 'statshow';
   if (wins.has(id)) closeWin(id);
@@ -3272,6 +3302,14 @@ async function winStatShow(stat, rep, opt = {}) {
   else for (const b of rep.bands) for (const m of rep.modes) cols.push({ band: b, mode: m, bands: groupOf(b, 'b'), modes: groupOf(m, 'm') });
   let data = null, view = 'c', clSearch = '';
   const body = el('div', { class: 'stview' }), info = el('span', { class: 'gmsg' });
+  // clic sur une case C / L / CL / W : les QSO de cette référence pour cette bande et ce mode
+  body.addEventListener('click', (e) => {
+    const td = e.target.closest('td.stc'), tr = td && td.closest('tr[data-k]'); if (!td || !tr || !data) return;
+    const lead = classic ? 1 : rep.description ? 2 : 1, i = td.cellIndex - lead, r = data.rows.find((x) => x.key === tr.dataset.k);
+    if (!r || !r.cells || !r.cells[i] || !cols[i]) return;
+    body.querySelectorAll('td.stsel').forEach((x) => x.classList.remove('stsel')); td.classList.add('stsel');
+    winStatQsos(stat, data.def.name, r, cols[i]);
+  });
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   function matrixHtml(rows) {
     const C = statColors(), top = rep.order === 'mb' ? 'mode' : 'band', sub = top === 'band' ? 'mode' : 'band', g = [];
@@ -3283,7 +3321,7 @@ async function winStatShow(stat, rep, opt = {}) {
       : `<table class="stm"><thead><tr><th class="stk" ${rep.description ? 'colspan="2"' : ''}></th>${g.map((x, j) => `<th class="stg${j ? ' gs' : ''}" colspan="${x.n}">${esc(x.k)}</th>`).join('')}</tr>`
       + `<tr><th class="stk">Clé</th>${rep.description ? '<th class="stdesc">Description</th>' : ''}${cols.map((c, i) => `<th class="stsub${gs(i)}" style="min-width:${w}px">${esc(c[sub])}</th>`).join('')}</tr></thead><tbody>`;
     for (const r of rows) {
-      h += classic ? `<tr${r.deleted ? ' class="stdel"' : ''}><td class="stk kl">${esc(r.key)}${rep.description && r.desc ? ' - ' + esc(r.desc) : ''}</td>` : `<tr${r.deleted ? ' class="stdel"' : ''}><td class="stk">${esc(r.key)}</td>${rep.description ? `<td class="stdesc">${esc(r.desc)}</td>` : ''}`;
+      h += classic ? `<tr data-k="${esc(r.key)}"${r.deleted ? ' class="stdel"' : ''}><td class="stk kl">${esc(r.key)}${rep.description && r.desc ? ' - ' + esc(r.desc) : ''}</td>` : `<tr data-k="${esc(r.key)}"${r.deleted ? ' class="stdel"' : ''}><td class="stk">${esc(r.key)}</td>${rep.description ? `<td class="stdesc">${esc(r.desc)}</td>` : ''}`;
       if (rep.detail !== false) for (let i = 0; i < cols.length; i++) { const v = r.cells ? r.cells[i] : 0;
         if (classic) { h += v & 6 ? `<td class="stc${gs(i)} k-c">C</td>` : v ? `<td class="stc${gs(i)} k-w">W</td>` : `<td class="stc${gs(i)} k-n">-</td>`; continue; }
         const s = C[statCell(v)]; h += `<td class="stc${gs(i)}" style="background:${s.bg};color:${s.fg}">${s.asText ? esc(s.text) : ''}</td>`; }
@@ -4857,6 +4895,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.50'),
+    el('ul', {}, ['Statistiques : un clic sur une case C, L, CL ou W montre les QSO de cette référence pour cette bande et ce mode (Statut W, C, L ou CL dans les couleurs de la statistique, Indicatif, Date, Heure, Fin, Action QSL, QSL Manager, Opérateur, QRG, QSL-R, LOTW_Reç, eQSL-reçue, eQSL AG, QSL-S, RST, Bande, Mode, DXCC, Continent, IOTA, ITU, QT, QTH) ; double-clic pour éditer le QSO'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.49'),
     el('ul', {}, ['Page de connexion comme l\'écran de démarrage de Swisslog : la connexion se fait sous l\'image, avec le numéro de version du log web à jour (remplace la petite fenêtre de connexion du navigateur)', 'Fichier › Quitte déconnecte la session'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.48'),
