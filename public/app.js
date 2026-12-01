@@ -5348,6 +5348,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.70'),
+    el('ul', {}, ['Information QSL : cases reçues (S/C, S/L, S/E, S/LE, S/CL, S/CLE…) en vert au lieu de bleu'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.69'),
     el('ul', {}, ['Information QSL (onglet QSL-Info) : S = QSL envoyée ; reçue C = carte QSL, L = LoTW, E = eQSL — ex. S/C, S/L, S/E, S/LE'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.68'),

@@ -622,3 +622,4 @@ body.colresizing,body.colresizing *{cursor:col-resize!important;user-select:none
 .cbpane2{display:flex;flex-direction:column;gap:6px}.cbbar{display:flex;align-items:center;gap:6px}.cbbar .cbmsg{flex:1;font-weight:800;color:#1e3a8a}.cbbar .qrzb{font-weight:900;color:#b91c1c}.cbbar button.on{background:#fde68a}
 .cbg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px 12px}.cbg .agl{display:flex;align-items:center;gap:5px;min-width:0}.cbg .agl span{white-space:nowrap;font-weight:700;min-width:auto}.cbg .agl input,.cbg .agl textarea{flex:1;min-width:0;width:0;background:#f8fbff}
 .cbg .wide{grid-column:1/-1}.cbg .w2{grid-column:span 2}.cbg textarea{resize:vertical}
+.qslitab td.qi-c{background:#16a34a;color:#fff}
