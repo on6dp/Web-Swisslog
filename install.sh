@@ -89,4 +89,15 @@ else
       echo "certbot a échoué : vérifiez que $DOMAIN pointe bien vers ce VPS, puis relancez : sudo certbot --nginx -d $DOMAIN"
   fi
 fi
+# 8. connexion par la page de démarrage du log (sous l'image Swisslog) au lieu de la fenêtre du navigateur :
+#    le log lit lui-même le mot de passe d'accès ; nginx ne demande plus rien une fois que le log refuse bien l'accès sans connexion
+sudo install -m 600 -o on6dplog -g on6dplog /etc/nginx/on6dp-log.htpasswd "$APP/data/access.htpasswd"
+sudo systemctl restart on6dp-log; sleep 2
+CODE=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/api/info" || echo 000)
+if [ "$CODE" = "401" ]; then
+  if grep -q "auth_basic" "$SITE"; then sudo sed -i '/auth_basic/d' "$SITE" && sudo nginx -t && sudo systemctl reload nginx && echo "Connexion : page de démarrage du log (fenêtre du navigateur retirée)"; fi
+else
+  echo "ATTENTION : le log ne protège pas encore l'accès (code $CODE) : la fenêtre de connexion de nginx est gardée"
+fi
+# changer le mot de passe :  sudo htpasswd /etc/nginx/on6dp-log.htpasswd ON6DP  puis  bash install.sh
 echo "== Terminé : https://$DOMAIN"

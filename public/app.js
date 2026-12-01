@@ -14,6 +14,7 @@ const el = (tag, attrs = {}, ...kids) => {
 const api = async (url, opt = {}) => {
   const r = await fetch(url, opt);
   const j = await r.json().catch(() => ({}));
+  if (r.status === 401 && j.login) { location.reload(); throw new Error('Connexion requise'); }
   if (!r.ok) throw new Error(j.error || r.statusText);
   return j;
 };
@@ -2286,7 +2287,8 @@ async function doCompact() {
 async function reconnect() { try { await api('/api/reconnect', { method: 'POST' }); await load(); alertWin('Connexion à la base de données rafraîchie.'); } catch (e) { alertWin('Erreur : ' + e.message); } }
 function quit() {
   if (pref('saveOnQuit')) saveDesk();
-  document.body.replaceChildren(el('div', { class: 'quit' }, el('h1', {}, 'Session terminée'), el('p', {}, 'Le bureau a été sauvegardé. Vous pouvez fermer cet onglet.'),
+  fetch('/api/logout', { method: 'POST' }).catch(() => {});
+  document.body.replaceChildren(el('div', { class: 'quit' }, el('h1', {}, 'Session terminée'), el('p', {}, 'Le bureau a été sauvegardé et vous êtes déconnecté. Vous pouvez fermer cet onglet.'),
     el('button', { class: 'primary', onclick: () => location.reload() }, 'Rouvrir le carnet')));
 }
 
@@ -4855,6 +4857,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.49'),
+    el('ul', {}, ['Page de connexion comme l\'écran de démarrage de Swisslog : la connexion se fait sous l\'image, avec le numéro de version du log web à jour (remplace la petite fenêtre de connexion du navigateur)', 'Fichier › Quitte déconnecte la session'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.48'),
     el('ul', {}, ['Fenêtre autonome pour les fenêtres : bouton ⧉ dans la barre de titre (statistiques, DX-Cluster, Telnet, Vue du Callbook, Infos statistique rapide, Prédiction) et Fonctions › Fenêtre autonome dans les statistiques — la fenêtre sort du navigateur, on la place et la dimensionne où l\'on veut (autre écran…)', 'Statistiques : trait épais entre deux bandes (ou deux modes), aussi dans l\'onglet Totaux'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.47'),
