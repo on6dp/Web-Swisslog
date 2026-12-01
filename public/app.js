@@ -1660,8 +1660,10 @@ function qsoForm(mode, data = {}) {
     const bands = [...new Set(info.map((x) => x.band))].sort((x, y) => (CONFIG.bands.findIndex((b) => b[0] === x) - CONFIG.bands.findIndex((b) => b[0] === y))), modes = [...new Set(info.map((x) => x.mode))].sort();
     qslInfoBox.replaceChildren(el('table', { class: 'qslitab' }, el('tr', {}, el('th'), ...modes.map((m) => el('th', {}, m))),
       ...bands.map((b) => el('tr', {}, el('th', {}, b), ...modes.map((m) => { const x = info.find((y) => y.band === b && y.mode === m); if (!x) return el('td');
-        const t = [x.s ? 'S' : '', x.r ? 'R' : x.l ? 'L' : ''].filter(Boolean).join('/') || 'W';
-        return el('td', { class: 'qi-' + (x.r || x.l ? 'c' : x.s ? 's' : 'w'), title: `${b} ${m} : ${x.s ? 'QSL envoyée' : 'QSL non envoyée'}, ${x.r ? 'carte reçue' : x.l ? 'confirmé LoTW / eQSL' : 'pas confirmé'}` }, t); })))));
+        // S = QSL envoyée ; reçue : C = carte QSL, L = LoTW, E = eQSL (ex. S/C, S/L, S/E, S/LE)
+        const rc = (x.r ? 'C' : '') + (x.l ? 'L' : '') + (x.e ? 'E' : ''), t = [x.s ? 'S' : '', rc].filter(Boolean).join('/') || 'W';
+        const how = [x.r && 'carte QSL', x.l && 'LoTW', x.e && 'eQSL'].filter(Boolean).join(' + ');
+        return el('td', { class: 'qi-' + (rc ? 'c' : x.s ? 's' : 'w'), title: `${b} ${m} : ${x.s ? 'QSL envoyée' : 'QSL non envoyée'}, ${how ? 'reçue par ' + how : 'pas confirmé'}` }, t); })))));
   };
   const qslPane = el('div', { class: 'qslpane' }, el('div', { class: 'qslleft' }, qsl1, qsl2, qsl3),
     el('div', { class: 'qslright' }, qslInfoT, qslInfoBox, el('div', { class: 'qslr qslmgr' }, L('QSL-Manager'), mgrIn, el('button', { title: 'Rechercher le QSL-Manager', 'aria-label': 'Rechercher le QSL-Manager', onclick: mgrFind }, '🔍'), mgrSt)));
@@ -5346,6 +5348,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.69'),
+    el('ul', {}, ['Information QSL (onglet QSL-Info) : S = QSL envoyée ; reçue C = carte QSL, L = LoTW, E = eQSL — ex. S/C, S/L, S/E, S/LE'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.68'),
     el('ul', {}, ['Fenêtre QSO, onglet Callbook comme Swisslog : la fiche QRZ.com de l\'indicatif se charge d\'elle-même (« Indicatif trouvé dans QRZ » / « Indicatif: N\'existe pas ») — Nom / QTH, Etat, CP, IOTA, Comté, Longitude, Latitude, QTH-Locator, Fuseau horaire, Pays DXCC, Pays Postal, Date naissance, Area-Code, Classe Licence, Date expir., e-mail, URL, QSL Info ; Copie (champs vides du QSO), Copie tout, Arrêt / Reprise de la recherche automatique, bouton QRZ'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.67'),
@@ -5369,7 +5373,7 @@ function winNews() {
     el('h3', {}, 'Version 0.58'),
     el('ul', {}, ['Ajout / édition de QSO : la partie basse des onglets est plus haute — la ligne QSL-Manager / WWFF de l\'onglet QTH est de nouveau visible'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.57'),
-    el('ul', {}, ['Ajout / édition de QSO, onglet QSL-Info comme Swisslog : cadres Carte QSL (Action QSL, No de carte), LOTW (Statut, Crédits) et eQSL (Statut), chacun avec Envoyée / Reçue et leur date (la date du QSO se met en cochant) ; à droite « Information QSL pour … » (par bande et mode : S envoyée, R reçue, L LoTW/eQSL) et QSL-Manager avec recherche 🔍'].map((t) => el('li', {}, t))),
+    el('ul', {}, ['Ajout / édition de QSO, onglet QSL-Info comme Swisslog : cadres Carte QSL (Action QSL, No de carte), LOTW (Statut, Crédits) et eQSL (Statut), chacun avec Envoyée / Reçue et leur date (la date du QSO se met en cochant) ; à droite « Information QSL pour … » (par bande et mode : S envoyée ; reçue C carte, L LoTW, E eQSL) et QSL-Manager avec recherche 🔍'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.56'),
     el('ul', {}, ['Ajout / édition de QSO : Nom QTH de la station (onglet QTH). À l\'enregistrement, si le locator ou le QTH diffère du QTH connu (déménagement, portable), le log demande comme Swisslog « nouveau QTH ? » : Oui = nouveau QTH avec le nom proposé (ex. Looe1), Non = le QSO reprend le QTH et le locator des autres QSO avec cette station, Annuler = choisir un autre nom'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.55'),
