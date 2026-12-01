@@ -2837,7 +2837,7 @@ async function winStatNew() {
   const grp = (k, t) => { const l = stats.filter((s) => (s.type === 'P' ? 'P' : 'S') === k); return [el('div', { class: 'stgrp', role: 'button', tabindex: 0, onclick: () => { open[k] = !open[k]; store.set('statOpen', open); drawStats(); } }, `${open[k] ? '⊟' : '⊞'} ${t} (${l.length})`), ...(open[k] ? l.map(item) : [])]; };
   const drawStats = () => statList.replaceChildren(...grp('P', 'Privé'), ...grp('S', 'Standard'));
   const repList = el('div', { class: 'stlist small', role: 'listbox', 'aria-label': 'Sélectionner le rapport' });
-  const drawReps = () => repList.replaceChildren(el('div', { class: 'stgrp' }, '⊟ Privé'), ...[...reps].sort((x, y) => x.name.localeCompare(y.name, 'fr', { numeric: true })).map((r) => el('div', { class: 'sti' + (r === cur ? ' cur' : ''), role: 'option', tabindex: 0, onclick: () => { takeForm(); cur = r; fill(); drawReps(); } }, r.name)));
+  const drawReps = () => repList.replaceChildren(el('div', { class: 'stgrp' }, '⊟ Privé'), ...[...reps].sort((x, y) => x.name.localeCompare(y.name, 'fr', { numeric: true })).map((r) => el('div', { class: 'sti' + (r === cur ? ' cur' : ''), role: 'option', tabindex: 0, onclick: () => { takeForm(); if (cur && !cur.name) reps = reps.filter((x) => x !== cur); cur = r; fill(); drawReps(); } }, r.name || '(sans nom)')));
   const fName = el('input', { 'aria-label': 'Nom', oninput: () => { dirty = true; } }), fDesc = el('input', { 'aria-label': 'Descr', oninput: () => { dirty = true; } });
   const BANDS = [...(CONFIG.bands || []).map((b) => b[0]), ...(CONFIG.repbands || []).map((g) => g.name)], MODES = [...(CONFIG.modes || []).map((m) => m[0]), ...(CONFIG.repmodes || []).map((g) => g.name)];
   const checks = (list) => { const m = new Map(); const box = el('div', { class: 'stchecks' }, ...list.map((n) => { const c = el('input', { type: 'checkbox', onchange: () => { dirty = true; } }); m.set(n, c); return el('label', { class: 'chk' }, c, ' ' + n); })); return { box, m }; };
@@ -2852,11 +2852,11 @@ async function winStatNew() {
     oDet.checked = r.detail !== false; oTot.checked = r.total !== false; oDesc.checked = r.description !== false; oDel.checked = !!r.deleted; (r.order === 'mb' ? rMB : rBM).checked = true; dirty = false;
   }
   function takeForm() {
-    if (!cur) return; cur.name = fName.value.trim() || cur.name; cur.desc = fDesc.value.trim();
+    if (!cur) return; cur.name = fName.value.trim(); cur.desc = fDesc.value.trim();
     cur.modes = MODES.filter((n) => cM.m.get(n).checked); cur.bands = BANDS.filter((n) => cB.m.get(n).checked);
     cur.detail = oDet.checked; cur.total = oTot.checked; cur.description = oDesc.checked; cur.deleted = oDel.checked; cur.order = rMB.checked ? 'mb' : 'bm';
   }
-  const save = async () => { takeForm(); try { CONFIG = await jpost('/api/config', { statreps: reps }, 'PUT'); dirty = false; drawReps(); msg.textContent = `Rapport « ${cur ? cur.name : ''} » enregistré.`; } catch (e) { msg.textContent = 'Erreur : ' + e.message; } };
+  const save = async () => { takeForm(); if (cur && !cur.name) { fName.focus(); return (msg.textContent = 'Donnez un nom au rapport.'); } if (cur && reps.some((r) => r !== cur && r.name.toLowerCase() === cur.name.toLowerCase())) return (msg.textContent = `Le rapport « ${cur.name} » existe déjà.`); try { CONFIG = await jpost('/api/config', { statreps: reps }, 'PUT'); dirty = false; drawReps(); msg.textContent = `Rapport « ${cur ? cur.name : ''} » enregistré.`; } catch (e) { msg.textContent = 'Erreur : ' + e.message; } };
   const ok = async () => {
     if (!cur) return (msg.textContent = 'Choisissez ou créez un rapport (bandes et modes).');
     takeForm(); if (!cur.bands.length || !cur.modes.length) return (msg.textContent = 'Cochez au moins une bande et un mode.');
@@ -2878,7 +2878,9 @@ async function winStatNew() {
         el('div', {}, el('div', { class: 'sth' }, 'Modifications'), el('label', { class: 'chk' }, rBM, ' Bande / Mode'), el('label', { class: 'chk' }, rMB, ' Mode / Bande')),
         el('div', { class: 'stopts' }, el('div', { class: 'sth', style: 'grid-column:span 2' }, 'Affichage'), lDet, lWant, lTot, lDel, lDesc, lWOnly))),
       el('div', { class: 'stbtns' }, el('button', { onclick: () => { if (!cur) return; confirmWin(`Supprimer le rapport « ${cur.name} » ?`, 'Supprime', async () => { reps = reps.filter((r) => r !== cur); cur = reps[0] || null; await jpost('/api/config', { statreps: reps }, 'PUT'); fill(); drawReps(); }); } }, '⇆ Supprime'),
-        el('button', { onclick: () => { takeForm(); let n = 'Nouveau', i = 1; while (reps.some((r) => r.name === n)) n = 'Nouveau ' + ++i; cur = { name: n, desc: '', bands: [], modes: [], order: 'bm', detail: true, total: true, description: true, deleted: false }; reps.push(cur); fill(); dirty = true; drawReps(); fName.focus(); fName.select(); } }, '⇄ Nouveau'),
+        el('button', { onclick: () => { takeForm(); const base = cur ? JSON.parse(JSON.stringify(cur)) : { desc: '', bands: [], modes: [], order: 'bm', detail: true, total: true, description: true, deleted: false };
+          // comme Swisslog : le nouveau rapport reprend les bandes, modes et options affichés, avec un nom vide à donner
+          cur = { ...base, name: '' }; reps.push(cur); fill(); dirty = true; drawReps(); fName.focus(); msg.textContent = 'Nouveau rapport : donnez-lui un nom, choisissez les bandes et les modes, puis Sauve.'; } }, '⇄ Nouveau'),
         el('button', { onclick: save }, '💾 Sauve')),
       msg, el('div', { class: 'stbtns' }, el('button', { class: 'ok', onclick: ok }, '✔ OK'), el('button', { onclick: () => closeWin(id) }, '✖ Annuler'),
         el('button', { title: 'Reprendre les rapports de statistique (table STATREP) de votre carnet Swisslog .mdb', onclick: () => upRep.click() }, '📂 Rapports de Swisslog')), upRep)),
@@ -4469,8 +4471,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
-    el('h3', {}, 'Version 0.37'),
-    el('ul', {}, ['Affiche › Statistique (Ctrl+S) : même fenêtre « Sélectionner statistique / diplôme », statistiques rangées en Privé / Standard ; bouton « Rapports de Swisslog » pour reprendre les rapports (table STATREP) du carnet .mdb'].map((t) => el('li', {}, t))),
+    el('h3', {}, 'Version 0.38'),
+    el('ul', {}, ['Statistique : Nouveau reprend les bandes, modes et options affichés avec un nom à donner ; Sauve l\'ajoute à la liste des rapports', 'Affiche › Statistique (Ctrl+S) : même fenêtre « Sélectionner statistique / diplôme », statistiques rangées en Privé / Standard ; bouton « Rapports de Swisslog » pour reprendre les rapports (table STATREP) du carnet .mdb'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.36'),
     el('ul', {}, ['Statistiques : Mise en page (papier, orientation, marges, entête / pied de page, échelle), Format de rapport (titre, bandes, entêtes, pied de page), Imprime et Prévisualise'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.35'),
