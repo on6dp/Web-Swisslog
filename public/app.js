@@ -153,7 +153,7 @@ const MENUS = () => ({
     ['Appliquer automatiquement le meilleur ajustement', () => togglePref('autoFit'), { chk: 'autoFit' }],
     ['Mise à jour automatique des Statistiques rapides', () => togglePref('quickStats'), { chk: 'quickStats' }],
     ['Rafraîchit la vue automatiquement', () => togglePref('autoRefresh'), { chk: 'autoRefresh' }], SEP,
-    ['Fenêtre autonome', () => window.open(location.href, 'carnet' + Date.now(), `popup,width=${Math.min(1400, screen.availWidth - 80)},height=${Math.min(900, screen.availHeight - 80)},left=40,top=40`)],
+    ['Fenêtre autonome', () => detachCarnet()],
     ['Ferme', () => closeActive()],
   ],
   'Affiche': [
@@ -4041,6 +4041,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.27'),
+    el('ul', {}, ['Fenêtre autonome : le carnet sort de la fenêtre principale (qui ne le montre plus derrière) ; « Ramener le carnet ici » ou fermer la fenêtre autonome le remet en place'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.26'),
     el('ul', {}, ['Fonctions › Charge de nouvelles définitions : « Ouvrir rapport ou recherche » ; le carnet s\'affiche d\'après la recherche Swisslog choisie (.spq) : colonnes, titres, formats, tri et filtres (Filter 1…n, valeurs a|b, BLANK, %, >Date()-180…)',
       'Modifier les critères de recherche : ouvre Power Query sur la recherche affichée',
@@ -4121,6 +4123,37 @@ gb.addEventListener('dragover', (e) => { e.preventDefault(); gb.classList.add('o
 gb.addEventListener('dragleave', () => gb.classList.remove('over'));
 gb.addEventListener('drop', (e) => { e.preventDefault(); gb.classList.remove('over'); const k = e.dataTransfer.getData('text/plain'); if (COLS.some((c) => c[0] === k)) { S.group = k; S.page = 0; load(); } });
 setInterval(() => { const u = $('#utc'); if (u) u.textContent = utcNow().slice(11, 19); }, 1000);
+// ---------------------------------------------------------------- Fonctions › Fenêtre autonome : le carnet sort de la fenêtre principale
+//  la fenêtre autonome (?autonome=1) ne montre que le carnet ; la fenêtre principale garde menus et barre d'outils, sans le carnet derrière
+const AUTONOME = new URLSearchParams(location.search).has('autonome');
+const carnetBus = 'BroadcastChannel' in window ? new BroadcastChannel('on6dp-carnet') : null;
+let carnetWin = null;
+function setDetached(on) {
+  if (AUTONOME) return;
+  document.body.classList.toggle('detached', on);
+  $('#detached').hidden = !on;
+  if (!on) load();
+}
+function detachCarnet() {
+  if (AUTONOME) return;
+  const w = Math.min(1400, screen.availWidth - 80), h = Math.min(900, screen.availHeight - 80);
+  carnetWin = window.open(location.pathname + '?autonome=1', 'on6dp-carnet', `popup,width=${w},height=${h},left=40,top=40`);
+  if (!carnetWin) return alertWin('Le navigateur a bloqué la fenêtre autonome : autorisez les fenêtres pop-up pour ce site.');
+  setDetached(true);
+  const t = setInterval(() => { if (!carnetWin || carnetWin.closed) { clearInterval(t); carnetWin = null; setDetached(false); } }, 1000);
+}
+if (carnetBus) carnetBus.onmessage = (e) => {
+  if (AUTONOME) { if (e.data === 'ping') carnetBus.postMessage('opened'); if (e.data === 'reattach') window.close(); return; }
+  if (e.data === 'opened') setDetached(true);
+  if (e.data === 'closed') setDetached(false);
+};
+if (AUTONOME) {
+  document.body.classList.add('autonome');
+  document.title = 'Carnet de trafic';
+  if (carnetBus) { carnetBus.postMessage('opened'); addEventListener('pagehide', () => carnetBus.postMessage('closed')); }
+} else if (carnetBus) carnetBus.postMessage('ping');
+$('#btn-reattach').addEventListener('click', () => { if (carnetWin && !carnetWin.closed) carnetWin.close(); else if (carnetBus) carnetBus.postMessage('reattach'); setDetached(false); });
+
 applyPrefs();
 buildMenus();
 buildToolbars();

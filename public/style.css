@@ -454,3 +454,9 @@ button.small{padding:3px 10px;font-size:12px}
 .oqbody{flex:1;min-height:0;display:flex;gap:8px}.oqcol{width:260px;display:flex;flex-direction:column;gap:4px;min-height:0}.oqcol.grow{flex:1;width:auto}
 .oqtree,.oqfiles{flex:1;min-height:0;overflow:auto;background:#fff;border:1px solid #64748b;border-radius:10px;padding:2px}
 .oqbtns{display:flex;gap:6px;align-items:center}.oqbtns .spacer{flex:1}.oqbtns button{font-weight:700}
+/* Fonctions › Fenêtre autonome */
+body.detached #groupbar,body.detached #gridwrap,body.detached #nav1,body.detached #nav2,body.detached #tb2,body.detached #tb3{display:none!important}
+#detached{flex:1;display:flex;align-items:center;justify-content:center}#detached[hidden]{display:none}
+#detached .dbox{display:flex;flex-direction:column;gap:10px;align-items:center;padding:24px 32px;background:#bcd3ef;border:1px solid #94a3b8;border-radius:14px;font-weight:700}
+#detached button{font-weight:700;padding:6px 16px}
+body.autonome #tb1,body.autonome #titlebar{display:none!important}
