@@ -4824,6 +4824,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.46'),
+    el('ul', {}, ['Messages DX-Cluster : lecture des annonces du CC-Cluster (OP0P / VE7CC) — zone CQ après l\'heure, pas d\'espace après « : » — elles n\'apparaissaient pas dans la liste ; plus de caractère □ (bip) dans la fenêtre Telnet'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.45'),
     el('ul', {}, ['Affiche › Messages DX-Cluster (Ctrl+D) : « Messages DX DXCluster » (DX de, QRG, Station DX, Commentaires, Heure, LoTW, eQSL, DXCC). Le serveur reste connecté au cluster en Telnet ; L = utilisateur LoTW, E = membre eQSL AG, C vert = DXCC confirmé, W = contacté, rouge = nouveau DXCC ; double-clic = Ajout de QSO avec l\'indicatif et la QRG ; pause, son', 'Affiche › Fenêtre de contrôle Telnet (Alt+T) : ce que dit le cluster, et envoi de commandes'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.44'),
