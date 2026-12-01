@@ -701,29 +701,55 @@ async function winRefresh(all) {
     return { k, c, r, el: [el('label', { class: 'chk' }, c, ' ' + t), rep ? el('label', { class: 'chk' }, r, ' ' + rep) : el('span')] };
   };
   const L = [row('cont', 'Continent'), row('coord', 'Coordonnées géographiques'), row('dist', 'Distance'), row('dxcc', 'DXCC'), row('itu', 'ITU'), row('region', 'Régions'), row('tz', 'Fuseau horaire'), row('wae', 'WAE'), row('waz', 'WAZ'), row('wpx', 'WPX')];
-  const R = [row('fname', 'Prénom', '', true), row('fname2', 'Second Prénom', 'Remplace de Nom existant', true), row('lname', 'Nom de famille', '', true), row('qth', 'Ville (QTH)', undefined, true), row('state', 'Etat (Région)', undefined, true),
-    row('cnty', 'Comté (Sous-Région)', undefined, true), row('tz2', 'Fuseau horaire', undefined, true), row('coord2', 'Coordonnées géographiques', undefined, true), row('waz2', 'WAZ', undefined, true), row('itu2', 'ITU', undefined, true), row('iota', 'IOTA', undefined, true), row('via', 'QSL Manager', undefined, true)];
+  const cbInfo = await api('/api/callbook').catch(() => ({})), cbOff = !cbInfo.hasPassword;
+  const savedCb = store.get('refreshCb', {});
+  const rowCb = (k, t, rep = 'Remplace les valeurs existantes') => { const x = row('cb_' + k, t, rep, cbOff); x.cb = k; if (!cbOff) { x.c.checked = !!savedCb[k]; x.r.checked = savedCb[k] === 'replace'; } return x; };
+  const R = [rowCb('first', 'Prénom', ''), rowCb('middle', 'Second Prénom', 'Remplace de Nom existant'), rowCb('last', 'Nom de famille', ''), rowCb('qth', 'Ville (QTH)'), rowCb('state', 'Etat (Région)'),
+    rowCb('cnty', 'Comté (Sous-Région)'), rowCb('tz', 'Fuseau horaire'), rowCb('coord', 'Coordonnées géographiques'), rowCb('waz', 'WAZ'), rowCb('itu', 'ITU'), rowCb('iota', 'IOTA'), rowCb('via', 'QSL Manager')];
   const msg = el('div', { class: 'gmsg', 'aria-live': 'polite' });
   const go = async () => {
     const fields = {}; for (const x of L) if (x.c.checked) fields[x.k] = x.r.checked ? 'replace' : 'add';
-    if (!Object.keys(fields).length) return (msg.textContent = 'Cochez au moins un champ de la table des pays.');
-    store.set('refreshFields', fields);
+    const callbook = {}; for (const x of R) if (x.c.checked) callbook[x.cb] = x.r.checked ? 'replace' : 'add';
+    if (Object.keys(callbook).length) callbook.nameReplace = R[1].r.checked;
+    if (!Object.keys(fields).length && !Object.keys(callbook).length) return (msg.textContent = 'Cochez au moins un champ.');
+    store.set('refreshFields', fields); if (!cbOff) store.set('refreshCb', callbook);
+    const nCb = Object.keys(callbook).length;
+    if (nCb && n > 500 && !(await confirmAsk(`Le CallBook QRZ.com interroge Internet indicatif par indicatif : pour ${n.toLocaleString('fr-BE')} QSO, cela peut prendre longtemps (plusieurs heures pour tout le carnet). Continuer ?`, 'Continuer'))) return;
     try {
-      let j = await jpost('/api/bulk', { filters: f, all: all && !hasFilter(f), action: 'refresh-ctry', fields });
-      bGo.disabled = true;
-      while (j.phase === 'en cours') { msg.textContent = `Rafraîchissement (${j.source}) : ${j.done.toLocaleString('fr-BE')} / ${j.total.toLocaleString('fr-BE')} QSO…`; await new Promise((r) => setTimeout(r, 700)); j = await api('/api/refresh-job'); }
+      let j = await jpost('/api/bulk', { filters: f, all: all && !hasFilter(f), action: 'refresh-ctry', fields, callbook });
+      bGo.disabled = true; bStop.hidden = false;
+      while (j.phase === 'en cours') { msg.textContent = `Rafraîchissement (${j.step === 'CallBook' ? 'CallBook QRZ.com' : j.source}) : ${j.done.toLocaleString('fr-BE')} / ${j.total.toLocaleString('fr-BE')} QSO…` + (j.cbErrors ? ` (${j.cbErrors} erreurs : ${j.lastError})` : ''); await new Promise((r) => setTimeout(r, 700)); j = await api('/api/refresh-job'); }
       if (j.phase === 'erreur') throw new Error(j.error);
-      closeWin(id); alertWin(`${j.total.toLocaleString('fr-BE')} QSO lus avec ${j.source === 'Swlctry' ? 'la table des pays de Swisslog' : 'cty.dat'} : ${j.changed.toLocaleString('fr-BE')} modifiés` + (j.notFound ? `, ${j.notFound.toLocaleString('fr-BE')} sans pays trouvé.` : '.')); load();
+      closeWin(id); alertWin(`${j.total.toLocaleString('fr-BE')} QSO traités` + (Object.keys(fields).length ? ` avec ${j.source === 'Swlctry' ? 'la table des pays de Swisslog' : 'cty.dat'}` : '') + (j.callbook ? (Object.keys(fields).length ? ' et' : ' avec') + ' le CallBook QRZ.com' : '') + ` : ${j.changed.toLocaleString('fr-BE')} modifiés`
+        + (j.notFound ? `, ${j.notFound.toLocaleString('fr-BE')} sans pays trouvé` : '') + (j.cbNotFound ? `, ${j.cbNotFound.toLocaleString('fr-BE')} indicatifs inconnus de QRZ.com` : '') + (j.cbErrors ? `, ${j.cbErrors} erreurs QRZ.com (${j.lastError})` : '') + (j.cancel ? ' — arrêté avant la fin.' : '.')); load();
     } catch (e) { msg.textContent = 'Erreur : ' + e.message; bGo.disabled = false; }
   };
   const bGo = el('button', { class: 'ok', onclick: go }, '⟳ Rafraîchit les QSOs');
+  const bStop = el('button', { class: 'danger', hidden: true, onclick: () => api('/api/refresh-job', { method: 'DELETE' }) }, '■ Arrêter');
   makeWin(id, 'Rafraîchit les QSOs depuis les données de la Table des Pays et/ou du CD CallBook / Bases de donnés Internet', el('div', { class: 'rfwin' },
     el('div', { class: 'rfinfo' }, el('div', {}, `Vous allez rafraîchir ${n.toLocaleString('fr-BE')} QSOs avec les informations de la table des pays et/ou le CD CallBook / Base de donnés internet`), el('div', {}, 'Sélectionnez SVP les champs que vous voulez mettre à jour et la source que vous désirez utiliser')),
     el('div', { class: 'rfcols' },
       el('fieldset', { class: 'srfs rfgrid' }, el('legend', {}, 'Mise à jour depuis la table des pays'), ...L.flatMap((x) => x.el)),
-      el('fieldset', { class: 'srfs rfgrid off', title: 'Pas encore disponible : il faut un accès CallBook (QRZ.com XML ou HamQTH)' }, el('legend', {}, 'Mise à jour depuis le CD CallBook / base de donnés internet'), ...R.flatMap((x) => x.el),
-        el('div', { class: 'hint', style: 'grid-column:span 2' }, 'Pas encore disponible : dites-moi quel CallBook vous utilisez (QRZ.com, HamQTH…).'))),
-    msg, el('div', { class: 'rfbtns' }, bGo, el('button', { onclick: () => closeWin(id) }, '✖ Annuler'))), { w: 1040, x: 60, y: 10 });
+      el('fieldset', { class: 'srfs rfgrid' + (cbOff ? ' off' : '') }, el('legend', {}, 'Mise à jour depuis le CD CallBook / base de donnés internet'), ...R.flatMap((x) => x.el),
+        el('div', { class: 'hint', style: 'grid-column:span 2;opacity:1' }, cbOff ? 'CallBook QRZ.com non configuré : ' : `CallBook QRZ.com (${cbInfo.user}) `, el('button', { onclick: () => winCallbook(() => winRefresh(all)) }, '⚙ Paramètres QRZ.com')))),
+    msg, el('div', { class: 'rfbtns' }, bGo, bStop, el('button', { onclick: () => closeWin(id) }, '✖ Annuler'))), { w: 1040, x: 60, y: 10 });
+}
+// paramètres du CallBook QRZ.com (abonnement XML) : le mot de passe est gardé sur le serveur et n'est jamais réaffiché
+async function winCallbook(after) {
+  const id = 'callbook'; if (wins.has(id)) return makeWin(id);
+  const info = await api('/api/callbook').catch(() => ({}));
+  const user = el('input', { 'aria-label': 'Identifiant QRZ.com', value: info.user || '', autocomplete: 'username' });
+  const pass = el('input', { 'aria-label': 'Mot de passe QRZ.com', type: 'password', autocomplete: 'current-password', placeholder: info.hasPassword ? '(enregistré : laisser vide pour le garder)' : '' });
+  const call = el('input', { 'aria-label': 'Indicatif de test', class: 'up', value: 'ON6DP', style: 'width:110px' });
+  const msg = el('div', { class: 'gmsg', 'aria-live': 'polite' });
+  const save = async () => { await jpost('/api/callbook', { user: user.value, password: pass.value }, 'PUT'); pass.value = ''; };
+  const test = async () => { try { await save(); msg.textContent = 'Interrogation de QRZ.com…'; const r = await api('/api/callbook/lookup?call=' + encodeURIComponent(call.value.trim()));
+    msg.textContent = r && r.call ? `${r.call} : ${[r.first, r.middle, r.last].filter(Boolean).join(' ')} — ${r.qth}${r.state ? ', ' + r.state : ''} (${r.country}) ${r.grid || ''}` : 'Indicatif inconnu de QRZ.com.'; } catch (e) { msg.textContent = 'Erreur : ' + e.message; } };
+  makeWin(id, 'CallBook QRZ.com', el('div', {}, el('div', { class: 'msg' }, 'Abonnement « XML Data » de QRZ.com. Votre mot de passe reste sur le serveur et n’est jamais réaffiché.'),
+    el('div', { class: 'form' }, el('label', { class: 's2' }, 'Identifiant', user), el('label', { class: 's2' }, 'Mot de passe', pass)),
+    el('div', { class: 'wbtns' }, call, el('button', { onclick: test }, '🔍 Tester'), msg),
+    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: async () => { try { await save(); closeWin(id); if (after) after(); } catch (e) { msg.textContent = 'Erreur : ' + e.message; } } }, '✔ OK'), el('button', { onclick: () => closeWin(id) }, 'Annuler'))), { w: 560, x: 300, y: 80 });
+  user.focus();
 }
 async function bulkCty(f, ask) {
   if (!f) return alertWin('Sélectionnez d’abord un QSO dans le carnet.');
@@ -809,6 +835,11 @@ function alertWin(text) {
   const { win } = makeWin(id, 'Message', el('div', {}, el('div', { class: 'msg' }, text), el('div', { class: 'wbtns' }, el('button', { class: 'primary', onclick: () => closeWin(id) }, 'OK'))), { w: 420, x: 300, y: 120 });
   win.querySelector('.wbtns button').focus();
 }
+const confirmAsk = (text, okLabel) => new Promise((done) => {
+  const id = 'confirm' + Date.now();
+  makeWin(id, 'Confirmation', el('div', {}, el('div', { class: 'msg' }, text), el('div', { class: 'wbtns' },
+    el('button', { class: 'danger', onclick: () => { closeWin(id); done(true); } }, okLabel), el('button', { onclick: () => { closeWin(id); done(false); } }, 'Annuler'))), { w: 460, x: 300, y: 120 });
+});
 function confirmWin(text, okLabel, ok, no) {
   const id = 'confirm' + Date.now();
   makeWin(id, 'Confirmation', el('div', {}, el('div', { class: 'msg' }, text), el('div', { class: 'wbtns' },
@@ -3949,6 +3980,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.22'),
+    el('ul', {}, ['Rafraîchit les QSOs : cadre « CallBook / base de donnés internet » avec QRZ.com (Prénom, Second Prénom, Nom de famille, Ville, Etat, Comté, Fuseau horaire, Coordonnées, WAZ, ITU, IOTA, QSL Manager) ; bouton Paramètres QRZ.com'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.21'),
     el('ul', {}, ['Fonctions › Rafraîchit les QSOs… : fenêtre de Swisslog ; Continent, Coordonnées, Distance, DXCC, ITU, Régions, Fuseau horaire, WAE, WAZ et WPX depuis la table des pays de Swisslog (Swlctry), avec « Remplace les valeurs existantes »'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.20'),

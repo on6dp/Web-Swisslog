@@ -13,13 +13,14 @@ const { spawn } = require('node:child_process');
 const { mdbAvailable, convertMdb } = require('./lib/mdb');
 const statdb = require('./lib/statdb');
 const { SwlCtry } = require('./lib/swlctry');
+const { Qrz } = require('./lib/qrz');
 
 const PORT = parseInt(process.env.PORT || '9100', 10);
 const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '0.21'; // à augmenter à chaque mise à jour publiée
+const VERSION = '0.22'; // à augmenter à chaque mise à jour publiée
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -386,6 +387,7 @@ const decodeAnsi = (b) => { const u = b.toString('utf8'); return u.includes('�
 // ---------------------------------------------------------------- table des pays de Swisslog (Swlctry) : DATA/swlctry.db
 const CTRYDB = path.join(DATA, 'swlctry.db');
 const swlctry = new SwlCtry(CTRYDB);
+const qrz = new Qrz(path.join(DATA, 'callbook.json'));
 
 // ---------------------------------------------------------------- Fonctions › Rafraîchit les QSOs (table des pays)
 let refreshJob = null;
@@ -408,17 +410,20 @@ function wpxPrefix(call) {
   const dg = parts.find((p) => /^\d$/.test(p)); if (dg) pfx = pfx.replace(/\d+$/, dg);
   return pfx;
 }
-async function runRefresh(job, ids, F) {
+async function runRefresh(job, ids, F, CB = {}) {
   const my0 = locToLatLon(stationGrid());
   const up = db.prepare('UPDATE qso SET cont=:cont, country=:country, dxcc=:dxcc, cqz=:cqz, ituz=:ituz, extra=:extra WHERE id=:id');
-  const get = db.prepare('SELECT id, call, qso_date, gridsquare, my_grid, cont, country, dxcc, cqz, ituz, extra FROM qso WHERE id = ?');
+  const get = db.prepare('SELECT id, call, qso_date, gridsquare, my_grid, cont, country, dxcc, cqz, ituz, name, qth, iota, qsl_via, extra FROM qso WHERE id = ?');
+  const up2 = db.prepare('UPDATE qso SET name=:name, qth=:qth, iota=:iota, qsl_via=:qsl_via, cqz=:cqz, ituz=:ituz, extra=:extra WHERE id=:id');
+  const useCb = Object.keys(CB).length > 0, useCt = Object.keys(F).length > 0;
   const emp = (v) => v === null || v === undefined || String(v).trim() === '' || (typeof v === 'number' && v === 0);
   for (let i = 0; i < ids.length; i += 2000) {
     db.exec('BEGIN');
     try {
       for (const id of ids.slice(i, i + 2000)) {
         const q = get.get(id); if (!q) continue;
-        let e;
+        let e = null;
+        if (!useCt) { job.done++; continue; }
         if (swlctry.ok) e = swlctry.lookup(q.call, q.qso_date);
         else { const c = lookupCty(q.call); e = c && { dxcc: c.pfx, name: c.country, code: null, region: null, cont: c.cont, itu: c.ituz, waz: c.cqz, wae: null, lat: c.lat, lon: c.lon, utc: c.utc }; }
         job.done++;
@@ -447,6 +452,33 @@ async function runRefresh(job, ids, F) {
       db.exec('COMMIT');
     } catch (e) { db.exec('ROLLBACK'); throw e; }
     await new Promise((r) => setImmediate(r));
+  }
+  // CallBook QRZ.com : un appel par indicatif (mémorisé), après la table des pays
+  if (useCb) {
+    job.phase = 'en cours'; job.step = 'CallBook'; job.done = 0;
+    const emp = (v) => v === null || v === undefined || String(v).trim() === '' || v === 0;
+    for (const id of ids) {
+      if (job.cancel) break;
+      const q = get.get(id); job.done++; if (!q) continue;
+      let c;
+      try { c = await qrz.lookup(q.call.split('/').sort((a, b) => b.length - a.length)[0]); } catch (e) { job.cbErrors++; job.lastError = e.message; if (/configur|refus|password|username/i.test(e.message)) throw e; continue; }
+      if (!c) { job.cbNotFound++; continue; }
+      let x = {}; try { x = q.extra ? JSON.parse(q.extra) : {}; } catch (_) { x = {}; }
+      const before = JSON.stringify([q.name, q.qth, q.iota, q.qsl_via, q.cqz, q.ituz, x]);
+      const put = (k, cur, val, set) => { if (val === null || val === undefined || val === '') return; if (CB[k] === 'replace' || emp(cur)) set(val); };
+      if (CB.first || CB.middle || CB.last) {
+        const nm = [CB.first ? c.first : '', CB.middle ? c.middle : '', CB.last ? c.last : ''].filter(Boolean).join(' ');
+        if (nm && (CB.nameReplace || emp(q.name))) q.name = nm;
+      }
+      put('qth', q.qth, c.qth, (v) => { q.qth = v; }); put('state', x.state, c.state, (v) => { x.state = v; }); put('cnty', x.cnty, c.county, (v) => { x.cnty = v; });
+      put('tz', x.app_swisslog_p_timediff, c.utc === null ? null : String(c.utc), (v) => { x.app_swisslog_p_timediff = v; });
+      if (CB.coord && Number.isFinite(c.lat) && Number.isFinite(c.lon)) put('coord', x.lat, adifLat(c.lat), () => { x.lat = adifLat(c.lat); x.lon = adifLon(c.lon); });
+      put('waz', q.cqz, c.cqz, (v) => { q.cqz = v; }); put('itu', q.ituz, c.ituz, (v) => { q.ituz = v; }); put('iota', q.iota, c.iota, (v) => { q.iota = v; }); put('via', q.qsl_via, c.qslmgr, (v) => { q.qsl_via = v; });
+      if (JSON.stringify([q.name, q.qth, q.iota, q.qsl_via, q.cqz, q.ituz, x]) !== before) {
+        up2.run({ id: q.id, name: q.name ?? null, qth: q.qth ?? null, iota: q.iota ?? null, qsl_via: q.qsl_via ?? null, cqz: q.cqz ?? null, ituz: q.ituz ?? null, extra: Object.keys(x).length ? JSON.stringify(x) : null });
+        job.changed++;
+      }
+    }
   }
   job.phase = 'terminé';
 }
@@ -880,15 +912,21 @@ const server = http.createServer(async (req, res) => {
       if (b.action === 'refresh-ctry') {
         // Fonctions › Rafraîchit les QSOs : champs choisis, depuis la table des pays de Swisslog (Swlctry) ou à défaut cty.dat
         if (refreshJob && refreshJob.phase === 'en cours') return send(res, 409, { error: 'Un rafraîchissement est déjà en cours' });
-        const F = b.fields || {}; if (!Object.keys(F).length) return send(res, 400, { error: 'Cochez au moins un champ' });
+        const F = b.fields || {}; if (!Object.keys(F).length && !Object.keys(b.callbook || {}).length) return send(res, 400, { error: 'Cochez au moins un champ' });
+        const CB = b.callbook || {}; if (Object.keys(CB).length && !qrz.ok) return send(res, 400, { error: 'Configurez d’abord votre accès QRZ.com (bouton « Paramètres QRZ.com »)' });
         const ids = db.prepare(`SELECT id FROM qso ${w} ORDER BY id`).all(args).map((r) => r.id);
-        const job = refreshJob = { id: Date.now().toString(36), phase: 'en cours', done: 0, total: ids.length, changed: 0, notFound: 0, source: swlctry.ok ? 'Swlctry' : 'cty.dat' };
-        setImmediate(() => runRefresh(job, ids, F).catch((e) => { job.phase = 'erreur'; job.error = e.message; }));
+        const job = refreshJob = { id: Date.now().toString(36), phase: 'en cours', done: 0, total: ids.length, changed: 0, notFound: 0, cbNotFound: 0, cbErrors: 0, source: swlctry.ok ? 'Swlctry' : 'cty.dat', callbook: Object.keys(CB).length > 0 };
+        setImmediate(() => runRefresh(job, ids, F, CB).catch((e) => { job.phase = 'erreur'; job.error = e.message; }));
         return send(res, 200, job);
       }
       return send(res, 400, { error: 'action inconnue' });
     }
     if (p === '/api/refresh-job' && req.method === 'GET') return send(res, 200, refreshJob || {});
+    if (p === '/api/refresh-job' && req.method === 'DELETE') { if (refreshJob) refreshJob.cancel = true; return send(res, 200, { ok: true }); }
+    // ---------- CallBook QRZ.com : identifiant (le mot de passe reste sur le serveur), test d'un indicatif
+    if (p === '/api/callbook' && req.method === 'GET') return send(res, 200, qrz.info());
+    if (p === '/api/callbook' && req.method === 'PUT') { const b = JSON.parse((await readBody(req)).toString('utf8')); qrz.save(b.user, b.password); return send(res, 200, qrz.info()); }
+    if (p === '/api/callbook/lookup' && req.method === 'GET') { try { return send(res, 200, { found: true, ...(await qrz.lookup(u.searchParams.get('call') || '')) }); } catch (e) { return send(res, 400, { error: e.message }); } }
 
     // ---------- groupes de QSO (Fonctions › Créer un groupe de QSO's, Source des QSO's › Groupe) : tables GRPNAME / QSOGRP de Swisslog
     if (p === '/api/groups' && req.method === 'GET')
