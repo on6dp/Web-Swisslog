@@ -645,3 +645,6 @@ body.detached #carnet,body.carnet-off #carnet,body.winonly #carnet{display:none!
 body.winrsz-gr *{cursor:ew-resize!important;user-select:none!important}body.winrsz-gb *{cursor:ns-resize!important;user-select:none!important}body.winrsz-gc *{cursor:nwse-resize!important;user-select:none!important}
 .win[data-id="bandmap"]{min-width:200px}
 .bmcall{font-weight:700}.bmcall.bmnew{font-weight:900}
+/* Carte de bande WSJT-X / JTDX / MSHV */
+.jtscroll{background:#c0dcc0}.jtscroll .bmscale{fill:#d4e4f7}.jtcq .bmbg{fill:#86efac}.jtsnr{font:700 10px Arial;fill:#475569}.jttx{fill:#16a34a;stroke:#14532d}.jthelp{line-height:1.5;font-weight:600}
+.bmtools button{white-space:nowrap;padding:3px 7px}.bmtools select{min-width:0;flex:1 1 auto}.bmtools select:first-of-type{margin-left:0}

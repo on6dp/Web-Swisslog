@@ -177,9 +177,8 @@ const MENUS = () => ({
     ['Vue du Callbook', () => winCbTable()], SEP,
     ['Messages DX-Cluster', () => winCluster(), { k: 'Ctrl+D' }],
     ['Carte de bande', () => winBandMap()],
-    ['Carte de bande WSJTX / JTDX / MSHV', NA],
+    ['Carte de bande WSJTX / JTDX / MSHV', () => winJtMap()],
     ['Fenêtre de contrôle Telnet', () => winTelnet(), { k: 'Alt+T' }],
-    ['Fenêtre moniteur packet', NA],
     ['Indicateur de direction (Azimut)', () => winCompass()],
     ['Interface Rotor', NA],
     ['Interface Transceiver', NA],
@@ -1109,6 +1108,72 @@ function winPropConf(after) {
     el('div', { class: 'hint' }, 'Mettre les entrées non désirées à 0.0'),
     el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: ok }, '✔ OK'), el('button', { onclick: () => closeWin(id) }, '✖ Annuler'))), { w: 620, x: 340, y: 30 });
 }
+// Affiche › Carte de bande WSJTX / JTDX / MSHV : décodages reçus en UDP, placés sur l'échelle audio (Hz)
+async function winJtMap() {
+  const id = 'jtmap'; if (wins.has(id)) return makeWin(id);
+  let info = { instances: [], decodes: [], conf: {} }; try { info = await api('/api/wsjtx'); } catch (_) {}
+  let inst = info.instances, decodes = info.decodes, cur = store.get('jtInst', inst[0] ? inst[0].id : 'WSJT-X'), pph = store.get('jtZoom', 0.9), age = store.get('jtAge', 30);
+  const svgNS = 'http://www.w3.org/2000/svg', S2 = (t, at = {}, ...k) => { const e = document.createElementNS(svgNS, t); for (const [x, v] of Object.entries(at)) e.setAttribute(x, v); e.append(...k); return e; };
+  const box = el('div', { class: 'bmscroll jtscroll' }), st = el('span', { class: 'gmsg' }), sel = el('select', { 'aria-label': 'Programme' });
+  const ageSel = el('select', { 'aria-label': 'Âge des décodages' }, ...[15, 30, 60, 120, 300].map((s) => el('option', { value: s, selected: s === age }, s < 60 ? s + ' s' : s / 60 + ' min')));
+  ageSel.addEventListener('change', () => { age = +ageSel.value; store.set('jtAge', age); draw(false); });
+  sel.addEventListener('change', () => { cur = sel.value; store.set('jtInst', cur); draw(true); });
+  const I = () => inst.find((x) => x.id === cur);
+  const title = () => { const i = I(); return `${cur}: ${i && i.active ? 'Actif' : 'Inactif'}`; };
+  const fillSel = () => { const ids = [...new Set([cur, ...inst.map((x) => x.id)])]; sel.replaceChildren(...ids.map((x) => { const i = inst.find((y) => y.id === x); return el('option', { value: x, selected: x === cur }, `${x}: ${i && i.active ? 'Actif' : 'Inactif'}`); })); };
+  const COLOR = (d) => (d.st === 'N' ? '#dc2626' : d.bst === 'N' ? '#c2410c' : d.st === 'W' || d.bst === 'W' ? '#1d4ed8' : '#111827');
+  function draw(scroll) {
+    const i = I(), now = Date.now(), LO = 0, HI = 3200, TOP = 12, yOf = (f) => TOP + (f - LO) * pph, H = Math.round((HI - LO) * pph) + TOP * 2, X0 = 62, LBL = 92, LH = 15;
+    const m = new Map(); for (const d of decodes) if (d.id === cur && now - d.at <= age * 1000) m.set(d.call, d);
+    const list = [...m.values()].sort((x, y) => x.df - y.df);
+    let last = -1e9; const pos = list.map((d) => { const y = Math.max(yOf(d.df), last + LH); last = y; return y; });
+    const Hall = Math.max(H, last + LH + 6), svg = S2('svg', { width: Math.max(200, box.clientWidth - 2), height: Hall, class: 'bmsvg' });
+    svg.append(S2('rect', { x: 0, y: 0, width: 56, height: Hall, class: 'bmscale' }), S2('line', { x1: X0, y1: TOP, x2: X0, y2: H - TOP, class: 'bmaxis' }));
+    const step = pph >= 0.6 ? 10 : pph >= 0.25 ? 50 : 100, lab = pph >= 0.6 ? 100 : 500;
+    for (let f = LO; f <= HI; f += step) { const y = yOf(f), big = f % lab === 0, mid = !big && f % (lab / 2) === 0;
+      svg.append(S2('line', { x1: X0 - (big ? 12 : mid ? 8 : 4), y1: y, x2: X0, y2: y, class: 'bmtick' })); if (big) svg.append(S2('text', { x: X0 - 16, y: y + 4, class: 'bmlab', 'text-anchor': 'end' }, String(f))); }
+    list.forEach((d, k) => { const y0 = yOf(d.df), y = pos[k], txt = d.call;
+      const g = S2('g', { class: 'bmspot' + (d.cq ? ' jtcq' : ''), tabindex: 0 }, S2('title', {}, `${d.call} — ${d.df} Hz, ${d.snr} dB, DT ${d.dt}\n${d.msg}\n${d.country || ''}${d.st === 'N' ? ' — NOUVEAU DXCC' : d.bst === 'N' ? ' — nouvelle bande' : ''}\nClic : infos · double-clic : Ajout de QSO`),
+        S2('line', { x1: X0, y1: y0, x2: LBL - 4, y2: y, stroke: '#14532d' }), S2('rect', { x: LBL - 2, y: y - 11, width: txt.length * 8.2 + 6, height: 14, class: 'bmbg' }),
+        S2('text', { x: LBL + 1, y, class: 'bmcall' + (d.st === 'N' ? ' bmnew' : ''), fill: COLOR(d) }, txt), S2('text', { x: LBL + txt.length * 8.2 + 10, y, class: 'jtsnr' }, (d.snr > 0 ? '+' : '') + d.snr));
+      g.addEventListener('click', () => { if (typeof followCall === 'function') followCall(d.call); st.textContent = d.msg; });
+      g.addEventListener('dblclick', () => clusterToQso({ call: d.call, qrg: Math.round((d.dial + d.df) / 10) / 100, mode: d.mode === '~' || d.mode === '+' ? (d.mode === '+' ? 'FT4' : 'FT8') : (i && i.mode) || d.mode }));
+      svg.append(g); });
+    if (i) { const arrow = (f, cls, t) => { const y = yOf(f); svg.append(S2('path', { d: `M${X0 - 30},${y - 5} L${X0 - 18},${y - 5} L${X0 - 18},${y - 9} L${X0 - 8},${y} L${X0 - 18},${y + 9} L${X0 - 18},${y + 5} L${X0 - 30},${y + 5} Z`, class: cls }, S2('title', {}, t))); };
+      if (i.txDf) arrow(i.txDf, 'jttx', `Tx DF ${i.txDf} Hz`); if (i.rxDf) arrow(i.rxDf, 'bmarrow', `Rx DF ${i.rxDf} Hz`); }
+    svg.append(S2('text', { x: 6, y: Hall - 6, class: 'bmkhz' }, 'Hz'));
+    const keep = box.scrollTop; box.replaceChildren(svg); fillSel();
+    const w = wins.get(id); if (w) w.setTitle(title() + (i && i.dial ? ` — ${(i.dial / 1e6).toFixed(3)} MHz ${i.mode || ''}` : ''));
+    box.scrollTop = scroll ? Math.max(0, yOf(i && i.rxDf ? i.rxDf : 1100) - box.clientHeight / 3) : keep;
+    st.textContent = info.conf && info.conf.enabled ? (i && i.active ? `${list.length} station${list.length > 1 ? 's' : ''} décodée${list.length > 1 ? 's' : ''} (${age < 60 ? age + ' s' : age / 60 + ' min'})` : `En attente des données UDP de ${cur} (port ${info.conf.port})`) : 'Réception UDP arrêtée : cliquez sur ⚙';
+  }
+  const zoom = (k) => { const c = (box.scrollTop + box.clientHeight / 2 - 12) / pph; pph = Math.min(6, Math.max(0.1, pph * k)); store.set('jtZoom', pph); draw(false); box.scrollTop = Math.max(0, c * pph + 12 - box.clientHeight / 2); };
+  makeWin(id, title(), el('div', { class: 'bmwin' }, el('div', { class: 'bmtools' }, el('button', { title: 'Zoom avant', 'aria-label': 'Zoom avant', onclick: () => zoom(1.5) }, '🔍+'), el('button', { title: 'Zoom arrière', 'aria-label': 'Zoom arrière', onclick: () => zoom(1 / 1.5) }, '🔍−'),
+    sel, ageSel, el('button', { title: 'Réception UDP de WSJT-X / JTDX / MSHV', onclick: () => winJtConf(() => api('/api/wsjtx').then((r) => { info = r; inst = r.instances; draw(false); })) }, '⚙')), box, st),
+    { w: 330, h: Math.min(820, $('#desk').clientHeight - 20), x: Math.max(0, $('#desk').clientWidth - 690), y: 4 });
+  { let rt = null; new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => draw(false), 80); }).observe(box); }
+  box.addEventListener('wheel', (e) => { if (e.ctrlKey) { e.preventDefault(); zoom(e.deltaY < 0 ? 1.25 : 0.8); } }, { passive: false });
+  let pend = null; const later = () => { if (!pend) pend = setTimeout(() => { pend = null; draw(false); }, 300); };
+  const sub = (ev, d) => {
+    if (ev === 'wsjtx') { decodes.push(d); if (decodes.length > 2000) decodes.splice(0, decodes.length - 2000); if (!inst.some((x) => x.id === d.id)) inst.push({ id: d.id, active: true }); if (d.id === cur) later(); }
+    else if (ev === 'wsjtxst') { inst = d; if (!inst.some((x) => x.id === cur) && inst[0]) { cur = inst[0].id; } later(); }
+    else if (ev === 'wsjtxclr' && d === cur) { decodes = decodes.filter((x) => x.id !== cur); later(); }
+  };
+  const tick = setInterval(() => draw(false), 5000);
+  wins.get(id).onclose = () => { clusterUnsub(sub); clearInterval(tick); };
+  draw(true); clusterSubs.add(sub); clusterStream();
+}
+async function winJtConf(done) {
+  const id = 'jtconf'; if (wins.has(id)) return makeWin(id);
+  const r = await api('/api/wsjtx'), en = el('input', { type: 'checkbox', checked: !!r.conf.enabled }), port = el('input', { value: r.conf.port || 2237, 'aria-label': 'Port UDP', style: 'width:90px' }), msg = el('span', { class: 'gmsg' }, r.error ? 'Erreur : ' + r.error : r.port ? `Écoute sur le port UDP ${r.port}` : '');
+  const host = location.hostname;
+  makeWin(id, 'Réception UDP WSJT-X / JTDX / MSHV', el('div', { class: 'cbedit' },
+    el('label', { class: 'chk' }, en, ' Recevoir les décodages en UDP (le serveur du log écoute en permanence)'), el('label', { class: 'agl' }, el('span', {}, 'Port UDP :'), port),
+    el('div', { class: 'hint jthelp' }, el('b', {}, 'Dans WSJT-X / JTDX : '), `Réglages → Compte rendu → Serveur UDP : ${host}, port ${port.value} ; cochez « Accepter les requêtes UDP » si vous voulez. MSHV : Options → Paquets UDP → même adresse et port. `,
+      el('b', {}, 'Sur le VPS : '), `le port doit être ouvert, par ex. « sudo ufw allow ${port.value}/udp ».`), msg,
+    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: async () => { try { const x = await jpost('/api/wsjtx/conf', { enabled: en.checked, port: +port.value }, 'PUT'); msg.textContent = x.error ? 'Erreur : ' + x.error : x.port ? `Écoute sur le port UDP ${x.port}` : 'Réception arrêtée'; if (!x.error) { closeWin(id); done && done(); } } catch (e) { msg.textContent = e.message; } } }, '✔ OK'),
+      el('button', { onclick: () => closeWin(id) }, 'Annuler'))), { w: 560, x: 300, y: 80 });
+}
 // Affiche › Carte de bande : spots du DX-Cluster sur l'échelle des fréquences de la bande (comme Swisslog)
 const BM_BTNS = [['1.8', '160m'], ['3.5', '80m'], ['5,3', '60m'], ['7', '40m'], ['10', '30m'], ['14', '20m'], ['18', '17m'], ['21', '15m'], ['24', '12m'], ['28', '10m'], ['50', '6m'], ['144', '2m'], ['432', '70cm']];
 async function winBandMap() {
@@ -1179,7 +1244,7 @@ let clusterES = null; const clusterSubs = new Set();
 function clusterStream() {
   if (clusterES) return clusterES;
   clusterES = new EventSource('/api/cluster/stream');
-  for (const ev of ['spot', 'line', 'state']) clusterES.addEventListener(ev, (e) => { const d = JSON.parse(e.data); for (const f of clusterSubs) f(ev, d); });
+  for (const ev of ['spot', 'line', 'state', 'wsjtx', 'wsjtxst', 'wsjtxclr']) clusterES.addEventListener(ev, (e) => { const d = JSON.parse(e.data); for (const f of clusterSubs) f(ev, d); });
   return clusterES;
 }
 function clusterUnsub(f) { clusterSubs.delete(f); if (!clusterSubs.size && clusterES) { clusterES.close(); clusterES = null; } }
@@ -1450,9 +1515,9 @@ const AUTONOME_EARLY = () => new URLSearchParams(location.search).has('autonome'
 let soloId = null;
 const DETACH = {
   statshow: (a) => winStatShow(a.stat, a.rep, a.opt || {}), cluster: () => winCluster(), telnet: () => winTelnet(), cbtable: () => winCbTable(),
-  quickinfo: () => winQuickInfo(), prop: () => winProp(), agenda: () => winAgenda(), net: () => winNet(), qslmgr: () => winQslMgr(), bandmap: () => winBandMap(),
+  quickinfo: () => winQuickInfo(), prop: () => winProp(), agenda: () => winAgenda(), net: () => winNet(), qslmgr: () => winQslMgr(), bandmap: () => winBandMap(), jtmap: () => winJtMap(),
 };
-const DETACH_ID = { bandmap: 'bandmap', cluster: 'cluster', telnet: 'telnet', cbtable: 'cbtable', quickinfo: 'quickinfo', prop: 'prop' };
+const DETACH_ID = { jtmap: 'jtmap', bandmap: 'bandmap', cluster: 'cluster', telnet: 'telnet', cbtable: 'cbtable', quickinfo: 'quickinfo', prop: 'prop' };
 function detachWin(id) {
   const w = wins.get(id); if (!w || !w.detach) return;
   const r = w.getBoundingClientRect(), { k, a } = w.detach;
@@ -5423,6 +5488,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.78'),
+    el('ul', {}, ['Affiche › Carte de bande WSJTX / JTDX / MSHV : le serveur reçoit en UDP les décodages de WSJT-X, JTDX ou MSHV (Réglages → Compte rendu → Serveur UDP = adresse du log, port 2237) ; titre « Programme: Actif / Inactif », choix du programme, échelle audio en Hz, stations décodées à leur fréquence audio (CQ surlignés, couleurs DXCC, SNR), flèches Rx DF (rouge) et Tx DF (verte), zoom, double-clic = Ajout de QSO avec la QRG exacte', 'Menu Affiche : ligne « Fenêtre moniteur packet » retirée'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.77'),
     el('ul', {}, ['Carte de bande : indicatifs en gras (un nouveau DXCC un peu plus gras)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.76'),
