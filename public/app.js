@@ -2927,11 +2927,17 @@ async function winStatShow(stat, rep) {
     body.innerHTML = '<div class="hint" style="padding:20px">Calcul de la statistique…</div>';
     try { data = await jpost('/api/stat-matrix', { stat, cols, deleted: !!rep.deleted }); draw(); } catch (e) { body.innerHTML = ''; info.textContent = 'Erreur : ' + e.message; }
   }
-  function preview() {
+  function preview(printNow) {
     if (!data) return;
     const w = window.open('', '_blank'); if (!w) return alertWin('Le navigateur a bloqué la fenêtre d’aperçu.');
-    const now = new Date().toLocaleString('fr-BE').slice(0, 16);
-    w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(data.def.name)} — ${esc(rep.name)}</title><style>@page{size:landscape;margin:12.7mm}body{font:11px Arial}table{border-collapse:collapse}th,td{border:1px solid #888;padding:1px 4px;text-align:center}.stg{background:#f00;color:#fff}.stsub{background:#fc3}.stk,.stdesc{text-align:left}.sttot td{font-weight:bold;background:#dbeafe}.stn{text-align:right}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}.hd{display:flex;justify-content:space-between;margin-bottom:6px}</style></head><body><div class="hd"><span>${now}</span><span>${esc(data.def.name)} — ${esc(rep.name)}</span></div>${body.innerHTML}<script>setTimeout(()=>print(),300)<\/script></body></html>`);
+    const P = statPage(), Fm = statFormat(), now = new Date().toLocaleString('fr-BE').slice(0, 16), title = `${data.def.name} — ${rep.name}`;
+    const sub = (s) => String(s || '').replace(/\[Date\]/g, now.slice(0, 10)).replace(/\[Heure\]/g, now.slice(11)).replace(/\[Titre\]/g, title);
+    const tbl = body.cloneNode(true); if (!Fm.bands) tbl.querySelectorAll('thead tr:first-child').forEach((x) => x.remove()); if (!Fm.heads) tbl.querySelectorAll('thead').forEach((x) => x.remove());
+    w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>@page{size:${P.paper} ${P.orient};margin:${P.mt}mm ${P.mr}mm ${P.mb}mm ${P.ml}mm}body{font:11px Arial;margin:0}
+      table{border-collapse:collapse;zoom:${P.scale / 100}}th,td{border:1px solid #888;padding:1px 4px;text-align:center;white-space:nowrap}${P.gray ? 'html{filter:grayscale(1)}' : ''}.stg{background:#f00;color:#fff}.stsub{background:#fc3}.stk,.stdesc{text-align:left}.sttot td{font-weight:bold;background:#dbeafe}.stn{text-align:right}
+      *{-webkit-print-color-adjust:exact;print-color-adjust:exact}thead{display:table-header-group}.hd,.ft{display:flex;justify-content:space-between;margin:4px 0}.tt{font-size:15px;font-weight:bold;text-align:center;margin:4px 0}</style></head><body>
+      <div class="hd"><span>${esc(sub(P.hl))}</span><span>${esc(sub(P.hc))}</span><span>${esc(sub(P.hr))}</span></div>${Fm.title ? `<div class="tt">${esc(title)}</div>` : ''}${tbl.innerHTML}
+      ${Fm.footer ? `<div class="ft"><span>${esc(sub(P.fl))}</span><span>${esc(sub(P.fc))}</span><span>${esc(sub(P.fr))}</span></div>` : ''}${printNow ? '<script>setTimeout(()=>print(),300)<\/script>' : ''}</body></html>`);
     w.document.close();
   }
   const tabs = [['c', 'Contacté'], ['a', 'Attendu'], ['t', 'Totaux']].map(([k, t]) => [k, el('button', { class: 'tab', onclick: () => { view = k; draw(); } }, t)]);
@@ -2940,10 +2946,46 @@ async function winStatShow(stat, rep) {
   fbtn.append(el('button', { onclick: (e) => { e.stopPropagation(); const was = fbtn.classList.contains('open'); closeMenus(); if (!was) { drop.replaceChildren(); buildItems(fmenu, drop); fbtn.classList.add('open'); } } }, 'Fonctions ▾'), drop);
   makeWin(id, `${stat} — ${rep.name}`, el('div', { class: 'stshow' },
     el('div', { class: 'sttools' }, fbtn, el('button', { onclick: () => winStatColors(draw) }, '🎨 Couleurs'), el('button', { onclick: () => winStatStyle() }, 'A Style'), el('button', { title: 'Rafraîchit les Statistiques', 'aria-label': 'Rafraîchit les Statistiques', onclick: refresh }, '⟳'),
-      el('button', { title: 'Prévisualise', 'aria-label': 'Prévisualise', onclick: preview }, '🖶 Prévisualise'), info),
+      el('button', { title: 'Imprime', 'aria-label': 'Imprime', onclick: () => preview(true) }, '🖶'), el('button', { title: 'Prévisualise', 'aria-label': 'Prévisualise', onclick: () => preview(false) }, '🔍 Prévisualise'),
+      el('button', { title: 'Format de rapport', 'aria-label': 'Format de rapport', onclick: () => winStatFormat() }, '⚙'), el('button', { title: 'Mise en page', 'aria-label': 'Mise en page', onclick: () => winStatPage() }, '📖 Mise en page'), info),
     el('div', { class: 'tabs' }, ...tabs.map((x) => x[1])), body), { w: Math.min(1400, $('#desk').clientWidth - 20), h: Math.min(820, $('#desk').clientHeight - 20), x: 10, y: 4 });
   document.querySelector('.win[data-id="statshow"]')?.classList.add('st-' + (store.get('statStyle', 'standard')));
   refresh();
+}
+// impression des statistiques : « Mise en page » (livre ouvert) et « Format de rapport » (roue dentée)
+const statPage = () => ({ paper: 'A4', orient: 'landscape', ml: 12.7, mt: 12.7, mr: 12.7, mb: 12.7, hl: '[Date] [Heure]', hc: '', hr: '', fl: '', fc: '', fr: '[Titre]', scale: 100, gray: false, ...store.get('statPage', {}) });
+const statFormat = () => ({ title: true, bands: true, heads: true, footer: false, ...store.get('statFormat', {}) });
+function winStatPage() {
+  const id = 'statpage'; if (wins.has(id)) return makeWin(id);
+  const P = statPage();
+  const PAP = [['A4', 'A4', 210, 297], ['letter', 'Letter', 215.9, 279.4], ['legal', 'Legal', 215.9, 355.6], ['A5', 'A5', 148, 210], ['A3', 'A3', 297, 420], ['B5', 'B5', 176, 250]];
+  const paper = el('div', { class: 'stlist small pglist', role: 'listbox', 'aria-label': 'Type de papier' }), dim = el('div', { class: 'hint' });
+  const drawP = () => { paper.replaceChildren(...PAP.map(([k, t]) => el('div', { class: 'sti' + (k === P.paper ? ' cur' : ''), role: 'option', tabindex: 0, onclick: () => { P.paper = k; drawP(); } }, '🗎 ' + t))); const p = PAP.find((x) => x[0] === P.paper) || PAP[0]; const [w, h] = P.orient === 'landscape' ? [p[3], p[2]] : [p[2], p[3]]; dim.textContent = `Largeur : ${w.toFixed(2).replace('.', ',')} mm · Hauteur : ${h.toFixed(2).replace('.', ',')} mm`; };
+  const rP = el('input', { type: 'radio', name: 'pgo', checked: P.orient === 'portrait', onchange: () => { P.orient = 'portrait'; drawP(); } }), rL = el('input', { type: 'radio', name: 'pgo', checked: P.orient === 'landscape', onchange: () => { P.orient = 'landscape'; drawP(); } });
+  const gray = el('input', { type: 'checkbox', checked: P.gray, onchange: () => { P.gray = gray.checked; } });
+  const num = (k, lab) => el('label', { class: 'agl' }, el('span', {}, lab), el('input', { type: 'number', step: '0.1', min: 0, value: P[k], style: 'width:90px', oninput: (e) => { P[k] = +e.target.value || 0; } }), ' mm');
+  const txt = (k, lab) => el('label', { class: 'agl' }, el('span', {}, lab), el('input', { value: P[k], oninput: (e) => { P[k] = e.target.value; } }));
+  const panes = {
+    Page: el('div', { class: 'pgpane' }, el('fieldset', { class: 'srfs' }, el('legend', {}, 'Papier'), paper, dim),
+      el('div', {}, el('fieldset', { class: 'srfs' }, el('legend', {}, 'Orientation'), el('label', { class: 'chk' }, rP, ' Portrait'), el('label', { class: 'chk' }, rL, ' Paysage')),
+        el('fieldset', { class: 'srfs' }, el('legend', {}, 'Ombrage'), el('label', { class: 'chk' }, gray, ' Imprimer en utilisant des niveaux de gris')))),
+    Marges: el('div', { class: 'pgcol' }, num('ml', 'Gauche :'), num('mt', 'Haut :'), num('mr', 'Droite :'), num('mb', 'Bas :')),
+    'Entête/Pied de page': el('div', { class: 'pgcol' }, el('div', { class: 'sth' }, 'Entête'), txt('hl', 'Gauche :'), txt('hc', 'Centre :'), txt('hr', 'Droite :'), el('div', { class: 'sth' }, 'Pied de page'), txt('fl', 'Gauche :'), txt('fc', 'Centre :'), txt('fr', 'Droite :'),
+      el('div', { class: 'hint' }, 'Champs : [Date] [Heure] [Titre]. Le n° de page est ajouté par le navigateur (option « En-têtes et pieds de page » de sa boîte d’impression).')),
+    Echelle: el('div', { class: 'pgcol' }, el('label', { class: 'agl' }, el('span', {}, 'Ajuster à :'), el('input', { type: 'number', min: 20, max: 200, value: P.scale, style: 'width:80px', oninput: (e) => { P.scale = Math.max(20, Math.min(200, +e.target.value || 100)); } }), ' % de la taille normale')) };
+  const tabs = Object.keys(panes).map((k) => el('button', { class: 'tab', onclick: () => show(k) }, k));
+  const show = (k) => { tabs.forEach((b) => b.classList.toggle('on', b.textContent === k)); for (const [n, p] of Object.entries(panes)) p.hidden = n !== k; };
+  makeWin(id, 'Mise en page : Style standard', el('div', { class: 'pgwin' }, el('div', { class: 'tabs' }, ...tabs), ...Object.values(panes),
+    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: () => { store.set('statPage', P); closeWin(id); } }, '✔ OK'), el('button', { onclick: () => closeWin(id) }, 'Annuler'))), { w: 640, x: 320, y: 60 });
+  drawP(); show('Page');
+}
+function winStatFormat() {
+  const id = 'statformat'; if (wins.has(id)) return makeWin(id);
+  const F = statFormat();
+  const cb = (k, t) => el('label', { class: 'chk' }, el('input', { type: 'checkbox', checked: F[k], onchange: (e) => { F[k] = e.target.checked; } }), ' ' + t);
+  makeWin(id, 'Format de rapport', el('div', {}, el('fieldset', { class: 'srfs' }, el('legend', {}, 'Montrer'), cb('title', 'Titre'), cb('bands', 'Bandes'), cb('heads', 'Entêtes'), cb('footer', 'Pied de page')),
+    el('div', { class: 'hint' }, 'Les autres réglages du « Format de rapport » de Swisslog (cartes, textures, look…) n’ont pas d’équivalent dans le navigateur.'),
+    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: () => { store.set('statFormat', F); closeWin(id); } }, '✔ OK'), el('button', { onclick: () => closeWin(id) }, 'Annuler'))), { w: 420, x: 360, y: 80 });
 }
 // Fonctions › Couleurs : « Statistique Couleurs »
 function winStatColors(after) {
@@ -4419,6 +4461,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.36'),
+    el('ul', {}, ['Statistiques : Mise en page (papier, orientation, marges, entête / pied de page, échelle), Format de rapport (titre, bandes, entêtes, pied de page), Imprime et Prévisualise'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.35'),
     el('ul', {}, ['Affiche › Statistique (nouveau) : « Sélectionner statistique / diplôme » (statistiques, rapports de bandes et modes, options d\'affichage) puis le tableau Contacté / Attendu / Totaux (W, C, L, CL) ; la ligne « Total toutes bandes » compte chaque entité une seule fois',
       'Couleur des statistiques (« Statistique Couleurs »), Style, Prévisualise / imprime le tableau'].map((t) => el('li', {}, t))),

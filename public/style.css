@@ -512,3 +512,5 @@ body.carnet-off #st-right{display:none}
 .win.st-stat .stm .stg{background:#1e3a8a}.win.st-stat .stm .stsub{background:#93c5fd}.win.st-brique .stm .stg{background:#9a3412}.win.st-brique .stm .stsub{background:#fdba74}
 .win.st-desert .stm .stg{background:#a16207}.win.st-desert .stm .stsub{background:#fde68a}.win.st-aubergine .stm .stg{background:#581c87}.win.st-aubergine .stm .stsub{background:#d8b4fe}
 .win.st-lilas .stm .stg{background:#7c3aed}.win.st-lilas .stm .stsub{background:#ede9fe}.win.st-erable .stm .stg{background:#b91c1c}.win.st-erable .stm .stsub{background:#fca5a5}
+/* statistiques : mise en page */
+.pgwin{display:flex;flex-direction:column;gap:8px}.pgpane{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pglist{height:160px;flex:none}.pgcol{display:flex;flex-direction:column;gap:6px;padding:6px}
