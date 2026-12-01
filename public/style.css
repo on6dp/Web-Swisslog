@@ -532,3 +532,8 @@ body.carnet-off #st-right{display:none}
 .qimid{display:flex;gap:10px;align-items:flex-start}.qimid button{font-weight:700}.qibands{overflow:auto}.stm.qib td.qidx{background:#4f46e5;color:#fff;min-width:90px}.stm.qib .stsub.vert{height:44px}
 .qiqsos{flex:1;min-height:0;display:flex}.qiqsos .swgrid{flex:1}.swgrid td.qi1{background:#00e000}.swgrid td.qi0{background:#00e000;opacity:.9}
 .qiqsos .swgrid .ro{white-space:nowrap}.qiwin>.hint{margin:0}
+/* Affiche › Prédiction de propagation */
+.prwin{display:flex;flex-direction:column;gap:6px}.prtop{display:flex;gap:8px;align-items:center;padding:6px;background:#bcd3ef;border-radius:10px}.prtop input.up{width:120px}.prtop button{font-weight:700}
+.prsvg{background:#7fffff;border:1px solid #475569;border-radius:8px;min-height:300px}.prchart{width:100%;height:auto;display:block;font-family:Arial,sans-serif}
+.prbot{display:flex;gap:16px;align-items:center;padding:6px;background:#bcd3ef;border-radius:10px}.prseg{display:flex;gap:4px}.prseg button{font-weight:700;min-width:60px}.prseg button.on{background:#1d4ed8;color:#fff}.prtz{display:flex;gap:8px;align-items:center}
+.pcwin{display:flex;flex-direction:column;gap:8px}.pctop{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;padding:8px;background:#bcd3ef;border-radius:10px}.pctab input.num{width:90px}.pctab input[type=color]{width:34px;padding:0;margin-right:4px}

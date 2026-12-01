@@ -21,7 +21,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '0.41'; // à augmenter à chaque mise à jour publiée
+const VERSION = '0.42'; // à augmenter à chaque mise à jour publiée
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -1179,6 +1179,19 @@ const server = http.createServer(async (req, res) => {
         setMeta(db, 'cfg_statreps', JSON.stringify(next)); cfgCache = null;
         return send(res, 200, { n: got.length, total: next.length });
       } catch (e) { return send(res, 400, { error: e.message }); } finally { fs.rm(dir, { recursive: true, force: true }, () => {}); }
+    }
+    // ---------- Affiche › Prédiction de propagation : flux solaire et nombre de taches (NOAA SWPC), gardés 3 h ; à défaut, les valeurs des paramètres
+    if (p === '/api/solar' && req.method === 'GET') {
+      const f = path.join(DATA, 'solar.json'); let c = {}; try { c = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (_) {}
+      if (!c.at || Date.now() - c.at > 3 * 3600e3 || u.searchParams.get('force')) {
+        try {
+          const j = async (url) => (await fetch(url, { signal: AbortSignal.timeout(10000) })).json();
+          const fl = await j('https://services.swpc.noaa.gov/json/f107_cm_flux.json'); const last = Array.isArray(fl) ? fl.filter((x) => x.flux).sort((a, b) => String(b.time_tag).localeCompare(String(a.time_tag)))[0] : null;
+          let ssn = null; try { const s = await j('https://services.swpc.noaa.gov/json/solar-cycle/observed-solar-cycle-indices.json'); const l = s[s.length - 1]; ssn = l && (l['smoothed_ssn'] > 0 ? l['smoothed_ssn'] : l.ssn); } catch (_) {}
+          if (last) { c = { at: Date.now(), flux: Math.round(+last.flux), ssn: ssn !== null ? Math.round(+ssn) : Math.max(0, Math.round((Math.sqrt(93918.4 + 1123.6 * (+last.flux - 63.7)) - 406.37) / 0.5618)), source: 'NOAA SWPC', time: last.time_tag }; fs.writeFileSync(f, JSON.stringify(c)); }
+        } catch (e) { c.error = e.message; }
+      }
+      return send(res, 200, c);
     }
     // ---------- Affiche › Infos statistique rapide : pays, régions, zones et situation DXCC par bande d'un indicatif
     if (p === '/api/quickinfo' && req.method === 'GET') {

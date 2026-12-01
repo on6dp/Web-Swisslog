@@ -171,7 +171,7 @@ const MENUS = () => ({
     ['Statistique', () => winStatNew(true), { k: 'Ctrl+S' }],
     ['Affichage rapide des statistiques', NA, { k: 'Ctrl+U' }],
     ['Infos statistique rapide', () => winQuickInfo(), { k: 'Ctrl+Alt+V' }],
-    ['Prédiction de propagation', NA],
+    ['Prédiction de propagation', () => winProp()],
     ['Table de relations croisées', NA, { k: 'Ctrl+K' }],
     ['Vue du Callbook', NA], SEP,
     ['Messages DX-Cluster', NA, { k: 'Ctrl+D' }],
@@ -806,6 +806,138 @@ async function winQuickInfo(call0) {
     el('div', { class: 'qinums' }, L('Distance:', F.dist), L('Continent:', F.cont), L('Dif. Heure:', F.utc), L('WAE:', F.wae), L('Dir. Ant. :', F.az), L('WAZ:', F.waz), L('ITU:', F.itu), L('WPX:', F.wpx)),
     el('div', { class: 'qimid' }, hide, bandsBox, msg), qsoBox), { w: Math.min(1300, $('#desk').clientWidth - 20), h: 620, x: 10, y: 10 });
   call.focus(); call.select(); if (call.value) go();
+}
+// ---------------------------------------------------------------- Affiche › Prédiction de propagation : modèle simplifié (MUF par la loi de la sécante, absorption de la couche D, pertes en espace libre)
+const PROP_FREQS = [[1.8, '#ffff00'], [3.5, '#0000ff'], [7, '#ffffff'], [10.1, '#808080'], [14, '#ff00ff'], [18.1, '#008080'], [21, '#000080'], [25, '#800000'], [28, '#00ff00'], [50, '#808000'], [144, '#800080']];
+const propConf = () => { const c = store.get('propConf', {}); return { ssn: 59, flux: 102, prob: 50, freqs: PROP_FREQS.map(([f, col]) => ({ f, col, gain: 0, angle: 8, kw: 0.1 })), ...c }; };
+const R_E = 6371, RAD = Math.PI / 180;
+function sunPos(t) { // déclinaison et équation du temps (heures) pour une date JS
+  const d = (t - Date.UTC(2000, 0, 1, 12)) / 864e5, g = (357.529 + 0.98560028 * d) * RAD, q = 280.459 + 0.98564736 * d;
+  const L = (q + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * RAD, e = (23.439 - 0.00000036 * d) * RAD;
+  const ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L)) / RAD, dec = Math.asin(Math.sin(e) * Math.sin(L));
+  let eqt = (q - ra) / 15; eqt = ((eqt + 12) % 24 + 24) % 24 - 12; return { dec, eqt };
+}
+function sunElev(lat, lon, t) { const { dec, eqt } = sunPos(t), d = new Date(t), utc = d.getUTCHours() + d.getUTCMinutes() / 60;
+  const ha = (utc + lon / 15 + eqt - 12) * 15 * RAD, la = lat * RAD; return Math.asin(Math.sin(la) * Math.sin(dec) + Math.cos(la) * Math.cos(dec) * Math.cos(ha)) / RAD; }
+function gcPoint(a, b, fr) { const p1 = a.lat * RAD, l1 = a.lon * RAD, p2 = b.lat * RAD, l2 = b.lon * RAD;
+  const d = Math.acos(Math.min(1, Math.max(-1, Math.sin(p1) * Math.sin(p2) + Math.cos(p1) * Math.cos(p2) * Math.cos(l2 - l1)))); if (d < 1e-9) return a;
+  const A = Math.sin((1 - fr) * d) / Math.sin(d), B = Math.sin(fr * d) / Math.sin(d);
+  const x = A * Math.cos(p1) * Math.cos(l1) + B * Math.cos(p2) * Math.cos(l2), y = A * Math.cos(p1) * Math.sin(l1) + B * Math.cos(p2) * Math.sin(l2), z = A * Math.sin(p1) + B * Math.sin(p2);
+  return { lat: Math.atan2(z, Math.hypot(x, y)) / RAD, lon: Math.atan2(y, x) / RAD }; }
+function antipode(p) { return { lat: -p.lat, lon: p.lon > 0 ? p.lon - 180 : p.lon + 180 }; }
+// signal reçu (dBm) et MUF pour une heure UTC donnée
+function propAt(a, b, t, F, conf, longPath) {
+  let dist = distAz(a, b).d; let pts;
+  if (longPath) { dist = 40030 - dist; const m = antipode(gcPoint(a, b, 0.5)); pts = (fr) => (fr < 0.5 ? gcPoint(a, m, fr * 2) : gcPoint(m, b, fr * 2 - 1)); } else pts = (fr) => gcPoint(a, b, fr);
+  dist = Math.max(dist, 50);
+  const ssn = Math.max(0, +conf.ssn || 0), pf = 1 + ((50 - (+conf.prob || 50)) / 50) * 0.15, h = 300;
+  let best = { dbm: -999, muf: 0 };
+  for (let n = Math.max(1, Math.ceil(dist / 4000)); n <= Math.max(1, Math.ceil(dist / 4000)) + 2; n++) {
+    const Lh = dist / n, D = Lh / (2 * R_E), beta = Math.atan((Math.cos(D) - R_E / (R_E + h)) / Math.sin(D)) / RAD;
+    const sinI = (R_E * Math.cos(beta * RAD)) / (R_E + h), secI = Math.min(4.5, 1 / Math.sqrt(Math.max(0.05, 1 - sinI * sinI)));
+    let muf = Infinity, absorb = 0;
+    for (let k = 0; k < n; k++) {
+      const cp = pts((k + 0.5) / n), chi = 90 - sunElev(cp.lat, cp.lon, t), cosx = Math.max(0, Math.cos(chi * RAD));
+      const fDay = (6.2 + 0.07 * ssn) * Math.pow(cosx, 0.3), fNight = 2.2 + 0.015 * ssn, foF2 = Math.max(fNight, fDay);
+      muf = Math.min(muf, foF2 * secI * pf);
+      absorb += cosx > 0 ? (2600 * (1 + 0.0037 * ssn) * Math.pow(cosx, 0.75)) / Math.pow(F.f + 1.4, 1.98) / Math.max(0.2, Math.sin(Math.max(beta, 3) * RAD) * 1.6) : 0.6;
+    }
+    const slant = n * 2 * Math.hypot(Lh / 2, h * 0.9);
+    let loss = 32.45 + 20 * Math.log10(F.f) + 20 * Math.log10(slant) + absorb + 2 * (n - 1) + 16;
+    if (F.f > muf) loss += 55 * Math.sqrt(F.f / muf - 1);
+    if (beta < F.angle) loss += (F.angle - beta) * 3;
+    const dbm = 10 * Math.log10(Math.max(1e-6, F.kw) * 1e6) + 2 * F.gain - loss;
+    if (dbm > best.dbm) best = { dbm, muf, n, beta };
+  }
+  return { ...best, dist };
+}
+async function winProp(call0) {
+  const id = 'prop';
+  if (wins.has(id)) closeWin(id);
+  await loadConfig();
+  const call = el('input', { class: 'up', 'aria-label': 'Partenaire', value: call0 || selCall() || '' }), date = el('input', { type: 'date', 'aria-label': 'Date', value: new Date().toLocaleDateString('sv') });
+  const fluxI = el('input', { readOnly: true, 'aria-label': 'Flux solaire', class: 'num', style: 'width:70px' });
+  let mode = store.get('propMode', 'dbm'), tz = store.get('propTz', 'local'), lp = false, pos = null;
+  const svgBox = el('div', { class: 'prsvg' }), msg = el('span', { class: 'gmsg' });
+  const rMode = (k, t) => el('button', { class: mode === k ? 'on' : '', onclick: (e) => { mode = k; store.set('propMode', k); e.target.parentNode.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === e.target)); draw(); } }, t);
+  const rTz = (k, t) => el('label', { class: 'chk' }, el('input', { type: 'radio', name: 'prtz', checked: tz === k, onchange: () => { tz = k; store.set('propTz', k); draw(); } }), ' ' + t);
+  const lpC = el('input', { type: 'checkbox', onchange: () => { lp = lpC.checked; draw(); } });
+  async function locate() {
+    const c = call.value.trim().toUpperCase(); if (!c) return;
+    msg.textContent = 'Recherche du partenaire…';
+    try { const r = await api('/api/quickinfo?call=' + encodeURIComponent(c)); const i = r.info || {}; const me = loc2ll(r.myGrid), him = loc2ll(r.grid) || (Number.isFinite(i.lat) && Number.isFinite(i.lon) ? { lat: i.lat, lon: i.lon } : null);
+      if (!me || !him) { pos = null; msg.textContent = !me ? 'Locator de la station inconnu (Fichier › Station).' : `${c} : position inconnue (ni locator ni pays).`; svgBox.replaceChildren(); return; }
+      pos = { me, him, utc: Number.isFinite(+i.utc) ? +i.utc : Math.round(him.lon / 15), name: r.found ? r.dxcc.name : c, grid: r.grid }; msg.textContent = ''; wins.get(id)?.setTitle?.(`Prédiction de propagation pour ${c}`); draw();
+    } catch (e) { msg.textContent = 'Erreur : ' + e.message; }
+  }
+  function draw() {
+    if (!pos) return;
+    const conf = propConf(); fluxI.value = conf.flux;
+    const d0 = new Date(date.value + 'T00:00:00Z').getTime(), off = tz === 'utc' ? 0 : tz === 'local' ? -new Date(d0 + 12 * 3600e3).getTimezoneOffset() / 60 : pos.utc;
+    const W = 640, H = 340, x0 = 60, y0 = 20, pw = 470, ph = 240, xs = (hr) => x0 + ((hr - 1) / 23) * pw;
+    const freqs = conf.freqs.filter((f) => f.f > 0);
+    const yMin = mode === 'muf' ? 0 : mode === 'uv' ? -40 : -130, yMax = mode === 'muf' ? 25 : mode === 'uv' ? 40 : -50;
+    const ys = (v) => y0 + ph - ((Math.max(yMin, Math.min(yMax, v)) - yMin) / (yMax - yMin)) * ph;
+    let s = `<svg viewBox="0 0 ${W} ${H}" class="prchart" role="img" aria-label="Prédiction de propagation"><rect x="${x0}" y="${y0}" width="${pw}" height="${ph}" fill="#7fffff" stroke="#000"/>`;
+    const step = mode === 'muf' ? 2 : 5;
+    for (let v = yMin; v <= yMax; v += step) s += `<line x1="${x0}" x2="${x0 + pw}" y1="${ys(v)}" y2="${ys(v)}" stroke="#a52a2a" stroke-dasharray="2 3" stroke-width=".6"/><text x="${x0 - 4}" y="${ys(v) + 4}" text-anchor="end" font-size="10">${v}</text>`;
+    for (let hr = 1; hr <= 24; hr++) s += `<line y1="${y0}" y2="${y0 + ph}" x1="${xs(hr)}" x2="${xs(hr)}" stroke="#a52a2a" stroke-dasharray="2 3" stroke-width=".6"/><text x="${xs(hr)}" y="${y0 + ph + 14}" text-anchor="middle" font-size="10">${hr}</text>`;
+    if (mode === 'muf') for (const v of [1.8, 3.5, 7, 10.1, 14, 18.1, 21]) s += `<line x1="${x0}" x2="${x0 + pw}" y1="${ys(v)}" y2="${ys(v)}" stroke="#00008b" stroke-width="1"/><text x="${x0 - 30}" y="${ys(v) + 5}" font-size="12" font-weight="bold" fill="#00008b" text-anchor="end">${String(v).replace('.', ',')}</text>`;
+    if (mode === 'dbm') for (const [lab, v] of [['S9', -73], ['S5', -97], ['S1', -121]]) s += `<line x1="${x0}" x2="${x0 + pw}" y1="${ys(v)}" y2="${ys(v)}" stroke="#00008b" stroke-width="1.2"/><text x="${x0 - 30}" y="${ys(v) + 5}" font-size="14" font-weight="bold" fill="#00008b" text-anchor="end">${lab}</text>`;
+    s += `<text x="${x0 - 30}" y="14" font-size="12" font-weight="bold">${mode === 'muf' ? 'Fréquence (MHz)' : mode === 'uv' ? 'dBµV/m' : 'dBm'}</text><text x="${x0 + pw / 2 + 60}" y="14" font-size="12" font-weight="bold" fill="#c00">Prédiction de propagation ${lp ? 'Arc Majeur' : 'Arc Mineur'}</text>`;
+    const series = mode === 'muf' ? [{ f: 0, k: 'muf', col: '#ffff00', lab: 'MUF' }, { f: 0, k: 'luf', col: '#0000ff', lab: 'LUF' }, { f: 0, k: 'fot', col: '#ffffff', lab: 'FOT' }] : freqs.map((F) => ({ ...F, lab: `${String(F.f).replace('.', ',')} MHz` }));
+    for (const F of series) {
+      let pts = [];
+      for (let hr = 1; hr <= 24; hr++) { const t = d0 + ((((hr - off) % 24) + 24) % 24) * 3600e3; const r = propAt(pos.me, pos.him, t, F.f ? F : { f: 14, gain: 0, angle: 3, kw: 0.1 }, conf, lp);
+        let v = mode === 'uv' ? r.dbm + 77.2 + 20 * Math.log10(F.f) : r.dbm;
+        if (mode === 'muf') { if (F.k === 'muf') v = r.muf; else if (F.k === 'fot') v = r.muf * 0.85; else { v = 0.3; for (let f = 0.3; f < r.muf; f += 0.1) { if (propAt(pos.me, pos.him, t, { f, gain: 0, angle: 3, kw: 0.1 }, conf, lp).dbm >= -115) { v = f; break; } } } }
+        pts.push([xs(hr), ys(v), v]); }
+      // courbe coupée là où le signal passe sous le bas de l'échelle (comme Swisslog)
+      let seg = [];
+      const flush = () => { if (seg.length > 1) s += `<polyline fill="none" stroke="${F.col}" stroke-width="2" points="${seg.map((p) => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ')}" clip-path="url(#prclip)"/>`; seg = []; };
+      pts.forEach((p, k) => { if (p[2] > yMin) { if (!seg.length && k > 0) seg.push([pts[k - 1][0], ys(yMin - 1), yMin]); seg.push(p); } else if (seg.length) { seg.push([p[0], ys(yMin - 1), yMin]); flush(); } });
+      flush();
+    }
+    { const now = new Date(), cur = ((now.getUTCHours() + now.getUTCMinutes() / 60 + off) % 24 + 24) % 24; if (date.value === now.toLocaleDateString('sv') && cur >= 1) s += `<line x1="${xs(cur)}" x2="${xs(cur)}" y1="${y0}" y2="${y0 + ph}" stroke="#ff0000" stroke-dasharray="5 3" stroke-width="1.2"/>`; }
+    s += `<clipPath id="prclip"><rect x="${x0}" y="${y0}" width="${pw}" height="${ph}"/></clipPath>`;
+    // légende
+    series.forEach((F, i) => { s += `<line x1="${x0 + pw + 14}" x2="${x0 + pw + 30}" y1="${y0 + 12 + i * 15}" y2="${y0 + 12 + i * 15}" stroke="${F.col}" stroke-width="3"/><text x="${x0 + pw + 34}" y="${y0 + 16 + i * 15}" font-size="10">${F.lab}</text>`; });
+    // soleil : heures de jour à l'origine et chez le partenaire
+    const bar = (p, y, lab) => { let out = '', on = null; for (let m = 0; m <= 23 * 60; m += 10) { const hr = 1 + m / 60, t = d0 + ((((hr - off) % 24) + 24) % 24) * 3600e3, day = sunElev(p.lat, p.lon, t) > -0.833;
+        if (day && on === null) on = hr; if ((!day || m === 23 * 60) && on !== null) { out += `<rect x="${xs(on)}" y="${y}" width="${Math.max(1, xs(hr) - xs(on))}" height="9" fill="#ffff00" stroke="#000" stroke-width=".5"/>`; on = null; } }
+      return out + `<text x="${x0 + pw + 14}" y="${y + 9}" font-size="11" font-weight="bold" fill="#000">${lab}</text>`; };
+    s += `<text x="10" y="${y0 + ph + 40}" font-size="12" font-weight="bold">Soleil</text>` + bar(pos.me, y0 + ph + 24, 'Origine') + bar(pos.him, y0 + ph + 40, call.value.trim().toUpperCase());
+    s += `<text x="${x0 + pw + 14}" y="${y0 + ph + 14}" font-size="12" font-weight="bold">${tz === 'utc' ? 'UTC' : tz === 'local' ? 'Local' : 'Partenaire'}</text></svg>`;
+    svgBox.innerHTML = s;
+    const r12 = propAt(pos.me, pos.him, d0 + 12 * 3600e3, { f: 14, gain: 0, angle: 3, kw: 0.1 }, conf, lp);
+    msg.textContent = `${pos.name}${pos.grid ? ' (' + pos.grid + ')' : ''} — ${Math.round(r12.dist).toLocaleString('fr-BE')} km${lp ? ' (long path)' : ''} · modèle simplifié, à titre indicatif`;
+  }
+  call.addEventListener('change', locate); call.addEventListener('keydown', (e) => { if (e.key === 'Enter') locate(); }); date.addEventListener('change', draw);
+  makeWin(id, `Prédiction de propagation pour ${call.value}`, el('div', { class: 'prwin' },
+    el('div', { class: 'prtop' }, el('strong', {}, 'Partenaire :'), call, el('strong', {}, 'Date :'), date, el('strong', {}, 'Flux solaire :'), fluxI, el('button', { onclick: () => winPropConf(draw) }, 'Paramètres...')),
+    svgBox, el('div', { class: 'prbot' }, el('span', { class: 'prseg' }, rMode('dbm', 'dBm'), rMode('uv', 'uV/m'), rMode('muf', 'MUF')), el('span', { class: 'prtz' }, el('strong', {}, 'Heure :'), rTz('utc', 'UTC'), rTz('local', 'Local'), rTz('partner', 'Partenaire')), el('label', { class: 'chk' }, lpC, ' Long Path')), msg),
+    { w: 720, x: 300, y: 20 });
+  // flux solaire du jour (NOAA) s'il n'a pas été saisi à la main
+  api('/api/solar').then((s) => { if (s && s.flux && !store.get('propConf', {}).manual) { const c = propConf(); c.flux = s.flux; c.ssn = s.ssn ?? c.ssn; c.updated = new Date(s.at).toLocaleString('fr-BE'); store.set('propConf', c); draw(); } }).catch(() => {});
+  fluxI.value = propConf().flux; locate();
+}
+// Paramètres : spots solaires, flux, probabilité, fréquences (couleur), gain, angle vertical minimum, puissance
+function winPropConf(after) {
+  const id = 'propconf'; if (wins.has(id)) return makeWin(id);
+  const c = propConf();
+  const ssn = el('input', { 'aria-label': 'Spots solaires', class: 'num', value: c.ssn }), flux = el('input', { 'aria-label': 'Flux solaire', class: 'num', value: c.flux });
+  const prob = el('select', { 'aria-label': 'Probabilité en %' }, ...[10, 25, 50, 75, 90].map((p) => el('option', { value: p, selected: +c.prob === p }, p)));
+  flux.addEventListener('input', () => { const f = +flux.value; if (f > 60) ssn.value = Math.max(0, Math.round((Math.sqrt(93918.4 + 1123.6 * (f - 63.7)) - 406.37) / 0.5618)); });
+  const rows = [...c.freqs]; while (rows.length < 13) rows.push({ f: 0, col: '#ffffff', gain: 0, angle: 8, kw: 0.1 });
+  const tb = el('tbody', {}, ...rows.map((r) => el('tr', {}, el('td', {}, el('input', { type: 'color', value: r.col, 'aria-label': 'Couleur', onchange: (e) => { r.col = e.target.value; } }), el('input', { class: 'num', value: String(r.f.toFixed(2)).replace('.', ','), 'aria-label': 'Fréquence en MHz', oninput: (e) => { r.f = +e.target.value.replace(',', '.') || 0; } })),
+    ...['gain', 'angle', 'kw'].map((k) => el('td', {}, el('input', { class: 'num', value: String((+r[k]).toFixed(k === 'kw' ? 3 : 2)).replace('.', ','), 'aria-label': k, oninput: (e) => { r[k] = +e.target.value.replace(',', '.') || 0; } }))))));
+  const ok = () => { store.set('propConf', { ...c, ssn: +ssn.value || 0, flux: +flux.value || 0, prob: +prob.value, freqs: rows.filter((r) => r.f > 0), manual: +flux.value !== c.flux || +ssn.value !== c.ssn ? true : c.manual }); closeWin(id); if (after) after(); };
+  makeWin(id, 'Prédiction de propagation : Paramètres', el('div', { class: 'pcwin' },
+    el('div', { class: 'pctop' }, el('label', { class: 'agl' }, el('span', {}, 'Spots solaires :'), ssn), el('label', { class: 'agl' }, el('span', {}, 'Flux solaire :'), flux), el('label', { class: 'agl' }, el('span', {}, 'Probabilité en % :'), prob),
+      el('div', { class: 'hint' }, `Mis à jour : ${c.updated || '—'} (NOAA)`, el('button', { onclick: async () => { const s = await api('/api/solar?force=1'); if (s.flux) { flux.value = s.flux; ssn.value = s.ssn ?? ssn.value; c.manual = false; } } }, '⟳'))),
+    el('table', { class: 'mini-table pctab' }, el('thead', {}, el('tr', {}, el('th', {}, 'Fréquences en MHz'), el('th', {}, 'Gain en dB'), el('th', {}, 'Angle vertical minimum'), el('th', {}, 'Puissance en kW'))), tb),
+    el('div', { class: 'hint' }, 'Mettre les entrées non désirées à 0.0'),
+    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: ok }, '✔ OK'), el('button', { onclick: () => closeWin(id) }, '✖ Annuler'))), { w: 620, x: 340, y: 30 });
 }
 // Affiche › QSL Manager (Ctrl+M) : « Définitions QSL-Manager » de Swisslog
 async function winQslMgr() {
@@ -4538,6 +4670,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.42'),
+    el('ul', {}, ['Affiche › Prédiction de propagation : courbes par fréquence (dBm, uV/m, MUF), S9 / S5 / S1, heures de soleil à l\'origine et chez le partenaire, UTC / Local / Partenaire, Long Path ; Paramètres (taches, flux NOAA, probabilité, fréquences, gain, angle, puissance) ; modèle simplifié'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.41'),
     el('ul', {}, ['Affiche › Infos statistique rapide (Ctrl+Alt+V) : suit la ligne choisie dans le carnet et l\'indicatif tapé dans Ajout de QSOs ; DXCC et régions, pays, distance et direction d\'antenne, zones, WAE, WPX, situation DXCC par bande (C / W) et QSO précédents avec l\'indicatif ; « Cacher QSOs »'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.40'),
