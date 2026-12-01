@@ -176,7 +176,7 @@ const MENUS = () => ({
     ['Table de relations croisées', NA, { k: 'Ctrl+K' }],
     ['Vue du Callbook', () => winCbTable()], SEP,
     ['Messages DX-Cluster', () => winCluster(), { k: 'Ctrl+D' }],
-    ['Carte de bande', NA],
+    ['Carte de bande', () => winBandMap()],
     ['Carte de bande WSJTX / JTDX / MSHV', NA],
     ['Fenêtre de contrôle Telnet', () => winTelnet(), { k: 'Alt+T' }],
     ['Fenêtre moniteur packet', NA],
@@ -1108,6 +1108,70 @@ function winPropConf(after) {
     el('div', { class: 'hint' }, 'Mettre les entrées non désirées à 0.0'),
     el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: ok }, '✔ OK'), el('button', { onclick: () => closeWin(id) }, '✖ Annuler'))), { w: 620, x: 340, y: 30 });
 }
+// Affiche › Carte de bande : spots du DX-Cluster sur l'échelle des fréquences de la bande (comme Swisslog)
+const BM_BTNS = [['1.8', '160m'], ['3.5', '80m'], ['5,3', '60m'], ['7', '40m'], ['10', '30m'], ['14', '20m'], ['18', '17m'], ['21', '15m'], ['24', '12m'], ['28', '10m'], ['50', '6m'], ['144', '2m'], ['432', '70cm']];
+async function winBandMap() {
+  const id = 'bandmap'; if (wins.has(id)) return makeWin(id);
+  const bandRow = (b) => (CONFIG && CONFIG.bands.find((x) => x[0] === b)) || null;
+  const curQrg = () => { const t = parseFloat(String($('#lcd-f')?.textContent || '').replace(/\s/g, '').replace(',', '.')); return Number.isFinite(t) && t > 0 ? t : +store.get('lastFreq', 7077); };
+  let band = store.get('bmBand', bandOf(curQrg()) || '40m'), ppk = store.get('bmZoom.' + band, 4), maxAge = store.get('bmAge', 30);
+  let spots = [];
+  const svgNS = 'http://www.w3.org/2000/svg', S2 = (t, at = {}, ...k) => { const e = document.createElementNS(svgNS, t); for (const [x, v] of Object.entries(at)) e.setAttribute(x, v); e.append(...k); return e; };
+  const box = el('div', { class: 'bmscroll' }), st = el('span', { class: 'gmsg' });
+  const btns = BM_BTNS.map(([t, b]) => el('button', { class: 'bmb', 'data-b': b, disabled: !bandRow(b), onclick: () => setBand(b, true) }, t));
+  // CAT : un clic sur un indicatif règle l'émetteur sur sa QRG (et sa bande) ; sans interface transceiver, la QRG du log (Ajout de QSO) est réglée
+  let cat = store.get('bmCat', false);
+  const bCat = el('button', { class: 'bmb' + (cat ? ' on' : ''), title: 'CAT : un clic sur un indicatif règle le transceiver sur sa fréquence', onclick: () => { cat = !cat; store.set('bmCat', cat); bCat.classList.toggle('on', cat); st.textContent = cat ? 'CAT actif : cliquez un indicatif pour régler la QRG' : 'CAT arrêté'; } }, 'CAT');
+  const tune = (s) => { store.set('lastFreq', s.qrg); const l = $('#lcd-f'); if (l) l.textContent = fmtFreq(s.qrg); const lm = $('#lcd-m'); if (lm && s.mode) lm.textContent = s.mode;
+    const w = wins.get('add'); if (w) { const fq = w.querySelector('input[aria-label="QRG en kHz"]'); if (fq) { fq.value = String(s.qrg); fq.dispatchEvent(new Event('change', { bubbles: true })); } const md = w.querySelector('[aria-label="Mode"]'); if (md && s.mode && [...md.options].some((o) => o.value === s.mode)) { md.value = s.mode; md.dispatchEvent(new Event('change', { bubbles: true })); } }
+    if (typeof trxTune === 'function') trxTune(s.qrg, s.mode); };
+  const age = el('select', { 'aria-label': 'Âge maximum des spots', title: 'Spots affichés : âge maximum' }, ...[10, 15, 30, 60, 120, 240].map((m) => el('option', { value: m, selected: m === maxAge }, m + ' min')));
+  age.addEventListener('change', () => { maxAge = +age.value; store.set('bmAge', maxAge); draw(false); });
+  const COLOR = (s) => (s.st === 'N' ? '#dc2626' : s.bst === 'N' ? '#c2410c' : s.st === 'W' || s.bst === 'W' ? '#1d4ed8' : '#111827');
+  const TIP = (s) => `${s.call} — ${s.qrg.toFixed(2)} kHz ${s.mode || ''}\n${s.country || ''}${s.st === 'N' ? ' — NOUVEAU DXCC' : s.bst === 'N' ? ' — nouvelle bande' : s.st === 'W' ? ' — pas encore confirmé' : ''}\nDX de ${s.de} à ${s.time}Z : ${s.comment}\nClic : infos · double-clic : Ajout de QSO`;
+  function setBand(b, scroll) { if (!bandRow(b)) return; band = b; store.set('bmBand', b); ppk = store.get('bmZoom.' + b, b === '2m' || b === '70cm' ? 0.5 : b === '6m' ? 1 : 4); draw(scroll); }
+  function draw(scroll) {
+    btns.forEach((x) => x.classList.toggle('on', x.dataset.b === band));
+    const r = bandRow(band); if (!r) { box.replaceChildren(el('div', { class: 'hint', style: 'padding:10px' }, 'Bande inconnue.')); return; }
+    const lo = +r[1], hi = +r[2], now = Date.now(), q = curQrg();
+    // le dernier spot de chaque indicatif dans la bande et l'âge choisi
+    const m = new Map(); for (const s of spots) if (s.qrg >= lo && s.qrg <= hi && now - (s.at || now) <= maxAge * 60e3) m.set(s.call, s);
+    const list = [...m.values()].sort((x, y) => x.qrg - y.qrg);
+    const TOP = 12, H = Math.max(200, Math.round((hi - lo) * ppk)) + TOP * 2, yOf = (f) => TOP + (f - lo) * ppk, X0 = 62, LBL = 92, LH = 15;
+    // étiquettes : à la hauteur de leur fréquence, poussées vers le bas si elles se chevauchent (trait de rappel)
+    let last = -1e9; const pos = list.map((s) => { const y = Math.max(yOf(s.qrg), last + LH); last = y; return y; });
+    const Hall = Math.max(H, last + LH + 6), svg = S2('svg', { width: 230, height: Hall, class: 'bmsvg' });
+    svg.append(S2('rect', { x: 0, y: 0, width: 56, height: Hall, class: 'bmscale' }), S2('line', { x1: X0, y1: TOP, x2: X0, y2: H - TOP, class: 'bmaxis' }));
+    const step = ppk >= 3 ? 1 : ppk >= 0.6 ? 5 : ppk >= 0.12 ? 25 : 100, lab = step * (ppk >= 3 ? 10 : ppk >= 0.6 ? 10 : 4);
+    for (let f = Math.ceil(lo / step) * step; f <= hi; f += step) { const y = yOf(f), big = f % lab === 0, mid = !big && f % (lab / 2) === 0;
+      svg.append(S2('line', { x1: X0 - (big ? 12 : mid ? 8 : 4), y1: y, x2: X0, y2: y, class: 'bmtick' }));
+      if (big) svg.append(S2('text', { x: X0 - 16, y: y + 4, class: 'bmlab', 'text-anchor': 'end' }, String(+f.toFixed(1)).replace('.', ','))); }
+    list.forEach((s, i) => { const y0 = yOf(s.qrg), y = pos[i], col = COLOR(s);
+      const g = S2('g', { class: 'bmspot', tabindex: 0 }, S2('title', {}, TIP(s)), S2('line', { x1: X0, y1: y0, x2: LBL - 4, y2: y, stroke: '#1e3a8a' }),
+        S2('rect', { x: LBL - 2, y: y - 11, width: s.call.length * 8.2 + 6, height: 14, class: 'bmbg' }), S2('text', { x: LBL + 1, y: y, class: 'bmcall', fill: col, 'font-weight': s.st === 'N' ? 900 : 700 }, s.call));
+      g.addEventListener('click', () => { if (typeof followCall === 'function') followCall(s.call); st.textContent = `${s.call} ${s.qrg.toFixed(2)} ${s.mode || ''} — ${s.country || ''}`;
+        if (cat) { tune(s); draw(false); st.textContent = `CAT : ${s.qrg.toFixed(2)} kHz ${s.mode || ''} (${s.call})` + (typeof trxTune === 'function' ? '' : ' — QRG du log ; interface transceiver à venir'); } });
+      g.addEventListener('dblclick', () => clusterToQso(s)); g.addEventListener('keydown', (e) => { if (e.key === 'Enter') clusterToQso(s); });
+      svg.append(g); });
+    if (q >= lo && q <= hi) { const y = yOf(q); svg.append(S2('path', { d: `M${X0 - 30},${y - 5} L${X0 - 18},${y - 5} L${X0 - 18},${y - 9} L${X0 - 8},${y} L${X0 - 18},${y + 9} L${X0 - 18},${y + 5} L${X0 - 30},${y + 5} Z`, class: 'bmarrow' }, S2('title', {}, `QRG courante : ${q} kHz`))); }
+    svg.append(S2('text', { x: 6, y: Hall - 6, class: 'bmkhz' }, 'kHz'));
+    const keep = box.scrollTop; box.replaceChildren(svg);
+    const w = wins.get(id); if (w) w.setTitle(`${String(q.toFixed ? q.toFixed(2) : q).replace('.', ',')} DXCC — Carte de bande ${band}`);
+    if (scroll) box.scrollTop = Math.max(0, (q >= lo && q <= hi ? yOf(q) : TOP) - box.clientHeight / 3); else box.scrollTop = keep;
+    st.textContent = `${list.length} spot${list.length > 1 ? 's' : ''} sur ${band} (${maxAge} min)`;
+  }
+  const zoom = (k) => { const r = bandRow(band); if (!r) return; const center = (box.scrollTop + box.clientHeight / 2 - 12) / ppk + +r[1];
+    ppk = Math.min(40, Math.max(0.02, ppk * k)); store.set('bmZoom.' + band, ppk); draw(false); box.scrollTop = Math.max(0, (center - r[1]) * ppk + 12 - box.clientHeight / 2); };
+  makeWin(id, 'Carte de bande', el('div', { class: 'bmwin' }, el('div', { class: 'bmbands' }, ...btns, bCat),
+    el('div', { class: 'bmtools' }, el('button', { title: 'Zoom avant', 'aria-label': 'Zoom avant', onclick: () => zoom(1.5) }, '🔍+'), el('button', { title: 'Zoom arrière', 'aria-label': 'Zoom arrière', onclick: () => zoom(1 / 1.5) }, '🔍−'), age,
+      el('button', { title: 'Paramètres du DX-Cluster', onclick: () => winClusterConf() }, '⚙')), box, st), { w: 330, h: Math.min(760, $('#desk').clientHeight - 20), x: Math.max(0, $('#desk').clientWidth - 350), y: 4 });
+  box.addEventListener('wheel', (e) => { if (e.ctrlKey) { e.preventDefault(); zoom(e.deltaY < 0 ? 1.25 : 0.8); } }, { passive: false });
+  const sub = (ev, d) => { if (ev === 'spot') { spots.push(d); if (spots.length > 3000) spots.splice(0, spots.length - 3000); if (d.band === band || (bandRow(band) && d.qrg >= bandRow(band)[1] && d.qrg <= bandRow(band)[2])) draw(false); } };
+  const tick = setInterval(() => draw(false), 60e3);
+  wins.get(id).onclose = () => { clusterUnsub(sub); clearInterval(tick); };
+  try { const r = await api('/api/cluster/spots?n=2000'); spots = r.spots; if (!r.spots.length) st.textContent = 'Aucun spot : le DX-Cluster est-il configuré (⚙) ?'; } catch (_) {}
+  draw(true); clusterSubs.add(sub); clusterStream();
+}
 // Affiche › Messages DX-Cluster (Ctrl+D) : « Messages DX DXCluster »
 let clusterES = null; const clusterSubs = new Set();
 function clusterStream() {
@@ -1383,9 +1447,9 @@ const WINONLY = new URLSearchParams(location.search).get('win');
 let soloId = null;
 const DETACH = {
   statshow: (a) => winStatShow(a.stat, a.rep, a.opt || {}), cluster: () => winCluster(), telnet: () => winTelnet(), cbtable: () => winCbTable(),
-  quickinfo: () => winQuickInfo(), prop: () => winProp(), agenda: () => winAgenda(), net: () => winNet(), qslmgr: () => winQslMgr(),
+  quickinfo: () => winQuickInfo(), prop: () => winProp(), agenda: () => winAgenda(), net: () => winNet(), qslmgr: () => winQslMgr(), bandmap: () => winBandMap(),
 };
-const DETACH_ID = { cluster: 'cluster', telnet: 'telnet', cbtable: 'cbtable', quickinfo: 'quickinfo', prop: 'prop' };
+const DETACH_ID = { bandmap: 'bandmap', cluster: 'cluster', telnet: 'telnet', cbtable: 'cbtable', quickinfo: 'quickinfo', prop: 'prop' };
 function detachWin(id) {
   const w = wins.get(id); if (!w || !w.detach) return;
   const r = w.getBoundingClientRect(), { k, a } = w.detach;
@@ -5349,6 +5413,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.74'),
+    el('ul', {}, ['Affiche › Carte de bande comme Swisslog : boutons de bande 1.8 … 432, CAT (un clic sur un indicatif règle la QRG — celle du log tant que l\'interface transceiver n\'existe pas), échelle des fréquences, indicatifs du DX-Cluster à leur QRG (traits de rappel quand ils se serrent), flèche rouge = QRG courante ; rouge = nouveau DXCC, orange = nouvelle bande, bleu = pas encore confirmé ; zoom (boutons ou Ctrl+molette), âge des spots ; clic = infos, double-clic = Ajout de QSO ; fenêtre autonome ⧉'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.73'),
     el('ul', {}, ['Options pour l\'ajout de QSO\'s : fenêtre plus large et plus haute (onglets sur une ligne, sans retours à la ligne ni ascenseur, OK / Annuler toujours visibles)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.72'),

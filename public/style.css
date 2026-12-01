@@ -627,3 +627,9 @@ body.colresizing,body.colresizing *{cursor:col-resize!important;user-select:none
 .wbody>.qsobody{flex:1 1 auto}.qsobody .tabpane{flex:1 1 350px;height:auto;min-height:350px}
 .win[data-id="addopts"]{min-width:min(720px,100%)}.aobox{min-height:0}.aowin .tabs{flex-wrap:nowrap}.aowin .aoc{white-space:nowrap}
 .aopane{gap:4px}
+/* Affiche › Carte de bande */
+.bmwin{display:flex;flex-direction:column;gap:5px;height:100%;min-height:0}.bmbands{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}.bmb{padding:3px 2px;font-weight:800;border-radius:7px;background:linear-gradient(#f8fafc,#cbd5e1)}
+.bmb.on{background:linear-gradient(#7dd3fc,#0284c7);color:#fff;border-color:#0369a1}.bmtools{display:flex;gap:4px;align-items:center}.bmtools select{margin-left:auto}
+.bmscroll{flex:1;min-height:0;overflow:auto;background:#a7c2e6;border:1px solid #64748b;border-radius:8px}.bmsvg{display:block}.bmscale{fill:url(#none);fill:#c7d9f2}
+.bmaxis{stroke:#1e3a8a;stroke-width:2}.bmtick{stroke:#1e3a8a;stroke-width:1.2}.bmlab{font:700 12px Arial;fill:#1e293b}.bmkhz{font:700 9px Arial;fill:#1e293b}
+.bmspot{cursor:pointer}.bmbg{fill:#e8f0fb;opacity:.9}.bmspot:hover .bmbg,.bmspot:focus .bmbg{fill:#fde047;opacity:1}.bmspot:focus{outline:none}.bmcall{font:13px Consolas,"DejaVu Sans Mono",monospace}.bmarrow{fill:#dc2626;stroke:#7f1d1d}
