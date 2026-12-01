@@ -507,6 +507,24 @@ function callbook(site) {
   window.open(url, '_blank', 'noopener');
 }
 
+// ---------------------------------------------------------------- déplacer une colonne en glissant son titre (comme Swisslog)
+// arr : liste de clés ; déplace from avant/après to ; renvoie une nouvelle liste
+function moveKey(arr, from, to, after) {
+  if (from === to) return arr.slice(); const out = arr.filter((k) => k !== from); let i = out.indexOf(to); if (i < 0) return arr.slice();
+  out.splice(i + (after ? 1 : 0), 0, from); return out;
+}
+// titres draggable : data-dk = clé ; onMove(from, to, after) ; le groupe (tag) évite de mélanger deux tableaux
+function colDnD(root, tag, onMove) {
+  let src = null;
+  root.addEventListener('dragstart', (e) => { const th = e.target.closest && e.target.closest(`th[data-dk][data-dt="${tag}"]`); if (!th) return; src = th.dataset.dk; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/x-col', tag + '|' + src); if (tag === 'log') e.dataTransfer.setData('text/plain', src); });
+  const target = (e) => e.target.closest && e.target.closest(`th[data-dk][data-dt="${tag}"]`);
+  const clear = () => root.querySelectorAll('.dropl,.dropr').forEach((x) => x.classList.remove('dropl', 'dropr'));
+  root.addEventListener('dragover', (e) => { const th = target(e); if (!th || src === null) return; e.preventDefault(); const r = th.getBoundingClientRect(), after = e.clientX > r.left + r.width / 2; clear(); th.classList.add(after ? 'dropr' : 'dropl'); });
+  root.addEventListener('dragleave', (e) => { if (!root.contains(e.relatedTarget)) clear(); });
+  root.addEventListener('drop', (e) => { const th = target(e); clear(); if (!th || src === null) return; e.preventDefault(); const r = th.getBoundingClientRect(); const s = src; src = null; if (s !== th.dataset.dk) onMove(s, th.dataset.dk, e.clientX > r.left + r.width / 2); });
+  root.addEventListener('dragend', () => { src = null; clear(); });
+}
+
 // ---------------------------------------------------------------- carnet
 function buildHead() {
   const thead = $('#grid thead'); thead.innerHTML = '';
@@ -514,14 +532,22 @@ function buildHead() {
   tr.append(el('th', { class: 'ind' }, ''));
   for (const [key, label] of shownCols()) {
     const filt = S.filters[key];
-    const th = el('th', { draggable: 'true', class: filt ? 'filtered' : '', title: 'Clic : trier · glisser vers la barre de groupe : grouper' },
+    const th = el('th', { draggable: 'true', 'data-dk': key, 'data-dt': 'log', class: filt ? 'filtered' : '', title: 'Clic : trier · glisser sur un autre titre : déplacer la colonne · glisser vers la barre de groupe : grouper' },
       el('span', { class: 'lab', onclick: () => sortBy(key) }, label + ((String(key).startsWith('v:') ? SORT_FIELD((shownCols().find((x) => x[0] === key) || [])[4]?.field) : key) === S.sort ? (S.dir === 'asc' ? ' ▲' : ' ▼') : '')),
       FILTERABLE.has(key) ? el('button', { class: 'dd', 'aria-label': 'Filtre ' + label, onclick: (e) => { e.stopPropagation(); filterPopup(key, label, th); } }, '▾') : el('span', { class: 'dd off' }, '▾'));
-    th.addEventListener('dragstart', (e) => e.dataTransfer.setData('text/plain', key));
     tr.append(th);
   }
   thead.append(tr);
 }
+// déplacer les colonnes du carnet : ordre gardé (vue normale, ou par recherche .spq)
+function moveLogCol(from, to, after) {
+  if (S.view) {
+    const keys = moveKey(S.view.cols.map((c) => c[0]), from, to, after);
+    S.view.cols = keys.map((k) => S.view.cols.find((c) => c[0] === k)); store.set('viewOrder.' + S.view.path, keys);
+  } else { visible = moveKey(visible, from, to, after); store.set('cols', visible); }
+  buildHead(); load();
+}
+colDnD($('#grid'), 'log', moveLogCol);
 function sortBy(key) {
   if (String(key).startsWith('v:')) { const c = S.view && S.view.cols.find((x) => x[0] === key); key = c && SORT_FIELD(c[4].field); if (!key) return; }
   if (S.sort === key) S.dir = S.dir === 'asc' ? 'desc' : 'asc';
@@ -1227,30 +1253,42 @@ function detachWin(id) {
   if (!pw) return alertWin('Le navigateur a bloqué la fenêtre autonome : autorisez les fenêtres pop-up pour ce site (icône à droite de la barre d’adresse).');
   closeWin(id, true);
 }
+// les fenêtres peuvent monter jusque sous la barre de menus (par-dessus les barres d'outils) : valeur négative de « top » dans le bureau
+const winTopMin = () => { if (WINONLY) return 0; const d = $('#desk'), m = $('#menubar'); return d && m ? Math.min(0, Math.round(m.getBoundingClientRect().bottom - d.getBoundingClientRect().top)) : 0; };
+const winMaxH = () => $('#desk').clientHeight - winTopMin();
+addEventListener('resize', () => { for (const w of wins.values()) if (!w.classList.contains('solo')) w.style.maxHeight = winMaxH() + 'px'; });
+function maximizeWin(w) {
+  if (w.dataset.restore) { const r = JSON.parse(w.dataset.restore); Object.assign(w.style, r); delete w.dataset.restore; }
+  else { w.dataset.restore = JSON.stringify({ left: w.style.left, top: w.style.top, width: w.style.width, height: w.style.height }); const d = $('#desk'), t = winTopMin();
+    Object.assign(w.style, { left: '0px', top: t + 'px', width: d.clientWidth + 'px', height: d.clientHeight - t + 'px' }); }
+  w.classList.remove('mini'); front(w); saveDesk();
+}
 function makeWin(id, title, body, opt = {}) {
   if (wins.has(id)) { const w = wins.get(id); w.classList.remove('mini'); front(w); return { win: w, existed: true }; }
   const saved = store.get('desk', {})[id] || {};
   const w = el('section', { class: 'win', 'aria-label': title });
   const desk = $('#desk');
   w.style.width = Math.min(saved.w || opt.w || 560, desk.clientWidth) + 'px';
-  if (opt.h || saved.h) w.style.height = Math.min(saved.h || opt.h, desk.clientHeight) + 'px';
   w.style.left = Math.max(0, Math.min(saved.x ?? opt.x ?? 60 + wins.size * 30, desk.clientWidth - 200)) + 'px';
-  w.style.top = Math.max(0, saved.y ?? opt.y ?? 20 + wins.size * 30) + 'px';
+  w.style.top = Math.max(winTopMin(), saved.y ?? opt.y ?? 20 + wins.size * 30) + 'px'; w.style.maxHeight = winMaxH() + 'px';
+  if (opt.h || saved.h) w.style.height = Math.min(saved.h || opt.h, winMaxH()) + 'px';
   const tt = el('strong', {}, title);
   const bMin = el('button', { 'aria-label': 'Réduire', title: 'Réduire', onclick: (e) => { e.stopPropagation(); w.classList.toggle('mini'); bMin.textContent = w.classList.contains('mini') ? '□' : '—'; } }, '—');
   const bClose = el('button', { 'aria-label': 'Fermer', title: 'Fermer', onclick: (e) => { e.stopPropagation(); closeWin(id); } }, '✕');
   const det = opt.detach || (DETACH_ID[id] ? { k: DETACH_ID[id] } : null);
   const bDet = det && !WINONLY ? el('button', { 'aria-label': 'Fenêtre autonome', title: 'Fenêtre autonome : sortir cette fenêtre du navigateur pour la placer où l’on veut (autre écran…)', onclick: (e) => { e.stopPropagation(); detachWin(id); } }, '⧉') : '';
-  const bar = el('div', { class: 'wtitle' }, tt, bDet, bMin, bClose);
+  const bMax = WINONLY ? '' : el('button', { 'aria-label': 'Agrandir', title: 'Agrandir / restaurer (ou double-clic sur la barre de titre)', onclick: (e) => { e.stopPropagation(); maximizeWin(w); } }, '☐');
+  const bar = el('div', { class: 'wtitle' }, tt, bDet, bMin, bMax, bClose);
   bar.addEventListener('mousedown', (e) => {
     if (e.target.closest('button')) return;
     front(w);
     const sx = e.clientX, sy = e.clientY, ox = w.offsetLeft, oy = w.offsetTop;
-    const mv = (ev) => { w.style.left = Math.max(-w.offsetWidth + 120, ox + ev.clientX - sx) + 'px'; w.style.top = Math.max(0, Math.min(desk.clientHeight - 40, oy + ev.clientY - sy)) + 'px'; };
+    const tmin = winTopMin(); delete w.dataset.restore;
+    const mv = (ev) => { w.style.left = Math.max(-w.offsetWidth + 120, ox + ev.clientX - sx) + 'px'; w.style.top = Math.max(tmin, Math.min(desk.clientHeight - 40, oy + ev.clientY - sy)) + 'px'; };
     const up = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', up); saveDesk(); };
     addEventListener('mousemove', mv); addEventListener('mouseup', up);
   });
-  bar.addEventListener('dblclick', () => bMin.click());
+  bar.addEventListener('dblclick', () => maximizeWin(w));
   w.addEventListener('mousedown', () => front(w));
   w.addEventListener('mouseup', () => saveDesk());
   w.append(bar, el('div', { class: 'wbody' }, body));
@@ -1261,11 +1299,14 @@ function makeWin(id, title, body, opt = {}) {
   return { win: w, existed: false };
 }
 function fitWin(w) {
-  // la fenêtre reste entièrement visible : on la remonte, puis on limite sa hauteur (le contenu défile)
+  // la fenêtre reste entièrement visible : on la remonte (jusque sous la barre de menus), puis on limite sa hauteur (le contenu défile)
   const dh = $('#desk').clientHeight;
-  if (w.offsetTop + w.offsetHeight > dh) w.style.top = Math.max(0, dh - w.offsetHeight) + 'px';
+  if (w.offsetTop + w.offsetHeight > dh) w.style.top = Math.max(winTopMin(), dh - w.offsetHeight) + 'px';
 }
-function front(w) { document.querySelectorAll('.win.front').forEach((x) => x.classList.remove('front')); w.classList.add('front'); w.style.zIndex = ++zTop; }
+function front(w) { document.querySelectorAll('.win.front').forEach((x) => x.classList.remove('front')); w.classList.add('front');
+  // rester sous la barre de menus (z-index 5000) : on renumérote quand le compteur monte trop
+  if (zTop > 4500) { zTop = 100; [...wins.values()].sort((x, y) => (+x.style.zIndex || 0) - (+y.style.zIndex || 0)).forEach((x) => { x.style.zIndex = ++zTop; }); }
+  w.style.zIndex = ++zTop; }
 function closeWin(id, force) { const w = wins.get(id); if (!w) return; if (!force && w.beforeClose && w.beforeClose()) return; w.onclose && w.onclose(); w.remove(); wins.delete(id); saveDesk(); if (WINONLY && id === soloId) window.close(); }
 // Ferme : la fenêtre active ; sans fenêtre ouverte, c'est l'affichage du carnet qui se ferme (comme Swisslog)
 const closeActive = () => { const w = $('.win.front') || [...wins.values()].pop(); if (w) return closeWin(w.dataset.id); if (AUTONOME) return window.close(); closeCarnet(); };
@@ -3278,28 +3319,53 @@ async function winStatQsos(stat, statName, row, col) {
     ['QSL-R', (q) => qs(q.qsl_rcvd), 1], ['LOTW_Reç', (q) => qs(q.lotw_rcvd), 1], ['eQSL-reçue', (q) => qs(q.eqsl_rcvd), 1], ['eQSL AG', (q, x, ag) => ag, 1], ['QSL-S', (q) => qs(q.qsl_sent), 1],
     ['RST', (q) => q.rst_sent || ''], ['RST e', (q) => q.rst_rcvd || ''], ['Bande', (q) => q.band || ''], ['Mode', (q) => q.mode || ''], ['DXCC', (q) => (String(stat).toUpperCase() === 'DXCC' ? row.key : q.country || '')],
     ['Continent', (q) => q.cont || ''], ['IOTA', (q) => q.iota || ''], ['ITU', (q) => q.ituz ?? ''], ['QT', (q) => q.gridsquare || ''], ['QTH', (q) => q.qth || '']];
+  // ordre des colonnes choisi en glissant les titres
+  const so = store.get('sqOrder', null); if (Array.isArray(so)) C.sort((x, y) => (so.indexOf(x[0]) + 1 || 99) - (so.indexOf(y[0]) + 1 || 99));
+  const thead = () => el('thead', {}, el('tr', {}, ...C.map((c) => el('th', { draggable: 'true', 'data-dt': 'sq', 'data-dk': c[0], title: 'Glisser sur un autre titre pour déplacer la colonne' }, c[0]))));
+  let res = null;
   const tb = el('tbody'), st = el('span', { class: 'gmsg' }, 'Lecture…');
   const title = `QSOs ${row.key}${row.desc ? ' (' + row.desc + ')' : ''} — ${col.band} ${col.mode === '*' ? '' : col.mode} — ${statName}`;
-  if (wins.has(id)) { const w = wins.get(id); w.setTitle(title); w.querySelector('.sqbody').replaceChildren(el('table', {}, el('thead', {}, el('tr', {}, ...C.map((c) => el('th', {}, c[0])))), tb)); w.querySelector('.sqinfo').replaceChildren(st); makeWin(id); }
+  if (wins.has(id)) { const w = wins.get(id); w.setTitle(title); w.querySelector('.sqbody').replaceChildren(el('table', {}, thead(), tb)); w.querySelector('.sqinfo').replaceChildren(st); makeWin(id); }
   else makeWin(id, title, el('div', { class: 'sqwin' }, el('div', { class: 'sttools' }, el('span', { class: 'sqinfo' }, st)),
-    el('div', { class: 'sqbody swgrid' }, el('table', {}, el('thead', {}, el('tr', {}, ...C.map((c) => el('th', {}, c[0])))), tb))), { w: Math.min(1500, $('#desk').clientWidth - 20), h: 360, x: 10, y: Math.max(0, $('#desk').clientHeight - 380) });
+    el('div', { class: 'sqbody swgrid' }, el('table', {}, thead(), tb))), { w: Math.min(1500, $('#desk').clientWidth - 20), h: 360, x: 10, y: Math.max(0, $('#desk').clientHeight - 380) });
   try {
-    const r = await jpost('/api/stat-qsos', { stat, key: row.key, col });
-    let cur = null;
+    const r = (res = await jpost('/api/stat-qsos', { stat, key: row.key, col }));
+    render();
+    const n = r.rows.length, nc = r.rows.filter((q) => bitsOf(q) > 1).length;
+    st.textContent = `${n} QSO${n > 1 ? 's' : ''}, ${nc} confirmé${nc > 1 ? 's' : ''} — double-clic pour éditer un QSO · glisser un titre pour déplacer une colonne`;
+  } catch (e) { st.textContent = 'Erreur : ' + e.message; }
+  function render() {
+    const r = res; if (!r) return; let cur = null;
     tb.replaceChildren(...r.rows.map((q, i) => { const x = ex(q), tr = el('tr', { class: i % 2 ? 'alt' : '', title: 'Double-clic : édite le QSO', onclick: () => { if (cur) cur.classList.remove('cur'); cur = tr; tr.classList.add('cur'); }, ondblclick: () => winEdit(q.id) },
       ...C.map(([h, f, isCk]) => { if (isCk) return ck(f(q, x, r.eqslAg[i])); if (h === 'Statut') { const s = SC[statCell(bitsOf(q))] || {}; return el('td', { class: 'sqst', style: `background:${s.bg};color:${s.fg}` }, statut(q)); }
         return el('td', { class: h === 'QRG' || h === 'ITU' ? 'n' : '' }, String(f(q, x, r.eqslAg[i]) ?? '')); })); return tr; }));
-    const n = r.rows.length, nc = r.rows.filter((q) => bitsOf(q) > 1).length;
-    st.textContent = `${n} QSO${n > 1 ? 's' : ''}, ${nc} confirmé${nc > 1 ? 's' : ''} — double-clic pour éditer un QSO`;
-  } catch (e) { st.textContent = 'Erreur : ' + e.message; }
+  }
+  const w = wins.get(id); w.sqMove = (f, t, af) => { const keys = moveKey(C.map((c) => c[0]), f, t, af); C.sort((x, y) => keys.indexOf(x[0]) - keys.indexOf(y[0])); store.set('sqOrder', keys);
+    const tbl = w.querySelector('.sqbody table'); tbl.querySelector('thead').replaceWith(thead()); render(); };
+  if (!w.sqDnD) { w.sqDnD = true; colDnD(w, 'sq', (f, t, af) => w.sqMove(f, t, af)); }
 }
 async function winStatShow(stat, rep, opt = {}) {
   const classic = !!opt.classic, id = classic ? 'statclassic' : 'statshow';
   if (wins.has(id)) closeWin(id);
   const groupOf = (name, kind) => { const g = (kind === 'b' ? CONFIG.repbands : CONFIG.repmodes || []).find((x) => x.name === name); return g ? (kind === 'b' ? g.bands : g.modes) : [name]; };
+  // ordre des bandes / modes choisi en glissant les titres (gardé par rapport)
+  const ordKey = 'statOrder.' + rep.name, so = store.get(ordKey, null);
+  const same = (x, y) => Array.isArray(x) && x.length === y.length && y.every((k) => x.includes(k));
+  if (so && same(so.bands, rep.bands) && same(so.modes, rep.modes)) rep = { ...rep, bands: so.bands, modes: so.modes };
   const cols = [];
-  if (rep.order === 'mb') { for (const m of rep.modes) for (const b of rep.bands) cols.push({ band: b, mode: m, bands: groupOf(b, 'b'), modes: groupOf(m, 'm') }); }
-  else for (const b of rep.bands) for (const m of rep.modes) cols.push({ band: b, mode: m, bands: groupOf(b, 'b'), modes: groupOf(m, 'm') });
+  const buildCols = () => { cols.length = 0;
+    if (rep.order === 'mb') { for (const m of rep.modes) for (const b of rep.bands) cols.push({ band: b, mode: m, bands: groupOf(b, 'b'), modes: groupOf(m, 'm') }); }
+    else for (const b of rep.bands) for (const m of rep.modes) cols.push({ band: b, mode: m, bands: groupOf(b, 'b'), modes: groupOf(m, 'm') }); };
+  buildCols();
+  // glisser un titre de bande (ou de mode) sur un autre : la colonne change de place, sans recalcul
+  function moveStat(kind, from, to, after) {
+    const old = cols.slice();
+    if (kind === 'b') rep = { ...rep, bands: moveKey(rep.bands, from, to, after) }; else rep = { ...rep, modes: moveKey(rep.modes, from, to, after) };
+    buildCols(); store.set(ordKey, { bands: rep.bands, modes: rep.modes });
+    const map = cols.map((c) => old.findIndex((o) => o.band === c.band && o.mode === c.mode));
+    if (data) data.rows.forEach((r) => { if (r.cells) r.cells = map.map((i) => r.cells[i]); });
+    draw();
+  }
   let data = null, view = 'c', clSearch = '';
   const body = el('div', { class: 'stview' }), info = el('span', { class: 'gmsg' });
   // clic sur une case C / L / CL / W : les QSO de cette référence pour cette bande et ce mode
@@ -3310,6 +3376,7 @@ async function winStatShow(stat, rep, opt = {}) {
     body.querySelectorAll('td.stsel').forEach((x) => x.classList.remove('stsel')); td.classList.add('stsel');
     winStatQsos(stat, data.def.name, r, cols[i]);
   });
+  colDnD(body, 'stb', (f, t, af) => moveStat('b', f, t, af)); colDnD(body, 'stm', (f, t, af) => moveStat('m', f, t, af));
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   function matrixHtml(rows) {
     const C = statColors(), top = rep.order === 'mb' ? 'mode' : 'band', sub = top === 'band' ? 'mode' : 'band', g = [];
@@ -3317,9 +3384,9 @@ async function winStatShow(stat, rep, opt = {}) {
     const w = store.get('statColW', 16) + 10;
     // trait épais entre deux bandes (ou deux modes)
     const gs = (i) => (i > 0 && cols[i][top] !== cols[i - 1][top] ? ' gs' : '');
-    let h = classic ? `<table class="stm classic"><thead><tr><th class="stk kl"></th>${g.map((x, j) => `<th class="stg${j ? ' gs' : ''}" colspan="${x.n}">${esc(x.k)}</th>`).join('')}</tr><tr><th class="stk kl"><input class="stsearch" aria-label="Recherche" placeholder="recherche…"></th>${cols.map((c, i) => `<th class="stsub vert${gs(i)}"><span>${esc(c[sub])}</span></th>`).join('')}</tr></thead><tbody>`
-      : `<table class="stm"><thead><tr><th class="stk" ${rep.description ? 'colspan="2"' : ''}></th>${g.map((x, j) => `<th class="stg${j ? ' gs' : ''}" colspan="${x.n}">${esc(x.k)}</th>`).join('')}</tr>`
-      + `<tr><th class="stk">Clé</th>${rep.description ? '<th class="stdesc">Description</th>' : ''}${cols.map((c, i) => `<th class="stsub${gs(i)}" style="min-width:${w}px">${esc(c[sub])}</th>`).join('')}</tr></thead><tbody>`;
+    let h = classic ? `<table class="stm classic"><thead><tr><th class="stk kl"></th>${g.map((x, j) => `<th class="stg${j ? ' gs' : ''}" colspan="${x.n}" draggable="true" data-dt="st${top === 'band' ? 'b' : 'm'}" data-dk="${esc(x.k)}" title="Glisser sur une autre ${top === 'band' ? 'bande' : 'colonne'} pour la déplacer">${esc(x.k)}</th>`).join('')}</tr><tr><th class="stk kl"><input class="stsearch" aria-label="Recherche" placeholder="recherche…"></th>${cols.map((c, i) => `<th class="stsub vert${gs(i)}" draggable="true" data-dt="st${sub === 'band' ? 'b' : 'm'}" data-dk="${esc(c[sub])}"><span>${esc(c[sub])}</span></th>`).join('')}</tr></thead><tbody>`
+      : `<table class="stm"><thead><tr><th class="stk" ${rep.description ? 'colspan="2"' : ''}></th>${g.map((x, j) => `<th class="stg${j ? ' gs' : ''}" colspan="${x.n}" draggable="true" data-dt="st${top === 'band' ? 'b' : 'm'}" data-dk="${esc(x.k)}" title="Glisser sur une autre ${top === 'band' ? 'bande' : 'colonne'} pour la déplacer">${esc(x.k)}</th>`).join('')}</tr>`
+      + `<tr><th class="stk">Clé</th>${rep.description ? '<th class="stdesc">Description</th>' : ''}${cols.map((c, i) => `<th class="stsub${gs(i)}" draggable="true" data-dt="st${sub === 'band' ? 'b' : 'm'}" data-dk="${esc(c[sub])}" style="min-width:${w}px">${esc(c[sub])}</th>`).join('')}</tr></thead><tbody>`;
     for (const r of rows) {
       h += classic ? `<tr data-k="${esc(r.key)}"${r.deleted ? ' class="stdel"' : ''}><td class="stk kl">${esc(r.key)}${rep.description && r.desc ? ' - ' + esc(r.desc) : ''}</td>` : `<tr data-k="${esc(r.key)}"${r.deleted ? ' class="stdel"' : ''}><td class="stk">${esc(r.key)}</td>${rep.description ? `<td class="stdesc">${esc(r.desc)}</td>` : ''}`;
       if (rep.detail !== false) for (let i = 0; i < cols.length; i++) { const v = r.cells ? r.cells[i] : 0;
@@ -3339,7 +3406,7 @@ async function winStatShow(stat, rep, opt = {}) {
     const ix = (b, m) => cols.findIndex((c) => c.band === b && c.mode === m);
     const cnt = (pred) => { let w = 0, c = 0; for (const r of rows) { let ww = false, cc = false; for (const i of pred) { const v = r.cells[i]; if (v) ww = true; if (v & 6) cc = true; } if (ww) w++; if (cc) c++; } return [w, c]; };
     const line = (label, b) => `<tr${b ? '' : ' class="sttot"'}><td class="stk">${esc(classic && !b ? 'Tot.' : label)}</td>${[...modes.map((m) => cnt(b ? [ix(b, m)] : bands.map((x) => ix(x, m)))), cnt(b ? modes.map((m) => ix(b, m)) : cols.map((_, i) => i))].map(([w, c]) => `<td class="stn gs">${w}</td><td class="stn">${c}</td>`).join('')}</tr>`;
-    return `<table class="stm tot${classic ? ' classic' : ''}"><thead><tr><th class="stg">${classic ? '' : 'Mode'}</th>${[...modes, classic ? 'Total' : 'Tous modes'].map((m) => `<th class="stg gs" colspan="2">${esc(m)}</th>`).join('')}</tr><tr><th class="stsub">Bande</th>${[...modes, 'x'].map(() => '<th class="stsub gs">Contacté</th><th class="stsub">confirmé</th>').join('')}</tr></thead><tbody>`
+    return `<table class="stm tot${classic ? ' classic' : ''}"><thead><tr><th class="stg">${classic ? '' : 'Mode'}</th>${[...modes, classic ? 'Total' : 'Tous modes'].map((m) => `<th class="stg gs" colspan="2"${modes.includes(m) ? ` draggable="true" data-dt="stm" data-dk="${esc(m)}"` : ''}>${esc(m)}</th>`).join('')}</tr><tr><th class="stsub">Bande</th>${[...modes, 'x'].map(() => '<th class="stsub gs">Contacté</th><th class="stsub">confirmé</th>').join('')}</tr></thead><tbody>`
       + bands.map((b) => line(b, b)).join('') + line('Total toutes bandes', null) + '</tbody></table>';
   }
   function draw() {
@@ -3581,6 +3648,8 @@ async function openView(path) {
   }
   const sc = m.cols.find((c) => c.sort && SORT_FIELD(c.field));
   // le groupe de QSO (QSOGRP) vient de la source choisie (Fonctions › Source des QSO's), pas du filtre enregistré dans la recherche
+  // ordre des colonnes choisi en glissant les titres
+  const ord = store.get('viewOrder.' + path, null); if (Array.isArray(ord) && ord.length === cols.length && cols.every((c) => ord.includes(c[0]))) cols.sort((x, y) => ord.indexOf(x[0]) - ord.indexOf(y[0]));
   S.view = { path, name: path.split('/').pop(), model: m, cols, qf, grp: null, warn: [...new Set(warn)] };
   if (sc) { S.sort = SORT_FIELD(sc.field); S.dir = sc.sort; }
   S.page = 0; S.filters = {}; store.set('viewPath', path);
@@ -4895,6 +4964,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.51'),
+    el('ul', {}, ['Fenêtres : elles montent jusque sous la barre de menus (par-dessus les barres d\'outils) ; bouton ☐ ou double-clic sur la barre de titre pour agrandir / restaurer', 'Colonnes déplaçables en glissant leur titre sur un autre titre (repère bleu à gauche ou à droite) : carnet (ordre gardé, aussi pour chaque recherche .spq), statistiques (bandes et modes, ordre gardé par rapport, aussi dans Totaux) et liste des QSO d\'une case'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.50'),
     el('ul', {}, ['Statistiques : un clic sur une case C, L, CL ou W montre les QSO de cette référence pour cette bande et ce mode (Statut W, C, L ou CL dans les couleurs de la statistique, Indicatif, Date, Heure, Fin, Action QSL, QSL Manager, Opérateur, QRG, QSL-R, LOTW_Reç, eQSL-reçue, eQSL AG, QSL-S, RST, Bande, Mode, DXCC, Continent, IOTA, ITU, QT, QTH) ; double-clic pour éditer le QSO'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.49'),
