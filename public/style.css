@@ -644,3 +644,4 @@ body.detached #carnet,body.carnet-off #carnet,body.winonly #carnet{display:none!
 .wgrip.gr:hover,.wgrip.gb:hover{background:rgba(59,130,246,.35)}.wgrip.gc:hover{background-color:#bfdbfe}.win.mini .wgrip,.win.solo .wgrip{display:none}
 body.winrsz-gr *{cursor:ew-resize!important;user-select:none!important}body.winrsz-gb *{cursor:ns-resize!important;user-select:none!important}body.winrsz-gc *{cursor:nwse-resize!important;user-select:none!important}
 .win[data-id="bandmap"]{min-width:200px}
+.bmcall{font-weight:700}.bmcall.bmnew{font-weight:900}

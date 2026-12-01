@@ -1149,7 +1149,7 @@ async function winBandMap() {
       if (big) svg.append(S2('text', { x: X0 - 16, y: y + 4, class: 'bmlab', 'text-anchor': 'end' }, String(+f.toFixed(1)).replace('.', ','))); }
     list.forEach((s, i) => { const y0 = yOf(s.qrg), y = pos[i], col = COLOR(s);
       const g = S2('g', { class: 'bmspot', tabindex: 0 }, S2('title', {}, TIP(s)), S2('line', { x1: X0, y1: y0, x2: LBL - 4, y2: y, stroke: '#1e3a8a' }),
-        S2('rect', { x: LBL - 2, y: y - 11, width: s.call.length * 8.2 + 6, height: 14, class: 'bmbg' }), S2('text', { x: LBL + 1, y: y, class: 'bmcall', fill: col, 'font-weight': s.st === 'N' ? 900 : 700 }, s.call));
+        S2('rect', { x: LBL - 2, y: y - 11, width: s.call.length * 8.2 + 6, height: 14, class: 'bmbg' }), S2('text', { x: LBL + 1, y: y, class: 'bmcall' + (s.st === 'N' ? ' bmnew' : ''), fill: col }, s.call));
       g.addEventListener('click', () => { if (typeof followCall === 'function') followCall(s.call); st.textContent = `${s.call} ${s.qrg.toFixed(2)} ${s.mode || ''} — ${s.country || ''}`;
         if (cat) { tune(s); draw(false); st.textContent = `CAT : ${s.qrg.toFixed(2)} kHz ${s.mode || ''} (${s.call})` + (typeof trxTune === 'function' ? '' : ' — QRG du log ; interface transceiver à venir'); } });
       g.addEventListener('dblclick', () => clusterToQso(s)); g.addEventListener('keydown', (e) => { if (e.key === 'Enter') clusterToQso(s); });
@@ -5423,6 +5423,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.77'),
+    el('ul', {}, ['Carte de bande : indicatifs en gras (un nouveau DXCC un peu plus gras)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.76'),
     el('ul', {}, ['Toutes les fenêtres : poignées de taille bien visibles — coin en bas à droite, bord droit et bord du bas — pour agrandir ou rétrécir (en plus de les déplacer par la barre de titre) ; la Carte de bande peut devenir très étroite ou très large'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.75'),
