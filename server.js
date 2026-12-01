@@ -23,7 +23,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '0.65'; // à augmenter à chaque mise à jour publiée
+const VERSION = '0.66'; // à augmenter à chaque mise à jour publiée
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -199,6 +199,8 @@ function openDb(name) {
   d.exec(SCHEMA);
   if (db) try { db.close(); } catch (_) {}
   db = d; dbName = name; cfgCache = null;
+  // QSO déjà dans le carnet : QO-100 par défaut (QRG ≥ 2 400 000 kHz, SAT_MODE / SAT_NAME vides)
+  try { const n = db.prepare("UPDATE qso SET prop_mode = COALESCE(NULLIF(prop_mode, ''), 'SAT'), sat_name = COALESCE(NULLIF(sat_name, ''), 'QO-100') WHERE freq >= 2400000 AND (IFNULL(prop_mode, '') = '' OR IFNULL(sat_name, '') = '')").run().changes; if (n) console.log(`QO-100 : ${n} QSO complétés (SAT / QO-100)`); } catch (e) { console.log('QO-100 : ' + e.message); }
   insertStmt = db.prepare(`INSERT INTO qso (${cols}) VALUES (${FIELDS.map((f) => ':' + f).join(',')})`);
   fs.writeFileSync(CURRENT, name);
 }

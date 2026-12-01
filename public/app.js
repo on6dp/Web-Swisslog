@@ -5287,6 +5287,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.66'),
+    el('ul', {}, ['QO-100 par défaut : tout QSO avec une QRG ≥ 2 400 000 reçoit SAT_MODE = SAT et SAT_NAME = QO-100 quand ces champs sont vides — automatiquement pour les QSO déjà dans le carnet (à l\'ouverture), les nouveaux, les modifiés et les importés'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.65'),
     el('ul', {}, ['Carnet : filtre ▾ des colonnes comme Swisslog — (Tout), (Personnaliser…) et la liste des valeurs avec leur nombre de QSO ; on tape pour chercher. Colonne Date : un jour (JJ/MM/AAAA), un mois (MM/AAAA), une année ou une période Du / Au. Colonne Indicatif : un indicatif choisi dans la liste, ou le début tapé (F5*, *\/P…)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.64'),
