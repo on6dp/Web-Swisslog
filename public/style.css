@@ -625,3 +625,5 @@ body.colresizing,body.colresizing *{cursor:col-resize!important;user-select:none
 .qslitab td.qi-c{background:#16a34a;color:#fff}
 /* fenêtres QSO agrandissables : la partie des onglets suit la taille de la fenêtre */
 .wbody>.qsobody{flex:1 1 auto}.qsobody .tabpane{flex:1 1 350px;height:auto;min-height:350px}
+.win[data-id="addopts"]{min-width:min(720px,100%)}.aobox{min-height:0}.aowin .tabs{flex-wrap:nowrap}.aowin .aoc{white-space:nowrap}
+.aopane{gap:4px}

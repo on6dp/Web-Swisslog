@@ -852,8 +852,9 @@ async function winAddOptions() {
     try { await jpost('/api/config', { addopts: o, qslactions: acts }, 'PUT'); await loadConfig(); closeWin(id); for (const w of ['add', 'edit']) if (wins.get(w) && wins.get(w).applyOpts) wins.get(w).applyOpts(); } catch (e) { alertWin(e.message); }
   };
   makeWin(id, 'Options pour l’ajout de QSO’s', el('div', { class: 'aowin' }, el('div', { class: 'tabs' }, ...tbs), box,
-    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: ok }, '✔ OK'), el('button', { onclick: () => closeWin(id) }, '✖ Annuler'), el('button', { onclick: () => winHelp() }, '? Aide'))), { w: 560, x: 320, y: 30 });
-  tbs[0].click();
+    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: ok }, '✔ OK'), el('button', { onclick: () => closeWin(id) }, '✖ Annuler'), el('button', { onclick: () => winHelp() }, '? Aide'))), { w: 720, x: 280, y: 10 });
+  wins.get(id).style.height = ''; // hauteur selon le contenu (OK / Annuler toujours visibles)
+  tbs[0].click(); fitWin(wins.get(id));
 }
 async function qslSentWin(all) {
   const f = all ? currentFilters() : sel1();
@@ -5348,6 +5349,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.73'),
+    el('ul', {}, ['Options pour l\'ajout de QSO\'s : fenêtre plus large et plus haute (onglets sur une ligne, sans retours à la ligne ni ascenseur, OK / Annuler toujours visibles)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.72'),
     el('ul', {}, ['Fenêtres d\'ajout et d\'édition de QSO agrandissables (coin en bas à droite, ou ☐) : la partie des onglets s\'agrandit avec la fenêtre ; la taille est gardée'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.71'),
