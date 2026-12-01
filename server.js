@@ -23,7 +23,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '0.64'; // à augmenter à chaque mise à jour publiée
+const VERSION = '0.65'; // à augmenter à chaque mise à jour publiée
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -632,9 +632,15 @@ function buildWhere(p = {}) {
   if (p.qf) { let qf = p.qf; if (typeof qf === 'string') { try { qf = JSON.parse(qf); } catch (_) { qf = null; } } const s = spqWhere(qf, args); if (s) where.push(s); }
   if (p.callx) { where.push('call = :callx'); args.callx = String(p.callx).toUpperCase(); }
   for (const f of LIKE_FIELDS) {
-    const v = p[f]; if (v) { where.push(`${f} LIKE :${f}`); args[f] = v.includes('*') ? v.replace(/\*/g, '%') : v + '%'; }
+    const v = p[f]; if (!v) continue;
+    if (v.startsWith('=')) { where.push(`${f} = :${f}`); args[f] = f === 'call' ? v.slice(1).toUpperCase() : v.slice(1); continue; } // valeur choisie dans la liste du filtre
+    where.push(`${f} LIKE :${f}`); args[f] = v.includes('*') ? v.replace(/\*/g, '%') : v + '%';
   }
   for (const f of ['qsl_sent', 'qsl_rcvd', 'lotw_sent', 'lotw_rcvd', 'eqsl_sent', 'eqsl_rcvd']) if (p[f]) { where.push(`${f} = :${f}`); args[f] = p[f]; }
+  // filtre de la colonne Date : jour (AAAA-MM-JJ), mois (AAAA-MM), année (AAAA) ou période (AAAA-MM-JJ..AAAA-MM-JJ)
+  if (p.qso_date) { const d = String(p.qso_date), m = /^(\d{4}-\d{2}-\d{2})?\.\.(\d{4}-\d{2}-\d{2})?$/.exec(d);
+    if (m) { if (m[1]) { where.push('qso_date >= :qd1'); args.qd1 = m[1]; } if (m[2]) { where.push('qso_date <= :qd2'); args.qd2 = m[2]; } }
+    else if (/^\d{4}(-\d{2}(-\d{2})?)?$/.test(d)) { where.push('qso_date LIKE :qd'); args.qd = d + '%'; } }
   if (p.from) { where.push('qso_date >= :from'); args.from = p.from; }
   if (p.to) { where.push('qso_date <= :to'); args.to = p.to; }
   if (p.grp !== undefined && p.grp !== '' && Number.isFinite(+p.grp)) { where.push('id IN (SELECT qso FROM qso_grp_qso WHERE grp = :grp)'); args.grp = +p.grp; }
@@ -643,6 +649,8 @@ function buildWhere(p = {}) {
   return { w: where.length ? 'WHERE ' + where.join(' AND ') : '', args };
 }
 const paramsObj = (u) => Object.fromEntries(u.searchParams.entries());
+// valeurs distinctes d'une colonne pour la liste du filtre (comme Swisslog), dans la sélection en cours (sans le filtre de cette colonne)
+const DISTINCT_FIELDS = new Set([...LIKE_FIELDS, 'qso_date']);
 function listQso(u) {
   const p = u.searchParams;
   const limit = Math.min(5000, Math.max(1, parseInt(p.get('limit') || '200', 10)));
@@ -706,6 +714,14 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { myCall: stationCall(), myGrid: stationGrid(), defaultCall: MY_CALL, defaultGrid: MY_GRID, qsos: all.n, calls: all.c, cty: cty.loaded, ctyVersion: cty.version || null, db: dbName, dbFile: dbFile(dbName), version: VERSION });
     }
     if (p === '/api/qso' && req.method === 'GET') return send(res, 200, listQso(u));
+    if (p === '/api/distinct' && req.method === 'GET') {
+      const prm = paramsObj(u), fld = String(prm.field || ''); if (!DISTINCT_FIELDS.has(fld)) return send(res, 400, { error: 'champ inconnu' });
+      const q = String(prm.q || '').trim(); delete prm[fld]; delete prm.field; delete prm.q;
+      const { w, args } = buildWhere(prm); const cond = [w ? w.slice(6) : '', `IFNULL(${fld}, '') <> ''`]; if (q) { cond.push(`${fld} LIKE :dq`); args.dq = (fld === 'call' ? q.toUpperCase() : q).replace(/\*/g, '%') + '%'; }
+      const lim = Math.min(1000, +(prm.limit || 400));
+      const rows = db.prepare(`SELECT ${fld} v, COUNT(*) n FROM qso WHERE ${cond.filter(Boolean).join(' AND ')} GROUP BY ${fld} ORDER BY ${fld} ${fld === 'qso_date' ? 'DESC' : 'ASC'} LIMIT ${lim}`).all(args);
+      return send(res, 200, { rows });
+    }
     if (p === '/api/qso' && req.method === 'POST') {
       const q = enrich(JSON.parse((await readBody(req)).toString('utf8')));
       if (!q.call || !q.qso_date) return send(res, 400, { error: 'Indicatif et date obligatoires' });

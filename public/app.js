@@ -94,7 +94,7 @@ const COLS = [
 const DEFAULT_VISIBLE = COLS.slice(0, 22).map((c) => c[0]);
 let visible = store.get('cols', DEFAULT_VISIBLE).filter((k) => COLS.some((c) => c[0] === k));
 const shownCols = () => (S.view ? S.view.cols : visible.map((k) => COLS.find((c) => c[0] === k)));
-const FILTERABLE = new Set(['call', 'band', 'mode', 'cont', 'gridsquare', 'country', 'name', 'qth', 'station_callsign',
+const FILTERABLE = new Set(['qso_date', 'call', 'band', 'mode', 'cont', 'gridsquare', 'country', 'name', 'qth', 'station_callsign',
   'qsl_sent', 'qsl_rcvd', 'lotw_sent', 'lotw_rcvd', 'eqsl_sent', 'eqsl_rcvd']);
 const currentFilters = () => ({ ...(S.view && S.view.qf.length ? { qf: JSON.stringify(S.view.qf) } : {}), ...(S.view && S.view.grp !== null && !S.source.grp ? { grp: S.view.grp } : {}), ...S.filters, ...(S.source.from ? { from: S.source.from } : {}), ...(S.source.to ? { to: S.source.to } : {}), ...(S.source.grp ? { grp: S.source.grp } : {}) });
 
@@ -582,20 +582,51 @@ function sortBy(key) {
   else { S.sort = key; S.dir = key === 'id' || key === 'qso_date' ? 'desc' : 'asc'; }
   store.set('sort', S.sort); store.set('dir', S.dir); S.page = 0; load();
 }
+// filtre d'une colonne (comme Swisslog) : (Tout), (Personnaliser…) puis la liste des valeurs ; on tape pour chercher
 function filterPopup(key, label, th) {
   document.querySelectorAll('.fpop').forEach((x) => x.remove());
-  const yesno = /^(qsl|lotw|eqsl)_/.test(key);
-  const inp = yesno ? el('select', {}, ['', 'Y', 'N', 'R', 'Q'].map((v) => el('option', { value: v, selected: (S.filters[key] || '') === v }, v || '(Tous)')))
-    : el('input', { value: S.filters[key] || '', placeholder: 'début ou motif avec *' });
-  const apply = () => { const v = inp.value.trim(); if (v) S.filters[key] = v; else delete S.filters[key]; pop.remove(); S.page = 0; load(); };
-  const pop = el('div', { class: 'fpop', onclick: (e) => e.stopPropagation() }, el('div', { class: 'fpt' }, 'Filtre : ' + label), inp,
-    el('div', { class: 'wbtns' }, el('button', { class: 'primary', onclick: apply }, 'OK'), el('button', { onclick: () => { delete S.filters[key]; pop.remove(); load(); } }, '(Tous)')));
-  inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') apply(); if (e.key === 'Escape') pop.remove(); });
+  const yesno = /^(qsl|lotw|eqsl)_/.test(key), isDate = key === 'qso_date', listable = isDate || ['call', 'band', 'mode', 'cont', 'gridsquare', 'country', 'station_callsign', 'name', 'qth'].includes(key);
+  const close = () => pop.remove();
+  const setF = (v) => { if (v) S.filters[key] = v; else delete S.filters[key]; close(); S.page = 0; load(); };
+  if (yesno) {
+    const inp = el('select', { 'aria-label': 'Filtre ' + label }, ['', 'Y', 'N', 'R', 'Q'].map((v) => el('option', { value: v, selected: (S.filters[key] || '') === v }, v || '(Tous)')));
+    inp.addEventListener('change', () => setF(inp.value));
+    var pop = el('div', { class: 'fpop', onclick: (e) => e.stopPropagation() }, el('div', { class: 'fpt' }, 'Filtre : ' + label), inp);
+  } else {
+    // date tapée : JJ/MM/AAAA, MM/AAAA, AAAA (ou AAAA-MM-JJ)
+    const dateKey = (t) => { t = t.trim(); let m; if ((m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(t))) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+      if ((m = /^(\d{1,2})\/(\d{4})$/.exec(t))) return `${m[2]}-${m[1].padStart(2, '0')}`; if (/^\d{4}(-\d{2}(-\d{2})?)?$/.test(t)) return t; return null; };
+    const cur = S.filters[key] || '', show = (v) => (isDate ? fmtFilterDate(v) : String(v).replace(/^=/, ''));
+    const q = el('input', { value: isDate ? (cur && !cur.includes('..') ? fmtFilterDate(cur) : '') : cur.replace(/^=/, ''), placeholder: isDate ? 'JJ/MM/AAAA, MM/AAAA ou AAAA' : 'début, ou motif avec *', 'aria-label': 'Recherche ' + label });
+    const list = el('div', { class: 'fplist', role: 'listbox', 'aria-label': 'Valeurs ' + label });
+    const d1 = el('input', { type: 'date', 'aria-label': 'Du' }), d2 = el('input', { type: 'date', 'aria-label': 'Au' });
+    if (isDate && cur.includes('..')) { const [a1, a2] = cur.split('..'); d1.value = a1; d2.value = a2; }
+    const custom = el('div', { class: 'fpcustom', hidden: !(isDate && cur.includes('..')) }, isDate ? [el('label', {}, 'Du ', d1), el('label', {}, 'au ', d2), el('button', { class: 'primary', onclick: () => setF(d1.value || d2.value ? `${d1.value}..${d2.value}` : '') }, 'OK')] : []);
+    const item = (t, fn, cls) => el('div', { class: 'fpi ' + (cls || ''), role: 'option', tabindex: 0, onclick: fn, onkeydown: (e) => { if (e.key === 'Enter') fn(); } }, t);
+    let tmr = null, seq = 0;
+    const fill = async () => {
+      const my = ++seq, t = q.value.trim(), pr = new URLSearchParams({ field: key, limit: 400 });
+      for (const [k, v] of Object.entries(currentFilters())) if (v !== undefined && v !== null && v !== '' && k !== key) pr.set(k, v);
+      if (t) { if (isDate) { const dk = dateKey(t); if (dk) pr.set('q', dk); else if (/^\d{4}/.test(t)) pr.set('q', t); } else pr.set('q', t); }
+      let rows = []; if (listable) try { rows = (await api('/api/distinct?' + pr)).rows; } catch (_) {}
+      if (my !== seq) return;
+      list.replaceChildren(item('(Tout)', () => setF(''), 'fpall'), item('(Personnaliser…)', () => { if (isDate) custom.hidden = !custom.hidden; else apply(); }, 'fpall'),
+        ...rows.map((r) => item(el('span', {}, el('span', {}, show(r.v)), el('span', { class: 'fpn' }, r.n)), () => setF(isDate ? r.v : '=' + r.v), (isDate ? r.v === cur : '=' + r.v === cur) ? 'on' : '')));
+    };
+    const apply = () => { const t = q.value.trim(); if (!t) return setF(''); if (isDate) { const dk = dateKey(t); if (!dk) { q.classList.add('bad'); return; } return setF(dk); } setF(t); };
+    q.addEventListener('input', () => { q.classList.remove('bad'); clearTimeout(tmr); tmr = setTimeout(fill, 200); });
+    q.addEventListener('keydown', (e) => { if (e.key === 'Enter') apply(); if (e.key === 'Escape') close(); if (e.key === 'ArrowDown') { e.preventDefault(); list.querySelector('.fpi')?.focus(); } });
+    var pop = el('div', { class: 'fpop fpop2', onclick: (e) => e.stopPropagation() }, el('div', { class: 'fpt' }, 'Filtre : ' + label), q, custom, list,
+      el('div', { class: 'wbtns' }, el('button', { class: 'primary', onclick: apply }, 'OK'), el('button', { onclick: () => setF('') }, '(Tout)')));
+    fill(); setTimeout(() => q.focus(), 0);
+  }
   const r = th.getBoundingClientRect();
-  pop.style.left = Math.min(r.left, innerWidth - 260) + 'px'; pop.style.top = r.bottom + 2 + 'px';
-  document.body.append(pop); inp.focus();
-  setTimeout(() => document.addEventListener('click', () => pop.remove(), { once: true }), 0);
+  pop.style.left = Math.min(r.left, innerWidth - 300) + 'px'; pop.style.top = r.bottom + 2 + 'px';
+  document.body.append(pop);
+  setTimeout(() => document.addEventListener('click', close, { once: true }), 0);
 }
+const fmtFilterDate = (v) => { v = String(v || ''); if (v.includes('..')) { const [a1, a2] = v.split('..'); return `${a1 ? fmtFilterDate(a1) : '…'} → ${a2 ? fmtFilterDate(a2) : '…'}`; }
+  const p = v.split('-'); return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : p.length === 2 ? `${p[1]}/${p[0]}` : v; };
 function renderGroupBar() {
   const g = $('#groupbar');
   g.replaceChildren(S.group ? el('span', { class: 'gchip' }, 'Groupé par : ' + COLS.find((c) => c[0] === S.group)[1],
@@ -702,7 +733,7 @@ function renderPager() {
   const r2 = $('#nav2'); r2.replaceChildren(
     el('button', { class: S.sort === 'manual' ? 'on' : '', title: 'Ordre de saisie', onclick: () => { S.sort = 'id'; S.dir = 'asc'; store.set('sort', 'id'); store.set('dir', 'asc'); S.page = 0; load(); } }, 'Manuel'),
     ...shownCols().filter(([k]) => k !== 'qso_date' && k !== 'time_on' || false).map(([k, l]) => el('button', { class: S.sort === k ? 'on' : '', onclick: () => sortBy(k) }, l)),
-    ...Object.keys(S.filters).map((k) => el('button', { class: 'fchip', title: 'Retirer ce filtre', onclick: () => { delete S.filters[k]; load(); } }, `✕ ${COLS.find((c) => c[0] === k)?.[1] || k} = ${S.filters[k]}`)));
+    ...Object.keys(S.filters).map((k) => el('button', { class: 'fchip', title: 'Retirer ce filtre', onclick: () => { delete S.filters[k]; load(); } }, `✕ ${COLS.find((c) => c[0] === k)?.[1] || k} = ${k === 'qso_date' ? fmtFilterDate(S.filters[k]) : String(S.filters[k]).replace(/^=/, '')}`)));
 }
 async function seek(prefix) {
   const p = new URLSearchParams({ sort: S.sort, dir: S.dir, prefix });
@@ -5256,6 +5287,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.65'),
+    el('ul', {}, ['Carnet : filtre ▾ des colonnes comme Swisslog — (Tout), (Personnaliser…) et la liste des valeurs avec leur nombre de QSO ; on tape pour chercher. Colonne Date : un jour (JJ/MM/AAAA), un mois (MM/AAAA), une année ou une période Du / Au. Colonne Indicatif : un indicatif choisi dans la liste, ou le début tapé (F5*, *\/P…)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.64'),
     el('ul', {}, ['Carnet : largeur des colonnes réglable en glissant le bord droit du titre (double-clic : largeur automatique), gardée aussi pour chaque recherche .spq'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.63'),

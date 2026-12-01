@@ -610,3 +610,7 @@ table.grid td[data-k="call"],table.grid td.call,td.callb{font-weight:900!importa
 /* largeur des colonnes du carnet */
 table.grid th{position:sticky}table.grid th .colrsz{position:absolute;right:-4px;top:0;bottom:0;width:9px;cursor:col-resize;z-index:3}table.grid th .colrsz:hover{background:rgba(147,197,253,.6)}
 body.colresizing,body.colresizing *{cursor:col-resize!important;user-select:none!important}
+/* filtre des colonnes (liste comme Swisslog) */
+.fpop2{width:280px;display:flex;flex-direction:column;gap:6px}.fplist{max-height:330px;overflow:auto;border:1px solid #94a3b8;border-radius:8px;background:#fff;font-family:"JetBrains Mono",Consolas,monospace;font-size:12.5px}
+.fpi{padding:2px 8px;cursor:pointer;font-weight:700;display:block}.fpi>span{display:flex;justify-content:space-between;gap:8px}.fpi:hover,.fpi:focus{background:#4f46e5;color:#fff;outline:none}.fpi.on{background:#c7d2fe}.fpi.fpall{font-family:Inter,"Segoe UI",sans-serif;color:#1e3a8a}
+.fpn{color:#64748b;font-weight:600}.fpi:hover .fpn,.fpi:focus .fpn{color:#e0e7ff}.fpcustom{display:flex;flex-direction:column;gap:4px;font-weight:700}.fpcustom label{display:flex;gap:6px;align-items:center;justify-content:space-between}input.bad{border-color:#dc2626!important;background:#fee2e2}
