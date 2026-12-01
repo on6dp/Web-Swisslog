@@ -590,3 +590,8 @@ table.grid td[data-k="call"],table.grid td.call,td.callb{font-weight:900!importa
 .qslpane .qslr>input,.qslpane .qslr .qslno{width:auto;flex:none}.qslfd{min-width:0}.qslfd .qsld{width:100%;min-width:0;padding:2px 4px}
 .qslpane input{padding:3px 6px}.qslfs{padding:0 8px 4px}.qslleft{gap:2px}
 .win[data-id="add"],.win[data-id="edit"]{min-width:min(880px,100%)}
+/* onglet Station de la fenêtre QSO */
+.stpane .stleft{flex:1;display:flex;flex-direction:column;gap:5px;min-width:0}.stpane .agl span{min-width:auto;font-weight:700}.stpane .cbrow .agl{flex:1}.stsub{display:flex;flex-direction:column;gap:4px;padding:6px;background:#eef4fb;border-radius:8px}.stsub textarea{width:100%}
+.stbadges{display:flex;gap:6px;flex-wrap:wrap}.stbadge{font-weight:900;font-size:12px;padding:5px 9px;border-radius:8px;color:#fff}.b-mem{background:#65a30d}.b-lotw{background:#7f1d1d}.b-eqsl{background:#3b1e7a}
+.win.ontop>.wtitle::after{content:"📌";margin-left:6px;font-size:12px}
+.stpane .agl span{white-space:nowrap}

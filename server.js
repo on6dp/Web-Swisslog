@@ -23,7 +23,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '0.59'; // à augmenter à chaque mise à jour publiée
+const VERSION = '0.60'; // à augmenter à chaque mise à jour publiée
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -1322,9 +1322,16 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { total, rows });
     }
     const mcb = p.match(/^\/api\/cbtable\/(.+)$/);
+    if (mcb && req.method === 'GET') {
+      const call = decodeURIComponent(mcb[1]).toUpperCase().trim(), r = db.prepare('SELECT * FROM callbook WHERE call = ?').get(call) || null;
+      const base = call.split('/').sort((a, b) => b.length - a.length)[0];
+      return send(res, 200, { call, row: r, lotw: userLists.lotw.has(call) || userLists.lotw.has(base), eqsl: userLists.eqsl.has(call) || userLists.eqsl.has(base) });
+    }
     if (mcb && req.method === 'PUT') {
       const call = decodeURIComponent(mcb[1]).toUpperCase().trim(), b = JSON.parse((await readBody(req)).toString('utf8')), s = (x) => (x === undefined || x === null || String(x).trim() === '' ? null : String(x).trim().slice(0, 200));
       const old = db.prepare('SELECT extra FROM callbook WHERE call = ?').get(call); let x = {}; try { x = old && old.extra ? JSON.parse(old.extra) : {}; } catch (_) {}
+      // champs spéciaux des statistiques de membres (C_SP1…) : onglet Station de la fenêtre QSO
+      if (b.sp && typeof b.sp === 'object') for (const [k, val] of Object.entries(b.sp)) { if (!/^c_sp\d{1,3}$/i.test(k)) continue; const t = s(val); if (t) x[k.toLowerCase()] = t; else delete x[k.toLowerCase()]; }
       for (const k of ['qslvia', 'comment', 'homedxcc', 'homeqth']) { if (b[k] === undefined) continue; const val = k === 'comment' ? String(b[k] || '').slice(0, 4000) : s(b[k]); if (val) x[k] = val; else delete x[k]; }
       db.prepare('INSERT INTO callbook (call, qslmgr, operator, name, street, zip, city, region, country, extra) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(call) DO UPDATE SET qslmgr = excluded.qslmgr, operator = excluded.operator, name = excluded.name, street = excluded.street, zip = excluded.zip, city = excluded.city, region = excluded.region, country = excluded.country, extra = excluded.extra')
         .run(call, b.qslmgr ? 1 : 0, s(b.operator), s(b.name), s(b.street), s(b.zip), s(b.city), s(b.region), s(b.country), Object.keys(x).length ? JSON.stringify(x) : null);

@@ -1338,7 +1338,24 @@ function fitWin(w) {
 function front(w) { document.querySelectorAll('.win.front').forEach((x) => x.classList.remove('front')); w.classList.add('front');
   // rester sous la barre de menus (z-index 5000) : on renumérote quand le compteur monte trop
   if (zTop > 4500) { zTop = 100; [...wins.values()].sort((x, y) => (+x.style.zIndex || 0) - (+y.style.zIndex || 0)).forEach((x) => { x.style.zIndex = ++zTop; }); }
-  w.style.zIndex = ++zTop; }
+  w.style.zIndex = ++zTop;
+  for (const x of wins.values()) if (x !== w && x.classList.contains('ontop')) x.style.zIndex = ++zTop; }
+// Fonctions › Toujours en premier plan (fenêtre d'édition de QSO)
+function toggleOnTop(id) { const w = wins.get(id); if (!w) return; const on = !w.classList.contains('ontop'); w.classList.toggle('ontop', on); if (id === 'edit') store.set('editOnTop', on); front(w); }
+// Fonctions › Imprime le QSO
+function printQso(q, id) {
+  const w = window.open('', '_blank'); if (!w) return alertWin('Le navigateur a bloqué la fenêtre d’impression.');
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  let x = {}; try { x = q.extra ? JSON.parse(q.extra) : {}; } catch (_) {}
+  const rows = [['N°', id], ['Indicatif', q.call], ['Date', fmtDate(q.qso_date)], ['Début / Fin (UTC)', `${(q.time_on || '').slice(0, 5)} / ${(q.time_off || '').slice(0, 5)}`], ['QRG (kHz)', q.freq], ['Bande', q.band], ['Mode', q.mode],
+    ['RST envoyé / reçu', `${q.rst_sent || ''} / ${q.rst_rcvd || ''}`], ['Opérateur', q.name], ['QTH', q.qth], ['QTH-Locator', q.gridsquare], ['Pays', q.country], ['Continent', q.cont], ['ITU / WAZ', `${q.ituz ?? ''} / ${q.cqz ?? ''}`],
+    ['IOTA', q.iota], ['WWFF', q.wwff], ['Mode prop. / Satellite', [q.prop_mode, q.sat_name].filter(Boolean).join(' / ')], ['QSL-Manager', q.qsl_via], ['Action QSL', x.app_swisslog_qsl_action],
+    ['QSL envoyée / reçue', `${q.qsl_sent || 'N'} / ${q.qsl_rcvd || 'N'}`], ['LoTW envoyé / reçu', `${q.lotw_sent || 'N'} / ${q.lotw_rcvd || 'N'}`], ['eQSL envoyée / reçue', `${q.eqsl_sent || 'N'} / ${q.eqsl_rcvd || 'N'}`],
+    ['Station', [q.station_callsign, q.my_grid].filter(Boolean).join(' — ')], ['Commentaires', q.comment]].filter((r) => r[1] !== null && r[1] !== undefined && String(r[1]).trim() !== '' && String(r[1]).trim() !== '/');
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>QSO ${esc(q.call)}</title><style>body{font:13px Arial;margin:20px}h1{font-size:20px}table{border-collapse:collapse}td{border:1px solid #999;padding:4px 10px}td:first-child{font-weight:bold;background:#eef2f7}</style></head><body>
+    <h1>QSO n° ${esc(id)} — ${esc(q.call)}</h1><table>${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table><script>setTimeout(()=>print(),300)<\/script></body></html>`);
+  w.document.close();
+}
 function closeWin(id, force) { const w = wins.get(id); if (!w) return; if (!force && w.beforeClose && w.beforeClose()) return; w.onclose && w.onclose(); w.remove(); wins.delete(id); saveDesk(); if (WINONLY && id === soloId) window.close(); }
 // Ferme : la fenêtre active ; sans fenêtre ouverte, c'est l'affichage du carnet qui se ferme (comme Swisslog)
 const closeActive = () => { const w = $('.win.front') || [...wins.values()].pop(); if (w) return closeWin(w.dataset.id); if (AUTONOME) return window.close(); closeCarnet(); };
@@ -1399,6 +1416,14 @@ const STAT_REFS = [['ARLHS', 'app_on6dplog_arlhs'], ['ILLW', 'app_on6dplog_illw'
 const EXTRA_FIELDS = ['state', 'cnty', 'stx', 'srx', 'operator', 'app_on6dplog_incomplete', ...STAT_REFS.map((r) => r[1])];
 const RST_LIST = ['-24', '-20', '-15', '-10', '-05', '+00', '+05', '+10', '599', '579', '559', '59', '57', '55', '53'];
 const wpxOf = (call) => { const b = (call || '').split('/').sort((a, c) => c.length - a.length)[0] || ''; const m = b.match(/^([A-Z0-9]*?\d+)[A-Z]/); return m ? m[1] : b.replace(/[A-Z]+$/, '') + (/\d$/.test(b) ? '' : '0'); };
+// statistiques de membres (champ spécial C_SPn de la fiche Callbook) : AGCW, CWOPS, FISTS… — liste des définitions, une seule fois
+let memberDefs = null;
+function memberStats() {
+  if (!memberDefs) memberDefs = Promise.all(['S', 'P'].map((t) => api('/api/statdef?type=' + t).then((r) => r.rows || []).catch(() => []))).then(([x, y]) => {
+    const m = new Map(); for (const r of [...x, ...y]) { const mm = /^(?:C_)?SP(\d+)$/i.exec(String(r.FIELD || '').replace(/^.*\./, '')); if (mm && r.NAME && !m.has(String(r.NAME).trim())) m.set(String(r.NAME).trim(), 'c_sp' + mm[1]); }
+    return [...m].sort((p, q) => p[0].localeCompare(q[0], 'fr', { numeric: true })); });
+  return memberDefs;
+}
 function qsoForm(mode, data = {}) {
   const f = {}, out = {};
   let extra = {}; try { extra = data.extra ? JSON.parse(data.extra) : {}; } catch (_) {}
@@ -1453,7 +1478,7 @@ function qsoForm(mode, data = {}) {
     el('div', { class: 'statscroll' }, el('table', { class: 'mini-table stat' }, el('thead', {}, el('tr', {}, el('th', {}, 'Statistique'), el('th', {}, 'Valeur'))), statBody)),
     el('button', { onclick: () => STAT_REFS.forEach(([, k]) => { f['x:' + k].value = ''; }) }, 'Efface')));
   // --- autres onglets
-  const stationPane = el('div', { class: 'qthgrid2' },
+  const myStation = el('div', { class: 'qthgrid2' },
     L('Indicatif station:'), inp('station_callsign', { class: 'up', value: data.station_callsign || S.info.myCall || 'ON6DP', 'aria-label': 'Indicatif de la station' }),
     L('Locator station:'), inp('my_grid', { class: 'up', value: data.my_grid || S.info.myGrid || '', 'aria-label': 'Locator de la station' }),
     L('Opérateur:'), xin('operator', { class: 'up', 'aria-label': 'Indicatif de l’opérateur' }), el('span'), el('span'));
@@ -1501,8 +1526,7 @@ function qsoForm(mode, data = {}) {
   const qslPane = el('div', { class: 'qslpane' }, el('div', { class: 'qslleft' }, qsl1, qsl2, qsl3),
     el('div', { class: 'qslright' }, qslInfoT, qslInfoBox, el('div', { class: 'qslr qslmgr' }, L('QSL-Manager'), mgrIn, el('button', { title: 'Rechercher le QSL-Manager', 'aria-label': 'Rechercher le QSL-Manager', onclick: mgrFind }, '🔍'), mgrSt)));
   const comPane = el('div', {}, el('label', { class: 'lblblock' }, 'Commentaires', (f.comment = el('textarea', { rows: 6, 'aria-label': 'Commentaires' }, data.comment || ''))));
-  const myPane = el('div', { class: 'msg' }, el('p', {}, el('strong', {}, `${S.info.myCall || 'ON6DP'} — HomeQTH`)), el('p', {}, `Locator : ${S.info.myGrid || ''}`),
-    el('p', {}, `Carnet : ${S.info.db || ''}`), el('p', { class: 'hint' }, 'Plusieurs QTH (portable, club…) : prévu dans une prochaine version.'));
+  const myPane = el('div', {}, myStation, el('p', { class: 'hint', style: 'margin:8px 2px' }, `Carnet : ${S.info.db || ''} · locator par défaut ${S.info.myGrid || ''}`));
   const cbPane = el('div', { class: 'msg' }, el('p', {}, 'Ouvrir la fiche de l’indicatif saisi :'),
     el('div', { class: 'wbtns', style: 'justify-content:flex-start;border:0;padding:0' }, ['qrz', 'hamqth', 'hamcall', 'qrzcq'].map((s) => el('button', { onclick: () => callbook(s) }, { qrz: 'QRZ.com', hamqth: 'HamQTH', hamcall: 'HamCall', qrzcq: 'QRZCQ' }[s]))));
   const newBox = el('div', {});
@@ -1514,11 +1538,50 @@ function qsoForm(mode, data = {}) {
         r.rows.map((q) => el('tr', { class: 'clk', ondblclick: () => winEdit(q.id), title: 'Double-clic : édition' }, el('td', { class: 'call' }, q.call), el('td', {}, q.name || ''), el('td', {}, q.qth || ''),
           el('td', {}, (q.time_on || '').slice(0, 5)), el('td', {}, q.band || ''), el('td', {}, q.mode || '')))));
   };
+  // --- onglet Station (comme Swisslog) : fiche Callbook de la station contactée + statistiques de membres (AGCW, CWOPS, FISTS…)
+  const SF = { call: el('input', { readOnly: true, 'aria-label': 'Indicatif (Station)', class: 'up' }), mgr: el('input', { class: 'up', 'aria-label': 'QSL-Manager (Station)' }),
+    operator: el('input', { 'aria-label': 'Nom (Station)' }), homeqth: el('input', { list: 'qthn-' + mode, 'aria-label': 'Home-QTH' }), homedxcc: el('input', { class: 'up', 'aria-label': 'Home-DXCC', style: 'width:80px' }),
+    comment: el('textarea', { rows: 5, 'aria-label': 'Commentaires (Station)' }), name: el('input', { 'aria-label': 'Nom / Prénom' }), street: el('input', { 'aria-label': 'Rue' }), zip: el('input', { 'aria-label': 'Code', style: 'width:90px' }),
+    city: el('input', { 'aria-label': 'Ville' }), region: el('input', { 'aria-label': 'Région (adresse)' }), country: el('input', { 'aria-label': 'Pays (adresse)' }) };
+  let cbRow = null, cbX = {}, cbDirty = false, cbCall = '';
+  const spIn = new Map(), spBody = el('tbody'), badges = el('div', { class: 'stbadges' }), cbSt = el('span', { class: 'hint' });
+  for (const [k, e] of Object.entries(SF)) e.addEventListener('input', () => { cbDirty = true; if (k === 'mgr') f.qsl_via.value = e.value; });
+  memberStats().then((defs) => spBody.replaceChildren(...defs.map(([lab, key]) => { const i = el('input', { class: 'cell up', 'aria-label': lab }); i.addEventListener('input', () => { cbDirty = true; drawBadges(); }); spIn.set(key, i);
+    return el('tr', {}, el('td', {}, lab + ':'), el('td', {}, i)); }))).then(() => fillStation());
+  let lists = {};
+  const drawBadges = () => { const member = [...spIn.values()].some((i) => i.value.trim());
+    badges.replaceChildren(...[member && ['MEMBERSHIP', 'b-mem', 'Membre d’au moins un club (statistiques de membres)'], lists.lotw && ['LoTW', 'b-lotw', 'Utilisateur LoTW'], lists.eqsl && ['eQSL AG', 'b-eqsl', 'Membre eQSL Authenticity Guaranteed']].filter(Boolean).map(([t, c, tt]) => el('span', { class: 'stbadge ' + c, title: tt }, t))); };
+  function fillStation() {
+    const r = cbRow || {}; SF.call.value = cbCall; SF.mgr.value = f.qsl_via.value || cbX.qslvia || ''; SF.operator.value = r.operator || r.name || f.name.value || ''; SF.homeqth.value = cbX.homeqth || ''; SF.homedxcc.value = cbX.homedxcc || '';
+    SF.comment.value = cbX.comment || ''; for (const k of ['name', 'street', 'zip', 'city', 'region', 'country']) SF[k].value = r[k] || '';
+    for (const [k, i] of spIn) i.value = cbX[k] || ''; cbDirty = false; drawBadges();
+  }
+  async function loadStation(call) {
+    cbCall = call; cbRow = null; cbX = {}; lists = {};
+    if (call.length >= 3) try { const r = await api('/api/cbtable/' + encodeURIComponent(call)); if (r.call !== cbCall) return; cbRow = r.row; lists = r; try { cbX = cbRow && cbRow.extra ? JSON.parse(cbRow.extra) : {}; } catch (_) { cbX = {}; } } catch (_) {}
+    fillStation();
+  }
+  async function saveStation(call) {
+    if (!cbDirty || !call || call !== cbCall) return;
+    const b = { qslmgr: !!(cbRow && cbRow.qslmgr), operator: SF.operator.value, name: SF.name.value, street: SF.street.value, zip: SF.zip.value, city: SF.city.value, region: SF.region.value, country: SF.country.value,
+      qslvia: SF.mgr.value, homeqth: SF.homeqth.value, homedxcc: SF.homedxcc.value, comment: SF.comment.value, sp: Object.fromEntries([...spIn].map(([k, i]) => [k, i.value])) };
+    try { await jpost('/api/cbtable/' + encodeURIComponent(call), b, 'PUT'); cbDirty = false; } catch (e) { alertWin('Fiche Callbook non enregistrée : ' + e.message); }
+  }
+  const fetchAddr = async () => { cbSt.textContent = 'Recherche QRZ.com…'; try { const q = await api('/api/callbook/lookup?call=' + encodeURIComponent(cbCall)); if (!q || !q.call) { cbSt.textContent = 'Pas trouvé dans QRZ.'; return; }
+    SF.name.value = [q.first, q.middle, q.last].filter(Boolean).join(' '); SF.street.value = q.addr1 || ''; SF.zip.value = q.zip || ''; SF.city.value = q.qth || ''; SF.region.value = q.state || ''; SF.country.value = q.country || ''; cbDirty = true; cbSt.textContent = 'Adresse reprise de QRZ.com.'; } catch (e) { cbSt.textContent = 'Erreur : ' + e.message; } };
+  const LL = (t, e) => el('label', { class: 'agl' }, el('span', {}, t), e);
+  const stC = el('div', { class: 'stsub', hidden: true }, SF.comment), stA = el('div', { class: 'stsub' }, el('div', { class: 'cbrow' }, LL('Nom / Prénom', SF.name), el('button', { onclick: fetchAddr }, 'Récupère adresse')), LL('Rue', SF.street),
+    el('div', { class: 'cbrow' }, LL('Code', SF.zip), LL('Ville', SF.city)), el('div', { class: 'cbrow' }, LL('Région', SF.region), LL('Pays', SF.country)), cbSt);
+  const tbC = el('button', { class: 'tab', onclick: () => { tbC.classList.add('on'); tbA.classList.remove('on'); stC.hidden = false; stA.hidden = true; } }, 'Commentaires'), tbA = el('button', { class: 'tab on', onclick: () => { tbA.classList.add('on'); tbC.classList.remove('on'); stA.hidden = false; stC.hidden = true; } }, 'Adresse');
+  const stationPane = el('div', { class: 'qthpane stpane' }, el('div', { class: 'stleft' },
+    el('div', { class: 'cbrow' }, LL('Indicatif :', SF.call), LL('QSL-Manager:', SF.mgr)), LL('Nom', SF.operator), el('div', { class: 'cbrow' }, LL('Home-QTH', SF.homeqth), LL('Home-DXCC', SF.homedxcc)),
+    el('div', { class: 'tabs' }, tbC, tbA), stC, stA, badges),
+    el('div', { class: 'statbox' }, el('div', { class: 'statscroll' }, el('table', { class: 'mini-table stat' }, el('thead', {}, el('tr', {}, el('th', {}, 'Statistique'), el('th', {}, 'Valeur'))), spBody))));
   const panes = { 'QTH': qthPane, 'Station': stationPane, 'Préc.QSOs': prevBox, 'QSL-Info': qslPane, 'Commentaires': comPane, 'Mon QTH': myPane, 'Callbook': cbPane, "Nouv.QSOs": newBox };
   const pane = el('div', { class: 'tabpane' });
   const tabs = el('div', { class: 'tabs bottom' });
   let curTab = 'QTH';
-  const showTab = (name) => { curTab = name; pane.replaceChildren(panes[name]); if (name === 'QSL-Info') mgrIn.value = f.qsl_via.value; tabs.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.t === name)); if (name === 'Nouv.QSOs') drawNew().catch(() => {}); };
+  const showTab = (name) => { curTab = name; pane.replaceChildren(panes[name]); if (name === 'QSL-Info') mgrIn.value = f.qsl_via.value; if (name === 'Station') SF.mgr.value = f.qsl_via.value; tabs.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.t === name)); if (name === 'Nouv.QSOs') drawNew().catch(() => {}); };
   for (const name of Object.keys(panes)) tabs.append(el('button', { 'data-t': name, onclick: () => showTab(name) }, name));
   showTab(mode === 'add' && store.get('addTab', 'QTH') === 'Nouv.QSOs' ? 'Nouv.QSOs' : 'QTH');
   tabs.addEventListener('click', () => mode === 'add' && store.set('addTab', curTab));
@@ -1546,7 +1609,7 @@ function qsoForm(mode, data = {}) {
       if (mode === 'add') { for (const k of ['name', 'qth', 'gridsquare']) if (!f[k].value && r.last[k]) f[k].value = r.last[k]; }
       try { const cq = await api('/api/callqth?' + new URLSearchParams({ call, exclude: data.id || 0 })); qths = cq.rows; qthList.replaceChildren(...qths.map((x) => el('option', { value: x.name }, [x.qth, x.grid].filter(Boolean).join(' — '))));
         if (!f['x:qth_name'].value && qths.length) f['x:qth_name'].value = cq.last || qths[0].name; } catch (_) {}
-      drawQslInfo(r.qslInfo);
+      drawQslInfo(r.qslInfo); if (call !== cbCall) loadStation(call);
       const prev = r.prev.filter((p) => p.id !== data.id);
       tabs.querySelector('[data-t="Préc.QSOs"]').classList.toggle('hot', prev.length > 0);
       prevBox.replaceChildren(prev.length ? el('table', { class: 'mini-table' }, el('tr', {}, ['Date', 'Heure', 'Bande', 'Mode', 'RST E/R', 'Opérateur', 'QTH'].map((h) => el('th', {}, h))),
@@ -1589,7 +1652,7 @@ function qsoForm(mode, data = {}) {
     for (const k of ['call', 'rst_sent', 'rst_rcvd', 'name', 'qth', 'gridsquare', 'time_on', 'time_off', 'country', 'cqz', 'ituz', 'iota', 'wwff', 'qsl_via', 'comment']) f[k].value = '';
     f.cont.value = '';
     for (const k of Object.keys(f)) if (k.startsWith('x:')) { if (f[k].type === 'checkbox') f[k].checked = false; else if (k !== 'x:operator') f[k].value = ''; }
-    clearOut(); out.status.textContent = ''; out.status.className = 'qstatus'; extra = {}; qths = []; qthList.replaceChildren(); qslResets.forEach((fn) => fn()); drawQslInfo(null); mgrSt.textContent = '';
+    clearOut(); out.status.textContent = ''; out.status.className = 'qstatus'; extra = {}; qths = []; qthList.replaceChildren(); qslResets.forEach((fn) => fn()); drawQslInfo(null); mgrSt.textContent = ''; cbCall = ''; cbRow = null; cbX = {}; lists = {}; fillStation();
     tabs.querySelector('[data-t="Préc.QSOs"]').classList.remove('hot');
     prevBox.replaceChildren(el('div', { class: 'msg' }, 'Tapez un indicatif pour voir les QSO précédents.'));
     f.id.placeholder = String((S.info.qsos ?? 0) + 1);
@@ -1598,7 +1661,8 @@ function qsoForm(mode, data = {}) {
   };
   const fmenu = (items) => {
     const drop = el('div', { class: 'drop', role: 'menu' });
-    const m = el('div', { class: 'menu wmenu' }, el('button', { onclick: (e) => { e.stopPropagation(); const was = m.classList.contains('open'); closeMenus(); if (!was) m.classList.add('open'); } }, 'Fonctions'), drop);
+    // menu reconstruit à chaque ouverture : les coches (Toujours en premier plan…) restent à jour
+    const m = el('div', { class: 'menu wmenu' }, el('button', { onclick: (e) => { e.stopPropagation(); const was = m.classList.contains('open'); closeMenus(); if (!was) { drop.replaceChildren(); buildItems(items, drop); m.classList.add('open'); } } }, 'Fonctions'), drop);
     buildItems(items, drop);
     return el('div', { class: 'wmenubar' }, m, out.status);
   };
@@ -1639,7 +1703,7 @@ function qsoForm(mode, data = {}) {
       if (c.qth) { q.qth = c.qth; f.qth.value = c.qth; } if (c.grid) { q.gridsquare = c.grid; f.gridsquare.value = c.grid; } setName(c.name); }
     return true;
   }
-  return { head, prop, tabs, pane, f, clock, collect, lookup, reset, fmenu, showTab, qthCheck };
+  return { head, prop, tabs, pane, f, clock, collect, lookup, reset, fmenu, showTab, qthCheck, saveStation };
 }
 function qsoBody(Q, buttons, menuItems) {
   return el('div', { class: 'qsobody' }, Q.fmenu(menuItems), Q.head, Q.prop, Q.pane, Q.tabs, el('div', { class: 'wbtns qbtns' }, ...buttons));
@@ -1659,7 +1723,7 @@ function winAdd(pre) {
     if (!q.time_off) q.time_off = utcNow().slice(11, 19);
     try {
       if (!(await Q.qthCheck(q))) return;
-      const r = await jpost('/api/qso', q);
+      const r = await jpost('/api/qso', q); await Q.saveStation(q.call);
       store.set('lastMode', q.mode); store.set('lastFreq', q.freq); store.set('lastProp', q.prop_mode || ''); store.set('lastSat', q.sat_name || '');
       msg.textContent = `QSO n° ${r.id} avec ${q.call} sauvé.`;
       $('#lcd-f').textContent = fmtFreq(q.freq); $('#lcd-m').textContent = q.mode || '';
@@ -1686,13 +1750,16 @@ async function winEdit(id) {
   const Q = qsoForm('edit', q);
   const msg = el('span', { class: 'savemsg' });
   const save = async () => {
-    try { const q = Q.collect(); if (!(await Q.qthCheck(q))) return; await jpost('/api/qso/' + id, q, 'PUT'); closeWin('edit'); load(); }
+    try { const q = Q.collect(); if (!(await Q.qthCheck(q))) return; await jpost('/api/qso/' + id, q, 'PUT'); await Q.saveStation(q.call); closeWin('edit'); load(); }
     catch (e) { msg.textContent = 'Erreur : ' + e.message; }
   };
   const body = qsoBody(Q, [msg, el('button', { class: 'ok', onclick: save }, 'Sauve'), el('button', { class: 'danger', onclick: () => closeWin('edit') }, 'Abandon'), el('button', { onclick: () => winHelp() }, 'Aide')],
-    [['Sauve', save, { k: 'Entrée' }], ['Abandon', () => closeWin('edit')], SEP, ['Supprime ce QSO...', () => { S.selId = id; delSel(); }], SEP, ['Recherche QRZ.com', () => callbook('qrz')]]);
+    // menu Fonctions de l'édition de QSO, comme Swisslog
+    [['Options', NA, { k: 'Ctrl+O' }], ["Tourne l'Antenne  (SP)", NA, { k: 'Ctrl+F2' }], ["Tourne l'Antenne  (LP)", NA], ['Imprime le QSO', () => printQso(Q.collect(), id), { k: 'Ctrl+Q' }],
+      ['Fenêtre fille', NA, { chkFn: () => true }], ['Toujours en premier plan', () => toggleOnTop('edit'), { chkFn: () => !!wins.get('edit')?.classList.contains('ontop') }]]);
   const { win } = makeWin('edit', `Edition de QSO's   Cond.tr.: ${q.station_callsign || S.info.myCall} — n° ${id} ${q.call}`, body, { w: 900, x: 100, y: 30 });
-  body.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'TEXTAREA') { e.preventDefault(); save(); } });
+  if (store.get('editOnTop', true)) { win.classList.add('ontop'); front(win); }
+  body.addEventListener('keydown', (e) => { if (e.ctrlKey && (e.key === 'q' || e.key === 'Q')) { e.preventDefault(); e.stopPropagation(); printQso(Q.collect(), id); return; } if (e.key === 'Enter' && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'TEXTAREA') { e.preventDefault(); save(); } });
   const t = setInterval(() => { Q.clock.textContent = utcNow().slice(11, 19); }, 1000);
   win.onclose = () => clearInterval(t);
   Q.lookup();
@@ -5076,6 +5143,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.60'),
+    el('ul', {}, ['Ajout / édition de QSO, onglet Station comme Swisslog : fiche Callbook de la station (Indicatif, QSL-Manager, Nom, Home-QTH, Home-DXCC, Commentaires, Adresse avec Récupère adresse) et, à droite, les statistiques de membres (30MDG, AGCW, CWOPS, FISTS…) ; repères MEMBERSHIP, LoTW, eQSL AG ; la fiche est enregistrée avec le QSO', 'Indicatif, locator et opérateur de votre station passent dans l\'onglet Mon QTH', 'Edition de QSO › Fonctions comme Swisslog : Options, Tourne l\'Antenne (SP / LP), Imprime le QSO (Ctrl+Q), Fenêtre fille, Toujours en premier plan (coché d\'office)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.59'),
     el('ul', {}, ['Outils › Compléter les QSO QO-100 : tous les QSO avec une QRG ≥ 2 400 000 reçoivent SAT_MODE = SAT et SAT_NAME = QO-100 (après confirmation) ; à la saisie, une QRG ≥ 2 400 000 remplit d\'office Mode prop. = SAT et Nom satel. = QO-100'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.58'),
