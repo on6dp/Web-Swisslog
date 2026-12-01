@@ -648,3 +648,6 @@ body.winrsz-gr *{cursor:ew-resize!important;user-select:none!important}body.winr
 /* Carte de bande WSJT-X / JTDX / MSHV */
 .jtscroll{background:#c0dcc0}.jtscroll .bmscale{fill:#d4e4f7}.jtcq .bmbg{fill:#86efac}.jtsnr{font:700 10px Arial;fill:#475569}.jttx{fill:#16a34a;stroke:#14532d}.jthelp{line-height:1.5;font-weight:600}
 .bmtools button{white-space:nowrap;padding:3px 7px}.bmtools select{min-width:0;flex:1 1 auto}.bmtools select:first-of-type{margin-left:0}
+/* Fenêtre de contrôle Telnet : serveurs */
+.tnpane{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px}.tnlist{overflow:auto;display:block}.tnlist td{white-space:nowrap;padding:1px 6px;font-weight:600}.tnlist td.c{text-align:center}.tnlist td.b{font-weight:800}
+.tnlist tr{cursor:pointer}.tnlist tr.cur td{background:#4f46e5;color:#fff}

@@ -1327,7 +1327,30 @@ async function winTelnet() {
   const sub = (ev, d) => { if (ev === 'line') put(d); if (ev === 'state') st.textContent = d; };
   const sendCmd = async () => { const t = inp.value.trim(); if (!t) return; inp.value = ''; try { await jpost('/api/cluster/send', { text: t }); } catch (e) { st.textContent = 'Non connecté'; } };
   inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendCmd(); });
-  makeWin(id, 'Fenêtre de contrôle Telnet', el('div', { class: 'tnwin' }, out, el('div', { class: 'cbrow' }, inp, el('button', { onclick: sendCmd }, 'Envoie')), st), { w: 720, h: 460, x: 380, y: 120 });
+  // onglets « Serveurs actifs » (console de la connexion) et « Serveurs disponibles » (liste des DX-Clusters, Départ autom. = celui auquel le log se connecte)
+  let conf = await api('/api/cluster/conf').catch(() => ({})), servers = (conf.servers || []).slice(), cur = -1;
+  const sb = el('tbody'), save = async (patch = {}) => { conf = await jpost('/api/cluster/conf', { servers, ...patch }, 'PUT'); servers = conf.servers.slice(); drawS(); };
+  const drawS = () => sb.replaceChildren(...servers.map((s, i) => { const ck = el('input', { type: 'checkbox', checked: !!s.auto, 'aria-label': 'Départ automatique ' + s.name });
+    ck.addEventListener('click', (e) => e.stopPropagation()); ck.addEventListener('change', () => { servers.forEach((x, j) => { x.auto = j === i && ck.checked; }); save(ck.checked ? { host: s.host, port: s.port, enabled: true } : { enabled: false }).catch((er) => alertWin(er.message)); });
+    return el('tr', { class: (i % 2 ? 'alt' : '') + (i === cur ? ' cur' : ''), onclick: () => { cur = i; drawS(); }, ondblclick: () => connectTo(i) }, el('td', {}, s.type), el('td', { class: 'c' }, ck), el('td', { class: 'b' }, s.name), el('td', {}, s.host), el('td', {}, s.desc), el('td', {}, s.port), el('td', {}, s.alt || '')); }));
+  const connectTo = (i) => { const s = servers[i]; if (!s) return; servers.forEach((x, j) => { x.auto = j === i; }); save({ host: s.host, port: s.port, enabled: true }).then(() => { tab(0); }).catch((er) => alertWin(er.message)); };
+  const editSrv = (i) => { const s = i >= 0 ? { ...servers[i] } : { type: 'DXC', auto: false, name: '', host: '', desc: '', port: 7300, alt: '' }, F = {}, wid = 'telsrv';
+    const fl = (k, l, w) => el('label', { class: 'agl' }, el('span', {}, l), (F[k] = el('input', { value: s[k] ?? '', 'aria-label': l, style: w ? `width:${w}px` : '' })));
+    makeWin(wid, i >= 0 ? 'Edite le serveur ' + s.name : 'Ajoute un serveur', el('div', { class: 'cbedit' }, fl('type', 'Type', 80), fl('name', 'Nom'), fl('host', 'Host'), fl('port', 'Port', 100), fl('desc', 'Description'), fl('alt', 'AltHost'),
+      el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: async () => { const n = { ...s }; for (const k of Object.keys(F)) n[k] = k === 'port' ? +F[k].value || 7300 : F[k].value.trim(); if (!n.host) return;
+        if (i >= 0) servers[i] = n; else servers.push(n); try { await save(); closeWin(wid); } catch (er) { alertWin(er.message); } } }, '✔ OK'), el('button', { onclick: () => closeWin(wid) }, 'Annuler'))), { w: 460, x: 420, y: 120 }); };
+  const pActive = el('div', { class: 'tnpane' }, out, el('div', { class: 'cbrow' }, inp, el('button', { onclick: sendCmd }, 'Envoie'))), pList = el('div', { class: 'tnpane tnlist swgrid', hidden: true },
+    el('table', {}, el('thead', {}, el('tr', {}, ...['Type', 'Départ autom.', 'Nom', 'Host', 'Description', 'Port', 'AltHost'].map((h) => el('th', {}, h)))), sb));
+  const tabs = [el('button', { class: 'tab on', onclick: () => tab(0) }, 'Serveurs actifs'), el('button', { class: 'tab', onclick: () => tab(1) }, 'Serveurs disponibles')];
+  const tab = (k) => { tabs.forEach((b, j) => b.classList.toggle('on', j === k)); pActive.hidden = k !== 0; pList.hidden = k !== 1; };
+  drawS();
+  makeWin(id, 'Fenêtre de contrôle Telnet', el('div', { class: 'tnwin' }, el('div', { class: 'sttools' },
+      el('button', { title: 'Connecte au serveur sélectionné (ou à celui de Départ autom.)', onclick: () => { const i = cur >= 0 ? cur : servers.findIndex((x) => x.auto); if (i >= 0) connectTo(i); else jpost('/api/cluster/conf', { enabled: true }, 'PUT'); } }, '⚡ Connecte'),
+      el('button', { title: 'Déconnecte', onclick: () => jpost('/api/cluster/conf', { enabled: false }, 'PUT').catch(() => {}) }, '⛔ Déconnecte'),
+      el('button', { onclick: () => { if (cur >= 0) { tab(1); editSrv(cur); } else tab(1); } }, '📝 Edite'), el('button', { onclick: () => { tab(1); editSrv(-1); } }, '➕ Ajoute'),
+      el('button', { onclick: () => { if (cur < 0) return; const s = servers[cur]; confirmWin(`Supprimer le serveur ${s.name} (${s.host}) ?`, 'Supprimer', async () => { servers.splice(cur, 1); cur = -1; await save(); }); } }, '➖ Supprimer'),
+      el('button', { title: 'Paramètres (indicatif, commandes de connexion…)', onclick: () => winClusterConf() }, '⚙')),
+    el('div', { class: 'tabs' }, ...tabs), pActive, pList, st), { w: 820, h: 520, x: 380, y: 120 });
   wins.get(id).onclose = () => clusterUnsub(sub);
   try { const r = await api('/api/cluster/lines'); r.lines.forEach(put); st.textContent = r.state; out.scrollTop = out.scrollHeight; } catch (_) {}
   clusterSubs.add(sub); clusterStream(); inp.focus();
@@ -5488,6 +5511,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.79'),
+    el('ul', {}, ['Fenêtre de contrôle Telnet comme Swisslog : onglets « Serveurs actifs » (console de la connexion) et « Serveurs disponibles » (Type, Départ autom., Nom, Host, Description, Port, AltHost) ; Connecte, Déconnecte, Edite, Ajoute, Supprimer ; cocher Départ autom. ou double-cliquer un serveur y connecte le log'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.78'),
     el('ul', {}, ['Affiche › Carte de bande WSJTX / JTDX / MSHV : le serveur reçoit en UDP les décodages de WSJT-X, JTDX ou MSHV (Réglages → Compte rendu → Serveur UDP = adresse du log, port 2237) ; titre « Programme: Actif / Inactif », choix du programme, échelle audio en Hz, stations décodées à leur fréquence audio (CQ surlignés, couleurs DXCC, SNR), flèches Rx DF (rouge) et Tx DF (verte), zoom, double-clic = Ajout de QSO avec la QRG exacte', 'Menu Affiche : ligne « Fenêtre moniteur packet » retirée'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.77'),

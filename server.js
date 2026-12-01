@@ -24,7 +24,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '0.78'; // à augmenter à chaque mise à jour publiée
+const VERSION = '0.79'; // à augmenter à chaque mise à jour publiée
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -401,7 +401,16 @@ const swlctry = new SwlCtry(CTRYDB);
 
 // ---------------------------------------------------------------- DX-Cluster (Affiche › Messages DX-Cluster)
 const CLUSTER_FILE = path.join(DATA, 'cluster.json');
-const CLUSTER_DEFAULT = { enabled: false, host: 'dxc.on0dxc.be', port: 8000, call: '', commands: '', maxRows: 300, sound: false };
+// liste des serveurs (Fenêtre de contrôle Telnet › Serveurs disponibles) : [type, nom, host, description, port]
+const CLUSTER_SERVERS = [['DXC', 'OP0P', 'op0p.no-ip.org', 'Neupre (CC-Cluster)', 8000], ['DXC', 'ON0RCL', 'dxl.radioclubleuven.be', 'Leuven (DX Spider)', 8000], ['DXC', 'ON0NOL-9', 'nolcluster.no-ip.org', 'Limburg (DX Spider)', 9000],
+  ['DXC', 'ON0DXK-5', 'on0dxk.dyndns.org', 'Kortrijk (DX Spider)', 8000], ['DXC', 'ON0CLUS', '193.53.39.133', 'Wetteren (DX Spider)', 7300], ['DXC', 'PI8CDR-7', 'pi8cdr.halerbrug.nl', 'Midden-Drenthe (DX Spider)', 7000],
+  ['DXC', 'PI4CC', 'dxc.pi4cc.nl', 'Vlaardingen (DX Spider)', 8000], ['DXC', 'PE1ITR-8', 'dxc.pe1itr.com', 'Eindhoven (DX Spider)', 7300], ['DXC', 'PA4JJ-3', 'spider.sm6.se', 'Emmen (DX Spider)', 7300],
+  ['DXC', 'PA4JJ-1', 'pa4jj.no-ip.org', 'Emmen (DX Spider)', 7300], ['DXC', 'PA1RBZ', 'pa1rbz.dyndns.org', 'Ermelo (DX Spider)', 9000], ['DXC', 'OZ2DXC', '188.176.16.26', 'Gladsaxe (DX Spider)', 8000],
+  ['DXC', 'OK0DXU', 'ok0ntu.ampr.cz', 'Ostrava (DxNet)', 7373], ['DXC', 'OK0DXI', 'ok0dxi.nagano.cz', 'Strahov (DX Spider)', 41112], ['DXC', 'OH2J', 'ham.connect.fi', 'Espoo (DX Spider)', 7300],
+  ['DXC', 'OH1RCF', 'oh1ab.dy.fi', 'Viasvesi (DX Spider)', 7300], ['DXC', 'I0OJJ-8', 'i0ojj.mooo.com', 'Roma (DX Spider)', 8000], ['DXC', 'EA5URM-5', 'ea5urm.dns2go.com', 'Murcia (DX Spider)', 7000],
+  ['DXC', 'EA3CV-2', 'dxcluster.cronux.net', 'Hospitalet (Barcelona) (DX Spider)', 7300], ['DXC', 'EA1DX-5', 'ea1dx.lynxdxg.com', 'Lynx DX Group (AR-Cluster)', 23]]
+  .map(([type, name, host, desc, port]) => ({ type, auto: name === 'OP0P', name, host, desc, port, alt: '' }));
+const CLUSTER_DEFAULT = { enabled: false, host: 'op0p.no-ip.org', port: 8000, call: '', commands: '', maxRows: 300, sound: false, servers: CLUSTER_SERVERS };
 const clusterConf = () => { try { return { ...CLUSTER_DEFAULT, ...JSON.parse(fs.readFileSync(CLUSTER_FILE, 'utf8')) }; } catch (_) { return { ...CLUSTER_DEFAULT }; } };
 const cluster = new Cluster();
 const sseClients = new Set();
@@ -1443,6 +1452,10 @@ const server = http.createServer(async (req, res) => {
       if (b.commands !== undefined) c.commands = String(b.commands).slice(0, 2000);
       if (b.maxRows !== undefined) c.maxRows = Math.max(50, Math.min(2000, +b.maxRows || 300));
       if (b.sound !== undefined) c.sound = !!b.sound;
+      if (Array.isArray(b.servers)) { const s = (x, n) => String(x ?? '').trim().slice(0, n);
+        c.servers = b.servers.slice(0, 300).map((r) => ({ type: s(r.type, 10) || 'DXC', auto: !!r.auto, name: s(r.name, 30), host: s(r.host, 120).replace(/[^\w.\-]/g, ''), desc: s(r.desc, 100), port: Math.max(1, Math.min(65535, +r.port || 7300)), alt: s(r.alt, 120).replace(/[^\w.\-]/g, '') })).filter((r) => r.host);
+        // « Départ autom. » : ce serveur devient la connexion du log
+        const a = c.servers.find((r) => r.auto); if (a && b.host === undefined) { c.host = a.host; c.port = a.port; } }
       fs.writeFileSync(CLUSTER_FILE, JSON.stringify(c, null, 1)); cluster.configure(c); return send(res, 200, c);
     }
     if (p === '/api/cluster/send' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')); return send(res, cluster.write(String(b.text || '').slice(0, 250)) ? 200 : 409, { ok: true, state: cluster.state }); }
