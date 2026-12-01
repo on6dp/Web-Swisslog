@@ -1421,10 +1421,11 @@ function qsoForm(mode, data = {}) {
   f.mode.addEventListener('change', () => { f.rst_sent.placeholder = rstDef(f.mode.value, 1); f.rst_rcvd.placeholder = rstDef(f.mode.value, 2); });
   f.freq.addEventListener('change', () => { const b = bandOf(parseFloat(f.freq.value.replace(/\s/g, '').replace(',', '.'))); if (b) f.band.value = b; });
   // --- onglet QTH
+  const qthList = el('datalist', { id: 'qthn-' + mode }); let qths = [];
   const clock = el('div', { class: 'clock' }, '--:--:--');
   const inc = (f['x:app_on6dplog_incomplete'] = el('input', { type: 'checkbox', checked: extra.app_on6dplog_incomplete === 'Y', 'aria-label': 'Incomplet' }));
   const qthL = el('div', { class: 'qthgrid2' },
-    L('Nom QTH:'), el('select', { 'aria-label': 'Nom QTH' }, el('option', {}, 'HomeQTH')), el('span'), clock,
+    L('Nom QTH:'), (f['x:qth_name'] = el('input', { 'aria-label': 'Nom QTH', list: 'qthn-' + mode, value: extra.qth_name || '', placeholder: 'HomeQTH', title: 'Nom du QTH de la station (HomeQTH, portable…) : choisir dans la liste ou taper un nouveau nom' })), qthList, clock,
     L('Pays:'), inp('country', { 'aria-label': 'Pays' }), L('Continent:'), sel('cont', ['', 'EU', 'NA', 'SA', 'AF', 'AS', 'OC', 'AN'], data.cont || '', { 'aria-label': 'Continent' }),
     L('Longitude:'), ro('lon', { 'aria-label': 'Longitude' }), L('Latitude:'), ro('lat', { 'aria-label': 'Latitude' }),
     L('Distance:'), el('div', { class: 'pair' }, ro('km', { 'aria-label': 'Distance' }), L('L.P'), ro('kmLp', { 'aria-label': 'Distance long path' })),
@@ -1495,6 +1496,8 @@ function qsoForm(mode, data = {}) {
         out.lon.value = r.geo.lon.toFixed(3); out.lat.value = r.geo.lat.toFixed(3); out.km.value = r.geo.km; out.kmLp.value = r.geo.kmLp; out.az.value = r.geo.az.toFixed(2); out.azLp.value = r.geo.azLp.toFixed(2);
       }
       if (mode === 'add') { for (const k of ['name', 'qth', 'gridsquare']) if (!f[k].value && r.last[k]) f[k].value = r.last[k]; }
+      try { const cq = await api('/api/callqth?' + new URLSearchParams({ call, exclude: data.id || 0 })); qths = cq.rows; qthList.replaceChildren(...qths.map((x) => el('option', { value: x.name }, [x.qth, x.grid].filter(Boolean).join(' — '))));
+        if (!f['x:qth_name'].value && qths.length) f['x:qth_name'].value = cq.last || qths[0].name; } catch (_) {}
       const prev = r.prev.filter((p) => p.id !== data.id);
       tabs.querySelector('[data-t="Préc.QSOs"]').classList.toggle('hot', prev.length > 0);
       prevBox.replaceChildren(prev.length ? el('table', { class: 'mini-table' }, el('tr', {}, ['Date', 'Heure', 'Bande', 'Mode', 'RST E/R', 'Opérateur', 'QTH'].map((h) => el('th', {}, h))),
@@ -1515,6 +1518,7 @@ function qsoForm(mode, data = {}) {
     if (mode === 'add' && !f.call.value) { started = false; }
     clearTimeout(tmr); tmr = setTimeout(lookup, 300);
   });
+  f['x:qth_name'].addEventListener('change', () => { const x = qths.find((y) => y.name.toUpperCase() === f['x:qth_name'].value.trim().toUpperCase()); if (x) { f['x:qth_name'].value = x.name; if (x.qth) f.qth.value = x.qth; if (x.grid) { f.gridsquare.value = x.grid; lookup(); } } });
   f.gridsquare.addEventListener('change', lookup);
   f.band.addEventListener('change', lookup); f.mode.addEventListener('change', lookup);
   const collect = () => {
@@ -1536,7 +1540,7 @@ function qsoForm(mode, data = {}) {
     for (const k of ['call', 'rst_sent', 'rst_rcvd', 'name', 'qth', 'gridsquare', 'time_on', 'time_off', 'country', 'cqz', 'ituz', 'iota', 'wwff', 'qsl_via', 'comment']) f[k].value = '';
     f.cont.value = '';
     for (const k of Object.keys(f)) if (k.startsWith('x:')) { if (f[k].type === 'checkbox') f[k].checked = false; else if (k !== 'x:operator') f[k].value = ''; }
-    clearOut(); out.status.textContent = ''; out.status.className = 'qstatus'; extra = {};
+    clearOut(); out.status.textContent = ''; out.status.className = 'qstatus'; extra = {}; qths = []; qthList.replaceChildren();
     tabs.querySelector('[data-t="Préc.QSOs"]').classList.remove('hot');
     prevBox.replaceChildren(el('div', { class: 'msg' }, 'Tapez un indicatif pour voir les QSO précédents.'));
     f.id.placeholder = String((S.info.qsos ?? 0) + 1);
@@ -1549,7 +1553,44 @@ function qsoForm(mode, data = {}) {
     buildItems(items, drop);
     return el('div', { class: 'wmenubar' }, m, out.status);
   };
-  return { head, prop, tabs, pane, f, clock, collect, lookup, reset, fmenu, showTab };
+  // à l'enregistrement : le locator ou le QTH diffère du QTH connu de la station → « nouveau QTH ? » (Oui / Non / Annuler, comme Swisslog)
+  async function qthCheck(q) {
+    if (!q.call || (!q.qth && !q.gridsquare)) return true;
+    let list = []; try { list = (await api('/api/callqth?' + new URLSearchParams({ call: q.call, exclude: data.id || 0 }))).rows; } catch (_) { return true; }
+    const x = q.extra ? JSON.parse(q.extra) : {}, typed = (x.qth_name || '').trim();
+    const setName = (n) => { x.qth_name = n; q.extra = JSON.stringify(x); f['x:qth_name'].value = n; };
+    const put = (name) => jpost('/api/callqth', { call: q.call, name, qth: q.qth, grid: q.gridsquare }, 'PUT');
+    const keep = async (v) => { for (const y of list.filter((z) => z.virtual)) await jpost('/api/callqth', { call: q.call, name: y.name, qth: y.qth, grid: y.grid }, 'PUT'); return v; };
+    if (!list.length) { const n = typed || 'HomeQTH'; await put(n); setName(n); return true; }
+    const cur = list.find((y) => y.name.toUpperCase() === typed.toUpperCase());
+    if (typed && !cur) { await keep(); await put(typed); setName(typed); return true; } // nouveau nom tapé par l'opérateur
+    const c = cur || list[0], norm = (s) => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    const g1 = String(q.gridsquare || '').toUpperCase(), g2 = String(c.grid || '').toUpperCase(), n = Math.min(g1.length, g2.length);
+    const diff = (g1 && g2 && g1.slice(0, n) !== g2.slice(0, n)) || (q.qth && c.qth && norm(q.qth) !== norm(c.qth));
+    if (!diff) { if ((g1.length > g2.length) || (q.qth && !c.qth) || c.virtual) await put(c.name); setName(c.name); return true; }
+    const base = (String(q.qth || '').normalize('NFD').replace(/[̀-ͯ]/g, '').match(/[A-Za-z0-9]+/) || [g1 || 'QTH'])[0];
+    let k = 1; while (list.some((y) => y.name.toUpperCase() === (base + k).toUpperCase())) k++;
+    const prop = base.charAt(0).toUpperCase() + base.slice(1) + k;
+    const ans = await new Promise((done) => {
+      const id = 'qthask'; if (wins.has(id)) closeWin(id, true);
+      makeWin(id, 'Confirme', el('div', { class: 'qthask' },
+        el('p', {}, `❓ Vous avez changé une valeur qui indique que c'est peut-être un nouveau QTH pour ${q.call}. Voulez-vous ajouter un nouveau QTH ?`),
+        el('p', { class: 'hint' }, `QTH « ${c.name} » : ${[c.qth, c.grid].filter(Boolean).join(' — ') || '(vide)'}   →   maintenant : ${[q.qth, q.gridsquare].filter(Boolean).join(' — ')}`),
+        el('p', {}, `Le log vous propose ${prop}. Si vous acceptez ce nom, pressez « Oui ».`),
+        el('p', {}, `Si vous ne voulez pas ajouter un nouveau QTH, pressez « Non » : le QSO reprend le QTH « ${c.name} » des autres QSO avec cette station (${[c.qth, c.grid].filter(Boolean).join(' — ')}).`),
+        el('p', {}, 'Si vous voulez un autre nom ou en sélectionner un parmi les QTH existants, cliquez sur « Annuler », modifiez le nom dans « Nom QTH » (onglet QTH) et pressez « Sauve » à nouveau.'),
+        el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: () => { closeWin(id, true); done('oui'); } }, 'Oui'), el('button', { onclick: () => { closeWin(id, true); done('non'); } }, 'Non'),
+          el('button', { onclick: () => { closeWin(id, true); done('annuler'); } }, 'Annuler'))), { w: 560, x: 260, y: 90 });
+      wins.get(id).querySelector('button.ok').focus();
+    });
+    if (ans === 'annuler') { showTab('QTH'); f['x:qth_name'].focus(); f['x:qth_name'].select(); return false; }
+    await keep();
+    if (ans === 'oui') { await put(prop); setName(prop); }
+    else { // Non : mêmes indications que les autres QSO avec cette station
+      if (c.qth) { q.qth = c.qth; f.qth.value = c.qth; } if (c.grid) { q.gridsquare = c.grid; f.gridsquare.value = c.grid; } setName(c.name); }
+    return true;
+  }
+  return { head, prop, tabs, pane, f, clock, collect, lookup, reset, fmenu, showTab, qthCheck };
 }
 function qsoBody(Q, buttons, menuItems) {
   return el('div', { class: 'qsobody' }, Q.fmenu(menuItems), Q.head, Q.prop, Q.pane, Q.tabs, el('div', { class: 'wbtns qbtns' }, ...buttons));
@@ -1568,6 +1609,7 @@ function winAdd(pre) {
     if (!q.time_on) q.time_on = utcNow().slice(11, 19);
     if (!q.time_off) q.time_off = utcNow().slice(11, 19);
     try {
+      if (!(await Q.qthCheck(q))) return;
       const r = await jpost('/api/qso', q);
       store.set('lastMode', q.mode); store.set('lastFreq', q.freq); store.set('lastProp', q.prop_mode || ''); store.set('lastSat', q.sat_name || '');
       msg.textContent = `QSO n° ${r.id} avec ${q.call} sauvé.`;
@@ -1595,7 +1637,7 @@ async function winEdit(id) {
   const Q = qsoForm('edit', q);
   const msg = el('span', { class: 'savemsg' });
   const save = async () => {
-    try { await jpost('/api/qso/' + id, Q.collect(), 'PUT'); closeWin('edit'); load(); }
+    try { const q = Q.collect(); if (!(await Q.qthCheck(q))) return; await jpost('/api/qso/' + id, q, 'PUT'); closeWin('edit'); load(); }
     catch (e) { msg.textContent = 'Erreur : ' + e.message; }
   };
   const body = qsoBody(Q, [msg, el('button', { class: 'ok', onclick: save }, 'Sauve'), el('button', { class: 'danger', onclick: () => closeWin('edit') }, 'Abandon'), el('button', { onclick: () => winHelp() }, 'Aide')],
@@ -4985,6 +5027,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.56'),
+    el('ul', {}, ['Ajout / édition de QSO : Nom QTH de la station (onglet QTH). À l\'enregistrement, si le locator ou le QTH diffère du QTH connu (déménagement, portable), le log demande comme Swisslog « nouveau QTH ? » : Oui = nouveau QTH avec le nom proposé (ex. Looe1), Non = le QSO reprend le QTH et le locator des autres QSO avec cette station, Annuler = choisir un autre nom'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.55'),
     el('ul', {}, ['Carnet : cases QSL / LoTW / eQSL un peu plus petites'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.54'),

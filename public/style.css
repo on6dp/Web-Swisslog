@@ -572,3 +572,4 @@ th.dropl{box-shadow:inset 4px 0 0 #2563eb!important}th.dropr{box-shadow:inset -4
 .flagck:hover{border-color:#2563eb;box-shadow:0 0 0 2px #bfdbfe}.flagck.on{background:#16a34a;border-color:#15803d}.flagck.on::after{content:"✔"}.flagck:disabled{opacity:.5}
 /* indicatifs en gras */
 table.grid td[data-k="call"],table.grid td.call,td.callb{font-weight:900!important;font-family:Arial,"Segoe UI",sans-serif!important;font-size:13.5px}
+.qthask p{margin:6px 0;font-weight:600}.qthask .hint{color:#1e3a8a;font-weight:800}

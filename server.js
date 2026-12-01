@@ -23,7 +23,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '0.55'; // à augmenter à chaque mise à jour publiée
+const VERSION = '0.56'; // à augmenter à chaque mise à jour publiée
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -1279,6 +1279,24 @@ const server = http.createServer(async (req, res) => {
         setMeta(db, 'cfg_statreps', JSON.stringify(next)); cfgCache = null;
         return send(res, 200, { n: got.length, total: next.length });
       } catch (e) { return send(res, 400, { error: e.message }); } finally { fs.rm(dir, { recursive: true, force: true }, () => {}); }
+    }
+    // ---------- QTH d'une station (Nom QTH) : déménagement, opération portable… (comme Swisslog : « nouveau QTH ? »)
+    if (p === '/api/callqth' && req.method === 'GET') {
+      const call = String(u.searchParams.get('call') || '').trim().toUpperCase(), ex = +(u.searchParams.get('exclude') || 0);
+      if (!call) return send(res, 400, { error: 'indicatif manquant' });
+      const rows = db.prepare('SELECT name, qth, grid, updated FROM call_qth WHERE call = ? ORDER BY updated DESC').all(call);
+      // QTH du dernier QSO (nom QTH enregistré dans le QSO, sinon HomeQTH)
+      const lq = db.prepare("SELECT qth, gridsquare grid, json_extract(CASE WHEN json_valid(extra) THEN extra END, '$.qth_name') qn FROM qso WHERE call = ? AND id <> ? AND (IFNULL(qth, '') <> '' OR IFNULL(gridsquare, '') <> '') ORDER BY qso_date DESC, time_on DESC LIMIT 1").get(call, ex);
+      if (!rows.length && lq) rows.push({ name: lq.qn || 'HomeQTH', qth: lq.qth, grid: lq.grid, virtual: true });
+      return send(res, 200, { rows, last: lq ? lq.qn || (rows[0] && rows[0].name) : null });
+    }
+    if (p === '/api/callqth' && req.method === 'PUT') {
+      const b = JSON.parse((await readBody(req)).toString('utf8')), call = String(b.call || '').trim().toUpperCase(), name = String(b.name || '').trim().slice(0, 40);
+      if (!call || !name) return send(res, 400, { error: 'indicatif et nom QTH obligatoires' });
+      const s = (x) => { x = String(x ?? '').trim(); return x ? x.slice(0, 120) : null; };
+      db.prepare('INSERT INTO call_qth (call, name, qth, grid, updated) VALUES (?, ?, ?, ?, ?) ON CONFLICT(call, name) DO UPDATE SET qth = excluded.qth, grid = excluded.grid, updated = excluded.updated')
+        .run(call, name, s(b.qth), s(b.grid) && s(b.grid).toUpperCase(), new Date().toISOString());
+      return send(res, 200, { ok: true });
     }
     // ---------- Affiche › Vue du Callbook : « Indicatifs dans la table Callbook » (indicatifs du carnet + fiches CALLBOOK de Swisslog)
     if (p === '/api/cbtable' && req.method === 'GET') {
