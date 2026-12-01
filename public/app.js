@@ -169,7 +169,7 @@ const MENUS = () => ({
     ['Statistique (nouveau)', () => winStatNew()],
     ['Couleur des statistiques', () => winStatColors(() => { const w = wins.get('statshow'); if (w) w.querySelector('.tabs .tab.on')?.click(); })], SEP,
     ['Statistique', () => winStatNew(true), { k: 'Ctrl+S' }],
-    ['Affichage rapide des statistiques', () => winStats(), { k: 'Ctrl+U' }],
+    ['Affichage rapide des statistiques', NA, { k: 'Ctrl+U' }],
     ['Infos statistique rapide', NA, { k: 'Ctrl+Alt+V' }],
     ['Prédiction de propagation', NA],
     ['Table de relations croisées', NA, { k: 'Ctrl+K' }],
@@ -329,7 +329,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'F2') { e.preventDefault(); return winAdd(); }
   if (e.key === 'Escape') closeMenus();
   if (e.ctrlKey && !e.altKey && !e.shiftKey) {
-    const map = { l: showLast, s: () => winStatNew(true), u: winStats, b: () => winCallbookLookup(), q: () => winReports({ show: true, src: 'win' }), r: () => winReports({ src: 'all' }), g: () => showGroupView(), m: () => winQslMgr(), p: () => winReports({ show: true, src: 'all' }) };
+    const map = { l: showLast, s: () => winStatNew(true), b: () => winCallbookLookup(), q: () => winReports({ show: true, src: 'win' }), r: () => winReports({ src: 'all' }), g: () => showGroupView(), m: () => winQslMgr(), p: () => winReports({ show: true, src: 'all' }) };
     if (k === 'a' && !inField(e)) { e.preventDefault(); return winAdd(); }
     if (map[k]) { e.preventDefault(); return map[k](); }
   }
@@ -4481,6 +4481,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.40'),
+    el('ul', {}, ['Affiche › Affichage rapide des statistiques : grisé pour l\'instant'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.39'),
     el('ul', {}, ['Affiche › Statistique (Ctrl+S) : tableau classique de Swisslog « Statistique [DXCC / …] » : C = confirmé (carte ou LoTW / eQSL ensemble), W = contacté, - ; recherche ; totaux en bas (Tot. = entités distinctes)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.38'),
