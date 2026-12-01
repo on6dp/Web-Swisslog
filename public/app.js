@@ -161,8 +161,8 @@ const MENUS = () => ({
     ['Tour de Table', NA], SEP,
     ['Affichage du Log (dernier)', () => showLast(), { k: 'Ctrl+L' }],
     ['Visualisation du log (sélection)', () => winPeriod(), { k: 'Alt+W' }],
-    ['Rapports', NA, { k: 'Ctrl+R' }],
-    ['Groupe de QSOs', NA, { k: 'Ctrl+G' }],
+    ['Rapports', () => winReports(), { k: 'Ctrl+R' }],
+    ['Groupe de QSOs', () => winGroups('select'), { k: 'Ctrl+G' }],
     ['Callbook', () => callbook('qrz'), { k: 'Ctrl+B' }],
     ['QSL Manager', NA, { k: 'Ctrl+M' }],
     ['Agenda / Rendez-vous / DX Alertes', NA], SEP,
@@ -329,7 +329,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'F2') { e.preventDefault(); return winAdd(); }
   if (e.key === 'Escape') closeMenus();
   if (e.ctrlKey && !e.altKey && !e.shiftKey) {
-    const map = { l: showLast, s: winStats, u: winStats, b: () => callbook('qrz'), q: () => winReports({ show: true, src: 'win' }), p: () => winReports({ show: true, src: 'all' }) };
+    const map = { l: showLast, s: winStats, u: winStats, b: () => callbook('qrz'), q: () => winReports({ show: true, src: 'win' }), r: () => winReports(), g: () => winGroups('select'), p: () => winReports({ show: true, src: 'all' }) };
     if (k === 'a' && !inField(e)) { e.preventDefault(); return winAdd(); }
     if (map[k]) { e.preventDefault(); return map[k](); }
   }
@@ -4046,6 +4046,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.29'),
+    el('ul', {}, ['Affiche › Rapports (Ctrl+R) et Groupe de QSOs (Ctrl+G)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.28'),
     el('ul', {}, ['Ferme : sans autre fenêtre ouverte, ferme l\'affichage du carnet (et le menu Fonctions disparaît, comme dans Swisslog) ; Affiche › Affichage du Log (Ctrl+L) ou Visualisation du log le rouvre'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.27'),
