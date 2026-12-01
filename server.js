@@ -19,7 +19,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '0.17'; // à augmenter à chaque mise à jour publiée
+const VERSION = '0.18'; // à augmenter à chaque mise à jour publiée
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -412,6 +412,7 @@ function buildWhere(p = {}) {
   for (const f of ['qsl_sent', 'qsl_rcvd', 'lotw_sent', 'lotw_rcvd', 'eqsl_sent', 'eqsl_rcvd']) if (p[f]) { where.push(`${f} = :${f}`); args[f] = p[f]; }
   if (p.from) { where.push('qso_date >= :from'); args.from = p.from; }
   if (p.to) { where.push('qso_date <= :to'); args.to = p.to; }
+  if (p.grp !== undefined && p.grp !== '' && Number.isFinite(+p.grp)) { where.push('id IN (SELECT qso FROM qso_grp_qso WHERE grp = :grp)'); args.grp = +p.grp; }
   if (Array.isArray(p.ids) && p.ids.length) { where.push(`id IN (${p.ids.map((x) => +x).filter(Number.isFinite).join(',') || 0})`); }
   return { w: where.length ? 'WHERE ' + where.join(' AND ') : '', args };
 }
@@ -806,6 +807,78 @@ const server = http.createServer(async (req, res) => {
       return send(res, 400, { error: 'action inconnue' });
     }
 
+    // ---------- groupes de QSO (Fonctions › Créer un groupe de QSO's, Source des QSO's › Groupe) : tables GRPNAME / QSOGRP de Swisslog
+    if (p === '/api/groups' && req.method === 'GET')
+      return send(res, 200, db.prepare('SELECT g.id, g.name, g.description, g.created, (SELECT COUNT(*) FROM qso_grp_qso q WHERE q.grp = g.id) n FROM qso_grp g WHERE g.id > 0 ORDER BY g.id').all());
+    if (p === '/api/groups' && req.method === 'POST') {
+      // nouveau groupe avec les QSO affichés (filtres de la fenêtre du carnet)
+      const b = JSON.parse((await readBody(req)).toString('utf8'));
+      const name = String(b.name || '').trim().slice(0, 60); if (!name) return send(res, 400, { error: 'Donnez un nom au groupe' });
+      const { w, args } = buildWhere(b.filters || {});
+      db.exec('BEGIN');
+      try {
+        const id = db.prepare('SELECT IFNULL(MAX(id), 0) + 1 n FROM qso_grp').get().n;
+        db.prepare('INSERT INTO qso_grp (id, name, description, created) VALUES (?, ?, ?, ?)').run(id, name, String(b.description || '').trim().slice(0, 200), new Date().toISOString().slice(0, 10));
+        const n = Number(db.prepare(`INSERT OR IGNORE INTO qso_grp_qso (grp, qso) SELECT ${id}, id FROM qso ${w}`).run(args).changes);
+        db.exec('COMMIT');
+        return send(res, 200, { id, n });
+      } catch (e) { db.exec('ROLLBACK'); throw e; }
+    }
+    const mgq = p.match(/^\/api\/groups\/(\d+)\/qso$/);
+    if (mgq && req.method === 'POST') {
+      // ajoute (ou retire) des QSO au groupe : ids = QSO sélectionnés, sinon filtres = QSO affichés
+      const b = JSON.parse((await readBody(req)).toString('utf8')), g = +mgq[1];
+      if (!db.prepare('SELECT 1 FROM qso_grp WHERE id = ?').get(g)) return send(res, 404, { error: 'groupe inconnu' });
+      const { w, args } = buildWhere(Array.isArray(b.ids) && b.ids.length ? { ids: b.ids } : b.filters || {});
+      const n = b.action === 'remove'
+        ? Number(db.prepare(`DELETE FROM qso_grp_qso WHERE grp = ${g} AND qso IN (SELECT id FROM qso ${w})`).run(args).changes)
+        : Number(db.prepare(`INSERT OR IGNORE INTO qso_grp_qso (grp, qso) SELECT ${g}, id FROM qso ${w}`).run(args).changes);
+      return send(res, 200, { n, total: db.prepare('SELECT COUNT(*) n FROM qso_grp_qso WHERE grp = ?').get(g).n });
+    }
+    const mg = p.match(/^\/api\/groups\/(\d+)$/);
+    if (mg && req.method === 'PUT') {
+      const b = JSON.parse((await readBody(req)).toString('utf8'));
+      const name = String(b.name || '').trim().slice(0, 60); if (!name) return send(res, 400, { error: 'Donnez un nom au groupe' });
+      db.prepare('UPDATE qso_grp SET name = ?, description = ? WHERE id = ?').run(name, String(b.description || '').trim().slice(0, 200), +mg[1]);
+      return send(res, 200, { ok: true });
+    }
+    if (mg && req.method === 'DELETE') {
+      db.exec('BEGIN'); db.prepare('DELETE FROM qso_grp_qso WHERE grp = ?').run(+mg[1]); db.prepare('DELETE FROM qso_grp WHERE id = ?').run(+mg[1]); db.exec('COMMIT');
+      return send(res, 200, { ok: true });
+    }
+    // reprise des groupes d'un carnet Swisslog (.mdb ou .sqlite converti) : GRPNAME + QSOGRP, QSO retrouvés par indicatif, date et heure
+    if (p === '/api/groups/import' && req.method === 'POST') {
+      const dir = path.join(DATA, '.grp-' + Date.now().toString(36)); fs.mkdirSync(dir, { recursive: true });
+      const raw = path.join(dir, 'source');
+      try {
+        await saveBody(req, raw);
+        const kind = fileKind(raw); if (!kind) throw new Error("ce fichier n'est ni un carnet Swisslog (.mdb) ni une base convertie (.sqlite)");
+        let src = raw;
+        if (kind === 'mdb') { if (!mdbAvailable()) throw new Error('mdbtools absent : sudo apt install -y mdbtools sqlite3'); src = path.join(dir, 'g.sqlite'); await convertMdb(raw, src, ['GRPNAME', 'QSOGRP', 'LOGBOOK']); }
+        const s = new DatabaseSync(src);
+        const has = (t) => !!s.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=? COLLATE NOCASE").get(t);
+        if (!has('GRPNAME') || !has('QSOGRP') || !has('LOGBOOK')) { s.close(); throw new Error('tables GRPNAME, QSOGRP ou LOGBOOK absentes : ce n’est pas un carnet Swisslog'); }
+        const groups = s.prepare('SELECT GRPID id, NAME name, DESCRIPTION description, substr(CREATED, 1, 10) created FROM GRPNAME WHERE GRPID > 0 ORDER BY GRPID').all();
+        const find = db.prepare("SELECT id FROM qso WHERE call = ? AND qso_date = ? AND substr(IFNULL(time_on, ''), 1, 5) = ? ORDER BY id LIMIT 1");
+        const res2 = { groups: 0, qsos: 0, missing: 0 };
+        db.exec('BEGIN');
+        try {
+          for (const g of groups) {
+            db.prepare('DELETE FROM qso_grp_qso WHERE grp = ?').run(g.id);
+            db.prepare('INSERT INTO qso_grp (id, name, description, created) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, description = excluded.description, created = excluded.created')
+              .run(g.id, String(g.name || 'Groupe ' + g.id), g.description || '', g.created || '');
+            res2.groups++;
+            for (const r of s.prepare('SELECT l.L_CALL c, substr(l.L_DATE, 1, 10) d, substr(l.L_TIME, 12, 5) t FROM QSOGRP q JOIN LOGBOOK l ON l.L_QSONR = q.GQSONR WHERE q.QGRPID = ?').iterate(g.id)) {
+              const x = find.get(String(r.c || '').toUpperCase(), r.d, r.t);
+              if (x) { db.prepare('INSERT OR IGNORE INTO qso_grp_qso (grp, qso) VALUES (?, ?)').run(g.id, x.id); res2.qsos++; } else res2.missing++;
+            }
+          }
+          db.exec('COMMIT');
+        } catch (e) { db.exec('ROLLBACK'); throw e; } finally { s.close(); }
+        return send(res, 200, res2);
+      } catch (e) { return send(res, 400, { error: e.message }); } finally { fs.rm(dir, { recursive: true, force: true }, () => {}); }
+    }
+
     // ---------- réglages (Edite > Bandes, Modes, Plan de bande)
     if (p === '/api/config' && req.method === 'GET') return send(res, 200, { ...cfg(), carnet: dbName });
     if (p === '/api/config' && req.method === 'PUT') {
@@ -937,6 +1010,8 @@ const server = http.createServer(async (req, res) => {
         if (changed) {
           db.exec('UPDATE qso SET id = -id');
           db.exec('UPDATE qso SET id = (SELECT nw FROM rs WHERE rs.old = -qso.id)');
+          db.exec('CREATE TEMP TABLE gq AS SELECT g.grp, rs.nw qso FROM qso_grp_qso g JOIN rs ON rs.old = g.qso');
+          db.exec('DELETE FROM qso_grp_qso'); db.exec('INSERT OR IGNORE INTO qso_grp_qso SELECT grp, qso FROM temp.gq'); db.exec('DROP TABLE temp.gq');
           try { db.exec("UPDATE sqlite_sequence SET seq = (SELECT IFNULL(MAX(id), 0) FROM qso) WHERE name = 'qso'"); } catch (_) {}
         }
         db.exec('DROP TABLE temp.rs');

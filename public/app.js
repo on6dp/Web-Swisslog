@@ -53,7 +53,7 @@ async function loadConfig() {
 // ---------------------------------------------------------------- état
 const S = {
   info: {}, rows: [], total: 0, page: 0, pageSize: store.get('pageSize', 200),
-  sort: store.get('sort', 'id'), dir: store.get('dir', 'desc'), filters: {}, source: { label: 'Tous les QSO' },
+  sort: store.get('sort', 'id'), dir: store.get('dir', 'desc'), filters: {}, source: { label: 'Carnet de trafic' },
   selId: null, group: null, lastGeo: null, lastField: null,
 };
 const yn = (v) => (v === 'Y' ? '☑' : '☐');
@@ -95,7 +95,7 @@ let visible = store.get('cols', DEFAULT_VISIBLE).filter((k) => COLS.some((c) => 
 const shownCols = () => visible.map((k) => COLS.find((c) => c[0] === k));
 const FILTERABLE = new Set(['call', 'band', 'mode', 'cont', 'gridsquare', 'country', 'name', 'qth', 'station_callsign',
   'qsl_sent', 'qsl_rcvd', 'lotw_sent', 'lotw_rcvd', 'eqsl_sent', 'eqsl_rcvd']);
-const currentFilters = () => ({ ...S.filters, ...(S.source.from ? { from: S.source.from } : {}), ...(S.source.to ? { to: S.source.to } : {}) });
+const currentFilters = () => ({ ...S.filters, ...(S.source.from ? { from: S.source.from } : {}), ...(S.source.to ? { to: S.source.to } : {}), ...(S.source.grp ? { grp: S.source.grp } : {}) });
 
 // ---------------------------------------------------------------- menus (mêmes libellés et même ordre que Swisslog 5)
 // élément : [libellé, action|null, options]  options : { k: raccourci, sub: [...], chk: 'pref', hdr: true }
@@ -133,18 +133,14 @@ const MENUS = () => ({
   ],
   'Fonctions': [
     ["Source des QSO's...", null, { sub: [
-      ['Tous les QSO', () => setSource({ label: 'Tous les QSO' })],
-      ["QSO d'aujourd'hui", () => setSource(period(0, "QSO d'aujourd'hui"))],
-      ['QSO des 7 derniers jours', () => setSource(period(6, 'QSO des 7 derniers jours'))],
-      ['QSO des 30 derniers jours', () => setSource(period(29, 'QSO des 30 derniers jours'))],
-      ['QSO de cette année', () => setSource({ label: 'QSO de cette année', from: utcNow().slice(0, 4) + '-01-01' })],
-      ['Choisir une période...', () => winPeriod()]] }],
-    ["Créer un groupe de QSO's...", NA],
+      ['Carnet de trafic', () => setSource({ label: 'Carnet de trafic' })],
+      ['Groupe ...', () => winGroups('select')]] }],
+    ["Créer un groupe de QSO's...", () => winGroups('create')],
     ['Exporte les données...', () => winExport()], SEP,
     ['Modifier les critères de recherche / sélection des champs', () => winFields()],
     ['Rafraîchit la liste', () => load()],
     ['Charge de nouvelles définitions', NA], SEP,
-    ['Imprime le rapport', null, { sub: [['Rapport du carnet affiché', () => winReports({ show: true })]] }],
+    ['Imprime le rapport', null, { sub: [['Imprime les QSOs sélectionnés', () => winReports({ show: true, src: 'win' }), { k: 'Ctrl+Q' }], ['Imprime tous les QSOs', () => winReports({ show: true, src: 'all' }), { k: 'Ctrl+P' }]] }],
     ['Imprime le tableau', () => printTable()], SEP,
     ['Edite', null, { sub: [['Le QSO sélectionné', () => editSel()]] }],
     ['Supprime', null, { sub: [['Le QSO sélectionné', () => delSel()], ['Tous les QSO affichés...', () => bulkDeleteShown()]] }], SEP,
@@ -333,7 +329,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'F2') { e.preventDefault(); return winAdd(); }
   if (e.key === 'Escape') closeMenus();
   if (e.ctrlKey && !e.altKey && !e.shiftKey) {
-    const map = { l: showLast, s: winStats, u: winStats, b: () => callbook('qrz') };
+    const map = { l: showLast, s: winStats, u: winStats, b: () => callbook('qrz'), q: () => winReports({ show: true, src: 'win' }), p: () => winReports({ show: true, src: 'all' }) };
     if (k === 'a' && !inField(e)) { e.preventDefault(); return winAdd(); }
     if (map[k]) { e.preventDefault(); return map[k](); }
   }
@@ -397,6 +393,7 @@ const TB2 = [
 ];
 function buildToolbars() {
   const t1 = $('#tb1'), t2 = $('#tb2');
+  buildGroupBar();
   for (const [txt, tip, fn, cls] of TB1) t1.append(el('button', { class: 'tb ' + (cls || ''), title: tip, 'aria-label': tip, disabled: !fn, onclick: () => fn && fn() }, txt));
   t1.append(el('div', { class: 'lcdbox', title: 'Fréquence / mode du dernier QSO saisi' }, el('span', { class: 'red' }, '1'), el('span', { id: 'lcd-f' }, ''), el('span', { id: 'lcd-m' }, '')),
     el('div', { class: 'lcdbox navy', title: 'Heure UTC' }, el('span', { id: 'utc' }, '--:--:--')));
@@ -404,6 +401,84 @@ function buildToolbars() {
   t2.append(el('div', { class: 'spacer' }), el('span', { id: 'srcinfo', class: 'srcinfo' }),
     el('button', { class: 'tb ico', title: 'Page précédente', 'aria-label': 'Page précédente', onclick: () => goPage(S.page - 1) }, '◄'),
     el('button', { class: 'tb ico', title: 'Page suivante', 'aria-label': 'Page suivante', onclick: () => goPage(S.page + 1) }, '►'));
+}
+// barre « Groupe cible » de la fenêtre du carnet (comme Swisslog)
+let GROUPS = [];
+async function loadGroups() {
+  try { GROUPS = await api('/api/groups'); } catch (_) { GROUPS = []; }
+  const sel = $('#grp-target'); if (!sel) return;
+  const keep = store.get('grpTarget');
+  sel.replaceChildren(el('option', { value: '' }, ''), ...GROUPS.map((g) => el('option', { value: g.id }, g.name)));
+  sel.value = GROUPS.some((g) => String(g.id) === String(keep)) ? keep : (GROUPS[0] ? GROUPS[0].id : '');
+  $('#grp-nr').value = sel.value;
+}
+const grpTarget = () => GROUPS.find((g) => String(g.id) === $('#grp-target').value) || null;
+async function grpAdd(all) {
+  const g = grpTarget(); if (!g) return alertWin('Choisissez d’abord le groupe cible (ou créez-en un avec « Nouv. grpe »).');
+  const run = async (body) => { const r = await jpost(`/api/groups/${g.id}/qso`, body); await loadGroups(); $('#st-left').textContent = `Groupe ${g.name} : ${r.n} QSO ajouté${r.n > 1 ? 's' : ''}, ${r.total} QSO dans le groupe.`; if (S.source.grp === g.id) load(); };
+  if (!all) { if (!S.selId) return alertWin('Sélectionnez d’abord un QSO dans le carnet.'); return run({ ids: [S.selId] }); }
+  const f = currentFilters(); const { n } = await jpost('/api/bulk', { filters: f, all: !hasFilter(f), action: 'count' });
+  confirmWin(`Ajouter les ${n.toLocaleString('fr-BE')} QSO affichés au groupe « ${g.name} » ?`, 'Ajouter', () => run({ filters: f }));
+}
+function buildGroupBar() {
+  const t3 = $('#tb3');
+  const sel = el('select', { id: 'grp-target', 'aria-label': 'Groupe cible', onchange: () => { store.set('grpTarget', sel.value); $('#grp-nr').value = sel.value; } });
+  const nr = el('input', { id: 'grp-nr', class: 'num', 'aria-label': 'Numéro du groupe', onchange: () => { if (GROUPS.some((g) => String(g.id) === nr.value.trim())) { sel.value = nr.value.trim(); store.set('grpTarget', sel.value); } else nr.value = sel.value; } });
+  t3.append(el('span', { class: 'lbl' }, 'Groupe cible :'), sel,
+    el('button', { class: 'tb', title: 'Créer un nouveau groupe de QSO', onclick: () => winGroups('create') }, '🆕 Nouv. grpe'),
+    el('button', { class: 'tb', title: 'Ajoute le QSO sélectionné au groupe cible', onclick: () => grpAdd(false) }, 'Groupe ⬅'),
+    el('button', { class: 'tb', title: 'Ajoute tous les QSO affichés au groupe cible', onclick: () => grpAdd(true) }, 'Groupe ⇇'),
+    el('span', { class: 'lbl' }, 'Numéro :'), nr,
+    el('button', { class: 'tb', title: 'Affiche les QSO du groupe cible', onclick: () => { const g = grpTarget(); if (!g) return alertWin('Choisissez d’abord le groupe cible.'); setSource({ label: 'Groupe ' + g.name, grp: g.id }); } }, '👁 Affich. du groupe'));
+  loadGroups();
+}
+// Fonctions › Créer un groupe de QSO's / Source des QSO's › Groupe : « Sélection d'un groupe de QSOs »
+async function winGroups(mode) {
+  const id = 'groups';
+  if (wins.has(id)) closeWin(id);
+  let list = [], cur = null, isNew = false;
+  const msg = el('span', { class: 'gmsg', 'aria-live': 'polite' }), say = (t) => { msg.textContent = t || ''; };
+  const fName = el('input', { 'aria-label': 'Nom', maxlength: 60 }), fId = el('input', { 'aria-label': 'ID - Groupe', readOnly: true, class: 'num' }), fDate = el('input', { 'aria-label': 'Date', readOnly: true }), fDesc = el('input', { 'aria-label': 'Description', maxlength: 200 });
+  const g = swGrid([{ label: 'N° de groupe', ro: true, type: 'n', w: 90 }, { label: 'Nom', ro: true, w: 220 }, { label: 'Description', ro: true, w: 420 }, { label: 'Créé', ro: true, w: 100 }, { label: 'QSO', ro: true, type: 'n', w: 80 }], [],
+    { onSelect: (r) => show(r ? r.o : null) });
+  function show(x) { cur = x; isNew = false; fName.value = x ? x.name : ''; fId.value = x ? x.id : ''; fDate.value = x ? fmtDate(x.created) : ''; fDesc.value = x ? x.description || '' : ''; }
+  async function reload(keep) {
+    list = await api('/api/groups');
+    g.set(list.map((x) => Object.assign([x.id, x.name, x.description || '', fmtDate(x.created), x.n], { o: x })));
+    const r = g._rows().find((x) => x.o.id === keep) || g._rows()[0]; if (r) g.select(r); else show(null);
+    loadGroups();
+  }
+  const nouveau = () => { cur = null; isNew = true; fName.value = ''; fId.value = ''; fDate.value = fmtDate(new Date().toLocaleDateString('sv')); fDesc.value = ''; fName.focus();
+    say(`Nouveau groupe : il contiendra les QSO affichés dans le carnet (${S.source.label}${Object.keys(S.filters).length ? ', avec filtres' : ''}). Donnez-lui un nom puis Sauve.`); };
+  const sauve = async () => {
+    try {
+      if (isNew) {
+        const f = currentFilters(); const { n } = await jpost('/api/bulk', { filters: f, all: !hasFilter(f), action: 'count' });
+        confirmWin(`Créer le groupe « ${fName.value.trim()} » avec les ${n.toLocaleString('fr-BE')} QSO affichés ?`, 'Créer', async () => {
+          const r = await jpost('/api/groups', { name: fName.value, description: fDesc.value, filters: f }); store.set('grpTarget', String(r.id)); await reload(r.id); say(`Groupe créé avec ${r.n.toLocaleString('fr-BE')} QSO.`); });
+        return;
+      }
+      if (!cur) return;
+      await jpost('/api/groups/' + cur.id, { name: fName.value, description: fDesc.value }, 'PUT'); await reload(cur.id); say('Groupe enregistré.');
+    } catch (e) { say('Erreur : ' + e.message); }
+  };
+  const supprime = () => { if (!cur) return; confirmWin(`Supprimer le groupe « ${cur.name} » ? (les ${cur.n} QSO restent dans le carnet)`, 'Supprime', async () => { await api('/api/groups/' + cur.id, { method: 'DELETE' }); await reload(); say('Groupe supprimé.'); }); };
+  const choisir = () => { if (!cur) return say('Choisissez un groupe dans la liste.'); closeWin(id); setSource({ label: 'Groupe ' + cur.name, grp: cur.id }); };
+  const file = el('input', { type: 'file', accept: '.mdb,.sqlite,.db', hidden: true, onchange: async () => {
+    const f = file.files[0]; if (!f) return; say(`Envoi de ${f.name} et lecture des groupes… (un gros carnet peut prendre quelques minutes)`);
+    try { const r = await api('/api/groups/import', { method: 'POST', body: f }); await reload(); say(`${r.groups} groupes repris de Swisslog, ${r.qsos.toLocaleString('fr-BE')} QSO retrouvés${r.missing ? `, ${r.missing.toLocaleString('fr-BE')} QSO introuvables dans ce carnet` : ''}.`); }
+    catch (e) { say('Erreur : ' + e.message); } file.value = ''; } });
+  if (mode === 'select') g.el.addEventListener('dblclick', choisir);
+  makeWin(id, "Sélection d'un groupe de QSOs", el('div', { class: 'gwin grpwin' },
+    el('div', { class: 'grphead' }, el('label', {}, el('span', {}, 'Nom :'), fName), el('label', {}, el('span', {}, 'ID - Groupe :'), fId), el('label', {}, el('span', {}, 'Date :'), fDate),
+      el('label', { class: 'wide' }, el('span', {}, 'Description :'), fDesc)),
+    el('div', { class: 'gpane' }, g.el), msg,
+    el('div', { class: 'gbtns' }, el('button', { onclick: nouveau }, '⇄ Nouveau'), el('button', { onclick: sauve }, '💾 Sauve'), el('button', { onclick: supprime }, '⇆ Supprime'),
+      mode === 'select' ? el('button', { class: 'ok', onclick: choisir }, '✔ Affiche ce groupe') : '',
+      el('button', { title: 'Reprendre les groupes de votre carnet Swisslog (.mdb)', onclick: () => file.click() }, '📂 Groupes Swisslog'), file,
+      el('button', { onclick: () => closeWin(id) }, '✖ Annule'))), { w: 900, h: 560, x: 120, y: 40 });
+  await reload(+store.get('grpTarget') || null);
+  if (mode === 'create') nouveau();
 }
 function selCall() { const q = S.rows.find((x) => x.id === S.selId); const f = $('.win.front .callin'); return (f && f.value.trim()) || (q && q.call) || ''; }
 function callbook(site) {
@@ -522,7 +597,7 @@ async function loadInfo() {
   $('#st-right').textContent = `Nbre d'enregistrements: ${S.total.toLocaleString('fr-BE')}`;
 }
 const setPageSize = (n) => { S.pageSize = n; store.set('pageSize', n); S.page = 0; load(); };
-const showLast = () => { S.filters = {}; S.source = { label: 'Tous les QSO' }; S.sort = 'id'; S.dir = 'desc'; S.group = null; S.page = 0; store.set('sort', 'id'); store.set('dir', 'desc'); load(); };
+const showLast = () => { S.filters = {}; S.source = { label: 'Carnet de trafic' }; S.sort = 'id'; S.dir = 'desc'; S.group = null; S.page = 0; store.set('sort', 'id'); store.set('dir', 'desc'); load(); };
 const setSource = (src) => { S.source = src; S.page = 0; load(); };
 const period = (days, label) => ({ label, from: new Date(Date.now() - days * 86400000).toISOString().slice(0, 10) });
 const editSel = () => (S.selId ? winEdit(S.selId) : alertWin('Sélectionnez d’abord un QSO dans le carnet.'));
@@ -960,7 +1035,7 @@ async function winCreate() {
     try {
       const r = await jpost('/api/dbs/create', { name: n, copy, call: call.value.trim().toUpperCase(), grid: grid.value.trim().toUpperCase(), open: openIt.checked });
       closeWin('creating'); closeWin('create');
-      if (openIt.checked) { S.page = 0; S.filters = {}; S.source = { label: 'Tous les QSO' }; await loadConfig(); await load(); }
+      if (openIt.checked) { S.page = 0; S.filters = {}; S.source = { label: 'Carnet de trafic' }; await loadConfig(); await load(); }
       const later = (rows._ || []).filter((c) => c.checked).map((c) => c.dataset.table);
       alertWin(`Base de données « ${n} » créée${r.copied.length ? ' ; copié depuis ' + cur.name + ' : ' + r.copied.join(', ') : ''}${openIt.checked ? '. Elle est maintenant ouverte.' : '.'}` +
         (later.length ? ` Tables cochées pas encore gérées par ON6DP Log (rien à copier pour l’instant) : ${later.join(', ')}.` : ''));
@@ -1572,7 +1647,7 @@ async function winRestore() {
       setP(100, '100%');
       out.replaceChildren(el('div', {}, el('strong', {}, 'Restauration terminée : '), `${r.qsos.toLocaleString('fr-BE')} QSO dans le carnet ${r.current}, maintenant ouvert.`),
         ...(r.kept ? [el('div', { class: 'hint' }, `Ancien carnet conservé sur le serveur : ${r.kept}`)] : []));
-      S.page = 0; S.filters = {}; S.source = { label: 'Tous les QSO' }; await load(); await refresh(); done();
+      S.page = 0; S.filters = {}; S.source = { label: 'Carnet de trafic' }; await load(); await refresh(); done();
     };
     x.onerror = () => { setP(0, 'Erreur'); out.textContent = 'Erreur réseau : réessayez.'; done(); };
     x.send(sel ? null : new Blob(local));
@@ -1691,7 +1766,7 @@ const SPQ_FIELDS = { L_QSONR: 'id', QSONR: 'id', CALL: 'call', QSODATE: 'qso_dat
   SAT_NAME: 'sat_name', SAT_MODE: 'prop_mode', MY_CALL: 'station_callsign', MYCALL: 'station_callsign', STATION: 'station_callsign', MYQTH: 'my_grid', MYLOCATOR: 'my_grid', MY_RIG: 'x:my_rig', MY_ANTENNA: 'x:my_antenna', TX_PWR: 'x:tx_pwr', PSEQSL: 'q:pse', PSE_QSL: 'q:pse', TNXQSL: 'q:tnx', TNX_QSL: 'q:tnx', QSLTEXT: 'q:text', QSL_TEXT: 'q:text' };
 const SPQ_FLAGS = new Set(['qsl_sent', 'qsl_rcvd', 'lotw_sent', 'lotw_rcvd', 'eqsl_sent', 'eqsl_rcvd']);
 const SPQ_LABEL = { ...Object.fromEntries(COLS.map(([k, l]) => [k, l])), mhz: 'Fréquence (MHz)', 'x:stx': 'N° de série envoyé', 'x:srx': 'N° de série reçu', 'x:qslsdate': 'Date QSL envoyée', 'x:qslrdate': 'Date QSL reçue',
-  'x:app_swisslog_qsl_action': 'QSL via (Buro, Direct…)', 'q:pse': 'Coche PSE QSL', 'q:tnx': 'Coche TNX QSL', 'q:text': 'Texte QSL (PSE/TNX)', 'x:contest_id': 'Concours', 'x:my_rig': 'Mon équipement', 'x:my_antenna': 'Mon antenne', comment: 'Remarque' };
+  'x:app_swisslog_qsl_action': 'QSL via (Buro, Direct…)', grp: 'Groupe de QSO', 'q:pse': 'Coche PSE QSL', 'q:tnx': 'Coche TNX QSL', 'q:text': 'Texte QSL (PSE/TNX)', 'x:contest_id': 'Concours', 'x:my_rig': 'Mon équipement', 'x:my_antenna': 'Mon antenne', comment: 'Remarque' };
 const spqField = (expr) => SPQ_FIELDS[String(expr || '').replace(/^.*\./, '').replace(/[\[\]"]/g, '').toUpperCase()] || null;
 const SORT_FIELD = (f) => (f === 'mhz' ? 'freq' : f && !f.startsWith('x:') ? f : null); // tri côté serveur
 const ptOf = (px) => Math.abs(px || 11) * 0.75; // hauteur Delphi en pixels (96 dpi) -> points
@@ -1710,7 +1785,11 @@ function repModel(o) {
   // bandes : chaque TspqSection marque le bas d'une bande (1 entête de page, 2-11 entêtes de groupe, 12 détail, 13-27 pieds de groupe, 28 pied de page)
   const secs = o.kids.filter((k) => k.type === 'TspqSection').map((k) => k.props).sort((x, y) => (x.Position || 0) - (y.Position || 0));
   let prev = 0; const bands = secs.map((s) => { const b = { idx: s.SectionIndex ?? 12, top: prev, bottom: s.Position || 0, group: s.GroupField || '', printed: s.IsPrinted !== false, startPage: !!s.StartPage }; b.h = b.bottom - b.top; prev = b.bottom; return b; });
-  return { obj: o, kind: o.type === 'TsrwReport' ? 'rpt' : 'spq', query: q, cols, labels: lab, ppi: P.PixelsPerInch || 96, bands, aggregate: cols.some((c) => c.group || c.agg),
+  // filtre sur un groupe de QSO (table QSOGRP, champ QGRPID, filtre « 5| ») : seuls les QSO de ce groupe
+  const gv = q.kids.find((k) => k.type === 'TspqQueryValue' && /^QSOGRP$/i.test(k.props.TableAlias || '') && /QGRPID/i.test(k.props.Expression || ''));
+  const gf = gv && gv.kids.find((k) => k.type === 'TspqQueryFilter' && /^\s*-?\d+/.test(k.props.Filter || ''));
+  const grpFilter = gf ? parseInt(gf.props.Filter, 10) : null;
+  return { obj: o, kind: o.type === 'TsrwReport' ? 'rpt' : 'spq', query: q, cols, labels: lab, grpFilter, ppi: P.PixelsPerInch || 96, bands, aggregate: cols.some((c) => c.group || c.agg),
     objects: o.kids.filter((k) => /^Tspq(Label|Shape|Image|DBText|Memo)$/.test(k.type)),
     sections: o.kids.filter((k) => k.type === 'TspqSection').map((k) => k.props),
     page: { w: +P['Page.PageWidth'] || 8.5, h: +P['Page.PageHeight'] || 11, mt: P['Page.MarginTop'] ?? 0.5, mb: P['Page.MarginBottom'] ?? 0.5, ml: P['Page.MarginLeft'] ?? 0.5, mr: P['Page.MarginRight'] ?? 0.5 },
@@ -1949,12 +2028,16 @@ function repSources() {
   return [
     { id: 'win', label: `QSO's sélectionnés dans la fenêtre: Affichage: Carnet de trafic (${S.source.label}${nf ? ', ' + nf + ' filtre' + (nf > 1 ? 's' : '') : ''})`, params: () => ({ ...currentFilters(), sort: S.group || S.sort, dir: S.group ? 'asc' : S.dir }) },
     { id: 'all', label: "TOUS LES QSO'S (Tout le carnet de trafic)", params: () => ({ sort: 'id', dir: 'asc' }) },
-    { id: 'qsl', label: "QSO's sélectionnés pour imprimer les cartes QSL's (QSL envoyée = R)", params: () => ({ qsl_sent: 'R', sort: 'id', dir: 'asc' }) },
+    // ensuite, comme Swisslog : les groupes de QSO (par leur nom) et la sélection des QSL, par ordre alphabétique
+    ...[{ id: 'qsl', label: "QSO's sélectionnés pour imprimer les cartes QSL's (QSL envoyée = R)", params: () => ({ qsl_sent: 'R', sort: 'id', dir: 'asc' }) },
+      ...GROUPS.map((g) => ({ id: 'grp:' + g.id, label: g.name, title: `Groupe ${g.id} : ${g.n.toLocaleString('fr-BE')} QSO`, params: () => ({ grp: g.id, sort: 'id', dir: 'asc' }) }))]
+      .sort((x, y) => x.label.localeCompare(y.label, 'fr', { sensitivity: 'base' })),
   ];
 }
 // paramètres de la source, triés comme le demande le rapport (Sort = Ascending / Descending)
 function repParams(src, m) {
   const p = src.params();
+  if (m && m.grpFilter !== null && m.grpFilter !== undefined && p.grp === undefined) p.grp = m.grpFilter;
   const s = m ? m.cols.filter((c) => c.sort && SORT_FIELD(c.field)) : [];
   if (s.length) { p.sort = s.map((c) => SORT_FIELD(c.field)).join(','); p.dir = s.map((c) => c.sort).join(','); }
   return p;
@@ -1992,7 +2075,8 @@ const isRep = (p) => /\.(spq|rpt)$/i.test(p || '');
 
 function winReports(opt = {}) {
   const id = 'reports';
-  if (wins.has(id)) { const w = makeWin(id); if (opt.show) w.win.showReport && w.win.showReport(); return w; }
+  if (opt.src) store.set('repSrc', opt.src);
+  if (wins.has(id)) { const w = makeWin(id); const sl = opt.src && w.win.querySelector('.replist'); if (sl) { sl.value = opt.src; sl.dispatchEvent(new Event('change')); } if (opt.show) w.win.showReport && w.win.showReport(); return w; }
   if (!document.getElementById('repcss')) document.head.append(el('style', { id: 'repcss' }, REP_CSS));
   const R = { tree: [], open: new Set(store.get('repOpen', [])), cur: store.get('repCur', 'default.spq'), shown: null, model: null, src: null, page: 0, total: 0, L: null, recPage: 0, pages: null, nPages: 1 };
   const prefs0 = store.get('repPrefs', { paper: 'A4', orient: 'auto', fit: true, zoom: 'width', outline: true, groups: true });
@@ -2037,7 +2121,7 @@ function winReports(opt = {}) {
   async function loadTree() { const r = await api('/api/reports'); R.tree = r.tree; if (!findNode(R.cur)) R.cur = 'default.spq'; drawTree(); aRep.textContent = R.cur; }
   function fillSources() {
     const keep = srcList.value || store.get('repSrc', 'win');
-    srcList.replaceChildren(...repSources().map((s) => el('option', { value: s.id, selected: s.id === keep }, s.label)));
+    srcList.replaceChildren(...repSources().map((s) => el('option', { value: s.id, selected: s.id === keep, title: s.title || s.label }, s.label)));
     if (!srcList.value) srcList.selectedIndex = 0;
     R.src = repSources().find((s) => s.id === srcList.value);
     aSrc.textContent = `${R.src.label}, [${R.cur}]`;
@@ -2336,7 +2420,7 @@ async function winWizard(pathRel, created, defName) {
     const T = q.kids.filter((k) => k.type === 'TspqQueryTable'), J = q.kids.filter((k) => k.type === 'TspqJoin');
     tabsInfo.replaceChildren(...T.map((t) => el('div', { class: 'wiztable' }, el('div', { class: 'wth' }, t.props.TableAlias || t.props.TableName), el('div', { class: 'hint' }, `table ${t.props.TableName || ''}`))),
       ...J.map((j) => { const f = j.kids.find((x) => x.type === 'TspqJoinField'); return el('div', { class: 'wizjoin hint' }, `${j.props.LeftTableAlias}.${f ? f.props.LeftFieldAlias : '?'} = ${j.props.RightTableAlias}.${f ? f.props.RightFieldAlias : '?'}`); }),
-      ...(T.some((t) => /QSOGRP/i.test(t.props.TableName || '')) ? [el('div', { class: 'hint warn' }, 'Groupes de QSO (QSOGRP) : pas encore repris dans la version web, le filtre de groupe est ignoré.')] : []));
+      ...(T.some((t) => /QSOGRP/i.test(t.props.TableName || '')) ? [el('div', { class: 'hint' }, 'Groupe de QSO (QSOGRP) : seuls les QSO du groupe filtré sont repris.')] : []));
   }
   // Layout : page (et étiquettes) ; pour un .rpt, dessin de l'étiquette ou de la carte avec ses objets
   const layoutBox = el('div', { class: 'wizlayout' });
@@ -2508,7 +2592,7 @@ function winPeriod() {
     el('label', { class: 's2' }, 'Du', from), el('label', { class: 's2' }, 'Au', to),
     el('label', { class: 's2' }, 'Indicatif', call), el('label', {}, 'Bande', band), el('label', {}, 'Mode', mode)),
     el('div', { class: 'wbtns' }, el('button', { class: 'primary', onclick: apply }, 'Affiche'),
-      el('button', { onclick: () => { S.filters = {}; S.source = { label: 'Tous les QSO' }; closeWin('period'); load(); } }, 'Tout le carnet'),
+      el('button', { onclick: () => { S.filters = {}; S.source = { label: 'Carnet de trafic' }; closeWin('period'); load(); } }, 'Tout le carnet'),
       el('button', { onclick: () => closeWin('period') }, 'Annule'))), { w: 560, x: 180, y: 40 });
 }
 function doExport(filters, fmt, filename) {
@@ -3660,6 +3744,10 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.18'),
+    el('ul', {}, ['Groupes de QSO comme Swisslog : Fonctions › Créer un groupe de QSO\'s et Source des QSO\'s › Groupe… (« Sélection d\'un groupe de QSOs »), barre « Groupe cible » du carnet (Nouv. grpe, Groupe ⬅, Groupe ⇇, Numéro, Affich. du groupe), reprise des groupes d\'un carnet Swisslog (.mdb)',
+      'Source des QSO\'s : Carnet de trafic / Groupe …, et Imprime le rapport : les QSOs sélectionnés (Ctrl+Q) / tous les QSOs (Ctrl+P), comme Swisslog',
+      'Rapports : les groupes sont des sources de données, et le filtre de groupe des .spq (QSOGRP) est appliqué'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.17'),
     el('ul', {}, ['Edite › Editer les règles de tri : « Définir les règles de tri » (règle QSL et règle du QSL Manager par DXCC), enregistrées dans le carnet',
       'Edite › Editition QSL Pse/Tnx : « Texte QSL pour les cartes QSL » ; champs PSEQSL, TNXQSL et QSLTEXT utilisables dans les rapports et les étiquettes QSL'].map((t) => el('li', {}, t))),
