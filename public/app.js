@@ -1209,6 +1209,23 @@ async function bulkCty(f, ask) {
 // ---------------------------------------------------------------- gestion des fenêtres
 let zTop = 100;
 const wins = new Map();
+// ---------------------------------------------------------------- Fenêtre autonome pour une fenêtre (statistique, DX-Cluster…) : elle sort du navigateur
+//  ?win=<clé>&a=<json> : la page ne montre que cette fenêtre, en plein écran de la fenêtre du navigateur
+const WINONLY = new URLSearchParams(location.search).get('win');
+let soloId = null;
+const DETACH = {
+  statshow: (a) => winStatShow(a.stat, a.rep, a.opt || {}), cluster: () => winCluster(), telnet: () => winTelnet(), cbtable: () => winCbTable(),
+  quickinfo: () => winQuickInfo(), prop: () => winProp(), agenda: () => winAgenda(), net: () => winNet(), qslmgr: () => winQslMgr(),
+};
+const DETACH_ID = { cluster: 'cluster', telnet: 'telnet', cbtable: 'cbtable', quickinfo: 'quickinfo', prop: 'prop' };
+function detachWin(id) {
+  const w = wins.get(id); if (!w || !w.detach) return;
+  const r = w.getBoundingClientRect(), { k, a } = w.detach;
+  const pw = window.open(location.pathname + '?win=' + k + '&a=' + encodeURIComponent(JSON.stringify(a || {})), 'on6dp-win-' + k,
+    `popup,width=${Math.round(r.width)},height=${Math.round(r.height)},left=${Math.round(screenX + r.left)},top=${Math.round(screenY + (outerHeight - innerHeight) + r.top)}`);
+  if (!pw) return alertWin('Le navigateur a bloqué la fenêtre autonome : autorisez les fenêtres pop-up pour ce site (icône à droite de la barre d’adresse).');
+  closeWin(id, true);
+}
 function makeWin(id, title, body, opt = {}) {
   if (wins.has(id)) { const w = wins.get(id); w.classList.remove('mini'); front(w); return { win: w, existed: true }; }
   const saved = store.get('desk', {})[id] || {};
@@ -1221,7 +1238,9 @@ function makeWin(id, title, body, opt = {}) {
   const tt = el('strong', {}, title);
   const bMin = el('button', { 'aria-label': 'Réduire', title: 'Réduire', onclick: (e) => { e.stopPropagation(); w.classList.toggle('mini'); bMin.textContent = w.classList.contains('mini') ? '□' : '—'; } }, '—');
   const bClose = el('button', { 'aria-label': 'Fermer', title: 'Fermer', onclick: (e) => { e.stopPropagation(); closeWin(id); } }, '✕');
-  const bar = el('div', { class: 'wtitle' }, tt, bMin, bClose);
+  const det = opt.detach || (DETACH_ID[id] ? { k: DETACH_ID[id] } : null);
+  const bDet = det && !WINONLY ? el('button', { 'aria-label': 'Fenêtre autonome', title: 'Fenêtre autonome : sortir cette fenêtre du navigateur pour la placer où l’on veut (autre écran…)', onclick: (e) => { e.stopPropagation(); detachWin(id); } }, '⧉') : '';
+  const bar = el('div', { class: 'wtitle' }, tt, bDet, bMin, bClose);
   bar.addEventListener('mousedown', (e) => {
     if (e.target.closest('button')) return;
     front(w);
@@ -1234,7 +1253,8 @@ function makeWin(id, title, body, opt = {}) {
   w.addEventListener('mousedown', () => front(w));
   w.addEventListener('mouseup', () => saveDesk());
   w.append(bar, el('div', { class: 'wbody' }, body));
-  w.dataset.id = id; w.setTitle = (t) => { tt.textContent = t; w.setAttribute('aria-label', t); };
+  w.dataset.id = id; w.setTitle = (t) => { tt.textContent = t; w.setAttribute('aria-label', t); if (w.classList.contains('solo')) document.title = t; }; w.detach = det;
+  if (WINONLY && !soloId) { soloId = id; w.classList.add('solo'); document.title = title; }
   desk.append(w); wins.set(id, w); front(w);
   fitWin(w);
   return { win: w, existed: false };
@@ -1245,7 +1265,7 @@ function fitWin(w) {
   if (w.offsetTop + w.offsetHeight > dh) w.style.top = Math.max(0, dh - w.offsetHeight) + 'px';
 }
 function front(w) { document.querySelectorAll('.win.front').forEach((x) => x.classList.remove('front')); w.classList.add('front'); w.style.zIndex = ++zTop; }
-function closeWin(id, force) { const w = wins.get(id); if (!w) return; if (!force && w.beforeClose && w.beforeClose()) return; w.onclose && w.onclose(); w.remove(); wins.delete(id); saveDesk(); }
+function closeWin(id, force) { const w = wins.get(id); if (!w) return; if (!force && w.beforeClose && w.beforeClose()) return; w.onclose && w.onclose(); w.remove(); wins.delete(id); saveDesk(); if (WINONLY && id === soloId) window.close(); }
 // Ferme : la fenêtre active ; sans fenêtre ouverte, c'est l'affichage du carnet qui se ferme (comme Swisslog)
 const closeActive = () => { const w = $('.win.front') || [...wins.values()].pop(); if (w) return closeWin(w.dataset.id); if (AUTONOME) return window.close(); closeCarnet(); };
 function closeCarnet() { if (document.body.classList.contains('detached')) return; document.body.classList.add('carnet-off'); $('#st-right').textContent = ''; $('#tb-info').textContent = ''; }
@@ -1267,6 +1287,7 @@ function arrangeIcons() {
 }
 const PERSIST = ['add', 'stats', 'compass'];
 function saveDesk(announce) {
+  if (WINONLY) return;
   const d = store.get('desk', {});
   for (const [id, w] of wins) d[id] = { x: w.offsetLeft, y: w.offsetTop, w: w.offsetWidth, h: w.classList.contains('mini') ? d[id]?.h : w.offsetHeight, open: true };
   for (const id of Object.keys(d)) if (!wins.has(id)) d[id].open = false;
@@ -3254,19 +3275,21 @@ async function winStatShow(stat, rep, opt = {}) {
     const C = statColors(), top = rep.order === 'mb' ? 'mode' : 'band', sub = top === 'band' ? 'mode' : 'band', g = [];
     for (const c of cols) { if (!g.length || g[g.length - 1].k !== c[top]) g.push({ k: c[top], n: 0 }); g[g.length - 1].n++; }
     const w = store.get('statColW', 16) + 10;
-    let h = classic ? `<table class="stm classic"><thead><tr><th class="stk kl"></th>${g.map((x) => `<th class="stg" colspan="${x.n}">${esc(x.k)}</th>`).join('')}</tr><tr><th class="stk kl"><input class="stsearch" aria-label="Recherche" placeholder="recherche…"></th>${cols.map((c) => `<th class="stsub vert"><span>${esc(c[sub])}</span></th>`).join('')}</tr></thead><tbody>`
-      : `<table class="stm"><thead><tr><th class="stk" ${rep.description ? 'colspan="2"' : ''}></th>${g.map((x) => `<th class="stg" colspan="${x.n}">${esc(x.k)}</th>`).join('')}</tr>`
-      + `<tr><th class="stk">Clé</th>${rep.description ? '<th class="stdesc">Description</th>' : ''}${cols.map((c) => `<th class="stsub" style="min-width:${w}px">${esc(c[sub])}</th>`).join('')}</tr></thead><tbody>`;
+    // trait épais entre deux bandes (ou deux modes)
+    const gs = (i) => (i > 0 && cols[i][top] !== cols[i - 1][top] ? ' gs' : '');
+    let h = classic ? `<table class="stm classic"><thead><tr><th class="stk kl"></th>${g.map((x, j) => `<th class="stg${j ? ' gs' : ''}" colspan="${x.n}">${esc(x.k)}</th>`).join('')}</tr><tr><th class="stk kl"><input class="stsearch" aria-label="Recherche" placeholder="recherche…"></th>${cols.map((c, i) => `<th class="stsub vert${gs(i)}"><span>${esc(c[sub])}</span></th>`).join('')}</tr></thead><tbody>`
+      : `<table class="stm"><thead><tr><th class="stk" ${rep.description ? 'colspan="2"' : ''}></th>${g.map((x, j) => `<th class="stg${j ? ' gs' : ''}" colspan="${x.n}">${esc(x.k)}</th>`).join('')}</tr>`
+      + `<tr><th class="stk">Clé</th>${rep.description ? '<th class="stdesc">Description</th>' : ''}${cols.map((c, i) => `<th class="stsub${gs(i)}" style="min-width:${w}px">${esc(c[sub])}</th>`).join('')}</tr></thead><tbody>`;
     for (const r of rows) {
       h += classic ? `<tr${r.deleted ? ' class="stdel"' : ''}><td class="stk kl">${esc(r.key)}${rep.description && r.desc ? ' - ' + esc(r.desc) : ''}</td>` : `<tr${r.deleted ? ' class="stdel"' : ''}><td class="stk">${esc(r.key)}</td>${rep.description ? `<td class="stdesc">${esc(r.desc)}</td>` : ''}`;
       if (rep.detail !== false) for (let i = 0; i < cols.length; i++) { const v = r.cells ? r.cells[i] : 0;
-        if (classic) { h += v & 6 ? '<td class="stc k-c">C</td>' : v ? '<td class="stc k-w">W</td>' : '<td class="stc k-n">-</td>'; continue; }
-        const s = C[statCell(v)]; h += `<td class="stc" style="background:${s.bg};color:${s.fg}">${s.asText ? esc(s.text) : ''}</td>`; }
+        if (classic) { h += v & 6 ? `<td class="stc${gs(i)} k-c">C</td>` : v ? `<td class="stc${gs(i)} k-w">W</td>` : `<td class="stc${gs(i)} k-n">-</td>`; continue; }
+        const s = C[statCell(v)]; h += `<td class="stc${gs(i)}" style="background:${s.bg};color:${s.fg}">${s.asText ? esc(s.text) : ''}</td>`; }
       h += '</tr>';
     }
     if (rep.total !== false && !classic) {
       const wk = cols.map((_, i) => rows.filter((r) => r.cells && r.cells[i]).length), cf = cols.map((_, i) => rows.filter((r) => r.cells && r.cells[i] & 6).length);
-      h += `<tr class="sttot"><td class="stk">Total</td>${rep.description ? '<td class="stdesc">contactés / confirmés</td>' : ''}${cols.map((_, i) => `<td class="stc">${wk[i]}<br>${cf[i]}</td>`).join('')}</tr>`;
+      h += `<tr class="sttot"><td class="stk">Total</td>${rep.description ? '<td class="stdesc">contactés / confirmés</td>' : ''}${cols.map((_, i) => `<td class="stc${gs(i)}">${wk[i]}<br>${cf[i]}</td>`).join('')}</tr>`;
     }
     return h + '</tbody></table>';
   }
@@ -3275,8 +3298,8 @@ async function winStatShow(stat, rep, opt = {}) {
     const rows = data.rows.filter((r) => r.cells), modes = rep.modes, bands = rep.bands;
     const ix = (b, m) => cols.findIndex((c) => c.band === b && c.mode === m);
     const cnt = (pred) => { let w = 0, c = 0; for (const r of rows) { let ww = false, cc = false; for (const i of pred) { const v = r.cells[i]; if (v) ww = true; if (v & 6) cc = true; } if (ww) w++; if (cc) c++; } return [w, c]; };
-    const line = (label, b) => `<tr${b ? '' : ' class="sttot"'}><td class="stk">${esc(classic && !b ? 'Tot.' : label)}</td>${[...modes.map((m) => cnt(b ? [ix(b, m)] : bands.map((x) => ix(x, m)))), cnt(b ? modes.map((m) => ix(b, m)) : cols.map((_, i) => i))].map(([w, c]) => `<td class="stn">${w}</td><td class="stn">${c}</td>`).join('')}</tr>`;
-    return `<table class="stm tot${classic ? ' classic' : ''}"><thead><tr><th class="stg">${classic ? '' : 'Mode'}</th>${[...modes, classic ? 'Total' : 'Tous modes'].map((m) => `<th class="stg" colspan="2">${esc(m)}</th>`).join('')}</tr><tr><th class="stsub">Bande</th>${[...modes, 'x'].map(() => '<th class="stsub">Contacté</th><th class="stsub">confirmé</th>').join('')}</tr></thead><tbody>`
+    const line = (label, b) => `<tr${b ? '' : ' class="sttot"'}><td class="stk">${esc(classic && !b ? 'Tot.' : label)}</td>${[...modes.map((m) => cnt(b ? [ix(b, m)] : bands.map((x) => ix(x, m)))), cnt(b ? modes.map((m) => ix(b, m)) : cols.map((_, i) => i))].map(([w, c]) => `<td class="stn gs">${w}</td><td class="stn">${c}</td>`).join('')}</tr>`;
+    return `<table class="stm tot${classic ? ' classic' : ''}"><thead><tr><th class="stg">${classic ? '' : 'Mode'}</th>${[...modes, classic ? 'Total' : 'Tous modes'].map((m) => `<th class="stg gs" colspan="2">${esc(m)}</th>`).join('')}</tr><tr><th class="stsub">Bande</th>${[...modes, 'x'].map(() => '<th class="stsub gs">Contacté</th><th class="stsub">confirmé</th>').join('')}</tr></thead><tbody>`
       + bands.map((b) => line(b, b)).join('') + line('Total toutes bandes', null) + '</tbody></table>';
   }
   function draw() {
@@ -3312,14 +3335,14 @@ async function winStatShow(stat, rep, opt = {}) {
     w.document.close();
   }
   const tabs = [['c', 'Contacté'], ['a', 'Attendu'], ['t', 'Totaux']].map(([k, t]) => [k, el('button', { class: 'tab', onclick: () => { view = k; draw(); } }, t)]);
-  const fmenu = [['⟳ Rafraîchit les Statistiques', refresh], ['🎨 Couleurs', () => winStatColors(draw)], ['A Style', () => winStatStyle()], SEP, ['Fermer', () => closeWin(id)]];
+  const fmenu = [['⟳ Rafraîchit les Statistiques', refresh], ['🎨 Couleurs', () => winStatColors(draw)], ['A Style', () => winStatStyle()], SEP, ...(WINONLY ? [] : [['⧉ Fenêtre autonome', () => detachWin(id)]]), ['Fermer', () => closeWin(id)]];
   const fbtn = el('div', { class: 'menu wmenu' }); const drop = el('div', { class: 'drop', role: 'menu' });
   fbtn.append(el('button', { onclick: (e) => { e.stopPropagation(); const was = fbtn.classList.contains('open'); closeMenus(); if (!was) { drop.replaceChildren(); buildItems(fmenu, drop); fbtn.classList.add('open'); } } }, 'Fonctions ▾'), drop);
   makeWin(id, classic ? `Statistique [${stat} / ${rep.name}]` : `${stat} — ${rep.name}`, el('div', { class: 'stshow' + (classic ? ' classic' : '') },
     el('div', { class: 'sttools' }, fbtn, el('button', { onclick: () => winStatColors(draw) }, '🎨 Couleurs'), el('button', { onclick: () => winStatStyle() }, 'A Style'), el('button', { title: 'Rafraîchit les Statistiques', 'aria-label': 'Rafraîchit les Statistiques', onclick: refresh }, '⟳'),
       el('button', { title: 'Imprime', 'aria-label': 'Imprime', onclick: () => preview(true) }, '🖶'), el('button', { title: 'Prévisualise', 'aria-label': 'Prévisualise', onclick: () => preview(false) }, '🔍 Prévisualise'),
       el('button', { title: 'Format de rapport', 'aria-label': 'Format de rapport', onclick: () => winStatFormat() }, '⚙'), el('button', { title: 'Mise en page', 'aria-label': 'Mise en page', onclick: () => winStatPage() }, '📖 Mise en page'), info),
-    classic ? '' : el('div', { class: 'tabs' }, ...tabs.map((x) => x[1])), body), { w: Math.min(1400, $('#desk').clientWidth - 20), h: Math.min(820, $('#desk').clientHeight - 20), x: 10, y: 4 });
+    classic ? '' : el('div', { class: 'tabs' }, ...tabs.map((x) => x[1])), body), { w: Math.min(1400, $('#desk').clientWidth - 20), h: Math.min(820, $('#desk').clientHeight - 20), x: 10, y: 4, detach: { k: 'statshow', a: { stat, rep, opt: { classic } } } });
   document.querySelector(`.win[data-id="${id}"]`)?.classList.add('st-' + (store.get('statStyle', 'standard')));
   refresh();
 }
@@ -4832,6 +4855,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.48'),
+    el('ul', {}, ['Fenêtre autonome pour les fenêtres : bouton ⧉ dans la barre de titre (statistiques, DX-Cluster, Telnet, Vue du Callbook, Infos statistique rapide, Prédiction) et Fonctions › Fenêtre autonome dans les statistiques — la fenêtre sort du navigateur, on la place et la dimensionne où l\'on veut (autre écran…)', 'Statistiques : trait épais entre deux bandes (ou deux modes), aussi dans l\'onglet Totaux'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.47'),
     el('ul', {}, ['Messages DX-Cluster : tri en cliquant sur DX de, QRG, Station DX, Commentaires (par mode) ou Heure — 1er clic croissant △, 2e décroissant ▽, 3e retour à l\'ordre d\'arrivée ; le tri est mémorisé'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.46'),
@@ -4959,7 +4984,7 @@ const AUTONOME = new URLSearchParams(location.search).has('autonome');
 const carnetBus = 'BroadcastChannel' in window ? new BroadcastChannel('on6dp-carnet') : null;
 let carnetWin = null;
 function setDetached(on) {
-  if (AUTONOME) return;
+  if (AUTONOME || WINONLY) return;
   document.body.classList.toggle('detached', on);
   $('#detached').hidden = !on;
   if (!on) load();
@@ -4981,10 +5006,16 @@ if (AUTONOME) {
   document.body.classList.add('autonome');
   document.title = 'Carnet de trafic';
   if (carnetBus) { carnetBus.postMessage('opened'); addEventListener('pagehide', () => carnetBus.postMessage('closed')); }
-} else if (carnetBus) carnetBus.postMessage('ping');
+} else if (carnetBus && !WINONLY) carnetBus.postMessage('ping');
 $('#btn-reattach').addEventListener('click', () => { if (carnetWin && !carnetWin.closed) carnetWin.close(); else if (carnetBus) carnetBus.postMessage('reattach'); setDetached(false); });
 
+if (WINONLY) {
+  document.body.classList.add('winonly'); applyPrefs();
+  let a = {}; try { a = JSON.parse(new URLSearchParams(location.search).get('a') || '{}'); } catch (_) {}
+  loadConfig().then(() => (DETACH[WINONLY] ? DETACH[WINONLY](a) : alertWin('Fenêtre inconnue : ' + WINONLY)));
+} else {
 applyPrefs();
 buildMenus();
 buildToolbars();
 loadConfig().then(async () => { const vp = store.get('viewPath', ''); if (vp) { try { await openView(vp); return; } catch (_) { store.set('viewPath', ''); } } await load(); }).then(() => restoreDesk());
+}

@@ -553,3 +553,9 @@ span.fl{display:inline-block;border-radius:4px;padding:0 4px!important}.cllegend
 .clgrid table{table-layout:fixed;width:100%}.clgrid td{overflow:hidden;text-overflow:ellipsis}.clgrid td.cm{max-width:none}.clpause.on{background:#fde047}
 .clgrid td.cm{white-space:pre}
 .clgrid th.clsort{cursor:pointer;user-select:none}.clgrid th.clsort:hover{background:#c7d7ee}.clgrid th i{font-style:normal}
+/* séparation des bandes dans les statistiques */
+.stm th.gs,.stm td.gs{border-left:3px solid #111!important}
+/* fenêtre autonome d'une fenêtre (?win=…) : seule la fenêtre, sur toute la page */
+body.winonly #titlebar,body.winonly #menubar,body.winonly #tb1,body.winonly #tb2,body.winonly #tb3,body.winonly #groupbar,body.winonly #gridwrap,body.winonly #nav1,body.winonly #nav2,body.winonly #status,body.winonly #detached{display:none!important}
+body.winonly #desk{position:fixed;inset:0;background:#e3e3c0}
+.win.solo{left:0!important;top:0!important;width:100%!important;height:100%!important;border-radius:0}.win.solo>.wtitle{display:none}
