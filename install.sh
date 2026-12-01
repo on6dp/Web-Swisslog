@@ -50,6 +50,10 @@ fi
 if [ ! -s "$APP/data/swlctry.db" ] && [ -s "$(dirname "$SRC")/Swlctry.sqlite" ]; then
   sudo cp "$(dirname "$SRC")/Swlctry.sqlite" "$APP/data/swlctry.db" && echo "Table des pays Swisslog reprise de $(dirname "$SRC")/Swlctry.sqlite"
 fi
+# 3d. recherches Swisslog (C:\Swisslog5\Queries) : reprises au premier passage si un dossier Queries est à côté du dépôt
+if [ ! -d "$APP/data/queries" ] && [ -d "$(dirname "$SRC")/Queries" ]; then
+  sudo mkdir -p "$APP/data/queries" && sudo cp -r "$(dirname "$SRC")/Queries/." "$APP/data/queries/" && echo "Recherches Swisslog reprises de $(dirname "$SRC")/Queries"
+fi
 sudo chown -R on6dplog:on6dplog "$APP"
 
 # 4. service systemd

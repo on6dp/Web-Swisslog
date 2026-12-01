@@ -20,7 +20,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '0.25'; // à augmenter à chaque mise à jour publiée
+const VERSION = '0.26'; // à augmenter à chaque mise à jour publiée
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -356,6 +356,7 @@ function statInfo() {
 
 // ---------------------------------------------------------------- rapports (Fichier › Prévisualise) : DATA/reports
 const REPORTS = path.join(DATA, 'reports');
+const QUERIES = path.join(DATA, 'queries');
 function ensureReports() {
   fs.mkdirSync(REPORTS, { recursive: true });
   const def = path.join(REPORTS, 'default.spq'), src = path.join(__dirname, 'reports', 'default.spq');
@@ -366,10 +367,11 @@ ensureReports();
 const REP_RE = /^[^\\/:*?"<>|\x00-\x1f]+\.(spq|rpt|rtm)$/i;
 const SEG_RE = /^[^\\/:*?"<>|\x00-\x1f]{1,120}$/;
 function repPath(rel, file = true) {
-  const parts = String(rel || '').split(/[\\/]+/).filter(Boolean);
+  let root = REPORTS, parts = String(rel || '').split(/[\\/]+/).filter(Boolean);
+  if (parts[0] === '@queries') { root = QUERIES; parts = parts.slice(1); fs.mkdirSync(QUERIES, { recursive: true }); }
   if (parts.length > 8 || parts.some((x) => x === '..' || x.startsWith('.') || !SEG_RE.test(x) || x.trim() !== x)) throw new Error('chemin interdit');
   if (file && !REP_RE.test(parts[parts.length - 1] || '')) throw new Error('nom de rapport invalide (.spq, .rpt ou .rtm)');
-  return path.join(REPORTS, ...parts);
+  return path.join(root, ...parts);
 }
 function reportTree(dir = REPORTS, rel = '') {
   const out = [];
@@ -500,8 +502,53 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
 
 // filtres communs au carnet, à l'export et aux traitements par lot ; p = objet {clé: valeur}
 const LIKE_FIELDS = ['call', 'band', 'mode', 'cont', 'gridsquare', 'country', 'station_callsign', 'name', 'qth'];
+const FLAG_F = new Set(['qsl_sent', 'qsl_rcvd', 'lotw_sent', 'lotw_rcvd', 'eqsl_sent', 'eqsl_rcvd']);
+function spqFieldSql(f, fn) {
+  let col;
+  if (f === 'id' || FIELDS.includes(f)) col = f;
+  else if (f === 'mhz') col = '(freq / 1000.0)';
+  else if (/^x:[a-z0-9_]{1,60}$/i.test(f)) col = `json_extract(extra, '$.${f.slice(2)}')`;
+  else return null;
+  if (fn === 'year') return `CAST(strftime('%Y', qso_date) AS INTEGER)`;
+  if (fn === 'month') return `CAST(strftime('%m', qso_date) AS INTEGER)`;
+  if (fn === 'day') return `CAST(strftime('%d', qso_date) AS INTEGER)`;
+  return col;
+}
+function spqWhere(qf, args) {
+  let n = 0; const rows = new Map();
+  for (const c of Array.isArray(qf) ? qf : []) {
+    const col = spqFieldSql(String(c.field || ''), c.fn); if (!col) continue;
+    const flag = FLAG_F.has(c.field), isDate = c.field === 'qso_date' && !c.fn;
+    const parts = [];
+    for (let raw of String(c.value ?? '').split('|').map((x) => x.trim()).filter((x) => x !== '')) {
+      let op = { spqFilterNotEqual: '<>', spqFilterGT: '>', spqFilterGE: '>=', spqFilterLT: '<', spqFilterLE: '<=', spqFilterLike: 'LIKE' }[c.op] || '=';
+      const m = raw.match(/^(<>|>=|<=|=|>|<)\s*(.*)$/); if (m) { op = m[1]; raw = m[2]; }
+      raw = raw.replace(/^"(.*)"$/, '$1').replace(/^'(.*)'$/, '$1');
+      if (/^blank$/i.test(raw)) { parts.push(op === '<>' ? `(${col} IS NOT NULL AND ${col} <> '')` : `(${col} IS NULL OR ${col} = '')`); continue; }
+      const dm = raw.match(/^date\(\)\s*([+-])\s*(\d+)$/i), k = 'qf' + n++;
+      if (dm) { parts.push(`${col} ${op === 'LIKE' ? '=' : op} date('now', '${dm[1]}${+dm[2]} days')`); continue; }
+      if (/^date\(\)$/i.test(raw)) { parts.push(`${col} ${op === 'LIKE' ? '=' : op} date('now')`); continue; }
+      if (flag) {
+        const yes = /^(1|-1|y|yes|true|oui)$/i.test(raw);
+        parts.push((op === '<>') !== !yes ? `IFNULL(${col}, 'N') <> 'Y'` : `${col} = 'Y'`); continue;
+      }
+      let val = raw;
+      if (isDate) { const d = raw.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/); if (d) val = `${d[3]}-${d[2].padStart(2, '0')}-${d[1].padStart(2, '0')}`; }
+      if (op === '=' && /[%*?]/.test(val)) op = 'LIKE';
+      if (op === 'LIKE') { val = val.replace(/\*/g, '%').replace(/\?/g, '_'); parts.push(`${col} LIKE :${k}`); }
+      else parts.push(/^-?\d+(\.\d+)?$/.test(val) && !isDate ? `${col} ${op} CAST(:${k} AS REAL)` : `${col} ${op} :${k}`);
+      args[k] = val;
+    }
+    if (!parts.length) continue;
+    const r = +c.row || 1; if (!rows.has(r)) rows.set(r, []);
+    rows.get(r).push(parts.length > 1 ? `(${parts.join(c.op === 'spqFilterNotEqual' ? ' AND ' : ' OR ')})` : parts[0]);
+  }
+  const ors = [...rows.values()].map((a) => `(${a.join(' AND ')})`);
+  return ors.length ? `(${ors.join(' OR ')})` : '';
+}
 function buildWhere(p = {}) {
   const where = []; const args = {};
+  if (p.qf) { let qf = p.qf; if (typeof qf === 'string') { try { qf = JSON.parse(qf); } catch (_) { qf = null; } } const s = spqWhere(qf, args); if (s) where.push(s); }
   for (const f of LIKE_FIELDS) {
     const v = p[f]; if (v) { where.push(`${f} LIKE :${f}`); args[f] = v.includes('*') ? v.replace(/\*/g, '%') : v + '%'; }
   }
@@ -1212,6 +1259,7 @@ const server = http.createServer(async (req, res) => {
 
     // ---------- rapports : Fichier › Prévisualise (Imprimer/Voir rapports)
     if (p === '/api/reports' && req.method === 'GET') return send(res, 200, { unit: REPORTS, tree: reportTree() });
+    if (p === '/api/queries' && req.method === 'GET') { fs.mkdirSync(QUERIES, { recursive: true }); return send(res, 200, { unit: QUERIES, tree: reportTree(QUERIES).filter((n) => n.dir || /\.spq$/i.test(n.name)) }); }
     if (p === '/api/reports/file') {
       const f = repPath(u.searchParams.get('path'));
       if (req.method === 'GET') { if (!fs.existsSync(f)) return send(res, 404, { error: 'rapport introuvable' }); return send(res, 200, decodeAnsi(fs.readFileSync(f)), 'text/plain; charset=utf-8'); }
@@ -1219,7 +1267,7 @@ const server = http.createServer(async (req, res) => {
         const b = await readBody(req, 20 * 1024 * 1024);
         if (u.searchParams.get('new') === '1' && fs.existsSync(f)) return send(res, 409, { error: 'Ce rapport existe déjà' });
         fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, b);
-        return send(res, 200, { ok: true, path: path.relative(REPORTS, f).split(path.sep).join('/') });
+        return send(res, 200, { ok: true, path: f.startsWith(QUERIES + path.sep) ? '@queries/' + path.relative(QUERIES, f).split(path.sep).join('/') : path.relative(REPORTS, f).split(path.sep).join('/') });
       }
       if (req.method === 'DELETE') { if (path.basename(f).toLowerCase() === 'default.spq') return send(res, 400, { error: 'default.spq ne peut pas être supprimé' }); fs.rmSync(f, { force: true }); return send(res, 200, { ok: true }); }
     }

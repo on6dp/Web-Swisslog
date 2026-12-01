@@ -449,3 +449,8 @@ button.small{padding:3px 10px;font-size:12px}
 .rfbtns{display:flex;justify-content:space-between}.rfbtns button{font-weight:700}
 .rfgrid label{white-space:nowrap}.rfgrid{gap:4px 14px}
 .rfgrid .hint{color:#0f172a;font-weight:700;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.rfgrid .hint button{font-weight:700}
+/* Fonctions › Charge de nouvelles définitions */
+.oqtop{display:flex;gap:8px;align-items:center;padding:6px;background:#bcd3ef;border-radius:10px}.oqtop select{flex:1}
+.oqbody{flex:1;min-height:0;display:flex;gap:8px}.oqcol{width:260px;display:flex;flex-direction:column;gap:4px;min-height:0}.oqcol.grow{flex:1;width:auto}
+.oqtree,.oqfiles{flex:1;min-height:0;overflow:auto;background:#fff;border:1px solid #64748b;border-radius:10px;padding:2px}
+.oqbtns{display:flex;gap:6px;align-items:center}.oqbtns .spacer{flex:1}.oqbtns button{font-weight:700}

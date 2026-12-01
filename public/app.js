@@ -92,10 +92,10 @@ const COLS = [
 ];
 const DEFAULT_VISIBLE = COLS.slice(0, 22).map((c) => c[0]);
 let visible = store.get('cols', DEFAULT_VISIBLE).filter((k) => COLS.some((c) => c[0] === k));
-const shownCols = () => visible.map((k) => COLS.find((c) => c[0] === k));
+const shownCols = () => (S.view ? S.view.cols : visible.map((k) => COLS.find((c) => c[0] === k)));
 const FILTERABLE = new Set(['call', 'band', 'mode', 'cont', 'gridsquare', 'country', 'name', 'qth', 'station_callsign',
   'qsl_sent', 'qsl_rcvd', 'lotw_sent', 'lotw_rcvd', 'eqsl_sent', 'eqsl_rcvd']);
-const currentFilters = () => ({ ...S.filters, ...(S.source.from ? { from: S.source.from } : {}), ...(S.source.to ? { to: S.source.to } : {}), ...(S.source.grp ? { grp: S.source.grp } : {}) });
+const currentFilters = () => ({ ...(S.view && S.view.qf.length ? { qf: JSON.stringify(S.view.qf) } : {}), ...(S.view && S.view.grp !== null && !S.source.grp ? { grp: S.view.grp } : {}), ...S.filters, ...(S.source.from ? { from: S.source.from } : {}), ...(S.source.to ? { to: S.source.to } : {}), ...(S.source.grp ? { grp: S.source.grp } : {}) });
 
 // ---------------------------------------------------------------- menus (mêmes libellés et même ordre que Swisslog 5)
 // élément : [libellé, action|null, options]  options : { k: raccourci, sub: [...], chk: 'pref', hdr: true }
@@ -137,9 +137,9 @@ const MENUS = () => ({
       ['Groupe ...', () => winGroups('select')]] }],
     ["Créer un groupe de QSO's...", () => winGroups('create')],
     ['Exporte les données...', () => winExport()], SEP,
-    ['Modifier les critères de recherche / sélection des champs', () => winFields()],
+    ['Modifier les critères de recherche / sélection des champs', () => (S.view ? winWizard(S.view.path) : winFields())],
     ['Rafraîchit la liste', () => load()],
-    ['Charge de nouvelles définitions', NA], SEP,
+    ['Charge de nouvelles définitions', () => winOpenQuery()], SEP,
     ['Imprime le rapport', null, { sub: [['Imprime les QSOs sélectionnés', () => winReports({ show: true, src: 'win' }), { k: 'Ctrl+Q' }], ['Imprime tous les QSOs', () => winReports({ show: true, src: 'all' }), { k: 'Ctrl+P' }]] }],
     ['Imprime le tableau', () => printTable()], SEP,
     ['Edite', null, { sub: [['Edite le QSO sélectionné', () => editSel()], ["Modifie les QSO's sélectionnés", () => batchEdit(false)], ['Modifier tous les QSOs', () => batchEdit(true)]] }],
@@ -153,7 +153,7 @@ const MENUS = () => ({
     ['Appliquer automatiquement le meilleur ajustement', () => togglePref('autoFit'), { chk: 'autoFit' }],
     ['Mise à jour automatique des Statistiques rapides', () => togglePref('quickStats'), { chk: 'quickStats' }],
     ['Rafraîchit la vue automatiquement', () => togglePref('autoRefresh'), { chk: 'autoRefresh' }], SEP,
-    ['Fenêtre autonome', () => window.open(location.href, '_blank')],
+    ['Fenêtre autonome', () => window.open(location.href, 'carnet' + Date.now(), `popup,width=${Math.min(1400, screen.availWidth - 80)},height=${Math.min(900, screen.availHeight - 80)},left=40,top=40`)],
     ['Ferme', () => closeActive()],
   ],
   'Affiche': [
@@ -375,7 +375,7 @@ const TB1 = [
 const TB2 = [
   ['🚪', 'Quitte', () => quit()],
   ['📋', 'Ajout de QSOs', () => winAdd()],
-  ['?⃞', 'Modifier les critères de recherche / sélection des champs', () => winFields()],
+  ['?⃞', 'Modifier les critères de recherche / sélection des champs', () => (S.view ? winWizard(S.view.path) : winFields())],
   ['⟳', 'Rafraîchit la liste', () => load()],
   ['⇥', 'Exporte les données', () => winExport()],
   ['⇤', 'Importation ADIF', () => winImport()],
@@ -496,7 +496,7 @@ function buildHead() {
   for (const [key, label] of shownCols()) {
     const filt = S.filters[key];
     const th = el('th', { draggable: 'true', class: filt ? 'filtered' : '', title: 'Clic : trier · glisser vers la barre de groupe : grouper' },
-      el('span', { class: 'lab', onclick: () => sortBy(key) }, label + (S.sort === key ? (S.dir === 'asc' ? ' ▲' : ' ▼') : '')),
+      el('span', { class: 'lab', onclick: () => sortBy(key) }, label + ((String(key).startsWith('v:') ? SORT_FIELD((shownCols().find((x) => x[0] === key) || [])[4]?.field) : key) === S.sort ? (S.dir === 'asc' ? ' ▲' : ' ▼') : '')),
       FILTERABLE.has(key) ? el('button', { class: 'dd', 'aria-label': 'Filtre ' + label, onclick: (e) => { e.stopPropagation(); filterPopup(key, label, th); } }, '▾') : el('span', { class: 'dd off' }, '▾'));
     th.addEventListener('dragstart', (e) => e.dataTransfer.setData('text/plain', key));
     tr.append(th);
@@ -504,6 +504,7 @@ function buildHead() {
   thead.append(tr);
 }
 function sortBy(key) {
+  if (String(key).startsWith('v:')) { const c = S.view && S.view.cols.find((x) => x[0] === key); key = c && SORT_FIELD(c[4].field); if (!key) return; }
   if (S.sort === key) S.dir = S.dir === 'asc' ? 'desc' : 'asc';
   else { S.sort = key; S.dir = key === 'id' || key === 'qso_date' ? 'desc' : 'asc'; }
   store.set('sort', S.sort); store.set('dir', S.dir); S.page = 0; load();
@@ -636,7 +637,7 @@ async function loadInfo() {
   S.info = await api('/api/info');
   document.title = `${S.info.myCall} Log v${S.info.version}`;
   $('#tb-title').textContent = `ON6DP Log pour le Web ${S.info.version} licence à : ${S.info.defaultCall || S.info.myCall}`;
-  $('#tb-info').textContent = `[Affichage: Carnet de trafic, ${S.info.db} — ${S.source.label}]`;
+  $('#tb-info').textContent = `[Affichage: Carnet de trafic, ${S.view ? '[' + S.view.path.replace(/^@queries\//, 'Queries/') + ']' : S.info.db} — ${S.source.label}]`;
   $('#st-left').textContent = `Nombre de QSO's = ${S.info.qsos.toLocaleString('fr-BE')}, Nombre d'Indicatifs = ${S.info.calls.toLocaleString('fr-BE')}, BD = ${S.info.dbFile}` + (S.info.cty ? '' : ' · table des pays absente');
   $('#st-right').textContent = `Nbre d'enregistrements: ${S.total.toLocaleString('fr-BE')}`;
 }
@@ -1898,11 +1899,12 @@ const SPQ_FIELDS = { L_QSONR: 'id', QSONR: 'id', CALL: 'call', QSODATE: 'qso_dat
   CLUBLOGPROC: 'x:app_swisslog_l_clublogproc', CLUBLOG_QSO_UPLOAD_STATUS: 'x:clublog_qso_upload_status', HRDLOG_QSO_UPLOAD_STATUS: 'x:hrdlog_qso_upload_status', QRZCOM_QSO_UPLOAD_STATUS: 'x:qrzcom_qso_upload_status',
   HAMQTH_QSO_UPLOAD_STATUS: 'x:hamqth_qso_upload_status', HAMLOG_QSO_UPLOAD_STATUS: 'x:hamlogeu_qso_upload_status',
   NOTE: 'comment', REMARK: 'comment', COMMENT: 'comment', SPEZ: 'x:app_swisslog_l_spez', CONTEST: 'x:contest_id', SFI: 'x:sfi', QSOSEQNR: 'x:app_swisslog_l_qsoseqnr',
-  SAT_NAME: 'sat_name', SAT_MODE: 'prop_mode', MY_CALL: 'station_callsign', MYCALL: 'station_callsign', STATION: 'station_callsign', MYQTH: 'my_grid', MYLOCATOR: 'my_grid', MY_RIG: 'x:my_rig', MY_ANTENNA: 'x:my_antenna', TX_PWR: 'x:tx_pwr', PSEQSL: 'q:pse', PSE_QSL: 'q:pse', TNXQSL: 'q:tnx', TNX_QSL: 'q:tnx', QSLTEXT: 'q:text', QSL_TEXT: 'q:text' };
+  SAT_NAME: 'sat_name', SAT_MODE: 'prop_mode', MY_CALL: 'station_callsign', MYCALL: 'station_callsign', STATION: 'station_callsign', MYQTH: 'my_grid', MYLOCATOR: 'my_grid', MY_RIG: 'x:my_rig', MY_ANTENNA: 'x:my_antenna', TX_PWR: 'x:tx_pwr', WPX: 'x:pfx', PFX: 'x:pfx', LOTW_SEND_DATE: 'x:lotw_qslsdate', LOTW_RECEIVED_DATE: 'x:lotw_qslrdate', EQSL_SEND_DATE: 'x:eqsl_qslsdate', EQSL_RECEIVED_DATE: 'x:eqsl_qslrdate',
+  MY_STATION: 'station_callsign', MY_QTHLOCATOR: 'my_grid', MY_POWER: 'x:tx_pwr', MY_OPCALL: 'x:operator', INCOMPLETE: 'x:app_on6dplog_incomplete', CLUBLOG_QSO_UPLOAD_DATE: 'x:clublog_qso_upload_date', EQSLAG: 'x:eqsl_ag', WAE: 'x:app_swisslog_p_wae', COUNTY: 'x:cnty', DXCC_NAME: 'country', DISTANCE: 'x:distance', QTHNAME: 'qth', PSEQSL: 'q:pse', PSE_QSL: 'q:pse', TNXQSL: 'q:tnx', TNX_QSL: 'q:tnx', QSLTEXT: 'q:text', QSL_TEXT: 'q:text' };
 const SPQ_FLAGS = new Set(['qsl_sent', 'qsl_rcvd', 'lotw_sent', 'lotw_rcvd', 'eqsl_sent', 'eqsl_rcvd']);
 const SPQ_LABEL = { ...Object.fromEntries(COLS.map(([k, l]) => [k, l])), mhz: 'Fréquence (MHz)', 'x:stx': 'N° de série envoyé', 'x:srx': 'N° de série reçu', 'x:qslsdate': 'Date QSL envoyée', 'x:qslrdate': 'Date QSL reçue',
   'x:app_swisslog_qsl_action': 'QSL via (Buro, Direct…)', grp: 'Groupe de QSO', 'q:pse': 'Coche PSE QSL', 'q:tnx': 'Coche TNX QSL', 'q:text': 'Texte QSL (PSE/TNX)', 'x:contest_id': 'Concours', 'x:my_rig': 'Mon équipement', 'x:my_antenna': 'Mon antenne', comment: 'Remarque' };
-const spqField = (expr) => SPQ_FIELDS[String(expr || '').replace(/^.*\./, '').replace(/[\[\]"]/g, '').toUpperCase()] || null;
+const spqField = (expr) => { const k = String(expr || '').replace(/^.*\./, '').replace(/[\[\]"]/g, '').trim().toUpperCase(); if (SPQ_FIELDS[k]) return SPQ_FIELDS[k]; let m = k.match(/^(?:P_)?DIPL_(\d+)$/); if (m) return 'x:app_swisslog_p_dipl_' + m[1]; m = k.match(/^(?:C_)?SP(\d+)$/); if (m) return 'x:app_swisslog_c_sp' + m[1]; return null; };
 const SORT_FIELD = (f) => (f === 'mhz' ? 'freq' : f && !f.startsWith('x:') ? f : null); // tri côté serveur
 const ptOf = (px) => Math.abs(px || 11) * 0.75; // hauteur Delphi en pixels (96 dpi) -> points
 function repModel(o) {
@@ -2172,7 +2174,6 @@ function repSources() {
 // paramètres de la source, triés comme le demande le rapport (Sort = Ascending / Descending)
 function repParams(src, m) {
   const p = src.params();
-  if (m && m.grpFilter !== null && m.grpFilter !== undefined && p.grp === undefined) p.grp = m.grpFilter;
   const s = m ? m.cols.filter((c) => c.sort && SORT_FIELD(c.field)) : [];
   if (s.length) { p.sort = s.map((c) => SORT_FIELD(c.field)).join(','); p.dir = s.map((c) => c.sort).join(','); }
   return p;
@@ -2555,7 +2556,7 @@ async function winWizard(pathRel, created, defName) {
     const T = q.kids.filter((k) => k.type === 'TspqQueryTable'), J = q.kids.filter((k) => k.type === 'TspqJoin');
     tabsInfo.replaceChildren(...T.map((t) => el('div', { class: 'wiztable' }, el('div', { class: 'wth' }, t.props.TableAlias || t.props.TableName), el('div', { class: 'hint' }, `table ${t.props.TableName || ''}`))),
       ...J.map((j) => { const f = j.kids.find((x) => x.type === 'TspqJoinField'); return el('div', { class: 'wizjoin hint' }, `${j.props.LeftTableAlias}.${f ? f.props.LeftFieldAlias : '?'} = ${j.props.RightTableAlias}.${f ? f.props.RightFieldAlias : '?'}`); }),
-      ...(T.some((t) => /QSOGRP/i.test(t.props.TableName || '')) ? [el('div', { class: 'hint' }, 'Groupe de QSO (QSOGRP) : seuls les QSO du groupe filtré sont repris.')] : []));
+      ...(T.some((t) => /QSOGRP/i.test(t.props.TableName || '')) ? [el('div', { class: 'hint' }, 'Groupe de QSO (QSOGRP) : le groupe vient de la source des données choisie (comme Swisslog), le filtre de groupe enregistré est ignoré.')] : []));
   }
   // Layout : page (et étiquettes) ; pour un .rpt, dessin de l'étiquette ou de la carte avec ses objets
   const layoutBox = el('div', { class: 'wizlayout' });
@@ -2674,11 +2675,11 @@ async function winWizard(pathRel, created, defName) {
     try {
       await api(`/api/reports/file?path=${encodeURIComponent(f)}${f !== pathRel || asNew ? '&new=1' : ''}`, { method: 'PUT', headers: { 'Content-Type': 'text/plain; charset=utf-8' }, body: writeDfm(o) + '\r\n' });
       pathRel = f; wins.get(id).setTitle(`Report Wizard: ${f}`);
-      const w = wins.get('reports'); if (w && w.reload) await w.reload(f); else winReports({ show: true });
-      alertWin(`Rapport ${f} enregistré.`);
+      if (f.startsWith('@queries/')) { if (S.view && S.view.path === f) await openView(f); alertWin(`Recherche ${f.slice(9)} enregistrée.`); }
+      else { const w = wins.get('reports'); if (w && w.reload) await w.reload(f); else winReports({ show: true }); alertWin(`Rapport ${f} enregistré.`); }
     } catch (e) { alertWin('Enregistrement impossible : ' + e.message + (/existe/.test(e.message) ? ' — changez le nom du fichier.' : '')); }
   };
-  makeWin(id, `Report Wizard: ${pathRel || defName}`, el('div', { class: 'wizard' },
+  makeWin(id, String(pathRel || '').startsWith('@queries/') ? `Power Query: ${pathRel.slice(9)}` : `Report Wizard: ${pathRel || defName}`, el('div', { class: 'wizard' },
     el('div', { class: 'wiztools row' }, el('span', { class: 'lbl' }, 'Fichier:'), fileName,
       el('button', { class: 'primary', onclick: () => save(false) }, '💾 Enregistrer'), el('button', { onclick: () => showTab('Preview') }, '👁 Aperçu'), el('button', { onclick: () => closeWin(id) }, 'Fermer')),
     el('div', { class: 'tabs' }, ...tabBtns), ...Object.values(panes)), { w: Math.min(1250, $('#desk').clientWidth - 20), h: Math.min(720, $('#desk').clientHeight - 20), x: 10, y: 10 });
@@ -2711,6 +2712,66 @@ async function printPreview(pageOnly) {
 }
 function printTable() { window.print(); }
 
+// ---------------------------------------------------------------- Fonctions › Charge de nouvelles définitions : le carnet affiché d'après une recherche Swisslog (.spq)
+async function openView(path) {
+  const o = await loadRepFile(path), m = repModel(o), warn = [], used = new Set();
+  const cols = m.cols.filter((c) => !c.hidden && !/^QSOGRP$/i.test(c.table)).map((c, i) => {
+    const std = c.field && !c.fn && !c.format && !used.has(c.field) && COLS.find((x) => x[0] === c.field);
+    if (std) used.add(c.field);
+    const cls = c.align === 'taRightJustify' ? 'r' : c.align === 'taCenter' ? 'c' : SPQ_FLAGS.has(c.field) ? 'c' : '';
+    if (!c.field) warn.push(c.alias || c.expr);
+    return [std ? c.field : 'v:' + i, c.alias || c.expr, std ? std[2] : (q) => spqCell(m, c, q), std ? std[3] : cls, c];
+  });
+  const qf = [];
+  for (const c of m.cols) for (const f of c.filters) {
+    if (/^QSOGRP$/i.test(c.table)) continue;
+    if (!c.field || f.op === 'spqFilterSubSelect') { warn.push(`filtre ${c.alias || c.expr}`); continue; }
+    qf.push({ row: f.pos, field: c.field, fn: c.fn, op: f.op, value: f.value });
+  }
+  const sc = m.cols.find((c) => c.sort && SORT_FIELD(c.field));
+  // le groupe de QSO (QSOGRP) vient de la source choisie (Fonctions › Source des QSO's), pas du filtre enregistré dans la recherche
+  S.view = { path, name: path.split('/').pop(), model: m, cols, qf, grp: null, warn: [...new Set(warn)] };
+  if (sc) { S.sort = SORT_FIELD(sc.field); S.dir = sc.sort; }
+  S.page = 0; S.filters = {}; store.set('viewPath', path);
+  await load();
+  if (S.view.warn.length) $('#st-left').textContent = `Recherche ${S.view.name} : non repris (champs Swisslog inconnus) : ${S.view.warn.join(', ')}`;
+}
+function closeView() { S.view = null; store.set('viewPath', ''); S.sort = store.get('sort', 'id'); S.dir = store.get('dir', 'desc'); S.page = 0; load(); }
+// « Ouvrir rapport ou recherche » : dossiers à gauche, recherches (.spq) à droite
+async function winOpenQuery() {
+  const id = 'openquery';
+  if (wins.has(id)) return makeWin(id);
+  let tree = [], dir = store.get('queryDir', ''), cur = null;
+  const where = el('select', { 'aria-label': 'Chercher dans', onchange: () => { dir = where.value; draw(); } });
+  const tdirs = el('div', { class: 'oqtree', role: 'tree', 'aria-label': 'Répertoire' }), tfiles = el('div', { class: 'oqfiles', role: 'listbox', 'aria-label': 'Rapports / Recherche' });
+  const msg = el('div', { class: 'gmsg', 'aria-live': 'polite' });
+  const node = (p) => { let l = tree; if (!p) return { kids: tree }; let n = null; for (const s of p.split('/')) { n = l.find((x) => x.dir && x.name === s); if (!n) return null; l = n.kids; } return n; };
+  const open = async (p) => { try { closeWin(id); await openView('@queries/' + p); } catch (e) { alertWin('Lecture impossible : ' + e.message); } };
+  function draw() {
+    if (!node(dir)) dir = '';
+    store.set('queryDir', dir);
+    const all = []; const walk = (l, depth, pre) => { for (const n of l) if (n.dir) { all.push([pre + n.name, depth]); walk(n.kids, depth + 1, pre + n.name + '/'); } }; walk(tree, 1, '');
+    where.replaceChildren(el('option', { value: '' }, 'Queries\\'), ...all.map(([p]) => el('option', { value: p }, 'Queries\\' + p.replace(/\//g, '\\') + '\\'))); where.value = dir;
+    tdirs.replaceChildren(el('div', { class: 'cti' + (dir === '' ? ' cur' : ''), role: 'treeitem', tabindex: 0, onclick: () => { dir = ''; draw(); } }, '📂 Queries'),
+      ...all.map(([p, d]) => el('div', { class: 'cti' + (dir === p ? ' cur' : ''), role: 'treeitem', tabindex: 0, style: `padding-left:${d * 18 + 6}px`, onclick: () => { dir = p; draw(); } }, (dir === p ? '📂 ' : '📁 ') + p.split('/').pop())));
+    const files = (node(dir).kids || []).filter((n) => !n.dir);
+    tfiles.replaceChildren(...files.map((n) => el('div', { class: 'cti' + (cur === n.path ? ' cur' : ''), role: 'option', tabindex: 0, onclick: () => { cur = n.path; draw(); }, ondblclick: () => open(n.path) }, '?{} ' + n.name)));
+    if (!files.length) tfiles.append(el('div', { class: 'hint' }, tree.length ? 'Aucune recherche (.spq) dans ce dossier.' : 'Aucune recherche sur le serveur : envoyez votre dossier C:\\Swisslog5\\Queries avec le bouton ci-dessous.'));
+  }
+  async function reload() { tree = (await api('/api/queries')).tree; draw(); }
+  const up = el('input', { type: 'file', webkitdirectory: '', multiple: true, hidden: true, onchange: async () => {
+    const fl = [...up.files].filter((f) => /\.spq$/i.test(f.name)); let ok = 0; const bad = [];
+    for (const f of fl) { const rel = (f.webkitRelativePath || f.name).split('/').slice(1).join('/') || f.name; msg.textContent = `Envoi ${ok + 1} / ${fl.length}…`; try { await api(`/api/reports/file?path=${encodeURIComponent('@queries/' + rel)}`, { method: 'PUT', body: f }); ok++; } catch (e) { bad.push(rel + ' : ' + e.message); } }
+    msg.textContent = `${ok} recherches envoyées` + (bad.length ? `, ${bad.length} refusées (${bad.slice(0, 3).join(' ; ')})` : '.'); up.value = ''; reload(); } });
+  makeWin(id, 'Ouvrir rapport ou recherche', el('div', { class: 'gwin oqwin' },
+    el('div', { class: 'oqtop' }, el('strong', {}, 'Chercher dans :'), where, el('button', { title: 'Relire', 'aria-label': 'Relire', onclick: reload }, '⟳')),
+    el('div', { class: 'oqbody' }, el('div', { class: 'oqcol' }, el('div', { class: 'ctcap' }, 'Répertoire'), tdirs), el('div', { class: 'oqcol grow' }, el('div', { class: 'ctcap' }, 'Rapports / Recherche'), tfiles)),
+    msg, el('div', { class: 'oqbtns' }, el('button', { title: 'Envoyer le dossier C:\\Swisslog5\\Queries (ou un sous-dossier)', onclick: () => up.click() }, '📂 Envoyer le dossier Queries'), up,
+      S.view ? el('button', { onclick: () => { closeWin(id); closeView(); } }, '↺ Vue standard') : '', el('span', { class: 'spacer' }),
+      el('button', { class: 'ok', onclick: () => (cur ? open(cur) : (msg.textContent = 'Choisissez une recherche dans la liste de droite.')) }, '✔ Ouvrir'), el('button', { onclick: () => closeWin(id) }, '✖ Annuler'))),
+    { w: 760, h: 520, x: 260, y: 60 });
+  reload().catch((e) => { msg.textContent = 'Erreur : ' + e.message; });
+}
 // ---------------------------------------------------------------- Fonctions : source, export, champs
 function winPeriod() {
   const from = el('input', { type: 'date', value: S.source.from || '' }), to = el('input', { type: 'date', value: S.source.to || '' });
@@ -3980,6 +4041,10 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.26'),
+    el('ul', {}, ['Fonctions › Charge de nouvelles définitions : « Ouvrir rapport ou recherche » ; le carnet s\'affiche d\'après la recherche Swisslog choisie (.spq) : colonnes, titres, formats, tri et filtres (Filter 1…n, valeurs a|b, BLANK, %, >Date()-180…)',
+      'Modifier les critères de recherche : ouvre Power Query sur la recherche affichée',
+      'Fenêtre autonome : le carnet s\'ouvre dans une fenêtre séparée à placer et dimensionner où l\'on veut'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.25'),
     el('ul', {}, ['Rafraîchit les QSOs : « CD CallBook » remplacé par QRZ.COM dans le menu, le titre et le cadre'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.24'),
@@ -3998,7 +4063,7 @@ function winNews() {
     el('h3', {}, 'Version 0.18'),
     el('ul', {}, ['Groupes de QSO comme Swisslog : Fonctions › Créer un groupe de QSO\'s et Source des QSO\'s › Groupe… (« Sélection d\'un groupe de QSOs »), barre « Groupe cible » du carnet (Nouv. grpe, Groupe ⬅, Groupe ⇇, Numéro, Affich. du groupe), reprise des groupes d\'un carnet Swisslog (.mdb)',
       'Source des QSO\'s : Carnet de trafic / Groupe …, et Imprime le rapport : les QSOs sélectionnés (Ctrl+Q) / tous les QSOs (Ctrl+P), comme Swisslog',
-      'Rapports : les groupes sont des sources de données, et le filtre de groupe des .spq (QSOGRP) est appliqué'].map((t) => el('li', {}, t))),
+      'Rapports : les groupes sont des sources de données'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.17'),
     el('ul', {}, ['Edite › Editer les règles de tri : « Définir les règles de tri » (règle QSL et règle du QSL Manager par DXCC), enregistrées dans le carnet',
       'Edite › Editition QSL Pse/Tnx : « Texte QSL pour les cartes QSL » ; champs PSEQSL, TNXQSL et QSLTEXT utilisables dans les rapports et les étiquettes QSL'].map((t) => el('li', {}, t))),
@@ -4059,4 +4124,4 @@ setInterval(() => { const u = $('#utc'); if (u) u.textContent = utcNow().slice(1
 applyPrefs();
 buildMenus();
 buildToolbars();
-loadConfig().then(load).then(() => restoreDesk());
+loadConfig().then(async () => { const vp = store.get('viewPath', ''); if (vp) { try { await openView(vp); return; } catch (_) { store.set('viewPath', ''); } } await load(); }).then(() => restoreDesk());
