@@ -313,6 +313,7 @@ function buildMenus() {
     const m = el('div', { class: 'menu' });
     const open = () => { drop.replaceChildren(); buildItems(MENUS()[name], drop); m.classList.add('open'); };
     drop.addEventListener('scroll', () => drop.querySelectorAll('.subwrap.open').forEach((x) => x.classList.remove('open')));
+    m.dataset.m = name;
     m.append(el('button', { 'aria-haspopup': 'true', onclick: (e) => { e.stopPropagation(); const was = m.classList.contains('open'); closeMenus(); if (!was) open(); },
       onmouseenter: () => { if ($('.menu.open') && !m.classList.contains('open')) { closeMenus(); open(); } } }, name), drop);
     bar.append(m);
@@ -642,7 +643,7 @@ async function loadInfo() {
   $('#st-right').textContent = `Nbre d'enregistrements: ${S.total.toLocaleString('fr-BE')}`;
 }
 const setPageSize = (n) => { S.pageSize = n; store.set('pageSize', n); S.page = 0; load(); };
-const showLast = () => { S.filters = {}; S.source = { label: 'Carnet de trafic' }; S.sort = 'id'; S.dir = 'desc'; S.group = null; S.page = 0; store.set('sort', 'id'); store.set('dir', 'desc'); load(); };
+const showLast = () => { openCarnet(); S.filters = {}; S.source = { label: 'Carnet de trafic' }; S.sort = 'id'; S.dir = 'desc'; S.group = null; S.page = 0; store.set('sort', 'id'); store.set('dir', 'desc'); load(); };
 const setSource = (src) => { S.source = src; S.page = 0; load(); };
 const period = (days, label) => ({ label, from: new Date(Date.now() - days * 86400000).toISOString().slice(0, 10) });
 const editSel = () => (S.selId ? winEdit(S.selId) : alertWin('Sélectionnez d’abord un QSO dans le carnet.'));
@@ -800,7 +801,10 @@ function fitWin(w) {
 }
 function front(w) { document.querySelectorAll('.win.front').forEach((x) => x.classList.remove('front')); w.classList.add('front'); w.style.zIndex = ++zTop; }
 function closeWin(id) { const w = wins.get(id); if (!w) return; w.onclose && w.onclose(); w.remove(); wins.delete(id); saveDesk(); }
-const closeActive = () => { const w = $('.win.front'); if (w) closeWin(w.dataset.id); };
+// Ferme : la fenêtre active ; sans fenêtre ouverte, c'est l'affichage du carnet qui se ferme (comme Swisslog)
+const closeActive = () => { const w = $('.win.front') || [...wins.values()].pop(); if (w) return closeWin(w.dataset.id); if (AUTONOME) return window.close(); closeCarnet(); };
+function closeCarnet() { if (document.body.classList.contains('detached')) return; document.body.classList.add('carnet-off'); $('#st-right').textContent = ''; $('#tb-info').textContent = ''; }
+function openCarnet() { if (!document.body.classList.contains('carnet-off')) return false; document.body.classList.remove('carnet-off'); load(); return true; }
 const closeAll = () => [...wins.keys()].forEach(closeWin);
 const cascade = () => { let i = 0; for (const w of wins.values()) { w.classList.remove('mini'); w.style.left = 30 + i * 28 + 'px'; w.style.top = 10 + i * 28 + 'px'; front(w); fitWin(w); i++; } saveDesk(); };
 function tile() {
@@ -2774,6 +2778,7 @@ async function winOpenQuery() {
 }
 // ---------------------------------------------------------------- Fonctions : source, export, champs
 function winPeriod() {
+  openCarnet();
   const from = el('input', { type: 'date', value: S.source.from || '' }), to = el('input', { type: 'date', value: S.source.to || '' });
   const call = el('input', { value: S.filters.call || '', placeholder: 'ex. ON* ou F1PBZ' });
   const band = el('select', {}, el('option', { value: '' }, '(Toutes)'), BANDS.map((b) => el('option', { value: b[0], selected: S.filters.band === b[0] }, b[0])));
@@ -4041,6 +4046,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.28'),
+    el('ul', {}, ['Ferme : sans autre fenêtre ouverte, ferme l\'affichage du carnet (et le menu Fonctions disparaît, comme dans Swisslog) ; Affiche › Affichage du Log (Ctrl+L) ou Visualisation du log le rouvre'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.27'),
     el('ul', {}, ['Fenêtre autonome : le carnet sort de la fenêtre principale (qui ne le montre plus derrière) ; « Ramener le carnet ici » ou fermer la fenêtre autonome le remet en place'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.26'),

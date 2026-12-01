@@ -460,3 +460,8 @@ body.detached #groupbar,body.detached #gridwrap,body.detached #nav1,body.detache
 #detached .dbox{display:flex;flex-direction:column;gap:10px;align-items:center;padding:24px 32px;background:#bcd3ef;border:1px solid #94a3b8;border-radius:14px;font-weight:700}
 #detached button{font-weight:700;padding:6px 16px}
 body.autonome #tb1,body.autonome #titlebar{display:none!important}
+/* Ferme : affichage du carnet fermé (bureau vide, sans le menu Fonctions) */
+body.carnet-off #groupbar,body.carnet-off #gridwrap,body.carnet-off #nav1,body.carnet-off #nav2,body.carnet-off #tb2,body.carnet-off #tb3{display:none!important}
+body.carnet-off #desk{background:#e3e3c0}
+body.carnet-off .menu[data-m="Fonctions"],body.detached .menu[data-m="Fonctions"]{display:none}
+body.carnet-off #st-right{display:none}
