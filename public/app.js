@@ -953,7 +953,7 @@ async function winCluster() {
   const id = 'cluster';
   if (wins.has(id)) return makeWin(id);
   let conf = {}; try { conf = await api('/api/cluster/conf'); } catch (_) {}
-  let spots = [], paused = false, mute = !conf.sound, queue = [], cur = null;
+  let spots = [], paused = false, mute = !conf.sound, queue = [], cur = null, sk = store.get('clSort', null), sd = store.get('clDir', 1);
   const st = el('span', { class: 'gmsg' }), tb = el('tbody');
   const DXT = { C: 'DXCC confirmé', W: 'DXCC contacté, pas encore confirmé', N: 'Nouveau DXCC !' };
   const beep = () => { try { const c = new AudioContext(), o = c.createOscillator(), g = c.createGain(); o.frequency.value = 880; g.gain.value = 0.08; o.connect(g).connect(c.destination); o.start(); o.stop(c.currentTime + 0.18); } catch (_) {} };
@@ -963,15 +963,22 @@ async function winCluster() {
     el('td', {}, s.de), el('td', { class: 'n' }, s.qrg.toFixed(2)), el('td', { class: 'dxc' }, s.call), el('td', { class: 'cm' }, s.comment), el('td', {}, s.time),
     el('td', { class: 'fl' + (s.lotw ? ' l' : '') }, s.lotw ? 'L' : ''), el('td', { class: 'fl' + (s.eqsl ? ' e' : '') }, s.eqsl ? 'E' : ''),
     el('td', { class: 'fl dx' + (s.st || ''), title: DXT[s.st] || s.dxcc || '' }, s.st === 'C' ? 'C' : s.st === 'W' ? 'W' : ''));
-  const draw = () => { tb.replaceChildren(...spots.map(row)); };
+  // tri en cliquant sur un titre : croissant, décroissant, puis ordre d'arrivée
+  const SK = { de: (s) => s.de, qrg: (s) => s.qrg, call: (s) => s.call, mode: (s) => (s.mode || '~') + ' ' + String(Math.round(s.qrg)).padStart(8, '0'), time: (s) => s.time + String(s.id).padStart(9, '0') };
+  const view = () => { if (!sk) return spots; const f = SK[sk]; return [...spots].sort((x, y) => { const a = f(x), b = f(y); return (a < b ? -1 : a > b ? 1 : x.id - y.id) * sd; }); };
+  const ths = {};
+  const head = () => { for (const [k, t] of Object.entries(ths)) t.querySelector('i').textContent = sk === k ? (sd > 0 ? ' △' : ' ▽') : ''; };
+  const sortBy = (k) => { if (sk !== k) { sk = k; sd = 1; } else if (sd > 0) sd = -1; else sk = null; store.set('clSort', sk); store.set('clDir', sd); head(); draw(); };
+  const TH = (k, t, tip) => (ths[k] = el('th', { class: 'clsort', title: tip || 'Trier par ' + t + ' (croissant, décroissant, ordre d\'arrivée)', onclick: () => sortBy(k) }, t, el('i')));
+  const draw = () => { tb.replaceChildren(...view().map(row)); };
   const add = (s) => { spots.push(s); const mx = conf.maxRows || 300; if (spots.length > mx) spots.splice(0, spots.length - mx); };
   const scrollEnd = () => { const g = tb.closest('.clgrid'); if (g) g.scrollTop = g.scrollHeight; };
   const sub = (ev, d) => {
     if (ev === 'state') { st.textContent = d; return; }
     if (ev !== 'spot') return;
     if (paused) { queue.push(d); st.textContent = `En pause — ${queue.length} message(s) en attente`; return; }
-    const g = tb.closest('.clgrid'), atEnd = !g || g.scrollTop + g.clientHeight >= g.scrollHeight - 30;
-    add(d); tb.append(row(d)); while (tb.children.length > spots.length) tb.firstChild.remove();
+    const g = tb.closest('.clgrid'), atEnd = !sk && (!g || g.scrollTop + g.clientHeight >= g.scrollHeight - 30);
+    add(d); if (sk) { draw(); } else { tb.append(row(d)); while (tb.children.length > spots.length) tb.firstChild.remove(); }
     if (!mute && d.st === 'N') beep(); if (atEnd) scrollEnd();
   };
   const bPause = el('button', { title: 'Pause / reprise de l\'affichage', class: 'clpause', onclick: () => { paused = !paused; bPause.classList.toggle('on', paused); if (!paused) { queue.forEach(add); queue = []; draw(); scrollEnd(); st.textContent = ''; } } }, '❚❚');
@@ -982,9 +989,10 @@ async function winCluster() {
       el('button', { title: 'Fenêtre de contrôle Telnet', onclick: () => winTelnet() }, '🖥'),
       el('button', { title: 'Efface la liste', onclick: () => { spots = []; draw(); } }, '🧹'),
       el('button', { title: 'Ajout de QSO avec le spot sélectionné', onclick: () => cur && clusterToQso(cur) }, '➕ QSO'), bPause, bMute, st),
-    el('div', { class: 'clgrid swgrid' }, el('table', {}, el('colgroup', {}, ...[92, 76, 100, 0, 44, 20, 20, 20].map((w) => el('col', { style: w ? `width:${w}px` : '' }))), el('thead', {}, el('tr', {}, ...['DX de', 'QRG', 'Station DX', 'Commentaires', 'Heure'].map((t) => el('th', {}, t)), ...['LoTW', 'eQSL', 'DXCC'].map((t) => el('th', { class: 'vt' }, el('span', {}, t))))), tb)),
+    el('div', { class: 'clgrid swgrid' }, el('table', {}, el('colgroup', {}, ...[92, 76, 100, 0, 44, 20, 20, 20].map((w) => el('col', { style: w ? `width:${w}px` : '' }))), el('thead', {}, el('tr', {}, TH('de', 'DX de'), TH('qrg', 'QRG'), TH('call', 'Station DX'), TH('mode', 'Commentaires', 'Trier par mode (FT8, CW…) puis QRG — croissant, décroissant, ordre d\'arrivée'), TH('time', 'Heure'), ...['LoTW', 'eQSL', 'DXCC'].map((t) => el('th', { class: 'vt' }, el('span', {}, t))))), tb)),
     el('div', { class: 'cllegend' }, el('span', { class: 'fl l' }, 'L'), ' utilisateur LoTW  ', el('span', { class: 'fl e' }, 'E'), ' membre eQSL AG  ', el('span', { class: 'fl dxC' }, 'C'), ' DXCC confirmé  ', el('span', { class: 'fl dxW' }, 'W'), ' contacté  ', el('span', { class: 'fl dxN' }, '\u00a0\u00a0'), ' nouveau DXCC')),
     { w: 760, h: Math.min(820, $('#desk').clientHeight - 20), x: 40, y: 6 });
+  head();
   wins.get(id).onclose = () => clusterUnsub(sub);
   try { const r = await api('/api/cluster/spots?n=' + (conf.maxRows || 300)); r.spots.forEach(add); draw(); scrollEnd(); st.textContent = r.state; if (!conf.enabled || !conf.call) st.textContent = 'Cluster non configuré : cliquez sur ⚙'; } catch (e) { st.textContent = 'Erreur : ' + e.message; }
   clusterSubs.add(sub); clusterStream();
@@ -4824,6 +4832,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.47'),
+    el('ul', {}, ['Messages DX-Cluster : tri en cliquant sur DX de, QRG, Station DX, Commentaires (par mode) ou Heure — 1er clic croissant △, 2e décroissant ▽, 3e retour à l\'ordre d\'arrivée ; le tri est mémorisé'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.46'),
     el('ul', {}, ['Messages DX-Cluster : lecture des annonces du CC-Cluster (OP0P / VE7CC) — zone CQ après l\'heure, pas d\'espace après « : » — elles n\'apparaissaient pas dans la liste ; plus de caractère □ (bip) dans la fenêtre Telnet'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.45'),

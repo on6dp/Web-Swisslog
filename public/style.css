@@ -552,3 +552,4 @@ span.fl{display:inline-block;border-radius:4px;padding:0 4px!important}.cllegend
 .tnout{flex:1;min-height:0;overflow:auto;background:#0b1020;color:#cfe3ff;font-family:Consolas,"DejaVu Sans Mono",monospace;font-size:12.5px;padding:6px;border-radius:10px;white-space:pre-wrap}.tnout .tno{color:#fde047}.tnout .tni{color:#86efac}.tnwin .cbrow input{flex:1}
 .clgrid table{table-layout:fixed;width:100%}.clgrid td{overflow:hidden;text-overflow:ellipsis}.clgrid td.cm{max-width:none}.clpause.on{background:#fde047}
 .clgrid td.cm{white-space:pre}
+.clgrid th.clsort{cursor:pointer;user-select:none}.clgrid th.clsort:hover{background:#c7d7ee}.clgrid th i{font-style:normal}
