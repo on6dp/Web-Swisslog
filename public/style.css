@@ -414,3 +414,19 @@ button.small{padding:3px 10px;font-size:12px}
 .sdform textarea{width:560px;max-width:100%;font-family:Consolas,"Courier New",monospace;font-weight:600}
 .sdfs{border:1px solid #64748b;border-radius:10px;padding:6px 12px 10px}.sdfs legend{font-weight:800;padding:0 6px}
 .sdgrid{display:grid;grid-template-columns:auto auto;gap:6px 24px;justify-items:end;align-items:center}
+/* Edite › Editer les règles de tri */
+.srbody{flex:1;min-height:0;display:flex;gap:8px}
+.srlist{width:200px;flex:none;display:flex;min-height:0}
+.srright{flex:1;display:flex;flex-direction:column;gap:8px;padding:8px;background:#bcd3ef;border:1px solid #94a3b8;border-radius:10px;overflow:auto}
+.srtop{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center}.srtop label{display:contents;font-weight:700}.srtop label span{text-align:right}
+.srtop select,.srtop input{max-width:200px}
+.srfs{border:1px solid #64748b;border-radius:10px;padding:6px 12px 8px;display:flex;flex-direction:column;gap:6px}.srfs legend{font-weight:800;padding:0 6px}
+.srr{display:flex;gap:8px;align-items:flex-start;font-weight:700;cursor:pointer}.srr input{margin-top:3px}
+.srwin .gbtns{grid-template-columns:repeat(4,1fr)}
+/* Edite › Editer QSL Pse/Tnx */
+.qtwin{display:flex;flex-direction:column;gap:6px}
+.qtinfo{background:#bcd3ef;border:1px solid #94a3b8;border-radius:10px;padding:10px;text-align:center;font-weight:600;display:flex;flex-direction:column;gap:8px}
+.qtbox{background:#bcd3ef;border:1px solid #94a3b8;border-radius:10px;padding:6px 10px;display:flex;flex-direction:column;gap:6px}
+.qth{font-weight:800;text-align:center;font-size:1.05em}
+.qtrow{display:flex;justify-content:space-between;gap:12px}.qtrow label,.qtt{display:flex;align-items:center;gap:8px;font-weight:700}
+.qtc{width:56px;text-align:center}.qtt input{flex:1}

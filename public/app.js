@@ -125,8 +125,8 @@ const MENUS = () => ({
     ['Ajoute / Edite les Modes', () => winModes()],
     ['Table des pays', () => winSwlCtry()],
     ['Définit les Statistiques', () => winStatDef()],
-    ['Editer les règles de tri', NA],
-    ['Editition QSL Pse/Tnx', NA], SEP,
+    ['Editer les règles de tri', () => winSortRules()],
+    ['Editition QSL Pse/Tnx', () => winQslText()], SEP,
     ['Coupe', () => clip('cut'), { k: 'Ctrl+X' }],
     ['Copie', () => clip('copy'), { k: 'Ctrl+C' }],
     ['Insère', () => clip('paste'), { k: 'Ctrl+V' }],
@@ -630,10 +630,11 @@ function alertWin(text) {
   const { win } = makeWin(id, 'Message', el('div', {}, el('div', { class: 'msg' }, text), el('div', { class: 'wbtns' }, el('button', { class: 'primary', onclick: () => closeWin(id) }, 'OK'))), { w: 420, x: 300, y: 120 });
   win.querySelector('.wbtns button').focus();
 }
-function confirmWin(text, okLabel, ok) {
+function confirmWin(text, okLabel, ok, no) {
   const id = 'confirm' + Date.now();
   makeWin(id, 'Confirmation', el('div', {}, el('div', { class: 'msg' }, text), el('div', { class: 'wbtns' },
     el('button', { class: 'danger', onclick: async () => { closeWin(id); try { await ok(); } catch (e) { alertWin(e.message); } } }, okLabel),
+    no ? el('button', { onclick: () => { closeWin(id); no(); } }, 'Ne pas enregistrer') : '',
     el('button', { onclick: () => closeWin(id) }, 'Annuler'))), { w: 460, x: 300, y: 120 });
 }
 // ---------------------------------------------------------------- fenêtre QSO (ajout / édition), disposition de Swisslog 5
@@ -1687,10 +1688,10 @@ const SPQ_FIELDS = { L_QSONR: 'id', QSONR: 'id', CALL: 'call', QSODATE: 'qso_dat
   CLUBLOGPROC: 'x:app_swisslog_l_clublogproc', CLUBLOG_QSO_UPLOAD_STATUS: 'x:clublog_qso_upload_status', HRDLOG_QSO_UPLOAD_STATUS: 'x:hrdlog_qso_upload_status', QRZCOM_QSO_UPLOAD_STATUS: 'x:qrzcom_qso_upload_status',
   HAMQTH_QSO_UPLOAD_STATUS: 'x:hamqth_qso_upload_status', HAMLOG_QSO_UPLOAD_STATUS: 'x:hamlogeu_qso_upload_status',
   NOTE: 'comment', REMARK: 'comment', COMMENT: 'comment', SPEZ: 'x:app_swisslog_l_spez', CONTEST: 'x:contest_id', SFI: 'x:sfi', QSOSEQNR: 'x:app_swisslog_l_qsoseqnr',
-  SAT_NAME: 'sat_name', SAT_MODE: 'prop_mode', MY_CALL: 'station_callsign', MYCALL: 'station_callsign', STATION: 'station_callsign', MYQTH: 'my_grid', MYLOCATOR: 'my_grid', MY_RIG: 'x:my_rig', MY_ANTENNA: 'x:my_antenna', TX_PWR: 'x:tx_pwr' };
+  SAT_NAME: 'sat_name', SAT_MODE: 'prop_mode', MY_CALL: 'station_callsign', MYCALL: 'station_callsign', STATION: 'station_callsign', MYQTH: 'my_grid', MYLOCATOR: 'my_grid', MY_RIG: 'x:my_rig', MY_ANTENNA: 'x:my_antenna', TX_PWR: 'x:tx_pwr', PSEQSL: 'q:pse', PSE_QSL: 'q:pse', TNXQSL: 'q:tnx', TNX_QSL: 'q:tnx', QSLTEXT: 'q:text', QSL_TEXT: 'q:text' };
 const SPQ_FLAGS = new Set(['qsl_sent', 'qsl_rcvd', 'lotw_sent', 'lotw_rcvd', 'eqsl_sent', 'eqsl_rcvd']);
 const SPQ_LABEL = { ...Object.fromEntries(COLS.map(([k, l]) => [k, l])), mhz: 'Fréquence (MHz)', 'x:stx': 'N° de série envoyé', 'x:srx': 'N° de série reçu', 'x:qslsdate': 'Date QSL envoyée', 'x:qslrdate': 'Date QSL reçue',
-  'x:app_swisslog_qsl_action': 'QSL via (Buro, Direct…)', 'x:contest_id': 'Concours', 'x:my_rig': 'Mon équipement', 'x:my_antenna': 'Mon antenne', comment: 'Remarque' };
+  'x:app_swisslog_qsl_action': 'QSL via (Buro, Direct…)', 'q:pse': 'Coche PSE QSL', 'q:tnx': 'Coche TNX QSL', 'q:text': 'Texte QSL (PSE/TNX)', 'x:contest_id': 'Concours', 'x:my_rig': 'Mon équipement', 'x:my_antenna': 'Mon antenne', comment: 'Remarque' };
 const spqField = (expr) => SPQ_FIELDS[String(expr || '').replace(/^.*\./, '').replace(/[\[\]"]/g, '').toUpperCase()] || null;
 const SORT_FIELD = (f) => (f === 'mhz' ? 'freq' : f && !f.startsWith('x:') ? f : null); // tri côté serveur
 const ptOf = (px) => Math.abs(px || 11) * 0.75; // hauteur Delphi en pixels (96 dpi) -> points
@@ -1721,6 +1722,7 @@ function fieldRaw(q, f) {
   if (!f) return null;
   if (f === 'id') return q.id;
   if (f === 'mhz') return q.freq ? q.freq / 1000 : null;
+  if (f.startsWith('q:')) { const t = (CONFIG && CONFIG.qsltext) || {}, s = /^[YV]/i.test(String(q.qsl_rcvd || '')) ? t.tnx : t.pse; return (s && s[f.slice(2)]) || null; }
   if (f.startsWith('x:')) { if (q._x === undefined) { try { q._x = q.extra ? JSON.parse(q.extra) : {}; } catch (_) { q._x = {}; } } return q._x[f.slice(2)] ?? null; }
   return q[f];
 }
@@ -2757,6 +2759,93 @@ async function winModes() {
       el('button', { class: 'ok', onclick: async () => { if ((!dirty || await save()) && (!RP.dirty() || await RP.save())) close(); } }, '✔ OK'),
       el('button', { class: 'danger', onclick: close }, '✖ Annuler'))), { w: 660, h: 580, x: 220, y: 20 });
 }
+// ---------------------------------------------------------------- Edite › Editer QSL Pse/Tnx : « Texte QSL pour les cartes QSL » de Swisslog
+async function winQslText() {
+  const id = 'qsltext';
+  if (wins.has(id)) return makeWin(id);
+  await loadConfig();
+  const t = CONFIG.qsltext || { pse: { pse: 'X', tnx: '', text: 'PSE QSL' }, tnx: { pse: '', tnx: 'X', text: 'TNX QSL' } };
+  const msg = el('div', { class: 'gmsg', 'aria-live': 'polite' });
+  const F = {};
+  const box = (k, title) => {
+    F[k] = { pse: el('input', { 'aria-label': `${title} : Veuillez marquer SVP`, value: t[k].pse || '', maxlength: 10, class: 'qtc' }), tnx: el('input', { 'aria-label': `${title} : Coche Thanks`, value: t[k].tnx || '', maxlength: 10, class: 'qtc' }),
+      text: el('input', { 'aria-label': `${title} : Texte QSL`, value: t[k].text || '', maxlength: 80 }) };
+    return el('div', { class: 'qtbox' }, el('div', { class: 'qth' }, title),
+      el('div', { class: 'qtrow' }, el('label', {}, el('span', {}, 'Veuillez marquer SVP :'), F[k].pse), el('label', {}, el('span', {}, 'Coche "Thanks" :'), F[k].tnx)),
+      el('label', { class: 'qtt' }, el('span', {}, 'Texte QSL :'), F[k].text));
+  };
+  const ok = async () => {
+    const val = (k) => ({ pse: F[k].pse.value.trim(), tnx: F[k].tnx.value.trim(), text: F[k].text.value.trim() });
+    try { CONFIG = await jpost('/api/config', { qsltext: { pse: val('pse'), tnx: val('tnx') } }, 'PUT'); closeWin(id); }
+    catch (e) { msg.textContent = 'Erreur : ' + e.message; }
+  };
+  makeWin(id, 'Texte QSL pour les cartes QSL', el('div', { class: 'qtwin' },
+    el('div', { class: 'qtinfo' }, el('div', {}, 'Spécifie le texte à employer sur les cartes QSLs dépendant du statut QSL-Reçue.'),
+      el('div', {}, 'Les coches sont employées pour définir les champs PSE QSL et TNX QSL, QSLText peut être employé pour imprimer le texte voulu sur la carte.')),
+    box('pse', "Texte à employer si une carte QSL n'est pas reçue"), box('tnx', 'Texte à employer si une carte QSL est reçue'), msg,
+    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: ok }, '✔ OK'), el('button', { onclick: () => closeWin(id) }, 'Annuler'))), { w: 600, x: 280, y: 80 });
+}
+// ---------------------------------------------------------------- Edite › Editer les règles de tri : « Définir les règles de tri » de Swisslog (tri des QSL par DXCC)
+const SORT_QSL = [['alpha', 'Totalement alphabétique'], ['area', "Par région d'indicatif (par la partie numérique du call, p.ex. 4 dans W4AA ou WA4AA"], ['len', "Par le nombre de caractères dans l'indicatif"]];
+const SORT_MGR = [['first', 'Au début de la liste des pays'], ['alpha', 'Alphabétiquement au sein de la liste des pays'], ['last', 'A la fin de la liste des pays']];
+// clé de tri d'un indicatif selon la règle QSL de son DXCC (pour le tri des QSL à imprimer)
+function qslSortKey(call, rule) {
+  const c = String(call || '').toUpperCase(), base = c.split('/').sort((a, b) => b.length - a.length)[0] || c;
+  if (rule === 'area') { const m = base.match(/^(.*?)(\d)(?!.*\d)/); return (m ? m[2] : '~') + '|' + c; }
+  if (rule === 'len') return String(base.length).padStart(2, '0') + '|' + c;
+  return c;
+}
+async function winSortRules() {
+  const id = 'sortrules';
+  if (wins.has(id)) return makeWin(id);
+  await loadConfig();
+  const rows = (CONFIG.sortrules || []).map((r) => Object.assign([r.type || 'QSL', r.dxcc || ''], { o: { ...r } }));
+  let dirty = false, cur = null;
+  const msg = el('span', { class: 'gmsg', 'aria-live': 'polite' });
+  const g = swGrid([{ label: 'Règle', ro: true, w: 70 }, { label: 'DXCC', ro: true }], rows, { sort: 1, onSelect: (r) => show(r) });
+  const fType = el('select', { 'aria-label': 'Type de règle', onchange: () => edit() }, el('option', { value: 'QSL' }, 'QSL'));
+  const dl = el('datalist', { id: 'srdxcc' });
+  const fDx = el('input', { 'aria-label': 'DXCC', list: 'srdxcc', class: 'up', oninput: () => edit() });
+  const radios = (name, opts) => opts.map(([v, t]) => { const r = el('input', { type: 'radio', name, value: v, onchange: () => edit() }); return { v, r, l: el('label', { class: 'srr' }, r, el('span', {}, t)) }; });
+  const rQ = radios('srq', SORT_QSL), rM = radios('srm', SORT_MGR);
+  const pick = (l, v) => l.forEach((x) => { x.r.checked = x.v === v; });
+  const val = (l) => (l.find((x) => x.r.checked) || l[0]).v;
+  function show(r) {
+    cur = r || null; const o = (r && r.o) || {};
+    if (o.type && ![...fType.options].some((x) => x.value === o.type)) fType.append(el('option', { value: o.type }, o.type));
+    fType.value = o.type || 'QSL'; fDx.value = o.dxcc || ''; pick(rQ, o.qsl || 'alpha'); pick(rM, o.mgr || 'alpha');
+    for (const f of [fType, fDx, ...rQ.map((x) => x.r), ...rM.map((x) => x.r)]) f.disabled = !r;
+  }
+  function edit() {
+    if (!cur) return;
+    cur.o = { type: fType.value, dxcc: fDx.value.trim().toUpperCase(), qsl: val(rQ), mgr: val(rM) };
+    cur[0] = cur.o.type; cur[1] = cur.o.dxcc; dirty = true; g.redraw();
+  }
+  const save = async () => {
+    const seen = new Set();
+    for (const r of rows) {
+      if (!r.o.dxcc) { msg.textContent = 'Une règle n’a pas de DXCC.'; return false; }
+      const k = r.o.type + '|' + r.o.dxcc; if (seen.has(k)) { msg.textContent = `Deux règles ${r.o.type} pour le DXCC ${r.o.dxcc}.`; return false; } seen.add(k);
+    }
+    try { CONFIG = await jpost('/api/config', { sortrules: rows.map((r) => r.o) }, 'PUT'); dirty = false; msg.textContent = 'Règles de tri enregistrées pour le carnet ' + (CONFIG.carnet || S.info.db) + '.'; return true; }
+    catch (e) { msg.textContent = 'Erreur : ' + e.message; return false; }
+  };
+  const close = () => { if (!dirty) return closeWin(id); confirmWin('Les règles de tri ont été modifiées. Les enregistrer ?', 'Enregistrer', async () => { if (await save()) closeWin(id); }, () => closeWin(id)); };
+  makeWin(id, 'Définir les règles de tri', el('div', { class: 'gwin srwin' },
+    el('div', { class: 'srbody' }, el('div', { class: 'srlist' }, g.el),
+      el('div', { class: 'srright' },
+        el('div', { class: 'srtop' }, el('label', {}, el('span', {}, 'Type de règle :'), fType), el('label', {}, el('span', {}, 'DXCC :'), fDx), dl),
+        el('fieldset', { class: 'srfs' }, el('legend', {}, 'Règle de tri QSL'), ...rQ.map((x) => x.l)),
+        el('fieldset', { class: 'srfs' }, el('legend', {}, 'Règle de tri du QSL Manager'), ...rM.map((x) => x.l)))),
+    msg,
+    el('div', { class: 'gbtns' },
+      el('button', { onclick: () => { const r = Object.assign(['QSL', ''], { o: { type: 'QSL', dxcc: '', qsl: 'alpha', mgr: 'alpha' } }); g.add(r); g.select(r); dirty = true; fDx.focus(); msg.textContent = 'Nouvelle règle : indiquez le DXCC.'; } }, '📄 Nouveau'),
+      el('button', { onclick: () => save() }, '💾 Enregistrer'),
+      el('button', { onclick: () => { if (!cur) return; confirmWin(`Supprimer la règle ${cur.o.type} du DXCC ${cur.o.dxcc || '(vide)'} ?`, 'Supprime', () => { g.remove(cur); dirty = true; show(g.current()); }); } }, '⇆ Supprimer'),
+      el('button', { onclick: close }, '🚪 Ferme'))), { w: 640, h: 440, x: 260, y: 60 });
+  show(g.current());
+  try { const l = await api('/api/ctry/dxcc'); dl.replaceChildren(...l.filter((d) => d.deleted !== 'D').map((d) => el('option', { value: d.abbr }, d.name || ''))); } catch (_) {}
+}
 // ---------------------------------------------------------------- Edite › Définit les Statistiques : « Crée / Modifie définition des statistiques » de Swisslog
 const SDEF_COLS = [['STATID', 'STATID', 70], ['NAME', 'Nom', 110], ['STATTYPE', 'STATTYPE', 70], ['DBTABLE', 'DBTABLE', 100], ['FIELD', 'FIELD', 100], ['PROMPT', 'PROMPT', 80],
   ['STATTABLE', 'STATTABLE', 100], ['DESCDB', 'DESCDB', 100], ['DESCTABLE', 'DESCTABLE', 100], ['DESCKEY', 'DESCKEY', 100], ['DESCFIELD', 'DESCFIELD', 110], ['KEYLENGTH', 'KEYLENGTH', 76],
@@ -3571,6 +3660,9 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.17'),
+    el('ul', {}, ['Edite › Editer les règles de tri : « Définir les règles de tri » (règle QSL et règle du QSL Manager par DXCC), enregistrées dans le carnet',
+      'Edite › Editition QSL Pse/Tnx : « Texte QSL pour les cartes QSL » ; champs PSEQSL, TNXQSL et QSLTEXT utilisables dans les rapports et les étiquettes QSL'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.16'),
     el('ul', {}, ['Edite › Définit les Statistiques : « Crée / Modifie définition des statistiques » — onglet Aperçu (toutes les colonnes, table d’information avec Affiche, Statistique standard) et onglet de la statistique (Nom, Table-Log, Champ, Contrôle SQL avec Création, Information sur la description)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.15'),

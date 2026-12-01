@@ -19,7 +19,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '0.16'; // à augmenter à chaque mise à jour publiée
+const VERSION = '0.17'; // à augmenter à chaque mise à jour publiée
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -59,11 +59,15 @@ const CONFIG_FILE = path.join(DATA, 'config.json');
 let config = { bands: BANDS, modes: DEFAULT_MODES, bandplan: DEFAULT_PLAN };
 try { config = { ...config, ...JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')) }; } catch (_) {}
 // bandes, modes et plan de bande : propres à chaque carnet (table meta), comme dans Swisslog ; config.json = valeurs par défaut
+// Edite › Editer les règles de tri : tri des QSL par DXCC (qsl : alpha | area | len ; mgr : first | alpha | last)
+const DEFAULT_SORTRULES = [{ type: 'QSL', dxcc: 'W', qsl: 'alpha', mgr: 'alpha' }];
+// Edite › Editer QSL Pse/Tnx : textes et coches imprimés sur les QSL selon que la QSL du correspondant est reçue ou non
+const DEFAULT_QSLTEXT = { pse: { pse: 'X', tnx: '', text: 'PSE QSL' }, tnx: { pse: '', tnx: 'X', text: 'TNX QSL' } };
 let cfgCache = null;
 function cfg() {
   if (cfgCache && cfgCache.db === dbName) return cfgCache.v;
   const j = (k) => { try { const v = getMeta('cfg_' + k); return v ? JSON.parse(v) : null; } catch (_) { return null; } };
-  const v = { bands: j('bands') || config.bands, modes: j('modes') || config.modes, bandplan: j('bandplan') || config.bandplan, repbands: j('repbands') || config.repbands || DEFAULT_REPBANDS, repmodes: j('repmodes') || config.repmodes || DEFAULT_REPMODES };
+  const v = { bands: j('bands') || config.bands, modes: j('modes') || config.modes, bandplan: j('bandplan') || config.bandplan, repbands: j('repbands') || config.repbands || DEFAULT_REPBANDS, repmodes: j('repmodes') || config.repmodes || DEFAULT_REPMODES, sortrules: j('sortrules') || config.sortrules || DEFAULT_SORTRULES, qsltext: j('qsltext') || config.qsltext || DEFAULT_QSLTEXT };
   cfgCache = { db: dbName, v }; return v;
 }
 const bandOf = (khz) => { for (const [b, lo, hi] of cfg().bands) if (khz >= lo && khz <= hi) return b; return ''; };
@@ -815,7 +819,18 @@ const server = http.createServer(async (req, res) => {
       if (Array.isArray(b.bandplan)) next.bandplan = b.bandplan.filter((r) => (r[0] || r[3]) && +r[1] < +r[2]).map((r) => [String(r[0] || bandOf((+r[1] + +r[2]) / 2) || '').trim(), +r[1], +r[2], String(r[3] || '').trim().toUpperCase()]);
       if (Array.isArray(b.repbands)) next.repbands = b.repbands.filter((r) => r && String(r.name || '').trim()).map((r) => ({ name: String(r.name).trim().slice(0, 40), bands: (Array.isArray(r.bands) ? r.bands : []).map(String), rule: r.rule === 'all' ? 'all' : 'any' }));
       if (Array.isArray(b.repmodes)) next.repmodes = b.repmodes.filter((r) => r && String(r.name || '').trim()).map((r) => ({ name: String(r.name).trim().slice(0, 40), modes: (Array.isArray(r.modes) ? r.modes : []).map(String), rule: r.rule === 'all' ? 'all' : 'any' }));
-      for (const k of ['bands', 'modes', 'bandplan', 'repbands', 'repmodes']) if (Array.isArray(b[k])) setMeta(db, 'cfg_' + k, JSON.stringify(next[k]));
+      if (Array.isArray(b.sortrules)) {
+        const seen = new Set();
+        next.sortrules = b.sortrules.map((r) => ({ type: String(r.type || 'QSL').trim().toUpperCase().slice(0, 20) || 'QSL', dxcc: String(r.dxcc || '').trim().toUpperCase().slice(0, 12),
+          qsl: ['alpha', 'area', 'len'].includes(r.qsl) ? r.qsl : 'alpha', mgr: ['first', 'alpha', 'last'].includes(r.mgr) ? r.mgr : 'alpha' }))
+          .filter((r) => r.dxcc && !seen.has(r.type + '|' + r.dxcc) && seen.add(r.type + '|' + r.dxcc));
+      }
+      for (const k of ['bands', 'modes', 'bandplan', 'repbands', 'repmodes', 'sortrules']) if (Array.isArray(b[k])) setMeta(db, 'cfg_' + k, JSON.stringify(next[k]));
+      if (b.qsltext && typeof b.qsltext === 'object') {
+        const one = (x) => ({ pse: String((x && x.pse) || '').slice(0, 10), tnx: String((x && x.tnx) || '').slice(0, 10), text: String((x && x.text) || '').slice(0, 80) });
+        next.qsltext = { pse: one(b.qsltext.pse), tnx: one(b.qsltext.tnx) };
+        setMeta(db, 'cfg_qsltext', JSON.stringify(next.qsltext));
+      }
       cfgCache = null;
       return send(res, 200, { ...cfg(), carnet: dbName });
     }
