@@ -638,3 +638,9 @@ body.colresizing,body.colresizing *{cursor:col-resize!important;user-select:none
 #carnet-rsz{position:absolute;right:0;bottom:0;width:18px;height:18px;cursor:nwse-resize;z-index:6;background:linear-gradient(135deg,transparent 50%,#475569 50%,#475569 58%,transparent 58%,transparent 70%,#475569 70%,#475569 78%,transparent 78%);border-radius:0 0 10px 0}
 #carnet-rsz:hover{background-color:#bfdbfe}body.carnetrsz,body.carnetrsz *{cursor:nwse-resize!important;user-select:none!important}
 body.detached #carnet,body.carnet-off #carnet,body.winonly #carnet{display:none!important}
+/* poignées de taille des fenêtres */
+.win{resize:none}.wgrip{position:absolute;z-index:5}.wgrip.gr{top:30px;right:0;bottom:14px;width:6px;cursor:ew-resize}.wgrip.gb{left:14px;right:14px;bottom:0;height:6px;cursor:ns-resize}
+.wgrip.gc{right:0;bottom:0;width:16px;height:16px;cursor:nwse-resize;background:linear-gradient(135deg,transparent 45%,#64748b 45%,#64748b 53%,transparent 53%,transparent 65%,#64748b 65%,#64748b 73%,transparent 73%);border-radius:0 0 12px 0}
+.wgrip.gr:hover,.wgrip.gb:hover{background:rgba(59,130,246,.35)}.wgrip.gc:hover{background-color:#bfdbfe}.win.mini .wgrip,.win.solo .wgrip{display:none}
+body.winrsz-gr *{cursor:ew-resize!important;user-select:none!important}body.winrsz-gb *{cursor:ns-resize!important;user-select:none!important}body.winrsz-gc *{cursor:nwse-resize!important;user-select:none!important}
+.win[data-id="bandmap"]{min-width:200px}

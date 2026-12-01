@@ -1141,7 +1141,7 @@ async function winBandMap() {
     const TOP = 12, H = Math.max(200, Math.round((hi - lo) * ppk)) + TOP * 2, yOf = (f) => TOP + (f - lo) * ppk, X0 = 62, LBL = 92, LH = 15;
     // étiquettes : à la hauteur de leur fréquence, poussées vers le bas si elles se chevauchent (trait de rappel)
     let last = -1e9; const pos = list.map((s) => { const y = Math.max(yOf(s.qrg), last + LH); last = y; return y; });
-    const Hall = Math.max(H, last + LH + 6), svg = S2('svg', { width: 230, height: Hall, class: 'bmsvg' });
+    const Hall = Math.max(H, last + LH + 6), svg = S2('svg', { width: Math.max(200, box.clientWidth - 2), height: Hall, class: 'bmsvg' });
     svg.append(S2('rect', { x: 0, y: 0, width: 56, height: Hall, class: 'bmscale' }), S2('line', { x1: X0, y1: TOP, x2: X0, y2: H - TOP, class: 'bmaxis' }));
     const step = ppk >= 3 ? 1 : ppk >= 0.6 ? 5 : ppk >= 0.12 ? 25 : 100, lab = step * (ppk >= 3 ? 10 : ppk >= 0.6 ? 10 : 4);
     for (let f = Math.ceil(lo / step) * step; f <= hi; f += step) { const y = yOf(f), big = f % lab === 0, mid = !big && f % (lab / 2) === 0;
@@ -1166,6 +1166,7 @@ async function winBandMap() {
   makeWin(id, 'Carte de bande', el('div', { class: 'bmwin' }, el('div', { class: 'bmbands' }, ...btns, bCat),
     el('div', { class: 'bmtools' }, el('button', { title: 'Zoom avant', 'aria-label': 'Zoom avant', onclick: () => zoom(1.5) }, '🔍+'), el('button', { title: 'Zoom arrière', 'aria-label': 'Zoom arrière', onclick: () => zoom(1 / 1.5) }, '🔍−'), age,
       el('button', { title: 'Paramètres du DX-Cluster', onclick: () => winClusterConf() }, '⚙')), box, st), { w: 330, h: Math.min(760, $('#desk').clientHeight - 20), x: Math.max(0, $('#desk').clientWidth - 350), y: 4 });
+  { let rt = null; new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => draw(false), 80); }).observe(box); }
   box.addEventListener('wheel', (e) => { if (e.ctrlKey) { e.preventDefault(); zoom(e.deltaY < 0 ? 1.25 : 0.8); } }, { passive: false });
   const sub = (ev, d) => { if (ev === 'spot') { spots.push(d); if (spots.length > 3000) spots.splice(0, spots.length - 3000); if (d.band === band || (bandRow(band) && d.qrg >= bandRow(band)[1] && d.qrg <= bandRow(band)[2])) draw(false); } };
   const tick = setInterval(() => draw(false), 60e3);
@@ -1498,7 +1499,14 @@ function makeWin(id, title, body, opt = {}) {
   bar.addEventListener('dblclick', () => maximizeWin(w));
   w.addEventListener('mousedown', () => front(w));
   w.addEventListener('mouseup', () => saveDesk());
-  w.append(bar, el('div', { class: 'wbody' }, body));
+  // poignées de taille : coin en bas à droite, bord droit, bord du bas (bien visibles, comme une fenêtre Windows)
+  const grip = (cls, dx, dy) => { const g = el('div', { class: 'wgrip ' + cls, 'aria-hidden': 'true' });
+    g.addEventListener('mousedown', (e) => { e.preventDefault(); e.stopPropagation(); front(w); delete w.dataset.restore; const x0 = e.clientX, y0 = e.clientY, w0 = w.offsetWidth, h0 = w.offsetHeight;
+      const minW = parseFloat(getComputedStyle(w).minWidth) || 200; document.body.classList.add('winrsz-' + cls);
+      const mv = (ev) => { if (dx) w.style.width = Math.max(minW, w0 + ev.clientX - x0) + 'px'; if (dy) w.style.height = Math.max(80, Math.min(winMaxH(), h0 + ev.clientY - y0)) + 'px'; w.dispatchEvent(new Event('winresize')); };
+      const up = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', up); document.body.classList.remove('winrsz-' + cls); saveDesk(); };
+      addEventListener('mousemove', mv); addEventListener('mouseup', up); }); return g; };
+  w.append(bar, el('div', { class: 'wbody' }, body), grip('gr', 1, 0), grip('gb', 0, 1), grip('gc', 1, 1));
   w.dataset.id = id; w.setTitle = (t) => { tt.textContent = t; w.setAttribute('aria-label', t); if (w.classList.contains('solo')) document.title = t; }; w.detach = det;
   if (WINONLY && !soloId) { soloId = id; w.classList.add('solo'); document.title = title; }
   desk.append(w); wins.set(id, w); front(w);
@@ -5415,6 +5423,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.76'),
+    el('ul', {}, ['Toutes les fenêtres : poignées de taille bien visibles — coin en bas à droite, bord droit et bord du bas — pour agrandir ou rétrécir (en plus de les déplacer par la barre de titre) ; la Carte de bande peut devenir très étroite ou très large'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.75'),
     el('ul', {}, ['Affichage du carnet réductible : glisser la poignée ◢ en bas à droite du carnet pour le rétrécir (en largeur et en hauteur) et laisser la place au DX-Cluster, à la Carte de bande… ; double-clic sur la poignée ou Fenêtre › Carnet : plein écran pour revenir ; Fenêtre › Carnet : moitié gauche / deux tiers à gauche ; la taille est gardée'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.74'),
