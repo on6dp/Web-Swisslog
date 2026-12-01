@@ -474,3 +474,15 @@ body.carnet-off #st-right{display:none}
 .netbtns{display:flex;gap:4px;flex-wrap:wrap;align-items:center}.netbtns button{font-weight:700}
 .swgrid td.cbx{text-align:center}.swgrid tr.onair td{background:#fde68a!important}
 .grpbar.gview .gadd{display:none}
+/* Affiche › Callbook */
+.cbwin{display:flex;flex-direction:column;gap:6px}.cbtop{display:flex;gap:8px;align-items:center;padding:6px;background:#bcd3ef;border-radius:10px}.cbtop input{width:130px}.cbtop button{font-weight:700}
+.cbbody{display:flex;flex-direction:column;gap:5px;padding:8px;background:#bcd3ef;border:1px solid #94a3b8;border-radius:10px}
+.cbl{display:grid;grid-template-columns:150px 1fr;align-items:center;gap:6px;font-weight:700}.cbl span:first-child{text-align:right}.cbl.wide textarea{resize:none}
+.cbgrid{display:grid;grid-template-columns:1fr 1fr;gap:5px 10px}.cbgrid .cbl{grid-template-columns:auto 1fr}.cbpair{display:flex;gap:4px}
+.cbstatus{font-weight:700;padding:2px 6px;border-top:1px solid #94a3b8}
+/* Affiche › QSL Manager */
+.qmwin{display:flex;flex-direction:column;gap:8px;font-weight:700}.qmh{font-size:1.08em}
+.qmfiles{display:grid;grid-template-columns:auto auto 1fr auto;gap:6px 8px;align-items:center}.qmfiles input[type=file]{display:none}
+.qmtab td.cbx{text-align:center}.qmtab tr{cursor:grab}.qmmv button{padding:0 6px}
+.qmproxy{display:flex;gap:14px;align-items:center}
+.qmwin{padding:4px 8px}.qmproxy label{display:flex;gap:6px;align-items:center}

@@ -163,8 +163,8 @@ const MENUS = () => ({
     ['Visualisation du log (sélection)', () => viewSelect(), { k: 'Alt+W' }],
     ['Rapports', () => winReports({ src: 'all' }), { k: 'Ctrl+R' }],
     ['Groupe de QSOs', () => showGroupView(), { k: 'Ctrl+G' }],
-    ['Callbook', () => callbook('qrz'), { k: 'Ctrl+B' }],
-    ['QSL Manager', NA, { k: 'Ctrl+M' }],
+    ['Callbook', () => winCallbookLookup(), { k: 'Ctrl+B' }],
+    ['QSL Manager', () => winQslMgr(), { k: 'Ctrl+M' }],
     ['Agenda / Rendez-vous / DX Alertes', NA], SEP,
     ['Statistique (nouveau)', NA],
     ['Couleur des statistiques', NA], SEP,
@@ -329,7 +329,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'F2') { e.preventDefault(); return winAdd(); }
   if (e.key === 'Escape') closeMenus();
   if (e.ctrlKey && !e.altKey && !e.shiftKey) {
-    const map = { l: showLast, s: winStats, u: winStats, b: () => callbook('qrz'), q: () => winReports({ show: true, src: 'win' }), r: () => winReports({ src: 'all' }), g: () => showGroupView(), p: () => winReports({ show: true, src: 'all' }) };
+    const map = { l: showLast, s: winStats, u: winStats, b: () => winCallbookLookup(), q: () => winReports({ show: true, src: 'win' }), r: () => winReports({ src: 'all' }), g: () => showGroupView(), m: () => winQslMgr(), p: () => winReports({ show: true, src: 'all' }) };
     if (k === 'a' && !inField(e)) { e.preventDefault(); return winAdd(); }
     if (map[k]) { e.preventDefault(); return map[k](); }
   }
@@ -750,6 +750,86 @@ async function winRefresh(all) {
       el('fieldset', { class: 'srfs rfgrid' + (cbOff ? ' off' : '') }, el('legend', {}, 'Mise à jour depuis QRZ.COM'), ...R.flatMap((x) => x.el),
         el('div', { class: 'hint', style: 'grid-column:span 2;opacity:1' }, cbOff ? 'CallBook QRZ.com non configuré :' : `✔ CallBook QRZ.com configuré (${cbInfo.user})`, el('button', { onclick: () => winCallbook(() => winRefresh(all)) }, '⚙ Paramètres QRZ.com')))),
     msg, el('div', { class: 'rfbtns' }, bGo, bStop, el('button', { onclick: () => closeWin(id) }, '✖ Annuler'))), { w: 1040, x: 60, y: 10 });
+}
+// Affiche › QSL Manager (Ctrl+M) : « Définitions QSL-Manager » de Swisslog
+async function winQslMgr() {
+  const id = 'qslmgr';
+  if (wins.has(id)) return makeWin(id);
+  const c = await api('/api/qslmgr/conf');
+  const msg = el('div', { class: 'gmsg', 'aria-live': 'polite' });
+  const cb = (on, t) => { const x = el('input', { type: 'checkbox', checked: !!on }); return [x, el('label', { class: 'chk' }, x, ' ' + t)]; };
+  const [cNone, lNone] = cb(c.none, 'Pas de QSL-Manager'), [cRacb, lRacb] = cb(c.racb, 'Utiliser le fichier des QSL-Manager du RACB'), [cDf, lDf] = cb(c.df6ex, 'DF6EX - QSL-Manager'), [cNet, lNet] = cb(c.internet, 'Internet');
+  const fileRow = (k, lab) => {
+    const name = el('input', { readOnly: true, 'aria-label': 'Fichier ' + lab, value: c.files[k] ? `${c.files[k].name || k + '.txt'} (${(c.files[k].size / 1024).toFixed(0)} ko)` : '' });
+    const up = el('input', { type: 'file', hidden: true, accept: '.txt,.csv,.dat,.lst', onchange: async () => { const f = up.files[0]; if (!f) return; msg.textContent = `Envoi de ${f.name}…`;
+      try { const r = await api(`/api/qslmgr/file/${k}?name=${encodeURIComponent(f.name)}`, { method: 'POST', body: f }); name.value = `${r.name} (${(r.size / 1024).toFixed(0)} ko)`; msg.textContent = `${f.name} enregistré sur le serveur.`; } catch (e) { msg.textContent = 'Erreur : ' + e.message; } up.value = ''; } });
+    return [el('span', { class: 'qmf' }, 'Fichier'), name, el('button', { onclick: () => up.click() }, 'Parcourir...'), up];
+  };
+  const DBS = { qrz: ['QRZ.COM (DF6EX)', 'La base de données QSL est aussi sur le CD RACB'], ik3qar: ['IK3QAR', 'QSL manager recherche'] };
+  let dbs = c.dbs.filter((d) => DBS[d.id]); for (const k of Object.keys(DBS)) if (!dbs.some((d) => d.id === k)) dbs.push({ id: k, on: false });
+  const tb = el('tbody');
+  let drag = null;
+  const draw = () => tb.replaceChildren(...dbs.map((d, i) => el('tr', { draggable: 'true', ondragstart: () => { drag = i; }, ondragover: (e) => e.preventDefault(),
+    ondrop: () => { if (drag === null || drag === i) return; const [x] = dbs.splice(drag, 1); dbs.splice(i, 0, x); drag = null; draw(); } },
+    el('td', { class: 'cbx' }, el('input', { type: 'checkbox', checked: d.on, 'aria-label': 'Sélection ' + DBS[d.id][0], onchange: (e) => { d.on = e.target.checked; } })),
+    el('td', {}, DBS[d.id][0]), el('td', {}, DBS[d.id][1]),
+    el('td', { class: 'qmmv' }, el('button', { 'aria-label': 'Monter', disabled: i === 0, onclick: () => { [dbs[i - 1], dbs[i]] = [dbs[i], dbs[i - 1]]; draw(); } }, '▲'), el('button', { 'aria-label': 'Descendre', disabled: i === dbs.length - 1, onclick: () => { [dbs[i + 1], dbs[i]] = [dbs[i], dbs[i + 1]]; draw(); } }, '▼')))));
+  draw();
+  const proxy = el('input', { 'aria-label': 'Proxy', value: c.proxy || '' }), port = el('input', { 'aria-label': 'Port Proxy', value: c.port || '', class: 'num', style: 'width:70px' });
+  const ok = async () => { try { await jpost('/api/qslmgr/conf', { none: cNone.checked, racb: cRacb.checked, df6ex: cDf.checked, internet: cNet.checked, dbs, proxy: proxy.value, port: port.value }, 'PUT'); closeWin(id); } catch (e) { msg.textContent = 'Erreur : ' + e.message; } };
+  makeWin(id, 'Définitions QSL-Manager', el('div', { class: 'qmwin' },
+    el('div', { class: 'qmh' }, 'Sélectionne la base de donnée QSL-Manager à rechercher'), lNone,
+    el('div', { class: 'qmfiles' }, lRacb, ...fileRow('racb', 'RACB'), lDf, ...fileRow('df6ex', 'DF6EX')), lNet,
+    el('div', { class: 'hint' }, 'Contrôlez la base de données que vous voulez rechercher et ordonnez ces bases dans l’ordre de leur utilisation. Vous pouvez faire un glisser-déposer des entrées (ou utiliser ▲ ▼).'),
+    el('table', { class: 'mini-table qmtab' }, el('thead', {}, el('tr', {}, el('th', {}, 'Sélection'), el('th', {}, 'Base de données'), el('th', {}, 'Description'), el('th', {}, ''))), tb),
+    el('div', { class: 'qmproxy' }, el('label', {}, 'Proxy : ', proxy), el('label', {}, 'Port Proxy : ', port), el('span', { class: 'hint' }, '(inutile ici : c’est le serveur qui interroge Internet)')),
+    msg, el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: ok }, '✔ OK'), el('button', { onclick: () => closeWin(id) }, '✖ Annuler'))), { w: 720, x: 240, y: 40 });
+}
+// Affiche › Callbook (Ctrl+B) : « Callbook Radio Amateur » de Swisslog, avec QRZ.com
+async function winCallbookLookup(call0) {
+  const id = 'cblookup';
+  const info = await api('/api/callbook').catch(() => ({}));
+  if (!info.hasPassword) return winCallbook(() => winCallbookLookup(call0));
+  if (wins.has(id)) { makeWin(id); const w = wins.get(id), c = w.querySelector('.cbcall'); if (call0 && c) { c.value = call0; c.dispatchEvent(new Event('change')); } return; }
+  const F = {};
+  const fld = (k, w) => (F[k] = el('input', { readOnly: true, 'aria-label': k, style: w ? `width:${w}px` : '' }));
+  const call = el('input', { class: 'up cbcall', 'aria-label': 'Indicatif', value: call0 || selCall() || '' });
+  const nameQth = (F.nq = el('textarea', { readOnly: true, rows: 2, 'aria-label': 'Nom / QTH' }));
+  const st = el('div', { class: 'cbstatus', 'aria-live': 'polite' });
+  const show = (r) => {
+    for (const f of Object.values(F)) f.value = '';
+    if (!r) return;
+    F.nq.value = [[r.first, r.middle, r.last].filter(Boolean).join(' ').toUpperCase(), r.addr1, r.zip ? r.zip + ' ' + r.qth : r.qth].filter(Boolean).join(', ');
+    F.state.value = r.state; F.cnty.value = r.county; F.born.value = r.born; F.area.value = r.areacode;
+    F.lon.value = Number.isFinite(r.lon) ? String(r.lon).replace('.', ',') : ''; F.lat.value = Number.isFinite(r.lat) ? String(r.lat).replace('.', ',') : '';
+    F.grid.value = r.grid; F.land.value = r.land || r.country; F.utc.value = r.utc ?? ''; F.waz.value = r.cqz ?? ''; F.postal.value = r.country; F.itu.value = r.ituz ?? ''; F.iota.value = r.iota;
+    F.email.value = r.email; F.url.value = r.url; F.qslinfo.value = r.qslmgr;
+  };
+  let last = null;
+  const go = async (c) => {
+    c = String(c || call.value).trim().toUpperCase(); if (!c) return; call.value = c; st.textContent = 'Recherche…';
+    try { const r = await api('/api/callbook/lookup?call=' + encodeURIComponent(c)); last = r && r.call ? r : null; show(last); st.textContent = last ? 'trouvé dans QRZ' : `${c} : pas trouvé dans QRZ`; }
+    catch (e) { show(null); st.textContent = 'Erreur : ' + e.message; }
+  };
+  call.addEventListener('change', () => go());
+  call.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+  // Rech. QSL-Manager : fiche du manager indiqué dans « QSL Info » (premier indicatif trouvé)
+  const mgr = async () => { const c = call.value.trim().toUpperCase(); if (!c) return; st.textContent = 'Recherche du QSL-Manager…';
+    try { const r = await api('/api/qslmgr?call=' + encodeURIComponent(c)); const ok = r.results.filter((x) => x.manager);
+      st.replaceChildren(...(ok.length ? ok.map((x) => el('div', {}, `${x.source} : ${x.manager}`)) : [el('div', {}, `Pas de QSL-Manager trouvé pour ${c}.`)]), ...r.results.filter((x) => x.link).map((x) => el('div', {}, el('a', { href: x.link, target: '_blank', rel: 'noopener' }, `Voir ${c} chez ${x.source}`))), ...r.results.filter((x) => x.error).map((x) => el('div', {}, `${x.source} : ${x.error}`))); }
+    catch (e) { st.textContent = 'Erreur : ' + e.message; } };
+  const mgrOld = () => { const m = String((last && last.qslmgr) || '').toUpperCase().match(/\b(?:VIA\s+)?([A-Z0-9]{1,3}[0-9][A-Z0-9]{0,3}[A-Z](?:\/[A-Z0-9]+)?)\b/);
+    const skip = new Set(['LOTW', 'EQSL', 'QSL', 'BURO', 'BUREAU', 'DIRECT']); if (m && !skip.has(m[1]) && m[1] !== (last && last.call)) go(m[1]); else st.textContent = 'Pas de QSL-Manager indiqué pour cet indicatif.'; };
+  const L = (t, f) => el('label', { class: 'cbl' }, el('span', {}, t), f);
+  makeWin(id, 'Callbook Radio Amateur', el('div', { class: 'cbwin' },
+    el('div', { class: 'cbtop' }, el('strong', {}, 'Indicatif :'), call, el('button', { onclick: mgr }, 'Rech. QSL-Manager....'), el('button', { onclick: () => closeWin(id) }, '⏻ Arrêt')),
+    el('div', { class: 'cbbody' }, el('label', { class: 'cbl wide' }, el('span', {}, 'Nom / QTH :'), nameQth),
+      el('div', { class: 'cbgrid' }, L('Etat :', fld('state')), L('Comté :', fld('cnty')), L('Date naissance :', fld('born')), L('Area-Code :', fld('area')),
+        el('label', { class: 'cbl' }, el('span', {}, 'Longitude / Latitude :'), el('span', { class: 'cbpair' }, fld('lon', 80), fld('lat', 80))), L('QTH-Locator :', fld('grid')),
+        L('Pays DXCC :', fld('land')), L('Fuseau horaire :', fld('utc')), L('WAZ :', fld('waz')), L('Pays Postal :', fld('postal')), L('ITU :', fld('itu')), el('span'), L('IOTA :', fld('iota')), el('span')),
+      L('e-mail :', fld('email')), L('URL :', fld('url')), L('QSL Info :', fld('qslinfo'))), st), { w: 520, x: 380, y: 40 });
+  call.focus(); call.select();
+  if (call.value) go();
 }
 // paramètres du CallBook QRZ.com (abonnement XML) : le mot de passe est gardé sur le serveur et n'est jamais réaffiché
 async function winCallbook(after) {
@@ -4131,6 +4211,10 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.33'),
+    el('ul', {}, ['Affiche › QSL Manager (Ctrl+M) : « Définitions QSL-Manager » (fichiers RACB / DF6EX, bases Internet QRZ.COM et IK3QAR dans l\'ordre choisi) ; le bouton Rech. QSL-Manager du Callbook les utilise'].map((t) => el('li', {}, t))),
+    el('h3', {}, 'Version 0.32'),
+    el('ul', {}, ['Affiche › Callbook (Ctrl+B) : fenêtre « Callbook Radio Amateur » de Swisslog avec QRZ.com (Nom / QTH, Etat, Comté, Date naissance, coordonnées, locator, pays, zones, IOTA, e-mail, URL, QSL Info) et Rech. QSL-Manager'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.31'),
     el('ul', {}, ['Groupes : un nouveau groupe peut être créé vide puis rempli avec « Groupe ⬅ » (QSO sélectionnés) ou « Groupe ⇇ » (QSO affichés)', 'Affiche › Groupe de QSOs (Ctrl+G) : le carnet affiche le groupe choisi dans « Groupe : » (comme Swisslog) ; changer de groupe dans la liste change l\'affichage'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.30'),

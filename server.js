@@ -20,7 +20,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '0.31'; // à augmenter à chaque mise à jour publiée
+const VERSION = '0.33'; // à augmenter à chaque mise à jour publiée
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -391,6 +391,21 @@ const CTRYDB = path.join(DATA, 'swlctry.db');
 const swlctry = new SwlCtry(CTRYDB);
 const qrz = new Qrz(path.join(DATA, 'callbook.json'));
 
+// ---------------------------------------------------------------- QSL-Manager : fichiers texte « INDICATIF MANAGER » (RACB, DF6EX…)
+let qslIdx = {};
+const qslMgrConf = () => { try { return { dbs: [{ id: 'qrz', on: true }, { id: 'ik3qar', on: false }], ...JSON.parse(fs.readFileSync(path.join(DATA, 'qslmgr.json'), 'utf8')) }; } catch (_) { return { none: false, racb: false, df6ex: false, internet: true, proxy: '', port: '', dbs: [{ id: 'qrz', on: true }, { id: 'ik3qar', on: false }] }; } };
+function qslFileInfo(k) { const f = path.join(DATA, 'qslmgr', k + '.txt'); if (!fs.existsSync(f)) return null; let name = ''; try { name = fs.readFileSync(path.join(DATA, 'qslmgr', k + '.name'), 'utf8'); } catch (_) {} return { name, size: fs.statSync(f).size }; }
+function qslFileLookup(k, call) {
+  if (!qslIdx[k]) {
+    const m = new Map(), f = path.join(DATA, 'qslmgr', k + '.txt');
+    if (fs.existsSync(f)) for (const line of decodeAnsi(fs.readFileSync(f)).split(/\r?\n/)) {
+      const t = line.trim().toUpperCase().split(/[\s;,\t|]+/).filter(Boolean);
+      if (t.length >= 2 && /^[A-Z0-9/]{3,15}$/.test(t[0]) && /\d/.test(t[0])) { const rest = t.slice(1).filter((x) => x !== 'VIA' && x !== 'QSL'); if (rest.length && !m.has(t[0])) m.set(t[0], rest.join(' ')); }
+    }
+    qslIdx[k] = m;
+  }
+  return qslIdx[k].get(call) || null;
+}
 // ---------------------------------------------------------------- Fonctions › Rafraîchit les QSOs (table des pays)
 let refreshJob = null;
 const locToLatLon = (g) => {
@@ -970,6 +985,28 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/refresh-job' && req.method === 'GET') return send(res, 200, refreshJob || {});
     if (p === '/api/refresh-job' && req.method === 'DELETE') { if (refreshJob) refreshJob.cancel = true; return send(res, 200, { ok: true }); }
+    // ---------- Affiche › QSL Manager : « Définitions QSL-Manager » (fichiers RACB / DF6EX et bases Internet, dans l'ordre choisi)
+    if (p === '/api/qslmgr/conf' && req.method === 'GET') { const c = qslMgrConf(); return send(res, 200, { ...c, files: { racb: qslFileInfo('racb'), df6ex: qslFileInfo('df6ex') } }); }
+    if (p === '/api/qslmgr/conf' && req.method === 'PUT') {
+      const b = JSON.parse((await readBody(req)).toString('utf8'));
+      const c = { none: !!b.none, racb: !!b.racb, df6ex: !!b.df6ex, internet: !!b.internet, proxy: String(b.proxy || '').slice(0, 200), port: String(b.port || '').replace(/\D/g, '').slice(0, 5),
+        dbs: (Array.isArray(b.dbs) ? b.dbs : []).filter((d) => ['qrz', 'ik3qar'].includes(d.id)).map((d) => ({ id: d.id, on: !!d.on })) };
+      fs.writeFileSync(path.join(DATA, 'qslmgr.json'), JSON.stringify(c)); qslIdx = {};
+      return send(res, 200, c);
+    }
+    const mqf = p.match(/^\/api\/qslmgr\/file\/(racb|df6ex)$/);
+    if (mqf && req.method === 'POST') { fs.mkdirSync(path.join(DATA, 'qslmgr'), { recursive: true }); await saveBody(req, path.join(DATA, 'qslmgr', mqf[1] + '.txt')); delete qslIdx[mqf[1]];
+      fs.writeFileSync(path.join(DATA, 'qslmgr', mqf[1] + '.name'), String(u.searchParams.get('name') || '').slice(0, 200)); return send(res, 200, qslFileInfo(mqf[1])); }
+    if (p === '/api/qslmgr' && req.method === 'GET') {
+      const call = String(u.searchParams.get('call') || '').toUpperCase().trim(), c = qslMgrConf(), out = [];
+      if (!call || c.none) return send(res, 200, { call, results: out });
+      for (const k of ['racb', 'df6ex']) if (c[k]) { const m = qslFileLookup(k, call); if (m) out.push({ source: k === 'racb' ? 'Fichier QSL-Manager du RACB' : 'DF6EX - QSL-Manager', manager: m }); }
+      if (c.internet) for (const d of c.dbs.filter((x) => x.on)) {
+        if (d.id === 'qrz' && qrz.ok) { try { const r = await qrz.lookup(call); if (r && r.qslmgr) out.push({ source: 'QRZ.COM', manager: r.qslmgr }); } catch (e) { out.push({ source: 'QRZ.COM', error: e.message }); } }
+        if (d.id === 'ik3qar') out.push({ source: 'IK3QAR', link: 'https://www.ik3qar.it/manager/man_result.php?call=' + encodeURIComponent(call) });
+      }
+      return send(res, 200, { call, results: out });
+    }
     // ---------- CallBook QRZ.com : identifiant (le mot de passe reste sur le serveur), test d'un indicatif
     if (p === '/api/callbook' && req.method === 'GET') return send(res, 200, qrz.info());
     if (p === '/api/callbook' && req.method === 'PUT') { const b = JSON.parse((await readBody(req)).toString('utf8')); qrz.save(b.user, b.password); return send(res, 200, qrz.info()); }
