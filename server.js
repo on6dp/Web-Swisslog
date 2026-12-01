@@ -23,7 +23,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '0.60'; // à augmenter à chaque mise à jour publiée
+const VERSION = '0.61'; // à augmenter à chaque mise à jour publiée
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -74,7 +74,7 @@ let cfgCache = null;
 function cfg() {
   if (cfgCache && cfgCache.db === dbName) return cfgCache.v;
   const j = (k) => { try { const v = getMeta('cfg_' + k); return v ? JSON.parse(v) : null; } catch (_) { return null; } };
-  const v = { bands: j('bands') || config.bands, modes: j('modes') || config.modes, bandplan: j('bandplan') || config.bandplan, repbands: j('repbands') || config.repbands || DEFAULT_REPBANDS, repmodes: j('repmodes') || config.repmodes || DEFAULT_REPMODES, sortrules: j('sortrules') || config.sortrules || DEFAULT_SORTRULES, qsltext: j('qsltext') || config.qsltext || DEFAULT_QSLTEXT, nets: j('nets') || [], agenda: j('agenda') || [], statreps: j('statreps') || DEFAULT_STATREPS };
+  const v = { bands: j('bands') || config.bands, modes: j('modes') || config.modes, bandplan: j('bandplan') || config.bandplan, repbands: j('repbands') || config.repbands || DEFAULT_REPBANDS, repmodes: j('repmodes') || config.repmodes || DEFAULT_REPMODES, sortrules: j('sortrules') || config.sortrules || DEFAULT_SORTRULES, qsltext: j('qsltext') || config.qsltext || DEFAULT_QSLTEXT, nets: j('nets') || [], agenda: j('agenda') || [], statreps: j('statreps') || DEFAULT_STATREPS, addopts: j('addopts') || {}, qslactions: j('qslactions') || ['Buro', 'Direct', 'eQSL', 'EURAO', 'LOTW', 'LOTW+eQSL', 'Non', 'OQRSBureau', 'Via'] };
   cfgCache = { db: dbName, v }; return v;
 }
 const bandOf = (khz) => { for (const [b, lo, hi] of cfg().bands) if (khz >= lo && khz <= hi) return b; return ''; };
@@ -729,7 +729,7 @@ const server = http.createServer(async (req, res) => {
       const call = (u.searchParams.get('call') || '').toUpperCase();
       const grid = u.searchParams.get('grid');
       const e = lookupCty(call);
-      const prev = db.prepare('SELECT id,qso_date,time_on,band,freq,mode,rst_sent,rst_rcvd,name,qth,gridsquare FROM qso WHERE call=? ORDER BY qso_date DESC, time_on DESC LIMIT 50').all(call);
+      const prev = db.prepare('SELECT id,qso_date,time_on,band,freq,mode,rst_sent,rst_rcvd,name,qth,gridsquare,json_extract(CASE WHEN json_valid(extra) THEN extra END, \'$.qth_name\') qth_name FROM qso WHERE call=? ORDER BY qso_date DESC, time_on DESC LIMIT 50').all(call);
       const last = prev.find((x) => x.name || x.qth || x.gridsquare) || {};
       // Information QSL pour l'indicatif : par bande et mode, QSL envoyée (S) / reçue (R) / électronique (L)
       const qslInfo = db.prepare("SELECT band, mode, MAX(qsl_sent = 'Y') s, MAX(qsl_rcvd = 'Y') r, MAX(lotw_rcvd = 'Y' OR eqsl_rcvd = 'Y') l FROM qso WHERE call = ? GROUP BY band, mode").all(call);
@@ -1211,6 +1211,9 @@ const server = http.createServer(async (req, res) => {
           .filter((r) => r.dxcc && !seen.has(r.type + '|' + r.dxcc) && seen.add(r.type + '|' + r.dxcc));
       }
       for (const k of ['bands', 'modes', 'bandplan', 'repbands', 'repmodes', 'sortrules']) if (Array.isArray(b[k])) setMeta(db, 'cfg_' + k, JSON.stringify(next[k]));
+      // Options pour l'ajout de QSO's (onglets Ajout de QSO's, Règles QSL, Séquence d'entrée, Panneau Membership) et liste des Actions QSL
+      if (b.addopts && typeof b.addopts === 'object' && !Array.isArray(b.addopts)) { const t = JSON.stringify(b.addopts); if (t.length < 20000) { next.addopts = b.addopts; setMeta(db, 'cfg_addopts', t); } }
+      if (Array.isArray(b.qslactions)) { next.qslactions = [...new Set(b.qslactions.map((x) => String(x || '').trim().slice(0, 30)).filter(Boolean))].slice(0, 100); setMeta(db, 'cfg_qslactions', JSON.stringify(next.qslactions)); }
       if (Array.isArray(b.statreps)) {
         next.statreps = b.statreps.filter((r) => r && String(r.name || '').trim()).slice(0, 200).map((r) => ({ name: String(r.name).trim().slice(0, 60), desc: String(r.desc || '').slice(0, 200),
           bands: (r.bands || []).map(String).slice(0, 60), modes: (r.modes || []).map(String).slice(0, 120), order: r.order === 'mb' ? 'mb' : 'bm',

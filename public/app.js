@@ -46,7 +46,7 @@ let BANDS = [['160m',1800,2000],['80m',3500,4000],['60m',5060,5450],['40m',7000,
 const bandOf = (k) => (BANDS.find(([, lo, hi]) => k >= lo && k <= hi) || [''])[0];
 let MODES = ['FT8','FT4','FT2','SSB','CW','RTTY','PSK31','JT65','JTTY','FM','AM','SSTV','DIGITALVOICE','JS8','OLIVIA','PACKET'];
 let CONFIG = null;
-const rstDef = (mode, i) => { const m = CONFIG && CONFIG.modes.find((x) => x[0] === mode); return m ? m[i] : (mode || '').startsWith('FT') ? '-10' : mode === 'CW' || mode === 'RTTY' ? '599' : '59'; };
+const rstDef = (mode, i) => { const m = CONFIG && CONFIG.modes.find((x) => x[0] === mode); return m && m[i] ? m[i] : (mode || '').startsWith('FT') ? '-10' : (CONFIG && CONFIG.addopts && CONFIG.addopts[i === 1 ? 'rstS' : 'rstR']) || (mode === 'CW' || mode === 'RTTY' ? '599' : '59'); };
 async function loadConfig() {
   try { CONFIG = await api('/api/config'); BANDS = CONFIG.bands; MODES = CONFIG.modes.map((m) => m[0]); } catch (_) {}
 }
@@ -746,12 +746,72 @@ async function bulkSet(f, set, what, ask) {
   confirmWin(`Marquer « ${what} » sur ${n} QSO ?`, 'Oui', run);
 }
 // Fonctions › Place l'indicateur QSL Envoyée : « Sélectionnez Action QSL » (Buro, Direct…) puis QSL envoyée = Y
-const QSL_ACTIONS = ['Buro', 'Direct', 'eQSL', 'EURAO', 'LOTW', 'LOTW+eQSL', 'Non'];
+const QSL_ACTIONS_DEF = ['Buro', 'Direct', 'eQSL', 'EURAO', 'LOTW', 'LOTW+eQSL', 'Non', 'OQRSBureau', 'Via'];
+const qslActions = () => (CONFIG && Array.isArray(CONFIG.qslactions) && CONFIG.qslactions.length ? CONFIG.qslactions : QSL_ACTIONS_DEF);
+// Options pour l'ajout de QSO's (comme Swisslog)
+const AO_DEF = { realtime: true, utc: true, special: true, incRst: false, autoMap: false, dupe: false, dupeHow: 'color', dupeMode: false, noModeFromTx: true, modeFromQrg: false, newQthMsg: false, callCheck: false, cbImage: false,
+  firstColor: '#000000', rstS: '599', rstR: '599', qslPerQth: true, qslMember: true, rules: { first: ['', ''], band: ['', ''], modeband: ['', ''], other: ['', ''] }, seq: [], members: {} };
+const AO = () => ({ ...AO_DEF, ...((CONFIG && CONFIG.addopts) || {}), rules: { ...AO_DEF.rules, ...(((CONFIG && CONFIG.addopts) || {}).rules || {}) } });
+const SEQ_FIELDS = [['call', 'Indicatif :'], ['rst_sent', 'RST_E:'], ['x:stx', 'RST_E:-N°'], ['rst_rcvd', 'RST_R:'], ['x:srx', 'RST_R: -N°'], ['time_on', 'Début:'], ['time_off', 'Fin:'], ['mode', 'Mode:'], ['band', 'Bande:'],
+  ['freq', 'QRG:'], ['gridsquare', 'QTH-Locator:'], ['qso_date', 'Date:'], ['qth', 'QTH:'], ['name', 'Opérateur:']];
+const MEMBER_EXTRA = ['Club Log', 'eQSL', 'Logbook of The World (LoTW)'];
+async function winAddOptions() {
+  const id = 'addopts'; if (wins.has(id)) return makeWin(id);
+  const o = AO(), acts = qslActions().slice(), defs = await memberStats();
+  const cb = (k, t, dis) => { const i = el('input', { type: 'checkbox', checked: !!o[k], disabled: !!dis }); i.addEventListener('change', () => { o[k] = i.checked; if (k === 'dupe') dupeBox.querySelectorAll('input').forEach((x) => { x.disabled = !i.checked; }); }); return el('label', { class: 'chk aoc' }, i, ' ' + t); };
+  const rad = (v, t) => { const i = el('input', { type: 'radio', name: 'aodupe', checked: o.dupeHow === v, disabled: !o.dupe }); i.addEventListener('change', () => { if (i.checked) o.dupeHow = v; }); return el('label', { class: 'chk aoc' }, i, ' ' + t); };
+  const dm = el('input', { type: 'checkbox', checked: !!o.dupeMode, disabled: !o.dupe }); dm.addEventListener('change', () => { o.dupeMode = dm.checked; });
+  const dupeBox = el('div', { class: 'aosub' }, rad('msg', 'Affiche un message signalant les QSOs en double'), rad('color', 'Modifie seulement la couleur de l’indicatif pour les QSOs en double'), el('label', { class: 'chk aoc' }, dm, ' Inclure Mode dans le contrôle Dup/Check'));
+  const col = el('input', { type: 'color', value: o.firstColor || '#000000', 'aria-label': 'Couleur de l’indicatif si 1er QSO' }); col.addEventListener('input', () => { o.firstColor = col.value; });
+  const rs = el('input', { value: o.rstS, 'aria-label': 'RST standard envoyé', style: 'width:90px' }), rr = el('input', { value: o.rstR, 'aria-label': 'RST standard reçu', style: 'width:90px' });
+  const p1 = el('div', { class: 'aopane' }, cb('realtime', 'Saisie en temps réel'), cb('utc', 'Enregistre l’heure UTC dans le carnet de trafic'), cb('special', 'Afficher champs modes spéciaux et satellite'),
+    cb('incRst', 'Incrémente automatiquement le N° du RST envoyé'), cb('autoMap', 'Affiche la carte automatiquement'), cb('dupe', 'Signale les QSOs en double'), dupeBox, cb('noModeFromTx', 'Ne pas sélectionner le mode à partir du TX'),
+    cb('modeFromQrg', 'Définir le mode basé sur QRG'), cb('newQthMsg', 'Afficher un message si un nouveau QTH est nécessaire'), cb('callCheck', 'Afficher un message si l’indicatif compte trop de chiffres ou si le suffixe est trop long'),
+    cb('cbImage', 'Show Callbook profile image automatically (if available)'),
+    el('div', { class: 'aorow' }, el('span', {}, 'Couleur de l’indicatif si 1er QSO avec la station'), col), el('div', { class: 'aorow' }, el('span', {}, 'RST Standard :'), el('span', {}, 'Envoyé :'), rs, el('span', {}, 'Reçu :'), rr));
+  // Règles QSL
+  const actSel = (st, i) => { const s = el('select', { 'aria-label': `${st} ${i ? 'avec' : 'sans'} QSL-Mgr` }, el('option', { value: '' }, ''), ...acts.map((v) => el('option', { value: v, selected: o.rules[st][i] === v }, v)));
+    s.addEventListener('change', () => { o.rules[st] = o.rules[st].slice(); o.rules[st][i] = s.value; }); return s; };
+  const RULES = [['first', 'Premier QSO'], ['band', '1er QSO dans la Bande'], ['modeband', '1er QSO dans le Mode sur la Bande'], ['other', 'Autres QSO’s']];
+  const p2 = () => el('div', { class: 'aopane' }, cb('qslPerQth', 'Applique les règles QSL pour chacun des QTHs'), cb('qslMember', 'Appliquer les actions QSL à partir du panneau "Membership" (membre/utilisateur)'),
+    el('table', { class: 'aotab' }, el('tr', {}, el('th', {}, 'Statut par Indicatif'), el('th', {}, 'Action sans QSL-Mgr.'), el('th', {}, 'Action avec QSL-Mgr.')),
+      ...RULES.map(([k, t]) => el('tr', {}, el('td', {}, t), el('td', {}, actSel(k, 0)), el('td', {}, actSel(k, 1))))));
+  // Action QSL
+  const actIn = el('input', { 'aria-label': 'Action', style: 'flex:1' }); let actCur = null;
+  const actList = el('div', { class: 'ctlist aolist', role: 'listbox', 'aria-label': 'Actions QSL' });
+  const drawActs = () => actList.replaceChildren(...acts.map((v) => el('div', { class: 'cti' + (v === actCur ? ' on' : ''), role: 'option', tabindex: 0, onclick: () => { actCur = v; actIn.value = v; drawActs(); } }, v)));
+  const p3 = el('div', { class: 'aopane aoact' }, el('div', { class: 'aoactl' }, el('div', { class: 'aorow' }, el('span', {}, 'Action:'), actIn),
+    el('button', { onclick: () => { const v = actIn.value.trim(); if (v && !acts.includes(v)) { acts.push(v); acts.sort((x, y) => x.localeCompare(y, 'fr', { sensitivity: 'base' })); actCur = v; drawActs(); } } }, '➕ Nouveau'),
+    el('button', { onclick: () => { const v = actIn.value.trim(); const i = acts.indexOf(actCur); if (i >= 0 && v && !acts.includes(v)) { acts[i] = v; actCur = v; drawActs(); } } }, '✎ Edite'),
+    el('button', { onclick: () => { const i = acts.indexOf(actCur); if (i >= 0) { acts.splice(i, 1); actCur = null; actIn.value = ''; drawActs(); } } }, '➖ Supprime')), actList);
+  drawActs();
+  // Séquence d'entrée
+  let seq = SEQ_FIELDS.map(([k, t]) => ({ k, t, on: o.seq.includes(k) })); seq.sort((x, y) => (o.seq.indexOf(x.k) + 1 || 99) - (o.seq.indexOf(y.k) + 1 || 99)); let seqCur = 0;
+  const seqList = el('div', { class: 'ctlist aolist', role: 'listbox', 'aria-label': 'Séquence d’entrée' });
+  const drawSeq = () => seqList.replaceChildren(...seq.map((s, i) => { const c = el('input', { type: 'checkbox', checked: s.on, 'aria-label': s.t }); c.addEventListener('change', () => { s.on = c.checked; });
+    return el('div', { class: 'cti' + (i === seqCur ? ' on' : ''), onclick: (e) => { if (e.target !== c) { seqCur = i; drawSeq(); } } }, c, ' ' + s.t); }));
+  const mv = (d) => { const j = seqCur + d; if (j < 0 || j >= seq.length) return; [seq[seqCur], seq[j]] = [seq[j], seq[seqCur]]; seqCur = j; drawSeq(); };
+  const p4 = el('div', { class: 'aopane aoseq' }, seqList, el('div', { class: 'aoseqb' }, el('button', { 'aria-label': 'Monter', onclick: () => mv(-1) }, '▲'), el('button', { 'aria-label': 'Descendre', onclick: () => mv(1) }, '▼')),
+    el('p', { class: 'hint' }, 'Les champs cochés sont parcourus dans cet ordre avec la touche Tab.'));
+  drawSeq();
+  // Panneau Membership
+  const mem = [...defs.map((d) => d[0]), ...MEMBER_EXTRA].sort((x, y) => x.localeCompare(y, 'fr'));
+  const p5 = el('div', { class: 'aopane aomem' }, ...mem.map((n) => { const i = el('input', { type: 'checkbox', checked: o.members[n] !== false }); i.addEventListener('change', () => { o.members = { ...o.members, [n]: i.checked }; }); return el('label', { class: 'chk aoc' }, i, ' ' + n); }));
+  const panes = [['Ajout de QSO’s', p1], ['Règles QSL', p2()], ['Action QSL', p3], ['Séquence d’entrée', p4], ['Panneau Membership', p5]];
+  const box = el('div', { class: 'aobox' }); const tbs = panes.map(([t, p], i) => el('button', { class: 'tab', onclick: () => { tbs.forEach((b, j) => b.classList.toggle('on', j === i)); if (i === 1) panes[1][1] = p2(); box.replaceChildren(panes[i][1]); } }, t));
+  const ok = async () => {
+    o.rstS = rs.value.trim() || '599'; o.rstR = rr.value.trim() || '599'; o.seq = seq.filter((s) => s.on).map((s) => s.k);
+    try { await jpost('/api/config', { addopts: o, qslactions: acts }, 'PUT'); await loadConfig(); closeWin(id); for (const w of ['add', 'edit']) if (wins.get(w) && wins.get(w).applyOpts) wins.get(w).applyOpts(); } catch (e) { alertWin(e.message); }
+  };
+  makeWin(id, 'Options pour l’ajout de QSO’s', el('div', { class: 'aowin' }, el('div', { class: 'tabs' }, ...tbs), box,
+    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: ok }, '✔ OK'), el('button', { onclick: () => closeWin(id) }, '✖ Annuler'), el('button', { onclick: () => winHelp() }, '? Aide'))), { w: 560, x: 320, y: 30 });
+  tbs[0].click();
+}
 async function qslSentWin(all) {
   const f = all ? currentFilters() : sel1();
   if (!f) return alertWin('Sélectionnez d’abord des QSO dans le carnet.');
   const wid = 'qslaction';
-  let vals = QSL_ACTIONS.slice();
+  let vals = qslActions().slice();
   try { const d = await jpost('/api/bulk', { action: 'distinct-extra', key: 'app_swisslog_qsl_action' }); vals = [...new Set([...vals, ...d.map(String)])].sort((x, y) => x.localeCompare(y, 'fr', { sensitivity: 'base' })); } catch (_) {}
   const inp = el('input', { 'aria-label': 'Action QSL', list: 'qsla-list', value: store.get('qslAction', '') });
   const lb = el('div', { class: 'ctlist qsla', role: 'listbox', 'aria-label': 'Valeurs' }, el('div', { class: 'cti', role: 'option', tabindex: 0, onclick: () => { inp.value = ''; } }, ' '),
@@ -1456,9 +1516,10 @@ function qsoForm(mode, data = {}) {
     L('Nom satel.:'), sel('sat_name', ['', 'QO-100', 'AO-91', 'SO-50', 'RS-44', 'ISS', 'IO-117'], data.sat_name ?? (mode === 'add' ? store.get('lastSat', '') : ''), { 'aria-label': 'Nom du satellite' }));
   f.mode.addEventListener('change', () => { f.rst_sent.placeholder = rstDef(f.mode.value, 1); f.rst_rcvd.placeholder = rstDef(f.mode.value, 2); });
   f.freq.addEventListener('change', () => { const k = parseFloat(f.freq.value.replace(/\s/g, '').replace(',', '.')), b = bandOf(k); if (b) f.band.value = b;
-    if (k >= 2400000) { f.prop_mode.value = 'SAT'; f.sat_name.value = 'QO-100'; } }); // QO-100 : SAT / QO-100 comme pour les QSO existants
+    if (k >= 2400000) { f.prop_mode.value = 'SAT'; f.sat_name.value = 'QO-100'; }
+    if (AO().modeFromQrg && CONFIG && Array.isArray(CONFIG.bandplan)) { const r = CONFIG.bandplan.find((x) => k >= +x[1] && k <= +x[2] && x[3]); if (r && MODES.includes(r[3])) { f.mode.value = r[3]; f.mode.dispatchEvent(new Event('change')); } } }); // QO-100 : SAT / QO-100 comme pour les QSO existants
   // --- onglet QTH
-  const qthList = el('datalist', { id: 'qthn-' + mode }); let qths = [];
+  const qthList = el('datalist', { id: 'qthn-' + mode }); let qths = [], lastPrev = [], qthAuto = false;
   const clock = el('div', { class: 'clock' }, '--:--:--');
   const inc = (f['x:app_on6dplog_incomplete'] = el('input', { type: 'checkbox', checked: extra.app_on6dplog_incomplete === 'Y', 'aria-label': 'Incomplet' }));
   const qthL = el('div', { class: 'qthgrid2' },
@@ -1496,7 +1557,7 @@ function qsoForm(mode, data = {}) {
   };
   const xq = (k, attrs = {}) => (f['x:' + k] = el('input', { value: extra[k] || '', ...attrs }));
   const qsl1 = el('fieldset', { class: 'qslfs' }, el('legend', {}, 'Carte QSL'),
-    el('div', { class: 'qslr' }, L('Action QSL:'), xq('app_swisslog_qsl_action', { list: 'qslact-' + mode, 'aria-label': 'Action QSL' }), el('datalist', { id: 'qslact-' + mode }, ...QSL_ACTIONS.map((v) => el('option', { value: v }))),
+    el('div', { class: 'qslr' }, L('Action QSL:'), xq('app_swisslog_qsl_action', { list: 'qslact-' + mode, 'aria-label': 'Action QSL' }), el('datalist', { id: 'qslact-' + mode }, ...qslActions().map((v) => el('option', { value: v }))),
       L('No de carte'), xq('qsl_card_no', { 'aria-label': 'No de carte', class: 'qslno' })),
     el('div', { class: 'qslr' }, L('Envoyée'), flagDate('qsl_sent', 'qslsdate', 'QSL envoyée'), L('Reçue'), flagDate('qsl_rcvd', 'qslrdate', 'QSL reçue')));
   f.lotw_status = el('input', { value: data.lotw_status || '', list: 'lotwst-' + mode, 'aria-label': 'Statut LOTW' });
@@ -1546,11 +1607,11 @@ function qsoForm(mode, data = {}) {
   let cbRow = null, cbX = {}, cbDirty = false, cbCall = '';
   const spIn = new Map(), spBody = el('tbody'), badges = el('div', { class: 'stbadges' }), cbSt = el('span', { class: 'hint' });
   for (const [k, e] of Object.entries(SF)) e.addEventListener('input', () => { cbDirty = true; if (k === 'mgr') f.qsl_via.value = e.value; });
-  memberStats().then((defs) => spBody.replaceChildren(...defs.map(([lab, key]) => { const i = el('input', { class: 'cell up', 'aria-label': lab }); i.addEventListener('input', () => { cbDirty = true; drawBadges(); }); spIn.set(key, i);
+  memberStats().then((defs) => spBody.replaceChildren(...defs.filter(([lab]) => AO().members[lab] !== false).map(([lab, key]) => { const i = el('input', { class: 'cell up', 'aria-label': lab }); i.addEventListener('input', () => { cbDirty = true; drawBadges(); }); spIn.set(key, i);
     return el('tr', {}, el('td', {}, lab + ':'), el('td', {}, i)); }))).then(() => fillStation());
   let lists = {};
   const drawBadges = () => { const member = [...spIn.values()].some((i) => i.value.trim());
-    badges.replaceChildren(...[member && ['MEMBERSHIP', 'b-mem', 'Membre d’au moins un club (statistiques de membres)'], lists.lotw && ['LoTW', 'b-lotw', 'Utilisateur LoTW'], lists.eqsl && ['eQSL AG', 'b-eqsl', 'Membre eQSL Authenticity Guaranteed']].filter(Boolean).map(([t, c, tt]) => el('span', { class: 'stbadge ' + c, title: tt }, t))); };
+    badges.replaceChildren(...[member && ['MEMBERSHIP', 'b-mem', 'Membre d’au moins un club (statistiques de membres)'], lists.lotw && AO().members['Logbook of The World (LoTW)'] !== false && ['LoTW', 'b-lotw', 'Utilisateur LoTW'], lists.eqsl && AO().members.eQSL !== false && ['eQSL AG', 'b-eqsl', 'Membre eQSL Authenticity Guaranteed']].filter(Boolean).map(([t, c, tt]) => el('span', { class: 'stbadge ' + c, title: tt }, t))); };
   function fillStation() {
     const r = cbRow || {}; SF.call.value = cbCall; SF.mgr.value = f.qsl_via.value || cbX.qslvia || ''; SF.operator.value = r.operator || r.name || f.name.value || ''; SF.homeqth.value = cbX.homeqth || ''; SF.homedxcc.value = cbX.homedxcc || '';
     SF.comment.value = cbX.comment || ''; for (const k of ['name', 'street', 'zip', 'city', 'region', 'country']) SF[k].value = r[k] || '';
@@ -1608,8 +1669,13 @@ function qsoForm(mode, data = {}) {
       }
       if (mode === 'add') { for (const k of ['name', 'qth', 'gridsquare']) if (!f[k].value && r.last[k]) f[k].value = r.last[k]; }
       try { const cq = await api('/api/callqth?' + new URLSearchParams({ call, exclude: data.id || 0 })); qths = cq.rows; qthList.replaceChildren(...qths.map((x) => el('option', { value: x.name }, [x.qth, x.grid].filter(Boolean).join(' — '))));
-        if (!f['x:qth_name'].value && qths.length) f['x:qth_name'].value = cq.last || qths[0].name; } catch (_) {}
+        if ((!f['x:qth_name'].value || qthAuto) && qths.length) { f['x:qth_name'].value = cq.last || qths[0].name; qthAuto = true; } else if (qthAuto && !qths.length) { f['x:qth_name'].value = ''; qthAuto = false; } } catch (_) {}
       drawQslInfo(r.qslInfo); if (call !== cbCall) loadStation(call);
+      lastPrev = r.prev.filter((p) => p.id !== data.id);
+      { const o = AO(), dup = o.dupe && lastPrev.some((p) => p.band === f.band.value && (!o.dupeMode || p.mode === f.mode.value) && (mode === 'add' ? p.qso_date === toIsoDate(f.qso_date.value || fmtDate(utcNow().slice(0, 10))) : true));
+        f.call.classList.toggle('dupe', !!(dup && o.dupeHow === 'color'));
+        f.call.style.color = !lastPrev.length && o.firstColor && o.firstColor !== '#000000' ? o.firstColor : '';
+        if (dup && o.dupeHow === 'msg') setTimeout(() => { out.status.textContent = `QSO EN DOUBLE : ${call} déjà contacté sur ${f.band.value}${o.dupeMode ? ' en ' + f.mode.value : ''}`; out.status.className = 'qstatus new'; }, 0); }
       const prev = r.prev.filter((p) => p.id !== data.id);
       tabs.querySelector('[data-t="Préc.QSOs"]').classList.toggle('hot', prev.length > 0);
       prevBox.replaceChildren(prev.length ? el('table', { class: 'mini-table' }, el('tr', {}, ['Date', 'Heure', 'Bande', 'Mode', 'RST E/R', 'Opérateur', 'QTH'].map((h) => el('th', {}, h))),
@@ -1626,10 +1692,11 @@ function qsoForm(mode, data = {}) {
   f.call.addEventListener('input', () => { clearTimeout(f.call._qi); f.call._qi = setTimeout(() => followCall(f.call.value.trim()), 600); });
   f.call.addEventListener('input', () => {
     f.call.value = f.call.value.toUpperCase();
-    if (mode === 'add' && !started && f.call.value) { started = true; f.time_on.value = utcNow().slice(11, 19); f.qso_date.value = fmtDate(utcNow().slice(0, 10)); }
+    if (mode === 'add' && !started && f.call.value && AO().realtime) { started = true; f.time_on.value = utcNow().slice(11, 19); f.qso_date.value = fmtDate(utcNow().slice(0, 10)); }
     if (mode === 'add' && !f.call.value) { started = false; }
     clearTimeout(tmr); tmr = setTimeout(lookup, 300);
   });
+  f['x:qth_name'].addEventListener('input', () => { qthAuto = false; });
   f['x:qth_name'].addEventListener('change', () => { const x = qths.find((y) => y.name.toUpperCase() === f['x:qth_name'].value.trim().toUpperCase()); if (x) { f['x:qth_name'].value = x.name; if (x.qth) f.qth.value = x.qth; if (x.grid) { f.gridsquare.value = x.grid; lookup(); } } });
   f.gridsquare.addEventListener('change', lookup);
   f.band.addEventListener('change', lookup); f.mode.addEventListener('change', lookup);
@@ -1652,7 +1719,7 @@ function qsoForm(mode, data = {}) {
     for (const k of ['call', 'rst_sent', 'rst_rcvd', 'name', 'qth', 'gridsquare', 'time_on', 'time_off', 'country', 'cqz', 'ituz', 'iota', 'wwff', 'qsl_via', 'comment']) f[k].value = '';
     f.cont.value = '';
     for (const k of Object.keys(f)) if (k.startsWith('x:')) { if (f[k].type === 'checkbox') f[k].checked = false; else if (k !== 'x:operator') f[k].value = ''; }
-    clearOut(); out.status.textContent = ''; out.status.className = 'qstatus'; extra = {}; qths = []; qthList.replaceChildren(); qslResets.forEach((fn) => fn()); drawQslInfo(null); mgrSt.textContent = ''; cbCall = ''; cbRow = null; cbX = {}; lists = {}; fillStation();
+    clearOut(); out.status.textContent = ''; out.status.className = 'qstatus'; extra = {}; qths = []; qthAuto = false; qthList.replaceChildren(); qslResets.forEach((fn) => fn()); drawQslInfo(null); mgrSt.textContent = ''; cbCall = ''; cbRow = null; cbX = {}; lists = {}; fillStation();
     tabs.querySelector('[data-t="Préc.QSOs"]').classList.remove('hot');
     prevBox.replaceChildren(el('div', { class: 'msg' }, 'Tapez un indicatif pour voir les QSO précédents.'));
     f.id.placeholder = String((S.info.qsos ?? 0) + 1);
@@ -1703,7 +1770,28 @@ function qsoForm(mode, data = {}) {
       if (c.qth) { q.qth = c.qth; f.qth.value = c.qth; } if (c.grid) { q.gridsquare = c.grid; f.gridsquare.value = c.grid; } setName(c.name); }
     return true;
   }
-  return { head, prop, tabs, pane, f, clock, collect, lookup, reset, fmenu, showTab, qthCheck, saveStation };
+  // options : champs modes spéciaux / satellite, séquence d'entrée (ordre de la touche Tab)
+  function applyOpts() {
+    const o = AO(); prop.hidden = !o.special;
+    for (const [k] of SEQ_FIELDS) if (f[k]) f[k].removeAttribute('tabindex');
+    o.seq.forEach((k, i) => { if (f[k]) f[k].tabIndex = i + 1; });
+  }
+  applyOpts();
+  // Règles QSL : Action QSL d'office selon le statut de l'indicatif (1er QSO, 1er dans la bande, 1er dans le mode sur la bande, autres), avec / sans QSL-Manager
+  function applyQslRule(q) {
+    const x = q.extra ? JSON.parse(q.extra) : {}; if (x.app_swisslog_qsl_action) return;
+    const o = AO(), qn = (x.qth_name || '').toUpperCase(), prev = o.qslPerQth && qn ? lastPrev.filter((p) => !p.qth_name || p.qth_name.toUpperCase() === qn) : lastPrev;
+    const st = !prev.length ? 'first' : !prev.some((p) => p.band === q.band) ? 'band' : !prev.some((p) => p.band === q.band && p.mode === q.mode) ? 'modeband' : 'other';
+    const v = (o.rules[st] || [])[q.qsl_via ? 1 : 0]; if (v) { x.app_swisslog_qsl_action = v; q.extra = JSON.stringify(x); }
+  }
+  // indicatif douteux : plus de 2 chiffres, ou suffixe de plus de 4 lettres
+  async function callCheck(q) {
+    if (!AO().callCheck || !q.call) return true;
+    const base = q.call.split('/').sort((p, r) => r.length - p.length)[0], digits = (base.match(/\d/g) || []).length, suf = (base.match(/\d([A-Z]+)$/) || ['', ''])[1];
+    if (digits <= 2 && suf.length <= 4) return true;
+    return confirmAsk(`L’indicatif ${q.call} compte ${digits > 2 ? digits + ' chiffres' : 'un suffixe de ' + suf.length + ' lettres'}. Enregistrer quand même ?`, 'Oui, enregistrer');
+  }
+  return { head, prop, tabs, pane, f, clock, collect, lookup, reset, fmenu, showTab, qthCheck, saveStation, applyOpts, applyQslRule, callCheck };
 }
 function qsoBody(Q, buttons, menuItems) {
   return el('div', { class: 'qsobody' }, Q.fmenu(menuItems), Q.head, Q.prop, Q.pane, Q.tabs, el('div', { class: 'wbtns qbtns' }, ...buttons));
@@ -1722,19 +1810,22 @@ function winAdd(pre) {
     if (!q.time_on) q.time_on = utcNow().slice(11, 19);
     if (!q.time_off) q.time_off = utcNow().slice(11, 19);
     try {
+      if (!(await Q.callCheck(q))) return;
       if (!(await Q.qthCheck(q))) return;
+      Q.applyQslRule(q);
       const r = await jpost('/api/qso', q); await Q.saveStation(q.call);
+      const stx = Q.f['x:stx'].value.trim();
       store.set('lastMode', q.mode); store.set('lastFreq', q.freq); store.set('lastProp', q.prop_mode || ''); store.set('lastSat', q.sat_name || '');
       msg.textContent = `QSO n° ${r.id} avec ${q.call} sauvé.`;
       $('#lcd-f').textContent = fmtFreq(q.freq); $('#lcd-m').textContent = q.mode || '';
       S.info.qsos = (S.info.qsos || 0) + 1;
-      Q.reset(); if (pref('autoRefresh')) { S.page = 0; load(); }
+      Q.reset(); if (AO().incRst && /^\d+$/.test(stx)) Q.f['x:stx'].value = String(+stx + 1).padStart(stx.length, '0'); if (pref('autoRefresh')) { S.page = 0; load(); }
     } catch (e) { msg.textContent = 'Erreur : ' + e.message; }
   };
   const abandon = () => { Q.reset(); msg.textContent = ''; };
   const body = qsoBody(Q, [msg, el('button', { onclick: abandon }, 'Nouveau'), el('button', { class: 'ok', onclick: save }, 'Sauve'),
     el('button', { class: 'danger', onclick: abandon }, 'Abandon'), el('button', { onclick: () => winHelp() }, 'Aide')],
-    [['Sauve', save, { k: 'Entrée' }], ['Nouveau', abandon, { k: 'Échap' }], SEP, ['QSO précédents', () => Q.showTab('Préc.QSOs')], ['Nouveaux QSO du jour', () => Q.showTab('Nouv.QSOs')], SEP,
+    [['Options', () => winAddOptions(), { k: 'Ctrl+O' }], SEP, ['Sauve', save, { k: 'Entrée' }], ['Nouveau', abandon, { k: 'Échap' }], SEP, ['QSO précédents', () => Q.showTab('Préc.QSOs')], ['Nouveaux QSO du jour', () => Q.showTab('Nouv.QSOs')], SEP,
       ['Recherche QRZ.com', () => callbook('qrz')], ['Recherche HamQTH', () => callbook('hamqth')], SEP, ['Ferme la fenêtre', () => closeWin('add')]]);
   const { win } = makeWin('add', `Ajout de QSOs   Cond.tr.: ${S.info.myCall || 'ON6DP'} Home/${S.info.myCall || 'ON6DP'} - HomeQTH/HomeQTH`, body, { w: 900, x: Math.max(0, $('#desk').clientWidth - 920), y: 40 });
   body.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'TEXTAREA') { e.preventDefault(); save(); } if (e.key === 'Escape') abandon(); });
@@ -1750,16 +1841,17 @@ async function winEdit(id) {
   const Q = qsoForm('edit', q);
   const msg = el('span', { class: 'savemsg' });
   const save = async () => {
-    try { const q = Q.collect(); if (!(await Q.qthCheck(q))) return; await jpost('/api/qso/' + id, q, 'PUT'); await Q.saveStation(q.call); closeWin('edit'); load(); }
+    try { const q = Q.collect(); if (!(await Q.callCheck(q))) return; if (!(await Q.qthCheck(q))) return; await jpost('/api/qso/' + id, q, 'PUT'); await Q.saveStation(q.call); closeWin('edit'); load(); }
     catch (e) { msg.textContent = 'Erreur : ' + e.message; }
   };
   const body = qsoBody(Q, [msg, el('button', { class: 'ok', onclick: save }, 'Sauve'), el('button', { class: 'danger', onclick: () => closeWin('edit') }, 'Abandon'), el('button', { onclick: () => winHelp() }, 'Aide')],
     // menu Fonctions de l'édition de QSO, comme Swisslog
-    [['Options', NA, { k: 'Ctrl+O' }], ["Tourne l'Antenne  (SP)", NA, { k: 'Ctrl+F2' }], ["Tourne l'Antenne  (LP)", NA], ['Imprime le QSO', () => printQso(Q.collect(), id), { k: 'Ctrl+Q' }],
+    [['Options', () => winAddOptions(), { k: 'Ctrl+O' }], ["Tourne l'Antenne  (SP)", NA, { k: 'Ctrl+F2' }], ["Tourne l'Antenne  (LP)", NA], ['Imprime le QSO', () => printQso(Q.collect(), id), { k: 'Ctrl+Q' }],
       ['Fenêtre fille', NA, { chkFn: () => true }], ['Toujours en premier plan', () => toggleOnTop('edit'), { chkFn: () => !!wins.get('edit')?.classList.contains('ontop') }]]);
   const { win } = makeWin('edit', `Edition de QSO's   Cond.tr.: ${q.station_callsign || S.info.myCall} — n° ${id} ${q.call}`, body, { w: 900, x: 100, y: 30 });
   if (store.get('editOnTop', true)) { win.classList.add('ontop'); front(win); }
-  body.addEventListener('keydown', (e) => { if (e.ctrlKey && (e.key === 'q' || e.key === 'Q')) { e.preventDefault(); e.stopPropagation(); printQso(Q.collect(), id); return; } if (e.key === 'Enter' && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'TEXTAREA') { e.preventDefault(); save(); } });
+  win.applyOpts = Q.applyOpts;
+  body.addEventListener('keydown', (e) => { if (e.ctrlKey && (e.key === 'o' || e.key === 'O')) { e.preventDefault(); e.stopPropagation(); winAddOptions(); return; } if (e.ctrlKey && (e.key === 'q' || e.key === 'Q')) { e.preventDefault(); e.stopPropagation(); printQso(Q.collect(), id); return; } if (e.key === 'Enter' && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'TEXTAREA') { e.preventDefault(); save(); } });
   const t = setInterval(() => { Q.clock.textContent = utcNow().slice(11, 19); }, 1000);
   win.onclose = () => clearInterval(t);
   Q.lookup();
@@ -5143,6 +5235,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.61'),
+    el('ul', {}, ['Fenêtre QSO › Fonctions › Options (Ctrl+O) : « Options pour l\'ajout de QSO\'s » comme Swisslog — Ajout de QSO\'s (saisie en temps réel, champs satellite, QSO en double par couleur ou message, mode d\'après la QRG, couleur de l\'indicatif au 1er QSO, N° RST incrémenté, contrôle de l\'indicatif, RST standard), Règles QSL (Action QSL d\'office selon 1er QSO / 1er dans la bande / 1er dans le mode / autres, avec ou sans QSL-Manager), Action QSL (liste modifiable), Séquence d\'entrée (ordre de la touche Tab), Panneau Membership (clubs montrés dans l\'onglet Station)', 'Fenêtres QSO : intitulés des champs en gras'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.60'),
     el('ul', {}, ['Ajout / édition de QSO, onglet Station comme Swisslog : fiche Callbook de la station (Indicatif, QSL-Manager, Nom, Home-QTH, Home-DXCC, Commentaires, Adresse avec Récupère adresse) et, à droite, les statistiques de membres (30MDG, AGCW, CWOPS, FISTS…) ; repères MEMBERSHIP, LoTW, eQSL AG ; la fiche est enregistrée avec le QSO', 'Indicatif, locator et opérateur de votre station passent dans l\'onglet Mon QTH', 'Edition de QSO › Fonctions comme Swisslog : Options, Tourne l\'Antenne (SP / LP), Imprime le QSO (Ctrl+Q), Fenêtre fille, Toujours en premier plan (coché d\'office)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.59'),

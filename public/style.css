@@ -595,3 +595,12 @@ table.grid td[data-k="call"],table.grid td.call,td.callb{font-weight:900!importa
 .stbadges{display:flex;gap:6px;flex-wrap:wrap}.stbadge{font-weight:900;font-size:12px;padding:5px 9px;border-radius:8px;color:#fff}.b-mem{background:#65a30d}.b-lotw{background:#7f1d1d}.b-eqsl{background:#3b1e7a}
 .win.ontop>.wtitle::after{content:"📌";margin-left:6px;font-size:12px}
 .stpane .agl span{white-space:nowrap}
+/* fenêtres QSO : intitulés des champs en gras (même taille) */
+.qsobody .lbl,.qsobody .agl>span,.qsobody label.chk,.qsobody legend,.qsobody .mini-table.stat td:first-child,.aowin .aoc,.aowin .aorow>span,.aowin th,.aowin td{font-weight:700}
+.dupe,.qsobody input.callin.dupe{background:#fecaca!important;color:#991b1b!important}
+/* Options pour l'ajout de QSO's */
+.aowin{display:flex;flex-direction:column;gap:6px}.aobox{min-height:420px;padding:8px;background:#eef4fb;border-radius:10px}.aopane{display:flex;flex-direction:column;gap:6px}.aoc{display:flex;align-items:center;gap:6px}
+.aosub{margin-left:26px;display:flex;flex-direction:column;gap:4px}.aorow{display:flex;align-items:center;gap:8px;margin-top:6px}.aotab{border-collapse:collapse;width:100%}.aotab th,.aotab td{border:1px solid #94a3b8;padding:6px}.aotab select{width:100%}
+.aoact{flex-direction:row;gap:14px}.aoactl{display:flex;flex-direction:column;gap:8px;flex:1}.aoactl button{align-self:flex-start;min-width:130px}.aolist{min-width:200px;max-height:330px;overflow:auto;background:#fff}
+.aoseq{flex-direction:row;gap:10px;align-items:flex-start;flex-wrap:wrap}.aoseq .aolist{min-width:240px}.aoseqb{display:flex;flex-direction:column;gap:30px;margin-top:20px}.aoseq .hint{flex-basis:100%}
+.aomem{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}
