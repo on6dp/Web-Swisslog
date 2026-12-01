@@ -5064,6 +5064,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.58'),
+    el('ul', {}, ['Ajout / édition de QSO : la partie basse des onglets est plus haute — la ligne QSL-Manager / WWFF de l\'onglet QTH est de nouveau visible'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.57'),
     el('ul', {}, ['Ajout / édition de QSO, onglet QSL-Info comme Swisslog : cadres Carte QSL (Action QSL, No de carte), LOTW (Statut, Crédits) et eQSL (Statut), chacun avec Envoyée / Reçue et leur date (la date du jour se met en cochant) ; à droite « Information QSL pour … » (par bande et mode : S envoyée, R reçue, L LoTW/eQSL) et QSL-Manager avec recherche 🔍'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.56'),

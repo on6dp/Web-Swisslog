@@ -138,7 +138,7 @@ table.grid tbody tr.sel{background:#bfdbfe}
 
 /* fenêtre QSO façon Swisslog */
 .qsobody{display:flex;flex-direction:column;min-height:100%}
-.qsobody .tabpane{flex:0 0 auto;height:300px;overflow:auto}
+.qsobody .tabpane{flex:0 0 auto;height:350px;overflow:auto}
 .wmenubar{display:flex;align-items:center;gap:10px;padding:2px 8px;border-bottom:1px solid #cbd5e1;background:#f8fafc}
 .wmenu>button{border:0;background:transparent;padding:3px 8px;font-weight:700}
 .wmenu.open>button{background:#1d4ed8;color:#fff}
