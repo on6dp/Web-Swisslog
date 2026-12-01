@@ -168,7 +168,7 @@ const MENUS = () => ({
     ['Agenda / Rendez-vous / DX Alertes', () => winAgenda()], SEP,
     ['Statistique (nouveau)', () => winStatNew()],
     ['Couleur des statistiques', () => winStatColors(() => { const w = wins.get('statshow'); if (w) w.querySelector('.tabs .tab.on')?.click(); })], SEP,
-    ['Statistique', () => winStats(), { k: 'Ctrl+S' }],
+    ['Statistique', () => winStatNew(), { k: 'Ctrl+S' }],
     ['Affichage rapide des statistiques', () => winStats(), { k: 'Ctrl+U' }],
     ['Infos statistique rapide', NA, { k: 'Ctrl+Alt+V' }],
     ['Prédiction de propagation', NA],
@@ -329,7 +329,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'F2') { e.preventDefault(); return winAdd(); }
   if (e.key === 'Escape') closeMenus();
   if (e.ctrlKey && !e.altKey && !e.shiftKey) {
-    const map = { l: showLast, s: winStats, u: winStats, b: () => winCallbookLookup(), q: () => winReports({ show: true, src: 'win' }), r: () => winReports({ src: 'all' }), g: () => showGroupView(), m: () => winQslMgr(), p: () => winReports({ show: true, src: 'all' }) };
+    const map = { l: showLast, s: winStatNew, u: winStats, b: () => winCallbookLookup(), q: () => winReports({ show: true, src: 'win' }), r: () => winReports({ src: 'all' }), g: () => showGroupView(), m: () => winQslMgr(), p: () => winReports({ show: true, src: 'all' }) };
     if (k === 'a' && !inField(e)) { e.preventDefault(); return winAdd(); }
     if (map[k]) { e.preventDefault(); return map[k](); }
   }
@@ -2831,10 +2831,13 @@ async function winStatNew() {
   let reps = JSON.parse(JSON.stringify(CONFIG.statreps || [])), curStat = store.get('statCur', 'DXCC'), cur = reps.find((r) => r.name === store.get('statRep', '')) || reps[0] || null, dirty = false;
   const msg = el('div', { class: 'gmsg', 'aria-live': 'polite' });
   const statList = el('div', { class: 'stlist', role: 'listbox', 'aria-label': 'Sélectionner une statistique' });
-  const drawStats = () => statList.replaceChildren(...stats.map((s) => el('div', { class: 'sti' + (s.name === curStat ? ' cur' : ''), role: 'option', tabindex: 0, onclick: () => { curStat = s.name; drawStats(); }, ondblclick: () => ok() },
-    el('div', { class: 'stn' }, s.name), s.description ? el('div', { class: 'std' }, s.description) : '')));
+  const open = store.get('statOpen', { P: false, S: true });
+  const item = (s) => el('div', { class: 'sti' + (s.name === curStat ? ' cur' : ''), role: 'option', tabindex: 0, onclick: () => { curStat = s.name; drawStats(); }, ondblclick: () => ok() },
+    el('div', { class: 'stn' }, s.name), s.description ? el('div', { class: 'std' }, s.description) : '');
+  const grp = (k, t) => { const l = stats.filter((s) => (s.type === 'P' ? 'P' : 'S') === k); return [el('div', { class: 'stgrp', role: 'button', tabindex: 0, onclick: () => { open[k] = !open[k]; store.set('statOpen', open); drawStats(); } }, `${open[k] ? '⊟' : '⊞'} ${t} (${l.length})`), ...(open[k] ? l.map(item) : [])]; };
+  const drawStats = () => statList.replaceChildren(...grp('P', 'Privé'), ...grp('S', 'Standard'));
   const repList = el('div', { class: 'stlist small', role: 'listbox', 'aria-label': 'Sélectionner le rapport' });
-  const drawReps = () => repList.replaceChildren(el('div', { class: 'stgrp' }, '⊟ Privé'), ...reps.map((r) => el('div', { class: 'sti' + (r === cur ? ' cur' : ''), role: 'option', tabindex: 0, onclick: () => { takeForm(); cur = r; fill(); drawReps(); } }, r.name)));
+  const drawReps = () => repList.replaceChildren(el('div', { class: 'stgrp' }, '⊟ Privé'), ...[...reps].sort((x, y) => x.name.localeCompare(y.name, 'fr', { numeric: true })).map((r) => el('div', { class: 'sti' + (r === cur ? ' cur' : ''), role: 'option', tabindex: 0, onclick: () => { takeForm(); cur = r; fill(); drawReps(); } }, r.name)));
   const fName = el('input', { 'aria-label': 'Nom', oninput: () => { dirty = true; } }), fDesc = el('input', { 'aria-label': 'Descr', oninput: () => { dirty = true; } });
   const BANDS = [...(CONFIG.bands || []).map((b) => b[0]), ...(CONFIG.repbands || []).map((g) => g.name)], MODES = [...(CONFIG.modes || []).map((m) => m[0]), ...(CONFIG.repmodes || []).map((g) => g.name)];
   const checks = (list) => { const m = new Map(); const box = el('div', { class: 'stchecks' }, ...list.map((n) => { const c = el('input', { type: 'checkbox', onchange: () => { dirty = true; } }); m.set(n, c); return el('label', { class: 'chk' }, c, ' ' + n); })); return { box, m }; };
@@ -2860,6 +2863,10 @@ async function winStatNew() {
     if (dirty) await save();
     store.set('statCur', curStat); store.set('statRep', cur.name); closeWin(id); winStatShow(curStat, JSON.parse(JSON.stringify(cur)));
   };
+  const upRep = el('input', { type: 'file', hidden: true, accept: '.mdb,.sqlite,.db', onchange: async () => {
+    const f = upRep.files[0]; if (!f) return; msg.textContent = `Envoi de ${f.name} et lecture des rapports… (un gros carnet peut prendre quelques minutes)`;
+    try { const r = await api('/api/statreps/import', { method: 'POST', body: f }); await loadConfig(); reps = JSON.parse(JSON.stringify(CONFIG.statreps || [])); cur = reps.find((x) => x.name === (cur && cur.name)) || reps[0] || null; fill(); drawReps(); msg.textContent = `${r.n} rapports de statistique repris de Swisslog.`; }
+    catch (e) { msg.textContent = 'Erreur : ' + e.message; } upRep.value = ''; } });
   const tabD = el('button', { class: 'tab', onclick: () => tab('d') }, 'Diplômes'), tabS = el('button', { class: 'tab on', onclick: () => tab('s') }, 'Statistiques');
   const tab = (t) => { tabD.classList.toggle('on', t === 'd'); tabS.classList.toggle('on', t === 's'); msg.textContent = t === 'd' ? 'Diplômes : liste pas encore reprise, utilisez l’onglet Statistiques.' : ''; };
   makeWin(id, 'Sélectionner statistique / diplôme', el('div', { class: 'stwin' },
@@ -2873,7 +2880,8 @@ async function winStatNew() {
       el('div', { class: 'stbtns' }, el('button', { onclick: () => { if (!cur) return; confirmWin(`Supprimer le rapport « ${cur.name} » ?`, 'Supprime', async () => { reps = reps.filter((r) => r !== cur); cur = reps[0] || null; await jpost('/api/config', { statreps: reps }, 'PUT'); fill(); drawReps(); }); } }, '⇆ Supprime'),
         el('button', { onclick: () => { takeForm(); let n = 'Nouveau', i = 1; while (reps.some((r) => r.name === n)) n = 'Nouveau ' + ++i; cur = { name: n, desc: '', bands: [], modes: [], order: 'bm', detail: true, total: true, description: true, deleted: false }; reps.push(cur); fill(); dirty = true; drawReps(); fName.focus(); fName.select(); } }, '⇄ Nouveau'),
         el('button', { onclick: save }, '💾 Sauve')),
-      msg, el('div', { class: 'stbtns' }, el('button', { class: 'ok', onclick: ok }, '✔ OK'), el('button', { onclick: () => closeWin(id) }, '✖ Annuler')))),
+      msg, el('div', { class: 'stbtns' }, el('button', { class: 'ok', onclick: ok }, '✔ OK'), el('button', { onclick: () => closeWin(id) }, '✖ Annuler'),
+        el('button', { title: 'Reprendre les rapports de statistique (table STATREP) de votre carnet Swisslog .mdb', onclick: () => upRep.click() }, '📂 Rapports de Swisslog')), upRep)),
     { w: 900, h: 640, x: 150, y: 10 });
   drawStats(); drawReps(); fill();
   const c = statList.querySelector('.cur'); if (c) c.scrollIntoView({ block: 'center' });
@@ -4461,6 +4469,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.37'),
+    el('ul', {}, ['Affiche › Statistique (Ctrl+S) : même fenêtre « Sélectionner statistique / diplôme », statistiques rangées en Privé / Standard ; bouton « Rapports de Swisslog » pour reprendre les rapports (table STATREP) du carnet .mdb'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.36'),
     el('ul', {}, ['Statistiques : Mise en page (papier, orientation, marges, entête / pied de page, échelle), Format de rapport (titre, bandes, entêtes, pied de page), Imprime et Prévisualise'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.35'),

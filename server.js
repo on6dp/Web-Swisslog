@@ -21,7 +21,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '0.36'; // à augmenter à chaque mise à jour publiée
+const VERSION = '0.37'; // à augmenter à chaque mise à jour publiée
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -1157,6 +1157,28 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { byBand, byMode, dxcc, dxccLotw });
     }
 
+    // reprise des rapports de statistique d'un carnet Swisslog (table STATREP) ; LAYOUT : 1 Détail, 2 Mode/Bande, 4 Total, 8 Description, 16 Supprimé, 32 Désiré, 64 Désirés seulement
+    if (p === '/api/statreps/import' && req.method === 'POST') {
+      const dir = path.join(DATA, '.srep-' + Date.now().toString(36)); fs.mkdirSync(dir, { recursive: true });
+      const raw = path.join(dir, 'source');
+      try {
+        await saveBody(req, raw);
+        const kind = fileKind(raw); if (!kind) throw new Error("ce fichier n'est ni un carnet Swisslog (.mdb) ni une base convertie (.sqlite)");
+        let src = raw;
+        if (kind === 'mdb') { if (!mdbAvailable()) throw new Error('mdbtools absent : sudo apt install -y mdbtools sqlite3'); src = path.join(dir, 's.sqlite'); await convertMdb(raw, src, ['STATREP']); }
+        const s = new DatabaseSync(src);
+        const t = s.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('STATREP','STD_STATREP') COLLATE NOCASE ORDER BY name = 'STATREP' DESC").get();
+        if (!t) { s.close(); throw new Error('table STATREP absente'); }
+        const list = (x) => [...String(x || '').matchAll(/"([^"]*)"|([^,"\s][^,]*)/g)].map((m) => (m[1] ?? m[2]).trim()).filter(Boolean);
+        const got = s.prepare(`SELECT * FROM "${t.name}"`).all().map((r) => { const L = +r.LAYOUT || 0; return { name: String(r.NAME || '').trim().slice(0, 60), desc: String(r.DESCRIPTION || '').slice(0, 200), bands: list(r.Bands ?? r.BANDS), modes: list(r.Modes ?? r.MODES),
+          order: L & 2 ? 'mb' : 'bm', detail: !!(L & 1), total: !!(L & 4), description: !!(L & 8), deleted: !!(L & 16), wanted: !!(L & 32), wantedOnly: !!(L & 64) }; }).filter((r) => r.name);
+        s.close();
+        const cur = cfg().statreps || [], names = new Set(got.map((r) => r.name.toLowerCase()));
+        const next = [...cur.filter((r) => !names.has(r.name.toLowerCase())), ...got];
+        setMeta(db, 'cfg_statreps', JSON.stringify(next)); cfgCache = null;
+        return send(res, 200, { n: got.length, total: next.length });
+      } catch (e) { return send(res, 400, { error: e.message }); } finally { fs.rm(dir, { recursive: true, force: true }, () => {}); }
+    }
     // ---------- Affiche › Statistique (nouveau) : tableau par bande / mode
     if (p === '/api/stat-matrix' && req.method === 'POST') {
       const b = JSON.parse((await readBody(req)).toString('utf8'));
