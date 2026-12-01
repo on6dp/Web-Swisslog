@@ -1707,7 +1707,7 @@ function qsoForm(mode, data = {}) {
     const today = utcNow().slice(0, 10);
     const r = await api('/api/qso?' + new URLSearchParams({ from: today, to: today, limit: 500, sort: 'id', dir: 'desc' }));
     newBox.replaceChildren(el('div', { class: 'newbar' }, el('span', {}, `Nbre d'enregistrements: ${r.total}`), el('strong', {}, `QSO's du ${fmtDate(today)}`)),
-      el('table', { class: 'mini-table' }, el('tr', {}, ['Indicatif', 'Opérateur', 'QTH', 'Heure', 'Bande', 'Mode'].map((h) => el('th', {}, h))),
+      el('table', { class: 'mini-table prevtab' }, el('tr', {}, ['Indicatif', 'Opérateur', 'QTH', 'Heure', 'Bande', 'Mode'].map((h) => el('th', {}, h))),
         r.rows.map((q) => el('tr', { class: 'clk', ondblclick: () => winEdit(q.id), title: 'Double-clic : édition' }, el('td', { class: 'call' }, q.call), el('td', {}, q.name || ''), el('td', {}, q.qth || ''),
           el('td', {}, (q.time_on || '').slice(0, 5)), el('td', {}, q.band || ''), el('td', {}, q.mode || '')))));
   };
@@ -5348,6 +5348,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.71'),
+    el('ul', {}, ['Fenêtre QSO, onglet Nouv.QSOs (QSO du jour) : même quadrillage que Préc.QSOs'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.70'),
     el('ul', {}, ['Information QSL : cases reçues (S/C, S/L, S/E, S/LE, S/CL, S/CLE…) en vert au lieu de bleu'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.69'),
