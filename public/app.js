@@ -166,8 +166,8 @@ const MENUS = () => ({
     ['Callbook', () => winCallbookLookup(), { k: 'Ctrl+B' }],
     ['QSL Manager', () => winQslMgr(), { k: 'Ctrl+M' }],
     ['Agenda / Rendez-vous / DX Alertes', () => winAgenda()], SEP,
-    ['Statistique (nouveau)', NA],
-    ['Couleur des statistiques', NA], SEP,
+    ['Statistique (nouveau)', () => winStatNew()],
+    ['Couleur des statistiques', () => winStatColors(() => { const w = wins.get('statshow'); if (w) w.querySelector('.tabs .tab.on')?.click(); })], SEP,
     ['Statistique', () => winStats(), { k: 'Ctrl+S' }],
     ['Affichage rapide des statistiques', () => winStats(), { k: 'Ctrl+U' }],
     ['Infos statistique rapide', NA, { k: 'Ctrl+Alt+V' }],
@@ -2815,6 +2815,169 @@ async function printPreview(pageOnly) {
 }
 function printTable() { window.print(); }
 
+// ---------------------------------------------------------------- Affiche › Statistique (nouveau) : « Sélectionner statistique / diplôme » puis le tableau par bande et mode
+const STAT_ST = [['R', 'Rejected', '#7f1d1d', '#ffffff'], ['-', 'Needed', '#ff0000', '#000000'], ['W', 'Worked', '#ffff00', '#000000'], ['C', 'Confirmed by Card', '#00ff00', '#000000'],
+  ['L', 'Confirmed electronically (LoTW / eQSL)', '#c0dcc0', '#000000'], ['CL', 'Confirmed by Card and electronically', '#a3a33a', '#000000'], ['S', 'Selected for submission', '#22c55e', '#000000'],
+  ['E', 'Submitted', '#16a34a', '#000000'], ['A', 'Accepted', '#15803d', '#ffffff']];
+const statColors = () => { const s = store.get('statColors', {}); return STAT_ST.map(([t, n, bg, fg], i) => ({ id: i, name: n, text: (s[i] && s[i].text) ?? t, bg: (s[i] && s[i].bg) || bg, fg: (s[i] && s[i].fg) || fg, asText: s[i] ? s[i].asText !== false : true })); };
+const statCell = (bits) => (!bits ? 1 : (bits & 6) === 6 ? 5 : bits & 2 ? 3 : bits & 4 ? 4 : 2); // index dans STAT_ST
+async function winStatNew() {
+  const id = 'statnew';
+  if (wins.has(id)) return makeWin(id);
+  await loadConfig();
+  let stats = []; try { stats = (await api('/api/statdb')).stats || []; } catch (_) {}
+  if (!stats.some((s) => /^DXCC$/i.test(s.name))) stats.unshift({ type: 'S', name: 'DXCC', description: 'DXCC award' });
+  stats.sort((a, b) => a.name.localeCompare(b.name, 'fr', { numeric: true }));
+  let reps = JSON.parse(JSON.stringify(CONFIG.statreps || [])), curStat = store.get('statCur', 'DXCC'), cur = reps.find((r) => r.name === store.get('statRep', '')) || reps[0] || null, dirty = false;
+  const msg = el('div', { class: 'gmsg', 'aria-live': 'polite' });
+  const statList = el('div', { class: 'stlist', role: 'listbox', 'aria-label': 'Sélectionner une statistique' });
+  const drawStats = () => statList.replaceChildren(...stats.map((s) => el('div', { class: 'sti' + (s.name === curStat ? ' cur' : ''), role: 'option', tabindex: 0, onclick: () => { curStat = s.name; drawStats(); }, ondblclick: () => ok() },
+    el('div', { class: 'stn' }, s.name), s.description ? el('div', { class: 'std' }, s.description) : '')));
+  const repList = el('div', { class: 'stlist small', role: 'listbox', 'aria-label': 'Sélectionner le rapport' });
+  const drawReps = () => repList.replaceChildren(el('div', { class: 'stgrp' }, '⊟ Privé'), ...reps.map((r) => el('div', { class: 'sti' + (r === cur ? ' cur' : ''), role: 'option', tabindex: 0, onclick: () => { takeForm(); cur = r; fill(); drawReps(); } }, r.name)));
+  const fName = el('input', { 'aria-label': 'Nom', oninput: () => { dirty = true; } }), fDesc = el('input', { 'aria-label': 'Descr', oninput: () => { dirty = true; } });
+  const BANDS = [...(CONFIG.bands || []).map((b) => b[0]), ...(CONFIG.repbands || []).map((g) => g.name)], MODES = [...(CONFIG.modes || []).map((m) => m[0]), ...(CONFIG.repmodes || []).map((g) => g.name)];
+  const checks = (list) => { const m = new Map(); const box = el('div', { class: 'stchecks' }, ...list.map((n) => { const c = el('input', { type: 'checkbox', onchange: () => { dirty = true; } }); m.set(n, c); return el('label', { class: 'chk' }, c, ' ' + n); })); return { box, m }; };
+  const cM = checks(MODES), cB = checks(BANDS);
+  const opt = (t) => { const c = el('input', { type: 'checkbox', onchange: () => { dirty = true; } }); return [c, el('label', { class: 'chk' }, c, ' ' + t)]; };
+  const [oDet, lDet] = opt('Détail'), [oTot, lTot] = opt('Total'), [oDesc, lDesc] = opt('Description'), [oWant, lWant] = opt('Désiré'), [oDel, lDel] = opt('Supprimé'), [oWOnly, lWOnly] = opt('Désirés seulement');
+  oWant.disabled = oWOnly.disabled = true; lWant.title = lWOnly.title = 'Liste des désirés : pas encore reprise';
+  const rBM = el('input', { type: 'radio', name: 'storder', onchange: () => { dirty = true; } }), rMB = el('input', { type: 'radio', name: 'storder', onchange: () => { dirty = true; } });
+  function fill() {
+    const r = cur || {}; fName.value = r.name || ''; fDesc.value = r.desc || '';
+    for (const [n, c] of cM.m) c.checked = (r.modes || []).includes(n); for (const [n, c] of cB.m) c.checked = (r.bands || []).includes(n);
+    oDet.checked = r.detail !== false; oTot.checked = r.total !== false; oDesc.checked = r.description !== false; oDel.checked = !!r.deleted; (r.order === 'mb' ? rMB : rBM).checked = true; dirty = false;
+  }
+  function takeForm() {
+    if (!cur) return; cur.name = fName.value.trim() || cur.name; cur.desc = fDesc.value.trim();
+    cur.modes = MODES.filter((n) => cM.m.get(n).checked); cur.bands = BANDS.filter((n) => cB.m.get(n).checked);
+    cur.detail = oDet.checked; cur.total = oTot.checked; cur.description = oDesc.checked; cur.deleted = oDel.checked; cur.order = rMB.checked ? 'mb' : 'bm';
+  }
+  const save = async () => { takeForm(); try { CONFIG = await jpost('/api/config', { statreps: reps }, 'PUT'); dirty = false; drawReps(); msg.textContent = `Rapport « ${cur ? cur.name : ''} » enregistré.`; } catch (e) { msg.textContent = 'Erreur : ' + e.message; } };
+  const ok = async () => {
+    if (!cur) return (msg.textContent = 'Choisissez ou créez un rapport (bandes et modes).');
+    takeForm(); if (!cur.bands.length || !cur.modes.length) return (msg.textContent = 'Cochez au moins une bande et un mode.');
+    if (dirty) await save();
+    store.set('statCur', curStat); store.set('statRep', cur.name); closeWin(id); winStatShow(curStat, JSON.parse(JSON.stringify(cur)));
+  };
+  const tabD = el('button', { class: 'tab', onclick: () => tab('d') }, 'Diplômes'), tabS = el('button', { class: 'tab on', onclick: () => tab('s') }, 'Statistiques');
+  const tab = (t) => { tabD.classList.toggle('on', t === 'd'); tabS.classList.toggle('on', t === 's'); msg.textContent = t === 'd' ? 'Diplômes : liste pas encore reprise, utilisez l’onglet Statistiques.' : ''; };
+  makeWin(id, 'Sélectionner statistique / diplôme', el('div', { class: 'stwin' },
+    el('div', { class: 'stleft' }, el('div', { class: 'tabs' }, tabD, tabS), el('div', { class: 'ctcap' }, 'Sélectionner une statistique'), statList, el('div', { class: 'ctcap' }, 'Sélectionner le rapport'), repList),
+    el('div', { class: 'stright' },
+      el('fieldset', { class: 'srfs' }, el('legend', {}, 'Définition des rapports de statistique'), el('label', { class: 'agl' }, el('span', {}, 'Nom :'), fName), el('label', { class: 'agl' }, el('span', {}, 'Descr :'), fDesc)),
+      el('div', { class: 'st2' }, el('fieldset', { class: 'srfs' }, el('legend', {}, 'Modes'), cM.box), el('fieldset', { class: 'srfs' }, el('legend', {}, 'Bandes'), cB.box)),
+      el('fieldset', { class: 'srfs' }, el('legend', {}, "Options d'affichage"), el('div', { class: 'st2' },
+        el('div', {}, el('div', { class: 'sth' }, 'Modifications'), el('label', { class: 'chk' }, rBM, ' Bande / Mode'), el('label', { class: 'chk' }, rMB, ' Mode / Bande')),
+        el('div', { class: 'stopts' }, el('div', { class: 'sth', style: 'grid-column:span 2' }, 'Affichage'), lDet, lWant, lTot, lDel, lDesc, lWOnly))),
+      el('div', { class: 'stbtns' }, el('button', { onclick: () => { if (!cur) return; confirmWin(`Supprimer le rapport « ${cur.name} » ?`, 'Supprime', async () => { reps = reps.filter((r) => r !== cur); cur = reps[0] || null; await jpost('/api/config', { statreps: reps }, 'PUT'); fill(); drawReps(); }); } }, '⇆ Supprime'),
+        el('button', { onclick: () => { takeForm(); let n = 'Nouveau', i = 1; while (reps.some((r) => r.name === n)) n = 'Nouveau ' + ++i; cur = { name: n, desc: '', bands: [], modes: [], order: 'bm', detail: true, total: true, description: true, deleted: false }; reps.push(cur); fill(); dirty = true; drawReps(); fName.focus(); fName.select(); } }, '⇄ Nouveau'),
+        el('button', { onclick: save }, '💾 Sauve')),
+      msg, el('div', { class: 'stbtns' }, el('button', { class: 'ok', onclick: ok }, '✔ OK'), el('button', { onclick: () => closeWin(id) }, '✖ Annuler')))),
+    { w: 900, h: 640, x: 150, y: 10 });
+  drawStats(); drawReps(); fill();
+  const c = statList.querySelector('.cur'); if (c) c.scrollIntoView({ block: 'center' });
+}
+// tableau : onglets Contacté / Attendu / Totaux, menu Fonctions (Rafraîchit, Couleurs, Style, Fermer)
+async function winStatShow(stat, rep) {
+  const id = 'statshow';
+  if (wins.has(id)) closeWin(id);
+  const groupOf = (name, kind) => { const g = (kind === 'b' ? CONFIG.repbands : CONFIG.repmodes || []).find((x) => x.name === name); return g ? (kind === 'b' ? g.bands : g.modes) : [name]; };
+  const cols = [];
+  if (rep.order === 'mb') { for (const m of rep.modes) for (const b of rep.bands) cols.push({ band: b, mode: m, bands: groupOf(b, 'b'), modes: groupOf(m, 'm') }); }
+  else for (const b of rep.bands) for (const m of rep.modes) cols.push({ band: b, mode: m, bands: groupOf(b, 'b'), modes: groupOf(m, 'm') });
+  let data = null, view = 'c';
+  const body = el('div', { class: 'stview' }), info = el('span', { class: 'gmsg' });
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  function matrixHtml(rows) {
+    const C = statColors(), top = rep.order === 'mb' ? 'mode' : 'band', sub = top === 'band' ? 'mode' : 'band', g = [];
+    for (const c of cols) { if (!g.length || g[g.length - 1].k !== c[top]) g.push({ k: c[top], n: 0 }); g[g.length - 1].n++; }
+    const w = store.get('statColW', 16) + 10;
+    let h = `<table class="stm"><thead><tr><th class="stk" ${rep.description ? 'colspan="2"' : ''}></th>${g.map((x) => `<th class="stg" colspan="${x.n}">${esc(x.k)}</th>`).join('')}</tr>`;
+    h += `<tr><th class="stk">Clé</th>${rep.description ? '<th class="stdesc">Description</th>' : ''}${cols.map((c) => `<th class="stsub" style="min-width:${w}px">${esc(c[sub])}</th>`).join('')}</tr></thead><tbody>`;
+    for (const r of rows) {
+      h += `<tr${r.deleted ? ' class="stdel"' : ''}><td class="stk">${esc(r.key)}</td>${rep.description ? `<td class="stdesc">${esc(r.desc)}</td>` : ''}`;
+      if (rep.detail !== false) for (let i = 0; i < cols.length; i++) { const s = C[statCell(r.cells ? r.cells[i] : 0)]; h += `<td class="stc" style="background:${s.bg};color:${s.fg}">${s.asText ? esc(s.text) : ''}</td>`; }
+      h += '</tr>';
+    }
+    if (rep.total !== false) {
+      const wk = cols.map((_, i) => rows.filter((r) => r.cells && r.cells[i]).length), cf = cols.map((_, i) => rows.filter((r) => r.cells && r.cells[i] & 6).length);
+      h += `<tr class="sttot"><td class="stk">Total</td>${rep.description ? '<td class="stdesc">contactés / confirmés</td>' : ''}${cols.map((_, i) => `<td class="stc">${wk[i]}<br>${cf[i]}</td>`).join('')}</tr>`;
+    }
+    return h + '</tbody></table>';
+  }
+  // Totaux : entités distinctes ; la ligne « Total toutes bandes » ne fait pas la somme des bandes mais compte chaque entité une seule fois
+  function totalsHtml() {
+    const rows = data.rows.filter((r) => r.cells), modes = rep.modes, bands = rep.bands;
+    const ix = (b, m) => cols.findIndex((c) => c.band === b && c.mode === m);
+    const cnt = (pred) => { let w = 0, c = 0; for (const r of rows) { let ww = false, cc = false; for (const i of pred) { const v = r.cells[i]; if (v) ww = true; if (v & 6) cc = true; } if (ww) w++; if (cc) c++; } return [w, c]; };
+    const line = (label, b) => `<tr${b ? '' : ' class="sttot"'}><td class="stk">${esc(label)}</td>${[...modes.map((m) => cnt(b ? [ix(b, m)] : bands.map((x) => ix(x, m)))), cnt(b ? modes.map((m) => ix(b, m)) : cols.map((_, i) => i))].map(([w, c]) => `<td class="stn">${w}</td><td class="stn">${c}</td>`).join('')}</tr>`;
+    return `<table class="stm tot"><thead><tr><th class="stg">Mode</th>${[...modes, 'Tous modes'].map((m) => `<th class="stg" colspan="2">${esc(m)}</th>`).join('')}</tr><tr><th class="stsub">Bande</th>${[...modes, 'x'].map(() => '<th class="stsub">Contacté</th><th class="stsub">confirmé</th>').join('')}</tr></thead><tbody>`
+      + bands.map((b) => line(b, b)).join('') + line('Total toutes bandes', null) + '</tbody></table>';
+  }
+  function draw() {
+    if (!data) return;
+    tabs.forEach(([k, b]) => b.classList.toggle('on', k === view));
+    if (view === 't') body.innerHTML = totalsHtml();
+    else body.innerHTML = matrixHtml(view === 'a' ? data.rows.filter((r) => !(r.cells && r.cells.some((v) => v & 6))) : data.rows);
+    const n = data.rows.filter((r) => r.cells), cf = n.filter((r) => r.cells.some((v) => v & 6));
+    info.textContent = `${data.def.name} — ${rep.name} : ${n.length} contactés, ${cf.length} confirmés` + (view === 'a' ? `, ${data.rows.length - cf.length} attendus` : '') + (data.warn.length ? ' · ' + data.warn.join(' · ') : '');
+  }
+  async function refresh() {
+    body.innerHTML = '<div class="hint" style="padding:20px">Calcul de la statistique…</div>';
+    try { data = await jpost('/api/stat-matrix', { stat, cols, deleted: !!rep.deleted }); draw(); } catch (e) { body.innerHTML = ''; info.textContent = 'Erreur : ' + e.message; }
+  }
+  function preview() {
+    if (!data) return;
+    const w = window.open('', '_blank'); if (!w) return alertWin('Le navigateur a bloqué la fenêtre d’aperçu.');
+    const now = new Date().toLocaleString('fr-BE').slice(0, 16);
+    w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(data.def.name)} — ${esc(rep.name)}</title><style>@page{size:landscape;margin:12.7mm}body{font:11px Arial}table{border-collapse:collapse}th,td{border:1px solid #888;padding:1px 4px;text-align:center}.stg{background:#f00;color:#fff}.stsub{background:#fc3}.stk,.stdesc{text-align:left}.sttot td{font-weight:bold;background:#dbeafe}.stn{text-align:right}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}.hd{display:flex;justify-content:space-between;margin-bottom:6px}</style></head><body><div class="hd"><span>${now}</span><span>${esc(data.def.name)} — ${esc(rep.name)}</span></div>${body.innerHTML}<script>setTimeout(()=>print(),300)<\/script></body></html>`);
+    w.document.close();
+  }
+  const tabs = [['c', 'Contacté'], ['a', 'Attendu'], ['t', 'Totaux']].map(([k, t]) => [k, el('button', { class: 'tab', onclick: () => { view = k; draw(); } }, t)]);
+  const fmenu = [['⟳ Rafraîchit les Statistiques', refresh], ['🎨 Couleurs', () => winStatColors(draw)], ['A Style', () => winStatStyle()], SEP, ['Fermer', () => closeWin(id)]];
+  const fbtn = el('div', { class: 'menu wmenu' }); const drop = el('div', { class: 'drop', role: 'menu' });
+  fbtn.append(el('button', { onclick: (e) => { e.stopPropagation(); const was = fbtn.classList.contains('open'); closeMenus(); if (!was) { drop.replaceChildren(); buildItems(fmenu, drop); fbtn.classList.add('open'); } } }, 'Fonctions ▾'), drop);
+  makeWin(id, `${stat} — ${rep.name}`, el('div', { class: 'stshow' },
+    el('div', { class: 'sttools' }, fbtn, el('button', { onclick: () => winStatColors(draw) }, '🎨 Couleurs'), el('button', { onclick: () => winStatStyle() }, 'A Style'), el('button', { title: 'Rafraîchit les Statistiques', 'aria-label': 'Rafraîchit les Statistiques', onclick: refresh }, '⟳'),
+      el('button', { title: 'Prévisualise', 'aria-label': 'Prévisualise', onclick: preview }, '🖶 Prévisualise'), info),
+    el('div', { class: 'tabs' }, ...tabs.map((x) => x[1])), body), { w: Math.min(1400, $('#desk').clientWidth - 20), h: Math.min(820, $('#desk').clientHeight - 20), x: 10, y: 4 });
+  document.querySelector('.win[data-id="statshow"]')?.classList.add('st-' + (store.get('statStyle', 'standard')));
+  refresh();
+}
+// Fonctions › Couleurs : « Statistique Couleurs »
+function winStatColors(after) {
+  const id = 'statcolors'; if (wins.has(id)) return makeWin(id);
+  const C = statColors(); let cur = C[4];
+  const tb = el('tbody');
+  const fText = el('input', { 'aria-label': 'Texte', maxlength: 3, style: 'width:60px' }), fBg = el('input', { type: 'color', 'aria-label': 'Couleur de fond' }), fFg = el('input', { type: 'color', 'aria-label': 'Couleur du texte' });
+  const fAs = el('input', { type: 'checkbox', 'aria-label': 'Afficher comme texte' }), fW = el('input', { type: 'number', min: 10, max: 60, value: store.get('statColW', 16), 'aria-label': 'Largeur colonne', style: 'width:70px' });
+  const item = el('input', { readOnly: true, 'aria-label': 'Item sélectionné' }), sample = el('span', { class: 'stsample' });
+  const take = () => { cur.text = fText.value; cur.bg = fBg.value; cur.fg = fFg.value; cur.asText = fAs.checked; draw(); };
+  for (const f of [fText, fBg, fFg, fAs]) f.addEventListener('input', take), f.addEventListener('change', take);
+  function show(c) { cur = c; item.value = c.name; fText.value = c.text; fBg.value = c.bg; fFg.value = c.fg; fAs.checked = c.asText; draw(); }
+  function draw() { tb.replaceChildren(...C.map((c) => el('tr', { class: c === cur ? 'cur' : '', onclick: () => show(c) }, el('td', {}, c.name), el('td', { class: 'stc', style: `background:${c.bg};color:${c.fg}` }, c.asText ? c.text : '')))); sample.textContent = cur.asText ? cur.text : ''; sample.style.cssText = `background:${cur.bg};color:${cur.fg}`; }
+  const ok = () => { store.set('statColors', Object.fromEntries(C.map((c) => [c.id, { text: c.text, bg: c.bg, fg: c.fg, asText: c.asText }]))); store.set('statColW', Math.max(10, Math.min(60, +fW.value || 16))); closeWin(id); if (after) after(); };
+  makeWin(id, 'Statistique Couleurs', el('div', { class: 'scwin' },
+    el('div', { class: 'sccol' }, el('div', { class: 'ctcap' }, 'Réglages actuels'), el('table', { class: 'mini-table sctab' }, el('thead', {}, el('tr', {}, el('th', {}, 'Statut'), el('th', {}, 'Texte'))), tb)),
+    el('div', { class: 'sccol' }, el('fieldset', { class: 'srfs' }, el('legend', {}, 'Item sélectionné'), el('div', { class: 'agl' }, item, sample)),
+      el('fieldset', { class: 'srfs' }, el('legend', {}, 'Définir les propriétés de texte'), el('label', { class: 'agl' }, el('span', {}, 'Texte :'), fText), el('label', { class: 'agl' }, el('span', {}, 'Couleur :'), fBg, el('span', {}, 'Texte :'), fFg)),
+      el('label', { class: 'chk' }, fAs, ' Afficher comme texte'), el('label', { class: 'agl' }, el('span', {}, 'Largeur colonne'), fW),
+      el('div', { class: 'wbtns' }, el('button', { onclick: () => { store.set('statColors', {}); closeWin(id); winStatColors(after); } }, 'Couleurs d’origine'), el('button', { class: 'ok', onclick: ok }, '✔ OK'), el('button', { onclick: () => closeWin(id) }, '✖ Annuler')))), { w: 640, x: 300, y: 60 });
+  show(cur);
+}
+// Fonctions › Style : « Gestionnaire de style de grille » (feuilles de style prédéfinies)
+function winStatStyle() {
+  const id = 'statstyle'; if (wins.has(id)) return makeWin(id);
+  const STY = [['standard', 'Standard'], ['stat', 'Affichage statistique'], ['brique', 'Brique'], ['desert', 'Désert'], ['aubergine', 'Aubergine'], ['lilas', 'Lilac'], ['erable', 'Erable']];
+  let cur = store.get('statStyle', 'standard');
+  const list = el('div', { class: 'stlist small', role: 'listbox', 'aria-label': 'Feuilles de style prédéfinies' });
+  const draw = () => list.replaceChildren(...STY.map(([k, t]) => el('div', { class: 'sti' + (k === cur ? ' cur' : ''), role: 'option', tabindex: 0, onclick: () => { cur = k; draw(); apply(); } }, t)));
+  const apply = () => { store.set('statStyle', cur); const w = document.querySelector('.win[data-id="statshow"]'); if (w) { w.className = w.className.replace(/\bst-\w+/g, '').trim(); w.classList.add('st-' + cur); } };
+  makeWin(id, 'Gestionnaire de style de grille', el('div', {}, el('div', { class: 'qmh' }, 'Sélectionner / Modifier le style pour la grille sélectionnée'), el('div', { class: 'ctcap' }, 'Feuilles de style prédéfinies'), list,
+    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: () => closeWin(id) }, '✔ OK'))), { w: 420, x: 360, y: 80 });
+  draw();
+}
 // Affiche › Agenda / Rendez-vous / DX Alertes : « Affichage Agenda / DX Alertes » de Swisslog (table SCHEDULE), par carnet
 async function winAgenda() {
   const id = 'agenda';
@@ -4256,6 +4419,9 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.35'),
+    el('ul', {}, ['Affiche › Statistique (nouveau) : « Sélectionner statistique / diplôme » (statistiques, rapports de bandes et modes, options d\'affichage) puis le tableau Contacté / Attendu / Totaux (W, C, L, CL) ; la ligne « Total toutes bandes » compte chaque entité une seule fois',
+      'Couleur des statistiques (« Statistique Couleurs »), Style, Prévisualise / imprime le tableau'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.34'),
     el('ul', {}, ['Affiche › Agenda / Rendez-vous / DX Alertes : « Affichage Agenda / DX Alertes » (Indicatif, dates et heures de début et de fin, Statut, Alerte DX, Description, Commentaires), enregistré dans le carnet'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.33'),

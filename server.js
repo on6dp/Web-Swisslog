@@ -14,13 +14,14 @@ const { mdbAvailable, convertMdb } = require('./lib/mdb');
 const statdb = require('./lib/statdb');
 const { SwlCtry } = require('./lib/swlctry');
 const { Qrz } = require('./lib/qrz');
+const statMatrix = require('./lib/statmatrix');
 
 const PORT = parseInt(process.env.PORT || '9100', 10);
 const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '0.34'; // à augmenter à chaque mise à jour publiée
+const VERSION = '0.35'; // à augmenter à chaque mise à jour publiée
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -64,11 +65,14 @@ try { config = { ...config, ...JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')) 
 const DEFAULT_SORTRULES = [{ type: 'QSL', dxcc: 'W', qsl: 'alpha', mgr: 'alpha' }];
 // Edite › Editer QSL Pse/Tnx : textes et coches imprimés sur les QSL selon que la QSL du correspondant est reçue ou non
 const DEFAULT_QSLTEXT = { pse: { pse: 'X', tnx: '', text: 'PSE QSL' }, tnx: { pse: '', tnx: 'X', text: 'TNX QSL' } };
+// Affiche › Statistique (nouveau) : rapports de statistique (table STATREP de Swisslog), par carnet
+const DEFAULT_STATREPS = [{ name: '5Band', desc: 'Bands : 80m,40m,20m,15m,10m / Modes: CW,SSB,RTTY', bands: ['80m', '40m', '20m', '15m', '10m'], modes: ['RTTY', 'SSB', 'CW', 'PSK31', 'JT65', 'FT8'],
+  order: 'bm', detail: true, total: true, description: true, wanted: false, deleted: true, wantedOnly: false }];
 let cfgCache = null;
 function cfg() {
   if (cfgCache && cfgCache.db === dbName) return cfgCache.v;
   const j = (k) => { try { const v = getMeta('cfg_' + k); return v ? JSON.parse(v) : null; } catch (_) { return null; } };
-  const v = { bands: j('bands') || config.bands, modes: j('modes') || config.modes, bandplan: j('bandplan') || config.bandplan, repbands: j('repbands') || config.repbands || DEFAULT_REPBANDS, repmodes: j('repmodes') || config.repmodes || DEFAULT_REPMODES, sortrules: j('sortrules') || config.sortrules || DEFAULT_SORTRULES, qsltext: j('qsltext') || config.qsltext || DEFAULT_QSLTEXT, nets: j('nets') || [], agenda: j('agenda') || [] };
+  const v = { bands: j('bands') || config.bands, modes: j('modes') || config.modes, bandplan: j('bandplan') || config.bandplan, repbands: j('repbands') || config.repbands || DEFAULT_REPBANDS, repmodes: j('repmodes') || config.repmodes || DEFAULT_REPMODES, sortrules: j('sortrules') || config.sortrules || DEFAULT_SORTRULES, qsltext: j('qsltext') || config.qsltext || DEFAULT_QSLTEXT, nets: j('nets') || [], agenda: j('agenda') || [], statreps: j('statreps') || DEFAULT_STATREPS };
   cfgCache = { db: dbName, v }; return v;
 }
 const bandOf = (khz) => { for (const [b, lo, hi] of cfg().bands) if (khz >= lo && khz <= hi) return b; return ''; };
@@ -1104,6 +1108,12 @@ const server = http.createServer(async (req, res) => {
           .filter((r) => r.dxcc && !seen.has(r.type + '|' + r.dxcc) && seen.add(r.type + '|' + r.dxcc));
       }
       for (const k of ['bands', 'modes', 'bandplan', 'repbands', 'repmodes', 'sortrules']) if (Array.isArray(b[k])) setMeta(db, 'cfg_' + k, JSON.stringify(next[k]));
+      if (Array.isArray(b.statreps)) {
+        next.statreps = b.statreps.filter((r) => r && String(r.name || '').trim()).slice(0, 200).map((r) => ({ name: String(r.name).trim().slice(0, 60), desc: String(r.desc || '').slice(0, 200),
+          bands: (r.bands || []).map(String).slice(0, 60), modes: (r.modes || []).map(String).slice(0, 120), order: r.order === 'mb' ? 'mb' : 'bm',
+          detail: r.detail !== false, total: r.total !== false, description: r.description !== false, wanted: !!r.wanted, deleted: !!r.deleted, wantedOnly: !!r.wantedOnly }));
+        setMeta(db, 'cfg_statreps', JSON.stringify(next.statreps));
+      }
       if (Array.isArray(b.agenda)) {
         const s = (x, n) => String(x ?? '').slice(0, n);
         next.agenda = b.agenda.slice(0, 2000).map((r) => ({ call: s(r.call, 20).toUpperCase().trim(), start: s(r.start, 16), end: s(r.end, 16), status: s(r.status, 40), alert: !!r.alert, desc: s(r.desc, 200), comment: s(r.comment, 4000) }))
@@ -1147,6 +1157,13 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { byBand, byMode, dxcc, dxccLotw });
     }
 
+    // ---------- Affiche › Statistique (nouveau) : tableau par bande / mode
+    if (p === '/api/stat-matrix' && req.method === 'POST') {
+      const b = JSON.parse((await readBody(req)).toString('utf8'));
+      const cols = (Array.isArray(b.cols) ? b.cols : []).slice(0, 400).map((c) => ({ band: String(c.band || ''), mode: String(c.mode || ''), bands: (c.bands || []).map(String), modes: (c.modes || []).map(String) })).filter((c) => c.bands.length && c.modes.length);
+      if (!cols.length) return send(res, 400, { error: 'Choisissez au moins une bande et un mode' });
+      try { return send(res, 200, statMatrix.compute({ db, swlctry, statdb, sdb: sdbOpen(), lookupCty, stat: b.stat, cols, deleted: !!b.deleted })); } catch (e) { return send(res, 400, { error: e.message }); }
+    }
     // ---------- Edite › Définit les Statistiques (Crée / Modifie définition des statistiques)
     if (p === '/api/statdef' && req.method === 'GET') {
       const d = sdbOpen(), type = u.searchParams.get('type') === 'S' ? 'S' : 'P';
