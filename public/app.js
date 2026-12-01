@@ -631,7 +631,7 @@ async function batchEdit(all) {
     el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: ok }, '✔ OK'), el('button', { onclick: () => closeWin(wid) }, 'Annuler'))), { w: 520, x: 300, y: 140 });
   input.focus();
 }
-// cases QSL-R, QSL-S, LOTW reçu / envoi, eQSL reçue / envoi : un clic marque ou démarque (avec la date du jour, comme Swisslog)
+// cases QSL-R, QSL-S, LOTW reçu / envoi, eQSL reçue / envoi : un clic marque ou démarque (avec la date du QSO)
 const FLAG_DATE = { qsl_rcvd: 'qslrdate', qsl_sent: 'qslsdate', lotw_rcvd: 'lotw_qslrdate', lotw_sent: 'lotw_qslsdate', eqsl_rcvd: 'eqsl_qslrdate', eqsl_sent: 'eqsl_qslsdate' };
 const FLAG_LABEL = { qsl_rcvd: 'QSL reçue', qsl_sent: 'QSL envoyée', lotw_rcvd: 'LoTW reçu', lotw_sent: 'LoTW envoyé', eqsl_rcvd: 'eQSL reçue', eqsl_sent: 'eQSL envoyée' };
 // titres courts pour LoTW / eQSL (aussi dans les recherches .spq de Swisslog : LOTW_RECEIVED → LOTW_RX…)
@@ -642,7 +642,7 @@ function flagBox(q, ff) {
   return el('button', { class: 'flagck' + (on ? ' on' : ''), role: 'checkbox', 'aria-checked': on ? 'true' : 'false', 'aria-label': `${FLAG_LABEL[ff]} ${q.call}`,
     title: `${FLAG_LABEL[ff]} : clic pour ${on ? 'démarquer' : 'marquer'}`, ondblclick: (e) => e.stopPropagation(),
     onclick: async (e) => {
-      e.stopPropagation(); const b = e.currentTarget, nv = q[ff] === 'Y' ? 'N' : 'Y', d = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+      e.stopPropagation(); const b = e.currentTarget, nv = q[ff] === 'Y' ? 'N' : 'Y', d = String(q.qso_date || utcNow()).slice(0, 10).replace(/-/g, ''); // date du QSO
       b.disabled = true;
       try { await jpost('/api/bulk', { filters: { ids: [q.id] }, action: 'set', set: { [ff]: nv }, extra: { [FLAG_DATE[ff]]: nv === 'Y' ? d : '' } });
         q[ff] = nv; b.classList.toggle('on', nv === 'Y'); b.setAttribute('aria-checked', nv === 'Y' ? 'true' : 'false'); b.title = `${FLAG_LABEL[ff]} : clic pour ${nv === 'Y' ? 'démarquer' : 'marquer'}`;
@@ -1549,8 +1549,11 @@ function qsoForm(mode, data = {}) {
   const qslResets = [];
   const flagDate = (k, dk, label) => {
     f[k] = el('input', { type: 'hidden', value: data[k] || 'N' }); f['x:' + dk] = el('input', { type: 'hidden', value: extra[dk] || '' });
+    // date d'office = date du QSO (case cochée sans date, ou case que l'on coche)
+    const qd = () => (toIsoDate(f.qso_date.value) || '').slice(0, 10) || utcNow().slice(0, 10);
     const cb = el('input', { type: 'checkbox', checked: data[k] === 'Y', 'aria-label': label }), di = el('input', { type: 'date', class: 'qsld', value: iso8(extra[dk]), 'aria-label': 'Date ' + label });
-    cb.addEventListener('change', () => { f[k].value = cb.checked ? 'Y' : 'N'; if (cb.checked && !di.value) di.value = utcNow().slice(0, 10); if (!cb.checked) di.value = ''; f['x:' + dk].value = di.value.replace(/-/g, ''); });
+    if (data[k] === 'Y' && !di.value && data.qso_date) { di.value = String(data.qso_date).slice(0, 10); f['x:' + dk].value = di.value.replace(/-/g, ''); }
+    cb.addEventListener('change', () => { f[k].value = cb.checked ? 'Y' : 'N'; if (cb.checked && !di.value) di.value = qd(); if (!cb.checked) di.value = ''; f['x:' + dk].value = di.value.replace(/-/g, ''); });
     di.addEventListener('change', () => { f['x:' + dk].value = di.value.replace(/-/g, ''); if (di.value && !cb.checked) { cb.checked = true; f[k].value = 'Y'; } });
     qslResets.push(() => { cb.checked = false; di.value = ''; f[k].value = 'N'; f['x:' + dk].value = ''; });
     return el('span', { class: 'qslfd' }, cb, di);
@@ -5236,6 +5239,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.63'),
+    el('ul', {}, ['Onglet QSL-Info : la date mise d\'office est toujours la date du QSO (case cochée sans date, ou case que l\'on coche) ; idem pour les cases du carnet'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.62'),
     el('ul', {}, ['Fenêtre QSO, onglet Préc.QSOs : lignes de séparation entre colonnes et lignes, colonnes QSL_RX et LOTW_RX'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.61'),
@@ -5247,7 +5252,7 @@ function winNews() {
     el('h3', {}, 'Version 0.58'),
     el('ul', {}, ['Ajout / édition de QSO : la partie basse des onglets est plus haute — la ligne QSL-Manager / WWFF de l\'onglet QTH est de nouveau visible'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.57'),
-    el('ul', {}, ['Ajout / édition de QSO, onglet QSL-Info comme Swisslog : cadres Carte QSL (Action QSL, No de carte), LOTW (Statut, Crédits) et eQSL (Statut), chacun avec Envoyée / Reçue et leur date (la date du jour se met en cochant) ; à droite « Information QSL pour … » (par bande et mode : S envoyée, R reçue, L LoTW/eQSL) et QSL-Manager avec recherche 🔍'].map((t) => el('li', {}, t))),
+    el('ul', {}, ['Ajout / édition de QSO, onglet QSL-Info comme Swisslog : cadres Carte QSL (Action QSL, No de carte), LOTW (Statut, Crédits) et eQSL (Statut), chacun avec Envoyée / Reçue et leur date (la date du QSO se met en cochant) ; à droite « Information QSL pour … » (par bande et mode : S envoyée, R reçue, L LoTW/eQSL) et QSL-Manager avec recherche 🔍'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.56'),
     el('ul', {}, ['Ajout / édition de QSO : Nom QTH de la station (onglet QTH). À l\'enregistrement, si le locator ou le QTH diffère du QTH connu (déménagement, portable), le log demande comme Swisslog « nouveau QTH ? » : Oui = nouveau QTH avec le nom proposé (ex. Looe1), Non = le QSO reprend le QTH et le locator des autres QSO avec cette station, Annuler = choisir un autre nom'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.55'),
