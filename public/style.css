@@ -604,3 +604,6 @@ table.grid td[data-k="call"],table.grid td.call,td.callb{font-weight:900!importa
 .aoact{flex-direction:row;gap:14px}.aoactl{display:flex;flex-direction:column;gap:8px;flex:1}.aoactl button{align-self:flex-start;min-width:130px}.aolist{min-width:200px;max-height:330px;overflow:auto;background:#fff}
 .aoseq{flex-direction:row;gap:10px;align-items:flex-start;flex-wrap:wrap}.aoseq .aolist{min-width:240px}.aoseqb{display:flex;flex-direction:column;gap:30px;margin-top:20px}.aoseq .hint{flex-basis:100%}
 .aomem{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}
+/* Préc.QSOs : quadrillage, QSL_RX / LOTW_RX */
+.mini-table.prevtab{border-collapse:collapse;width:100%}.mini-table.prevtab th,.mini-table.prevtab td{border:1px solid #94a3b8;padding:3px 7px}.mini-table.prevtab td{font-weight:600}.mini-table.prevtab td.c{text-align:center}
+.pqck{display:inline-block;width:15px;height:15px;border:2px solid #475569;border-radius:4px;background:#fff;vertical-align:middle;position:relative}.pqck.on{background:#16a34a;border-color:#15803d}.pqck.on::after{content:"✔";color:#fff;font:900 11px/15px Arial;position:absolute;left:1px;top:-1px}

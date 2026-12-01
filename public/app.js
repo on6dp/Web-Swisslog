@@ -1678,9 +1678,10 @@ function qsoForm(mode, data = {}) {
         if (dup && o.dupeHow === 'msg') setTimeout(() => { out.status.textContent = `QSO EN DOUBLE : ${call} déjà contacté sur ${f.band.value}${o.dupeMode ? ' en ' + f.mode.value : ''}`; out.status.className = 'qstatus new'; }, 0); }
       const prev = r.prev.filter((p) => p.id !== data.id);
       tabs.querySelector('[data-t="Préc.QSOs"]').classList.toggle('hot', prev.length > 0);
-      prevBox.replaceChildren(prev.length ? el('table', { class: 'mini-table' }, el('tr', {}, ['Date', 'Heure', 'Bande', 'Mode', 'RST E/R', 'Opérateur', 'QTH'].map((h) => el('th', {}, h))),
+      const pk = (v) => el('td', { class: 'c' }, el('span', { class: 'pqck' + (v === 'Y' ? ' on' : '') }));
+      prevBox.replaceChildren(prev.length ? el('table', { class: 'mini-table prevtab' }, el('tr', {}, ['Date', 'Heure', 'Bande', 'Mode', 'RST E/R', 'Opérateur', 'QTH', 'QSL_RX', 'LOTW_RX'].map((h) => el('th', {}, h))),
         prev.map((p) => el('tr', {}, el('td', {}, fmtDate(p.qso_date)), el('td', {}, (p.time_on || '').slice(0, 5)), el('td', {}, p.band), el('td', {}, p.mode),
-          el('td', {}, `${p.rst_sent || ''} / ${p.rst_rcvd || ''}`), el('td', {}, p.name || ''), el('td', {}, p.qth || '')))) : el('div', { class: 'msg' }, `Aucun QSO précédent avec ${call}.`));
+          el('td', {}, `${p.rst_sent || ''} / ${p.rst_rcvd || ''}`), el('td', {}, p.name || ''), el('td', {}, p.qth || ''), pk(p.qsl_rcvd), pk(p.lotw_rcvd)))) : el('div', { class: 'msg' }, `Aucun QSO précédent avec ${call}.`));
       if (r.worked && r.entity) {
         const band = f.band.value, md = f.mode.value, nb = !r.worked.bands.includes(band), nm = !r.worked.modes.includes(md), nc = r.worked.qsos === 0;
         out.status.textContent = nc ? `NOUVEAU PAYS : ${r.entity.country}` : nb || nm ? `${r.entity.country} : nouveau ${nb ? 'sur ' + band : ''}${nb && nm ? ' et ' : ''}${nm ? 'en ' + md : ''}` : `${r.entity.country} : ${r.worked.qsos} QSO dans le log`;
@@ -5235,6 +5236,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.62'),
+    el('ul', {}, ['Fenêtre QSO, onglet Préc.QSOs : lignes de séparation entre colonnes et lignes, colonnes QSL_RX et LOTW_RX'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.61'),
     el('ul', {}, ['Fenêtre QSO › Fonctions › Options (Ctrl+O) : « Options pour l\'ajout de QSO\'s » comme Swisslog — Ajout de QSO\'s (saisie en temps réel, champs satellite, QSO en double par couleur ou message, mode d\'après la QRG, couleur de l\'indicatif au 1er QSO, N° RST incrémenté, contrôle de l\'indicatif, RST standard), Règles QSL (Action QSL d\'office selon 1er QSO / 1er dans la bande / 1er dans le mode / autres, avec ou sans QSL-Manager), Action QSL (liste modifiable), Séquence d\'entrée (ordre de la touche Tab), Panneau Membership (clubs montrés dans l\'onglet Station)', 'Fenêtres QSO : intitulés des champs en gras'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.60'),
