@@ -23,7 +23,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '0.66'; // à augmenter à chaque mise à jour publiée
+const VERSION = '0.67'; // à augmenter à chaque mise à jour publiée
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -74,7 +74,7 @@ let cfgCache = null;
 function cfg() {
   if (cfgCache && cfgCache.db === dbName) return cfgCache.v;
   const j = (k) => { try { const v = getMeta('cfg_' + k); return v ? JSON.parse(v) : null; } catch (_) { return null; } };
-  const v = { bands: j('bands') || config.bands, modes: j('modes') || config.modes, bandplan: j('bandplan') || config.bandplan, repbands: j('repbands') || config.repbands || DEFAULT_REPBANDS, repmodes: j('repmodes') || config.repmodes || DEFAULT_REPMODES, sortrules: j('sortrules') || config.sortrules || DEFAULT_SORTRULES, qsltext: j('qsltext') || config.qsltext || DEFAULT_QSLTEXT, nets: j('nets') || [], agenda: j('agenda') || [], statreps: j('statreps') || DEFAULT_STATREPS, addopts: j('addopts') || {}, qslactions: j('qslactions') || ['Buro', 'Direct', 'eQSL', 'EURAO', 'LOTW', 'LOTW+eQSL', 'Non', 'OQRSBureau', 'Via'] };
+  const v = { bands: j('bands') || config.bands, modes: j('modes') || config.modes, bandplan: j('bandplan') || config.bandplan, repbands: j('repbands') || config.repbands || DEFAULT_REPBANDS, repmodes: j('repmodes') || config.repmodes || DEFAULT_REPMODES, sortrules: j('sortrules') || config.sortrules || DEFAULT_SORTRULES, qsltext: j('qsltext') || config.qsltext || DEFAULT_QSLTEXT, nets: j('nets') || [], agenda: j('agenda') || [], statreps: j('statreps') || DEFAULT_STATREPS, addopts: j('addopts') || {}, myqths: j('myqths') || [], myqth: j('myqth') || '', qslactions: j('qslactions') || ['Buro', 'Direct', 'eQSL', 'EURAO', 'LOTW', 'LOTW+eQSL', 'Non', 'OQRSBureau', 'Via'] };
   cfgCache = { db: dbName, v }; return v;
 }
 const bandOf = (khz) => { for (const [b, lo, hi] of cfg().bands) if (khz >= lo && khz <= hi) return b; return ''; };
@@ -1231,6 +1231,12 @@ const server = http.createServer(async (req, res) => {
       for (const k of ['bands', 'modes', 'bandplan', 'repbands', 'repmodes', 'sortrules']) if (Array.isArray(b[k])) setMeta(db, 'cfg_' + k, JSON.stringify(next[k]));
       // Options pour l'ajout de QSO's (onglets Ajout de QSO's, Règles QSL, Séquence d'entrée, Panneau Membership) et liste des Actions QSL
       if (b.addopts && typeof b.addopts === 'object' && !Array.isArray(b.addopts)) { const t = JSON.stringify(b.addopts); if (t.length < 20000) { next.addopts = b.addopts; setMeta(db, 'cfg_addopts', t); } }
+      // Mon QTH : QTH de votre station (Abréviation QTH, Indicatif, Nom opérateur, Indicatif de l'opérateur, QTH, Locator, Longitude, Latitude, Diff. heure UTC, Station LOTW, eQSL Nick)
+      if (Array.isArray(b.myqths)) { const s = (x, n) => String(x ?? '').trim().slice(0, n);
+        next.myqths = b.myqths.slice(0, 50).map((r) => ({ abbr: s(r.abbr, 40), call: s(r.call, 20).toUpperCase(), opname: s(r.opname, 60), opcall: s(r.opcall, 20).toUpperCase(), qth: s(r.qth, 80), grid: s(r.grid, 10).toUpperCase(),
+          lon: s(r.lon, 12), lat: s(r.lat, 12), utc: s(r.utc, 6), lotw: s(r.lotw, 60), eqsl: s(r.eqsl, 60) })).filter((r) => r.abbr);
+        setMeta(db, 'cfg_myqths', JSON.stringify(next.myqths)); }
+      if (typeof b.myqth === 'string') { next.myqth = b.myqth.slice(0, 40); setMeta(db, 'cfg_myqth', JSON.stringify(next.myqth)); }
       if (Array.isArray(b.qslactions)) { next.qslactions = [...new Set(b.qslactions.map((x) => String(x || '').trim().slice(0, 30)).filter(Boolean))].slice(0, 100); setMeta(db, 'cfg_qslactions', JSON.stringify(next.qslactions)); }
       if (Array.isArray(b.statreps)) {
         next.statreps = b.statreps.filter((r) => r && String(r.name || '').trim()).slice(0, 200).map((r) => ({ name: String(r.name).trim().slice(0, 60), desc: String(r.desc || '').slice(0, 200),

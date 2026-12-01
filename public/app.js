@@ -1587,10 +1587,38 @@ function qsoForm(mode, data = {}) {
     el('div', { class: 'statscroll' }, el('table', { class: 'mini-table stat' }, el('thead', {}, el('tr', {}, el('th', {}, 'Statistique'), el('th', {}, 'Valeur'))), statBody)),
     el('button', { onclick: () => STAT_REFS.forEach(([, k]) => { f['x:' + k].value = ''; }) }, 'Efface')));
   // --- autres onglets
-  const myStation = el('div', { class: 'qthgrid2' },
-    L('Indicatif station:'), inp('station_callsign', { class: 'up', value: data.station_callsign || S.info.myCall || 'ON6DP', 'aria-label': 'Indicatif de la station' }),
-    L('Locator station:'), inp('my_grid', { class: 'up', value: data.my_grid || S.info.myGrid || '', 'aria-label': 'Locator de la station' }),
-    L('Opérateur:'), xin('operator', { class: 'up', 'aria-label': 'Indicatif de l’opérateur' }), el('span'), el('span'));
+  // --- onglet Mon QTH (comme Swisslog) : QTH courant de votre station — Abréviation QTH, Indicatif, Nom opérateur, Indicatif de l'opérateur, QTH, Locator, Longitude, Latitude, Diff. heure UTC, Station LOTW, eQSL Nick
+  const myDefs = () => { const l = (CONFIG && Array.isArray(CONFIG.myqths) ? CONFIG.myqths : []).slice(); if (!l.length) l.push({ abbr: `${S.info.myCall || 'ON6DP'} Home`, call: S.info.myCall || 'ON6DP', grid: S.info.myGrid || '', utc: '1' }); return l; };
+  const MQ = { abbr: el('input', { 'aria-label': 'Abréviation QTH' }), opname: el('input', { 'aria-label': 'Nom opérateur' }), qth: el('input', { 'aria-label': 'QTH (mon QTH)' }), lon: el('input', { 'aria-label': 'Longitude (mon QTH)' }),
+    lat: el('input', { 'aria-label': 'Latitude (mon QTH)' }), utc: el('input', { 'aria-label': 'Diff. heure UTC', style: 'width:60px' }), lotw: el('input', { 'aria-label': 'Station LOTW' }), eqsl: el('input', { 'aria-label': 'eQSL Nick' }) };
+  inp('station_callsign', { class: 'up', value: data.station_callsign || S.info.myCall || 'ON6DP', 'aria-label': 'Indicatif de la station' });
+  inp('my_grid', { class: 'up', value: data.my_grid || S.info.myGrid || '', 'aria-label': 'QTH-Locator (mon QTH)' });
+  xin('operator', { class: 'up', 'aria-label': 'Indicatif de l’opérateur' }); xin('my_qth', { type: 'hidden' });
+  const mySel = el('select', { 'aria-label': 'QTH courant' }), mySt = el('span', { class: 'hint' });
+  const fillLL = () => { const ll = loc2ll(f.my_grid.value); if (ll) { MQ.lon.value = ll.lon.toFixed(3); MQ.lat.value = ll.lat.toFixed(3); } };
+  f.my_grid.addEventListener('change', fillLL);
+  const showDef = (d, apply) => { MQ.abbr.value = d.abbr || ''; for (const k of ['opname', 'qth', 'lon', 'lat', 'utc', 'lotw', 'eqsl']) MQ[k].value = d[k] || '';
+    if (apply) { f.station_callsign.value = d.call || f.station_callsign.value; f.my_grid.value = d.grid || f.my_grid.value; f['x:operator'].value = d.opcall || ''; }
+    f['x:my_qth'].value = d.abbr || ''; if (!MQ.lon.value) fillLL(); };
+  const drawSel = (cur) => mySel.replaceChildren(...myDefs().map((d) => el('option', { value: d.abbr, selected: d.abbr === cur }, d.abbr)));
+  const curDef = () => myDefs().find((d) => d.abbr === mySel.value) || myDefs()[0];
+  { const ds = myDefs(), want = mode === 'add' ? CONFIG && CONFIG.myqth : extra.my_qth;
+    const d = ds.find((x) => x.abbr === want) || (mode === 'edit' ? ds.find((x) => x.call === data.station_callsign && x.grid === data.my_grid) : null) || ds[0];
+    drawSel(d.abbr); showDef(d, mode === 'add'); }
+  mySel.addEventListener('change', async () => { showDef(curDef(), true); if (mode === 'add') try { await jpost('/api/config', { myqth: mySel.value }, 'PUT'); CONFIG.myqth = mySel.value; } catch (_) {} });
+  const saveDef = async (asNew) => {
+    const abbr = MQ.abbr.value.trim(); if (!abbr) { mySt.textContent = 'Abréviation QTH obligatoire.'; return; }
+    const d = { abbr, call: f.station_callsign.value.trim().toUpperCase(), opname: MQ.opname.value, opcall: f['x:operator'].value.trim().toUpperCase(), qth: MQ.qth.value, grid: f.my_grid.value.trim().toUpperCase(),
+      lon: MQ.lon.value, lat: MQ.lat.value, utc: MQ.utc.value, lotw: MQ.lotw.value, eqsl: MQ.eqsl.value };
+    const l = myDefs().filter((x) => x.abbr !== (asNew ? abbr : mySel.value) && x.abbr !== abbr); l.push(d); l.sort((x, y) => x.abbr.localeCompare(y.abbr));
+    try { await jpost('/api/config', { myqths: l, myqth: abbr }, 'PUT'); CONFIG.myqths = l; CONFIG.myqth = abbr; drawSel(abbr); f['x:my_qth'].value = abbr; mySt.textContent = `QTH « ${abbr} » enregistré.`; } catch (e) { mySt.textContent = 'Erreur : ' + e.message; } };
+  const delDef = async () => { const l = myDefs().filter((x) => x.abbr !== mySel.value); if (!l.length) return; try { await jpost('/api/config', { myqths: l, myqth: l[0].abbr }, 'PUT'); CONFIG.myqths = l; CONFIG.myqth = l[0].abbr; drawSel(l[0].abbr); showDef(l[0], true); } catch (e) { mySt.textContent = e.message; } };
+  const LQ = (t, e) => el('label', { class: 'agl' }, el('span', {}, t), e);
+  const myStation = el('div', { class: 'myqth' }, el('div', { class: 'myqh' }, el('span', {}, 'QTH courant ='), mySel,
+      el('button', { onclick: () => { MQ.abbr.value = ''; MQ.abbr.focus(); mySt.textContent = 'Nouveau QTH : remplissez puis « Enregistre ce QTH ».'; } }, '➕ Nouveau'), el('button', { onclick: () => saveDef(false) }, '💾 Enregistre ce QTH'), el('button', { onclick: delDef }, '➖ Supprime')),
+    el('div', { class: 'myqg' }, LQ('Abréviation QTH :', MQ.abbr), LQ('Indicatif :', f.station_callsign), LQ('Nom opérateur :', MQ.opname), LQ('Indicatif de l’opérateur:', f['x:operator']),
+      el('label', { class: 'agl wide' }, el('span', {}, 'QTH:'), MQ.qth), LQ('QTH-Locator:', f.my_grid), el('div', { class: 'cbrow' }, LQ('Longitude:', MQ.lon), LQ('Latitude:', MQ.lat)), LQ('Diff. heure UTC:', MQ.utc),
+      LQ('Station LOTW:', MQ.lotw), LQ('eQSL Nick:', MQ.eqsl)), mySt);
   const prevBox = el('div', {}, el('div', { class: 'msg' }, 'Tapez un indicatif pour voir les QSO précédents.'));
   // --- onglet QSL-Info (comme Swisslog) : Carte QSL / LOTW / eQSL avec cases Envoyée / Reçue et leurs dates, Information QSL pour l'indicatif
   const iso8 = (d) => (/^\d{8}$/.test(d || '') ? `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}` : /^\d{4}-\d{2}-\d{2}/.test(d || '') ? d.slice(0, 10) : '');
@@ -1638,7 +1666,7 @@ function qsoForm(mode, data = {}) {
   const qslPane = el('div', { class: 'qslpane' }, el('div', { class: 'qslleft' }, qsl1, qsl2, qsl3),
     el('div', { class: 'qslright' }, qslInfoT, qslInfoBox, el('div', { class: 'qslr qslmgr' }, L('QSL-Manager'), mgrIn, el('button', { title: 'Rechercher le QSL-Manager', 'aria-label': 'Rechercher le QSL-Manager', onclick: mgrFind }, '🔍'), mgrSt)));
   const comPane = el('div', {}, el('label', { class: 'lblblock' }, 'Commentaires', (f.comment = el('textarea', { rows: 6, 'aria-label': 'Commentaires' }, data.comment || ''))));
-  const myPane = el('div', {}, myStation, el('p', { class: 'hint', style: 'margin:8px 2px' }, `Carnet : ${S.info.db || ''} · locator par défaut ${S.info.myGrid || ''}`));
+  const myPane = el('div', {}, myStation);
   const cbPane = el('div', { class: 'msg' }, el('p', {}, 'Ouvrir la fiche de l’indicatif saisi :'),
     el('div', { class: 'wbtns', style: 'justify-content:flex-start;border:0;padding:0' }, ['qrz', 'hamqth', 'hamcall', 'qrzcq'].map((s) => el('button', { onclick: () => callbook(s) }, { qrz: 'QRZ.com', hamqth: 'HamQTH', hamcall: 'HamCall', qrzcq: 'QRZCQ' }[s]))));
   const newBox = el('div', {});
@@ -1770,7 +1798,7 @@ function qsoForm(mode, data = {}) {
   const reset = () => {
     for (const k of ['call', 'rst_sent', 'rst_rcvd', 'name', 'qth', 'gridsquare', 'time_on', 'time_off', 'country', 'cqz', 'ituz', 'iota', 'wwff', 'qsl_via', 'comment']) f[k].value = '';
     f.cont.value = '';
-    for (const k of Object.keys(f)) if (k.startsWith('x:')) { if (f[k].type === 'checkbox') f[k].checked = false; else if (k !== 'x:operator') f[k].value = ''; }
+    for (const k of Object.keys(f)) if (k.startsWith('x:')) { if (f[k].type === 'checkbox') f[k].checked = false; else if (k !== 'x:operator' && k !== 'x:my_qth') f[k].value = ''; }
     clearOut(); out.status.textContent = ''; out.status.className = 'qstatus'; extra = {}; qths = []; qthAuto = false; qthList.replaceChildren(); qslResets.forEach((fn) => fn()); drawQslInfo(null); mgrSt.textContent = ''; cbCall = ''; cbRow = null; cbX = {}; lists = {}; fillStation();
     tabs.querySelector('[data-t="Préc.QSOs"]').classList.remove('hot');
     prevBox.replaceChildren(el('div', { class: 'msg' }, 'Tapez un indicatif pour voir les QSO précédents.'));
@@ -5287,6 +5315,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.67'),
+    el('ul', {}, ['Fenêtre QSO, onglet Mon QTH comme Swisslog : « QTH courant » de votre station (Abréviation QTH, Indicatif, Nom opérateur, Indicatif de l\'opérateur, QTH, QTH-Locator, Longitude, Latitude, Diff. heure UTC, Station LOTW, eQSL Nick) ; plusieurs QTH possibles (Nouveau / Enregistre / Supprime), le QTH choisi sert aux QSO suivants et est noté dans le QSO'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.66'),
     el('ul', {}, ['QO-100 par défaut : tout QSO avec une QRG ≥ 2 400 000 reçoit SAT_MODE = SAT et SAT_NAME = QO-100 quand ces champs sont vides — automatiquement pour les QSO déjà dans le carnet (à l\'ouverture), les nouveaux, les modifiés et les importés'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.65'),
