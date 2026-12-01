@@ -620,6 +620,23 @@ async function batchEdit(all) {
     el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: ok }, '✔ OK'), el('button', { onclick: () => closeWin(wid) }, 'Annuler'))), { w: 520, x: 300, y: 140 });
   input.focus();
 }
+// cases QSL-R, QSL-S, LOTW reçu / envoi, eQSL reçue / envoi : un clic marque ou démarque (avec la date du jour, comme Swisslog)
+const FLAG_DATE = { qsl_rcvd: 'qslrdate', qsl_sent: 'qslsdate', lotw_rcvd: 'lotw_qslrdate', lotw_sent: 'lotw_qslsdate', eqsl_rcvd: 'eqsl_qslrdate', eqsl_sent: 'eqsl_qslsdate' };
+const FLAG_LABEL = { qsl_rcvd: 'QSL reçue', qsl_sent: 'QSL envoyée', lotw_rcvd: 'LoTW reçu', lotw_sent: 'LoTW envoyé', eqsl_rcvd: 'eQSL reçue', eqsl_sent: 'eQSL envoyée' };
+function flagField(c) { if (SPQ_FLAGS.has(c[0])) return c[0]; const d = c[4]; return d && SPQ_FLAGS.has(d.field) && !d.agg && !d.fn ? d.field : null; }
+function flagBox(q, ff) {
+  const on = q[ff] === 'Y';
+  return el('button', { class: 'flagck' + (on ? ' on' : ''), role: 'checkbox', 'aria-checked': on ? 'true' : 'false', 'aria-label': `${FLAG_LABEL[ff]} ${q.call}`,
+    title: `${FLAG_LABEL[ff]} : clic pour ${on ? 'démarquer' : 'marquer'}`, ondblclick: (e) => e.stopPropagation(),
+    onclick: async (e) => {
+      e.stopPropagation(); const b = e.currentTarget, nv = q[ff] === 'Y' ? 'N' : 'Y', d = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+      b.disabled = true;
+      try { await jpost('/api/bulk', { filters: { ids: [q.id] }, action: 'set', set: { [ff]: nv }, extra: { [FLAG_DATE[ff]]: nv === 'Y' ? d : '' } });
+        q[ff] = nv; b.classList.toggle('on', nv === 'Y'); b.setAttribute('aria-checked', nv === 'Y' ? 'true' : 'false'); b.title = `${FLAG_LABEL[ff]} : clic pour ${nv === 'Y' ? 'démarquer' : 'marquer'}`;
+        $('#st-left').textContent = `${q.call} : ${FLAG_LABEL[ff]} ${nv === 'Y' ? 'marquée' : 'démarquée'}`;
+      } catch (err) { alertWin('Modification refusée : ' + err.message); } finally { b.disabled = false; }
+    } });
+}
 function renderRows() {
   const tb = $('#grid tbody'); tb.innerHTML = '';
   const frag = document.createDocumentFragment();
@@ -632,7 +649,9 @@ function renderRows() {
     }
     const tr = el('tr', { class: q.id === S.selId || S.selIds.has(q.id) ? 'sel' : '', onclick: (e) => pickRow(e, q, tr), ondblclick: () => winEdit(q.id) });
     tr.append(el('td', { class: 'ind' }, q.id === S.selId ? '▶' : ''));
-    for (const [k, , f, cls] of cols) { const v = f(q); tr.append(el('td', { class: (cls || '') + (k === S.selCol && q.id === S.selId ? ' curcell' : ''), 'data-k': k, title: v && String(v).length > 25 ? v : null }, v ?? '')); }
+    for (const c of cols) { const [k, , f, cls] = c, ff = flagField(c);
+      if (ff) { tr.append(el('td', { class: 'c flagtd' + (k === S.selCol && q.id === S.selId ? ' curcell' : ''), 'data-k': k }, flagBox(q, ff))); continue; }
+      const v = f(q); tr.append(el('td', { class: (cls || '') + (k === S.selCol && q.id === S.selId ? ' curcell' : ''), 'data-k': k, title: v && String(v).length > 25 ? v : null }, v ?? '')); }
     frag.append(tr);
   }
   tb.append(frag);
@@ -4964,6 +4983,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.52'),
+    el('ul', {}, ['Carnet : un clic dans la case QSL-R, QSL-S, LOTW reçu / envoi ou eQSL reçue / envoi marque ou démarque la confirmation (date du jour enregistrée comme dans Swisslog) ; cases plus grandes'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.51'),
     el('ul', {}, ['Fenêtres : elles montent jusque sous la barre de menus (par-dessus les barres d\'outils) ; bouton ☐ ou double-clic sur la barre de titre pour agrandir / restaurer', 'Colonnes déplaçables en glissant leur titre sur un autre titre (repère bleu à gauche ou à droite) : carnet (ordre gardé, aussi pour chaque recherche .spq), statistiques (bandes et modes, ordre gardé par rapport, aussi dans Totaux) et liste des QSO d\'une case'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.50'),
