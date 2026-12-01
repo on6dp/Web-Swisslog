@@ -633,3 +633,8 @@ body.colresizing,body.colresizing *{cursor:col-resize!important;user-select:none
 .bmscroll{flex:1;min-height:0;overflow:auto;background:#a7c2e6;border:1px solid #64748b;border-radius:8px}.bmsvg{display:block}.bmscale{fill:url(#none);fill:#c7d9f2}
 .bmaxis{stroke:#1e3a8a;stroke-width:2}.bmtick{stroke:#1e3a8a;stroke-width:1.2}.bmlab{font:700 12px Arial;fill:#1e293b}.bmkhz{font:700 9px Arial;fill:#1e293b}
 .bmspot{cursor:pointer}.bmbg{fill:#e8f0fb;opacity:.9}.bmspot:hover .bmbg,.bmspot:focus .bmbg{fill:#fde047;opacity:1}.bmspot:focus{outline:none}.bmcall{font:13px Consolas,"DejaVu Sans Mono",monospace}.bmarrow{fill:#dc2626;stroke:#7f1d1d}
+/* affichage du carnet réductible */
+#carnet{display:flex;flex-direction:column;flex:1;min-height:0;position:relative}#carnet.sized{flex:none;border-right:3px solid #64748b;border-bottom:3px solid #64748b;border-radius:0 0 12px 0;padding-bottom:4px}
+#carnet-rsz{position:absolute;right:0;bottom:0;width:18px;height:18px;cursor:nwse-resize;z-index:6;background:linear-gradient(135deg,transparent 50%,#475569 50%,#475569 58%,transparent 58%,transparent 70%,#475569 70%,#475569 78%,transparent 78%);border-radius:0 0 10px 0}
+#carnet-rsz:hover{background-color:#bfdbfe}body.carnetrsz,body.carnetrsz *{cursor:nwse-resize!important;user-select:none!important}
+body.detached #carnet,body.carnet-off #carnet,body.winonly #carnet{display:none!important}

@@ -259,6 +259,7 @@ const MENUS = () => ({
     ['Mosaïque', () => tile()],
     ['Réorganise les icônes', () => arrangeIcons()],
     ['Réduit tout', () => minimizeAll()], SEP,
+    ['Carnet : plein écran', () => carnetSize(null)], ['Carnet : moitié gauche', () => carnetSize({ w: 0.5, h: 1 })], ['Carnet : deux tiers à gauche', () => carnetSize({ w: 0.66, h: 1 })], SEP,
     ...windowList(),
   ],
   'Aide': [
@@ -1444,6 +1445,7 @@ const wins = new Map();
 // ---------------------------------------------------------------- Fenêtre autonome pour une fenêtre (statistique, DX-Cluster…) : elle sort du navigateur
 //  ?win=<clé>&a=<json> : la page ne montre que cette fenêtre, en plein écran de la fenêtre du navigateur
 const WINONLY = new URLSearchParams(location.search).get('win');
+const AUTONOME_EARLY = () => new URLSearchParams(location.search).has('autonome');
 let soloId = null;
 const DETACH = {
   statshow: (a) => winStatShow(a.stat, a.rep, a.opt || {}), cluster: () => winCluster(), telnet: () => winTelnet(), cbtable: () => winCbTable(),
@@ -5413,6 +5415,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.75'),
+    el('ul', {}, ['Affichage du carnet réductible : glisser la poignée ◢ en bas à droite du carnet pour le rétrécir (en largeur et en hauteur) et laisser la place au DX-Cluster, à la Carte de bande… ; double-clic sur la poignée ou Fenêtre › Carnet : plein écran pour revenir ; Fenêtre › Carnet : moitié gauche / deux tiers à gauche ; la taille est gardée'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.74'),
     el('ul', {}, ['Affiche › Carte de bande comme Swisslog : boutons de bande 1.8 … 432, CAT (un clic sur un indicatif règle la QRG — celle du log tant que l\'interface transceiver n\'existe pas), échelle des fréquences, indicatifs du DX-Cluster à leur QRG (traits de rappel quand ils se serrent), flèche rouge = QRG courante ; rouge = nouveau DXCC, orange = nouvelle bande, bleu = pas encore confirmé ; zoom (boutons ou Ctrl+molette), âge des spots ; clic = infos, double-clic = Ajout de QSO ; fenêtre autonome ⧉'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.73'),
@@ -5580,6 +5584,27 @@ function winNews() {
       'Édition des bandes, des modes et du plan de bande ; table des pays consultable et mise à jour depuis le navigateur',
       'Indicateur de direction, polices et couleur de fond, 0 barré, aperçu et impression', 'La fenêtre Ajout de QSOs reste entièrement visible à l’écran'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.1'), el('p', {}, 'Carnet de trafic, Ajout / Edition de QSO, import / export ADIF, statistiques par bande et par mode.')), { w: 620, h: 520, x: 220, y: 30 });
+}
+
+// ---------------------------------------------------------------- taille de l'affichage du carnet : on le réduit pour laisser la place à d'autres fenêtres (DX-Cluster, Carte de bande…)
+// taille gardée en fraction du bureau (w, h entre 0.2 et 1) ; null = plein écran
+function carnetSize(sz, keep) {
+  const c = $('#carnet'); if (!c) return;
+  if (!sz || (sz.w >= 0.995 && sz.h >= 0.995)) { c.classList.remove('sized'); c.style.width = c.style.height = ''; if (!keep) store.set('carnetSize', null); return; }
+  const d = $('#desk'); c.classList.add('sized'); c.style.width = Math.round(d.clientWidth * sz.w) + 'px'; c.style.height = Math.round(d.clientHeight * sz.h) + 'px'; if (!keep) store.set('carnetSize', sz);
+}
+{
+  const g = $('#carnet-rsz');
+  g.addEventListener('mousedown', (e) => {
+    e.preventDefault(); const c = $('#carnet'), d = $('#desk'), r0 = c.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY;
+    document.body.classList.add('carnetrsz');
+    const mv = (ev) => carnetSize({ w: Math.min(1, Math.max(0.2, (r0.width + ev.clientX - x0) / d.clientWidth)), h: Math.min(1, Math.max(0.25, (r0.height + ev.clientY - y0) / d.clientHeight)) });
+    const up = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', up); document.body.classList.remove('carnetrsz'); };
+    addEventListener('mousemove', mv); addEventListener('mouseup', up);
+  });
+  g.addEventListener('dblclick', () => carnetSize(null));
+  addEventListener('resize', () => { const s = store.get('carnetSize', null); if (s) carnetSize(s, true); });
+  if (!WINONLY && !AUTONOME_EARLY()) carnetSize(store.get('carnetSize', null), true);
 }
 
 // ---------------------------------------------------------------- démarrage
