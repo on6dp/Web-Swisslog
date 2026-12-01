@@ -3980,6 +3980,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.23'),
+    el('ul', {}, ['Rafraîchit les QSOs : le bouton « Paramètres QRZ.com » n’est plus grisé quand le CallBook n’est pas encore configuré'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.22'),
     el('ul', {}, ['Rafraîchit les QSOs : cadre « CallBook / base de donnés internet » avec QRZ.com (Prénom, Second Prénom, Nom de famille, Ville, Etat, Comté, Fuseau horaire, Coordonnées, WAZ, ITU, IOTA, QSL Manager) ; bouton Paramètres QRZ.com'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.21'),
