@@ -546,9 +546,26 @@ function buildHead() {
     const th = el('th', { draggable: 'true', 'data-dk': key, 'data-dt': 'log', class: filt ? 'filtered' : '', title: 'Clic : trier · glisser sur un autre titre : déplacer la colonne · glisser vers la barre de groupe : grouper' },
       el('span', { class: 'lab', onclick: () => sortBy(key) }, label + ((String(key).startsWith('v:') ? SORT_FIELD((shownCols().find((x) => x[0] === key) || [])[4]?.field) : key) === S.sort ? (S.dir === 'asc' ? ' ▲' : ' ▼') : '')),
       FILTERABLE.has(key) ? el('button', { class: 'dd', 'aria-label': 'Filtre ' + label, onclick: (e) => { e.stopPropagation(); filterPopup(key, label, th); } }, '▾') : el('span', { class: 'dd off' }, '▾'));
+    th.append(el('span', { class: 'colrsz', title: 'Glisser pour élargir / rétrécir la colonne · double-clic : largeur automatique', onmousedown: (e) => colResize(e, key, th), ondblclick: (e) => { e.stopPropagation(); setColW(key, null); }, onclick: (e) => e.stopPropagation() }));
     tr.append(th);
   }
   thead.append(tr);
+  applyColW();
+}
+// largeur des colonnes du carnet : glisser le bord droit du titre (gardée, par recherche .spq aussi)
+const colWKey = () => 'colW' + (S.view ? '.' + S.view.path : '');
+const colWidths = () => store.get(colWKey(), {});
+function applyColW() {
+  let st = $('#colw-style'); if (!st) { st = el('style', { id: 'colw-style' }); document.head.append(st); }
+  st.textContent = Object.entries(colWidths()).map(([k, w]) => { const s = CSS.escape(k); return `#grid th[data-dk="${s}"],#grid td[data-k="${s}"]{width:${w}px;min-width:${w}px;max-width:${w}px}`; }).join('\n');
+}
+function setColW(key, w) { const m = colWidths(); if (w) m[key] = Math.round(w); else delete m[key]; store.set(colWKey(), m); applyColW(); }
+function colResize(e, key, th) {
+  e.preventDefault(); e.stopPropagation(); th.draggable = false;
+  const x0 = e.clientX, w0 = th.getBoundingClientRect().width; document.body.classList.add('colresizing');
+  const mv = (ev) => setColW(key, Math.max(28, w0 + ev.clientX - x0));
+  const up = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', up); th.draggable = true; document.body.classList.remove('colresizing'); };
+  addEventListener('mousemove', mv); addEventListener('mouseup', up);
 }
 // déplacer les colonnes du carnet : ordre gardé (vue normale, ou par recherche .spq)
 function moveLogCol(from, to, after) {
@@ -5239,6 +5256,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.64'),
+    el('ul', {}, ['Carnet : largeur des colonnes réglable en glissant le bord droit du titre (double-clic : largeur automatique), gardée aussi pour chaque recherche .spq'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.63'),
     el('ul', {}, ['Onglet QSL-Info : la date mise d\'office est toujours la date du QSO (case cochée sans date, ou case que l\'on coche) ; idem pour les cases du carnet'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.62'),

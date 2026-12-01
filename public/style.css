@@ -607,3 +607,6 @@ table.grid td[data-k="call"],table.grid td.call,td.callb{font-weight:900!importa
 /* Préc.QSOs : quadrillage, QSL_RX / LOTW_RX */
 .mini-table.prevtab{border-collapse:collapse;width:100%}.mini-table.prevtab th,.mini-table.prevtab td{border:1px solid #94a3b8;padding:3px 7px}.mini-table.prevtab td{font-weight:600}.mini-table.prevtab td.c{text-align:center}
 .pqck{display:inline-block;width:15px;height:15px;border:2px solid #475569;border-radius:4px;background:#fff;vertical-align:middle;position:relative}.pqck.on{background:#16a34a;border-color:#15803d}.pqck.on::after{content:"✔";color:#fff;font:900 11px/15px Arial;position:absolute;left:1px;top:-1px}
+/* largeur des colonnes du carnet */
+table.grid th{position:sticky}table.grid th .colrsz{position:absolute;right:-4px;top:0;bottom:0;width:9px;cursor:col-resize;z-index:3}table.grid th .colrsz:hover{background:rgba(147,197,253,.6)}
+body.colresizing,body.colresizing *{cursor:col-resize!important;user-select:none!important}
