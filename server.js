@@ -19,7 +19,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '0.19'; // à augmenter à chaque mise à jour publiée
+const VERSION = '0.20'; // à augmenter à chaque mise à jour publiée
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -413,6 +413,7 @@ function buildWhere(p = {}) {
   if (p.from) { where.push('qso_date >= :from'); args.from = p.from; }
   if (p.to) { where.push('qso_date <= :to'); args.to = p.to; }
   if (p.grp !== undefined && p.grp !== '' && Number.isFinite(+p.grp)) { where.push('id IN (SELECT qso FROM qso_grp_qso WHERE grp = :grp)'); args.grp = +p.grp; }
+  if (typeof p.ids === 'string') p.ids = p.ids.split(',').filter(Boolean);
   if (Array.isArray(p.ids) && p.ids.length) { where.push(`id IN (${p.ids.map((x) => +x).filter(Number.isFinite).join(',') || 0})`); }
   return { w: where.length ? 'WHERE ' + where.join(' AND ') : '', args };
 }

@@ -148,9 +148,8 @@ const MENUS = () => ({
       ["Place l'indicateur QSL Envoyée dans les QSOs sélectionnés", () => qslSentWin(false)],
       ['Place l\'indicateur de QSL envoyée pour tous les QSOs', () => qslSentWin(true)]] }], SEP,
     ['Rafraîchit les QSOs depuis les données de la Table des Pays et/ou du CD CallBook / Bases de donnés Internet', null, { sub: [
-      ['Le QSO sélectionné (table des pays)', () => bulkCty(sel1())],
-      ['Tous les QSO affichés (table des pays)...', () => bulkCty(currentFilters(), true)],
-      ['Depuis le Callbook / Internet', NA]] }], SEP,
+      ['Rafraîchit les QSOs sélectionnés', () => bulkCty(sel1(), S.selIds && S.selIds.size > 1)],
+      ['Rafraîchit tous les QSOs', () => bulkCty(currentFilters(), true)]] }], SEP,
     ['Appliquer automatiquement le meilleur ajustement', () => togglePref('autoFit'), { chk: 'autoFit' }],
     ['Mise à jour automatique des Statistiques rapides', () => togglePref('quickStats'), { chk: 'quickStats' }],
     ['Rafraîchit la vue automatiquement', () => togglePref('autoRefresh'), { chk: 'autoRefresh' }], SEP,
@@ -2668,12 +2667,113 @@ function doExport(filters, fmt, filename) {
   if (filename) p.set('filename', filename);
   location.href = '/api/export?' + p;
 }
-function winExport() {
-  const fmt = el('select', {}, el('option', { value: 'adif' }, 'ADIF (.adi)'), el('option', { value: 'csv' }, 'CSV pour Excel (.csv, séparateur ;)'));
-  const scope = el('select', {}, el('option', { value: 'shown' }, `QSO affichés (${S.source.label}${Object.keys(S.filters).length ? ', avec filtres' : ''})`), el('option', { value: 'all' }, 'Tout le carnet'));
-  makeWin('export', 'Exporte les données', el('div', {}, el('div', { class: 'form' }, el('label', { class: 's2' }, 'Format', fmt), el('label', { class: 's2' }, 'QSO', scope)),
-    el('div', { class: 'wbtns' }, el('button', { class: 'primary', onclick: () => { doExport(scope.value === 'all' ? {} : currentFilters(), fmt.value); closeWin('export'); } }, 'Exporte'),
-      el('button', { onclick: () => closeWin('export') }, 'Annule'))), { w: 560, x: 200, y: 60 });
+// Fonctions › Exporte les données : « … éléments d'exportation » de Swisslog (export de la grille du carnet)
+const EXP_FORMATS = [['html', 'HTML Document', 'html'], ['xml', 'XML Document', 'xml'], ['xlsx', 'Microsoft Excel', 'xlsx'], ['txt', 'Texte', 'txt'], ['rtf', 'Texte Rich', 'rtf'],
+  ['csv', 'Texte délimité par virgules (CSV)', 'csv'], ['tab', 'Texte délimité par tabulations', 'txt'], ['dif', 'Data Interchange Format (DIF)', 'dif'], ['adif', 'ADIF: Amateur Data Interchange Format', 'adi'],
+  ['sylk', 'Format SYLK', 'slk'], ['clip', 'Presse-papier', ''], ['dos', 'Version DOS de SWISSLOG', '']];
+// petit fichier ZIP sans compression (pour .xlsx)
+function zipStore(files) {
+  const crcT = zipStore.t || (zipStore.t = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; }));
+  const crc = (b) => { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = crcT[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  const enc = new TextEncoder(), parts = [], cen = []; let off = 0;
+  for (const [name, text] of files) {
+    const nb = enc.encode(name), data = enc.encode(text), c = crc(data);
+    const h = new DataView(new ArrayBuffer(30)); h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint32(14, c, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, nb.length, true);
+    parts.push(new Uint8Array(h.buffer), nb, data);
+    const e = new DataView(new ArrayBuffer(46)); e.setUint32(0, 0x02014b50, true); e.setUint16(4, 20, true); e.setUint16(6, 20, true); e.setUint16(8, 0x0800, true); e.setUint32(16, c, true); e.setUint32(20, data.length, true); e.setUint32(24, data.length, true); e.setUint16(28, nb.length, true); e.setUint32(42, off, true);
+    cen.push(new Uint8Array(e.buffer), nb); off += 30 + nb.length + data.length;
+  }
+  const size = cen.reduce((s, x) => s + x.length, 0), end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, size, true); end.setUint32(16, off, true);
+  return new Blob([...parts, ...cen, new Uint8Array(end.buffer)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+function expBuild(fmt, head, rows) {
+  const xe = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const all = head ? [head, ...rows] : rows;
+  if (fmt === 'csv') return all.map((r) => r.map((v) => { const s = String(v ?? ''); return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(',')).join('\r\n');
+  if (fmt === 'tab' || fmt === 'clip') return all.map((r) => r.map((v) => String(v ?? '').replace(/[\t\r\n]/g, ' ')).join('\t')).join('\r\n');
+  if (fmt === 'txt') { const w = []; all.forEach((r) => r.forEach((v, i) => { w[i] = Math.max(w[i] || 0, String(v ?? '').length); })); return all.map((r) => r.map((v, i) => String(v ?? '').padEnd(w[i])).join('  ').trimEnd()).join('\r\n'); }
+  if (fmt === 'html') return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Carnet ${xe(S.info.db)}</title><style>body{font-family:Arial,sans-serif;font-size:12px}table{border-collapse:collapse}td,th{border:1px solid #999;padding:2px 6px;white-space:nowrap}th{background:#dde}</style></head><body><table>`
+    + (head ? '<thead><tr>' + head.map((h) => `<th>${xe(h)}</th>`).join('') + '</tr></thead>' : '') + '<tbody>' + rows.map((r) => '<tr>' + r.map((v) => `<td>${xe(v)}</td>`).join('') + '</tr>').join('\n') + '</tbody></table></body></html>';
+  if (fmt === 'xml') { const tag = (h, i) => (String(h || 'Colonne' + (i + 1)).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9_]/g, '_').replace(/^(\d)/, '_$1')); const names = (head || rows[0] || []).map((h, i) => (head ? tag(h, i) : 'Colonne' + (i + 1)));
+    return '<?xml version="1.0" encoding="UTF-8"?>\r\n<QSOS>\r\n' + rows.map((r) => '  <QSO>' + r.map((v, i) => `<${names[i]}>${xe(v)}</${names[i]}>`).join('') + '</QSO>').join('\r\n') + '\r\n</QSOS>\r\n'; }
+  if (fmt === 'rtf') { const re = (s) => String(s ?? '').replace(/[\\{}]/g, '\\$&').replace(/[^\x00-\x7f]/g, (c) => `\\u${c.charCodeAt(0)}?`); const n = (all[0] || []).length;
+    const row = (r, b) => '\\trowd\\trgaph60' + Array.from({ length: n }, (_, i) => `\\clbrdrt\\brdrs\\clbrdrb\\brdrs\\clbrdrl\\brdrs\\clbrdrr\\brdrs\\cellx${(i + 1) * 1500}`).join('') + r.map((v) => `\\pard\\intbl${b ? '\\b' : ''} ${re(v)}${b ? '\\b0' : ''}\\cell`).join('') + '\\row';
+    return '{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0 Arial;}}\\fs18\r\n' + (head ? row(head, true) + '\r\n' : '') + rows.map((r) => row(r)).join('\r\n') + '\r\n}'; }
+  if (fmt === 'dif') { const cell = (v) => { const s = String(v ?? ''); return /^-?\d+([.,]\d+)?$/.test(s) ? `0,${s.replace(',', '.')}\r\nV` : `1,0\r\n"${s.replace(/"/g, '""')}"`; };
+    return `TABLE\r\n0,1\r\n""\r\nVECTORS\r\n0,${(all[0] || []).length}\r\n""\r\nTUPLES\r\n0,${all.length}\r\n""\r\nDATA\r\n0,0\r\n""\r\n` + all.map((r) => '-1,0\r\nBOT\r\n' + r.map(cell).join('\r\n')).join('\r\n') + '\r\n-1,0\r\nEOD\r\n'; }
+  if (fmt === 'sylk') return 'ID;PON6DP-Log\r\n' + all.map((r, y) => r.map((v, x) => { const s = String(v ?? ''); return `C;Y${y + 1};X${x + 1};K${/^-?\d+(\.\d+)?$/.test(s) ? s : '"' + s.replace(/;/g, ';;') + '"'}`; }).join('\r\n')).join('\r\n') + '\r\nE\r\n';
+  if (fmt === 'xlsx') {
+    const col = (i) => { let s = ''; for (i++; i; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + ((i - 1) % 26)) + s; return s; };
+    const data = all.map((r, y) => `<row r="${y + 1}">` + r.map((v, x) => { const s = String(v ?? ''); if (s === '') return ''; return /^-?\d+(\.\d+)?$/.test(s) && s.length < 15 && !/^0\d/.test(s) ? `<c r="${col(x)}${y + 1}"><v>${s}</v></c>` : `<c r="${col(x)}${y + 1}" t="inlineStr"${y === 0 && head ? ' s="1"' : ''}><is><t xml:space="preserve">${xe(s)}</t></is></c>`; }).join('') + '</row>').join('');
+    return zipStore([
+      ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
+      ['_rels/.rels', '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+      ['xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Carnet" sheetId="1" r:id="rId1"/></sheets></workbook>'],
+      ['xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+      ['xl/styles.xml', '<?xml version="1.0" encoding="UTF-8"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><name val="Arial"/></font></fonts><fills count="1"><fill><patternFill patternType="none"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="2"><xf/><xf fontId="1" applyFont="1"/></cellXfs></styleSheet>'],
+      ['xl/worksheets/sheet1.xml', `<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${head ? '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' : ''}<sheetData>${data}</sheetData></worksheet>`]]);
+  }
+  return '';
+}
+async function winExport() {
+  const id = 'export';
+  if (wins.has(id)) return makeWin(id);
+  const f0 = currentFilters();
+  let total = S.total;
+  const fmt = el('select', { 'aria-label': "Format d'exportation" }, ...EXP_FORMATS.map(([v, t]) => el('option', { value: v, disabled: v === 'dos', title: v === 'dos' ? 'Ancien format de Swisslog pour DOS : pas repris' : '' }, t)));
+  fmt.value = store.get('expFmt', 'adif');
+  const rView = el('input', { type: 'radio', name: 'expdest', value: 'view' }), rFile = el('input', { type: 'radio', name: 'expdest', value: 'file' });
+  (store.get('expDest', 'view') === 'file' ? rFile : rView).checked = true;
+  const o = (k, t) => { const c = el('input', { type: 'checkbox', checked: !!store.get('exp_' + k, false), onchange: () => store.set('exp_' + k, c.checked) }); return [c, el('label', { class: 'chk' }, c, ' ' + t)]; };
+  const [oNum, lNum] = o('num', 'N° de lignes'), [oSel, lSel] = o('sel', 'Sélectionne les lignes seulement'), [oHead, lHead] = o('head', 'Exporter le titre des colonnes'), [oDet, lDet] = o('det', 'Mode détail');
+  const icon = el('div', { class: 'expico', 'aria-hidden': 'true' }, '🗎');
+  const msg = el('div', { class: 'gmsg', 'aria-live': 'polite' });
+  const sync = () => { const ad = fmt.value === 'adif', bin = fmt.value === 'xlsx', clip = fmt.value === 'clip'; rView.disabled = bin || clip; rFile.disabled = clip; if (bin && rView.checked) rFile.checked = true;
+    for (const c of [oNum, oHead, oDet]) c.disabled = ad; icon.textContent = clip ? '📋' : bin ? '📊' : '🗎'; };
+  fmt.addEventListener('change', () => { store.set('expFmt', fmt.value); sync(); });
+  rView.addEventListener('change', () => store.set('expDest', 'view')); rFile.addEventListener('change', () => store.set('expDest', 'file'));
+  const filters = () => (oSel.checked ? { ids: [...(S.selIds.size ? S.selIds : S.selId ? [S.selId] : [])] } : f0);
+  const ok = async () => {
+    const F = fmt.value, view = rView.checked && !rView.disabled, sel = oSel.checked;
+    if (sel && !filters().ids.length) return (msg.textContent = 'Aucun QSO sélectionné dans le carnet.');
+    const name = `${S.info.db || 'carnet'}.${(EXP_FORMATS.find((x) => x[0] === F) || [])[2] || 'txt'}`;
+    try {
+      if (F === 'adif') {
+        const fl = filters(), p = new URLSearchParams({ fmt: 'adif' }); for (const [k, v] of Object.entries(fl)) if (v && (!Array.isArray(v) || v.length)) p.set(k, Array.isArray(v) ? v.join(',') : v);
+        if (!view) { p.set('filename', name); closeWin(id); location.href = '/api/export?' + p; return; }
+        msg.textContent = 'Préparation de l’export ADIF…';
+        const t = await (await fetch('/api/export?' + p)).text(); closeWin(id); return expView('ADIF', t);
+      }
+      // autres formats : colonnes de la grille du carnet (toutes en mode détail), dans l'ordre affiché
+      const cols = oDet.checked ? COLS : shownCols();
+      let qs;
+      if (sel) { const ids = new Set(filters().ids); qs = S.rows.filter((q) => ids.has(q.id)); if (qs.length < ids.size) { const r = await api('/api/qso?' + new URLSearchParams({ ids: [...ids].join(','), limit: 5000, sort: S.sort, dir: S.dir })); qs = r.rows; } }
+      else { qs = []; for (let off = 0; ; off += 5000) { msg.textContent = `Lecture des QSO… ${qs.length.toLocaleString('fr-BE')} / ${total.toLocaleString('fr-BE')}`; const p = new URLSearchParams({ limit: 5000, offset: off, sort: S.group || S.sort, dir: S.group ? 'asc' : S.dir }); for (const [k, v] of Object.entries(f0)) if (v) p.set(k, v); const r = await api('/api/qso?' + p); qs.push(...r.rows); total = r.total; if (r.rows.length < 5000) break; } }
+      const head = oHead.checked ? [...(oNum.checked ? ['N°'] : []), ...cols.map((c) => c[1])] : null;
+      const rows = qs.map((q, i) => [...(oNum.checked ? [i + 1] : []), ...cols.map((c) => { const v = c[2](q); return v === '☑' ? 'Y' : v === '☐' ? 'N' : v ?? ''; })]);
+      const out = expBuild(F, head, rows);
+      if (F === 'clip') { await navigator.clipboard.writeText(out); closeWin(id); return alertWin(`${rows.length.toLocaleString('fr-BE')} QSO copiés dans le presse-papier (colonnes séparées par des tabulations).`); }
+      if (view) { closeWin(id); return expView(EXP_FORMATS.find((x) => x[0] === F)[1], out, F === 'html'); }
+      const blob = out instanceof Blob ? out : new Blob([F === 'csv' || F === 'tab' || F === 'txt' ? '\ufeff' + out : out], { type: 'text/plain;charset=utf-8' });
+      const a = el('a', { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+      closeWin(id);
+    } catch (e) { msg.textContent = 'Erreur : ' + e.message; }
+  };
+  makeWin(id, `${total.toLocaleString('fr-BE')} éléments d'exportation`, el('div', { class: 'expwin' },
+    el('fieldset', { class: 'srfs' }, el('legend', {}, "Veuillez choisir un format d'exportation"), fmt,
+      el('div', { class: 'exprow' }, el('div', { class: 'expdest' }, el('label', { class: 'chk' }, rView, " Vue sur l'écran"), el('label', { class: 'chk' }, rFile, ' Exportation vers le Fichier')), icon)),
+    el('fieldset', { class: 'srfs' }, el('legend', {}, "Options d'exportation"), lNum, lSel, lHead, lDet), msg,
+    el('div', { class: 'expbtns' }, el('button', { class: 'ok', onclick: ok }, '✔ Ok'), el('button', { onclick: () => closeWin(id) }, '✖ Annuler'),
+      el('button', { onclick: () => alertWin("Vue sur l'écran : le résultat s'affiche dans une fenêtre. Exportation vers le Fichier : le fichier est téléchargé. ADIF exporte tous les champs ; les autres formats exportent les colonnes affichées du carnet (toutes les colonnes en Mode détail). « Sélectionne les lignes seulement » : seulement les QSO sélectionnés (Ctrl+clic, Maj+clic).") }, '? Aide'))),
+    { w: 420, x: 300, y: 60 });
+  sync();
+}
+function expView(title, text, html) {
+  const id = 'expview', MAX = 2_000_000, cut = text.length > MAX;
+  const body = html ? el('iframe', { class: 'expframe', sandbox: '', srcdoc: cut ? text.slice(0, MAX) : text, title }) : el('pre', { class: 'expview' }, cut ? text.slice(0, MAX) : text);
+  makeWin(id, 'Exportation : ' + title, el('div', { class: 'gwin' }, cut ? el('div', { class: 'msg' }, `Affichage limité aux ${MAX.toLocaleString('fr-BE')} premiers caractères : exportez vers un fichier pour tout avoir.`) : '', body,
+    el('div', { class: 'wbtns' }, el('button', { onclick: () => navigator.clipboard.writeText(text).then(() => alertWin('Copié dans le presse-papier.')) }, '📋 Copier'), el('button', { onclick: () => closeWin(id) }, 'Ferme'))), { w: 900, h: 620, x: 80, y: 20 });
 }
 function winFields() {
   let order = [...visible, ...COLS.map((c) => c[0]).filter((k) => !visible.includes(k))];
@@ -3812,6 +3912,9 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.20'),
+    el('ul', {}, ['Fonctions › Exporte les données comme Swisslog (« … éléments d\'exportation ») : HTML, XML, Excel, Texte, Texte Rich, CSV, tabulations, DIF, ADIF, SYLK, presse-papier ; vue sur l\'écran ou fichier ; N° de lignes, lignes sélectionnées, titre des colonnes, mode détail',
+      'Fonctions › Rafraîchit les QSOs : les QSOs sélectionnés / tous les QSOs'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.19'),
     el('ul', {}, ['Fonctions › Supprime et Place l\'indicateur QSL Envoyée : libellés de Swisslog, QSO sélectionnés ou tous les QSOs, avec « Sélectionnez Action QSL » (Buro, Direct, eQSL…)', 'Fonctions › Edite : Modifie les QSO\'s sélectionnés / Modifier tous les QSOs (traitement par lots sur la colonne cliquée) ; sélection de plusieurs QSO par Ctrl+clic et Maj+clic'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.18'),
