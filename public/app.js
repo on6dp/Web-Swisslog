@@ -72,11 +72,11 @@ const COLS = [
   ['qth', 'QTH', (q) => q.qth, 't'],
   ['qsl_sent', 'QSL-S', (q) => yn(q.qsl_sent), 'c'],
   ['qsl_rcvd', 'QSL-R', (q) => yn(q.qsl_rcvd), 'c'],
-  ['lotw_sent', 'LOTW_envoi', (q) => yn(q.lotw_sent), 'c'],
-  ['lotw_rcvd', 'LOTW_reçu', (q) => yn(q.lotw_rcvd), 'c'],
+  ['lotw_sent', 'LOTW_TX', (q) => yn(q.lotw_sent), 'c'],
+  ['lotw_rcvd', 'LOTW_RX', (q) => yn(q.lotw_rcvd), 'c'],
   ['lotw_status', 'LOTW_Statut', (q) => q.lotw_status, 't'],
-  ['eqsl_sent', 'eQSL-envoi', (q) => yn(q.eqsl_sent), 'c'],
-  ['eqsl_rcvd', 'eQSL-Reçue', (q) => yn(q.eqsl_rcvd), 'c'],
+  ['eqsl_sent', 'eQSL_TX', (q) => yn(q.eqsl_sent), 'c'],
+  ['eqsl_rcvd', 'eQSL_RX', (q) => yn(q.eqsl_rcvd), 'c'],
   ['eqsl_status', 'eQSL-Statut', (q) => q.eqsl_status, 't'],
   ['cont', 'Continent', (q) => q.cont],
   ['qsl_via', 'QSL Manager', (q) => q.qsl_via, 't'],
@@ -623,6 +623,8 @@ async function batchEdit(all) {
 // cases QSL-R, QSL-S, LOTW reçu / envoi, eQSL reçue / envoi : un clic marque ou démarque (avec la date du jour, comme Swisslog)
 const FLAG_DATE = { qsl_rcvd: 'qslrdate', qsl_sent: 'qslsdate', lotw_rcvd: 'lotw_qslrdate', lotw_sent: 'lotw_qslsdate', eqsl_rcvd: 'eqsl_qslrdate', eqsl_sent: 'eqsl_qslsdate' };
 const FLAG_LABEL = { qsl_rcvd: 'QSL reçue', qsl_sent: 'QSL envoyée', lotw_rcvd: 'LoTW reçu', lotw_sent: 'LoTW envoyé', eqsl_rcvd: 'eQSL reçue', eqsl_sent: 'eQSL envoyée' };
+// titres courts pour LoTW / eQSL (aussi dans les recherches .spq de Swisslog : LOTW_RECEIVED → LOTW_RX…)
+const COL_RENAME = { lotw_rcvd: 'LOTW_RX', lotw_sent: 'LOTW_TX', eqsl_rcvd: 'eQSL_RX', eqsl_sent: 'eQSL_TX' };
 function flagField(c) { if (SPQ_FLAGS.has(c[0])) return c[0]; const d = c[4]; return d && SPQ_FLAGS.has(d.field) && !d.agg && !d.fn ? d.field : null; }
 function flagBox(q, ff) {
   const on = q[ff] === 'Y';
@@ -3657,7 +3659,7 @@ async function openView(path) {
     if (std) used.add(c.field);
     const cls = c.align === 'taRightJustify' ? 'r' : c.align === 'taCenter' ? 'c' : SPQ_FLAGS.has(c.field) ? 'c' : '';
     if (!c.field) warn.push(c.alias || c.expr);
-    return [std ? c.field : 'v:' + i, c.alias || c.expr, std ? std[2] : (q) => spqCell(m, c, q), std ? std[3] : cls, c];
+    return [std ? c.field : 'v:' + i, (!c.agg && !c.fn && COL_RENAME[c.field]) || c.alias || c.expr, std ? std[2] : (q) => spqCell(m, c, q), std ? std[3] : cls, c];
   });
   const qf = [];
   for (const c of m.cols) for (const f of c.filters) {
@@ -4983,6 +4985,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.53'),
+    el('ul', {}, ['Carnet : colonnes renommées LOTW_RX, LOTW_TX, eQSL_RX, eQSL_TX (aussi pour LOTW_RECEIVED, LOTW_Send, eQSL_RECEIVED, eQSL_Send des recherches .spq)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.52'),
     el('ul', {}, ['Carnet : un clic dans la case QSL-R, QSL-S, LOTW reçu / envoi ou eQSL reçue / envoi marque ou démarque la confirmation (date du jour enregistrée comme dans Swisslog) ; cases plus grandes'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.51'),
