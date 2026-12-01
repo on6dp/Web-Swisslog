@@ -523,3 +523,12 @@ body.carnet-off #st-right{display:none}
 .stm.classic tr.hit td.stk{background:#4f46e5!important;color:#fff}.stm.tot.classic .stg{background:#e2e8f0;color:#000}.stm.tot.classic .stsub{background:#fff}
 .stm.classic thead{position:sticky;top:0;z-index:4;background:#fff}.stm.classic thead th{position:static}.stm.classic thead th.stk{position:sticky;left:0;z-index:5}
 .stm{border-collapse:separate;border-spacing:0;border-left:1px solid #475569;border-top:1px solid #475569}.stm th,.stm td{border:0;border-right:1px solid #475569;border-bottom:1px solid #475569}
+/* Affiche › Infos statistique rapide */
+.qiwin{display:flex;flex-direction:column;gap:6px;height:100%;min-height:0}.qitop{display:flex;gap:10px;padding:6px;background:#bcd3ef;border-radius:10px}
+.qic{width:280px;display:flex;flex-direction:column;gap:4px}.qilists{display:flex;gap:8px}.qilists>div{flex:1}.qilab{font-weight:700}.ctlist.qil{height:60px;flex:none}
+.qipr{flex:1;display:flex;flex-direction:column;gap:6px}.qif{display:flex;gap:6px;align-items:center;font-weight:700}.qif>span:first-child{min-width:70px;text-align:right}
+.qibox{flex:1;background:#fff;border:1px solid #94a3b8;border-radius:8px;padding:4px 8px;min-height:26px;font-family:Consolas,monospace;white-space:pre}
+.qinums{display:grid;grid-template-columns:repeat(4,auto);gap:4px 14px;justify-content:start;padding:6px;background:#bcd3ef;border-radius:10px}
+.qimid{display:flex;gap:10px;align-items:flex-start}.qimid button{font-weight:700}.qibands{overflow:auto}.stm.qib td.qidx{background:#4f46e5;color:#fff;min-width:90px}.stm.qib .stsub.vert{height:44px}
+.qiqsos{flex:1;min-height:0;display:flex}.qiqsos .swgrid{flex:1}.swgrid td.qi1{background:#00e000}.swgrid td.qi0{background:#00e000;opacity:.9}
+.qiqsos .swgrid .ro{white-space:nowrap}.qiwin>.hint{margin:0}

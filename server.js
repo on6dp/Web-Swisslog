@@ -21,7 +21,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '0.40'; // à augmenter à chaque mise à jour publiée
+const VERSION = '0.41'; // à augmenter à chaque mise à jour publiée
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -568,6 +568,7 @@ function spqWhere(qf, args) {
 function buildWhere(p = {}) {
   const where = []; const args = {};
   if (p.qf) { let qf = p.qf; if (typeof qf === 'string') { try { qf = JSON.parse(qf); } catch (_) { qf = null; } } const s = spqWhere(qf, args); if (s) where.push(s); }
+  if (p.callx) { where.push('call = :callx'); args.callx = String(p.callx).toUpperCase(); }
   for (const f of LIKE_FIELDS) {
     const v = p[f]; if (v) { where.push(`${f} LIKE :${f}`); args[f] = v.includes('*') ? v.replace(/\*/g, '%') : v + '%'; }
   }
@@ -1178,6 +1179,19 @@ const server = http.createServer(async (req, res) => {
         setMeta(db, 'cfg_statreps', JSON.stringify(next)); cfgCache = null;
         return send(res, 200, { n: got.length, total: next.length });
       } catch (e) { return send(res, 400, { error: e.message }); } finally { fs.rm(dir, { recursive: true, force: true }, () => {}); }
+    }
+    // ---------- Affiche › Infos statistique rapide : pays, régions, zones et situation DXCC par bande d'un indicatif
+    if (p === '/api/quickinfo' && req.method === 'GET') {
+      const call = String(u.searchParams.get('call') || '').toUpperCase().trim(); if (!call) return send(res, 400, { error: 'indicatif manquant' });
+      const t = swlctry.ok ? swlctry.test(call, new Date().toISOString().slice(0, 10)) : null;
+      const bands = cfg().bands.map((b) => b[0]);
+      let dx = null;
+      if (t && t.found) {
+        const m = statMatrix.compute({ db, swlctry, statdb, sdb: sdbOpen(), lookupCty, stat: 'DXCC', cols: bands.map((b) => ({ band: b, mode: '*', bands: [b], modes: ['*'] })), deleted: true, only: t.dxcc.abbr });
+        const r = m.rows.find((x) => x.key === t.dxcc.abbr); dx = r && r.cells ? r.cells : bands.map(() => 0);
+      }
+      const last = db.prepare("SELECT gridsquare FROM qso WHERE call = ? AND gridsquare IS NOT NULL AND gridsquare <> '' ORDER BY qso_date DESC LIMIT 1").get(call);
+      return send(res, 200, { call, found: !!(t && t.found), dxcc: t && t.found ? t.dxcc : null, regions: t && t.found ? t.regions : [], info: t && t.found ? t.info : null, pfx: wpxPrefix(call), bands, dxBands: dx, grid: last ? last.gridsquare : null, myGrid: stationGrid() });
     }
     // ---------- Affiche › Statistique (nouveau) : tableau par bande / mode
     if (p === '/api/stat-matrix' && req.method === 'POST') {

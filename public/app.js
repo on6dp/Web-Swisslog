@@ -170,7 +170,7 @@ const MENUS = () => ({
     ['Couleur des statistiques', () => winStatColors(() => { const w = wins.get('statshow'); if (w) w.querySelector('.tabs .tab.on')?.click(); })], SEP,
     ['Statistique', () => winStatNew(true), { k: 'Ctrl+S' }],
     ['Affichage rapide des statistiques', NA, { k: 'Ctrl+U' }],
-    ['Infos statistique rapide', NA, { k: 'Ctrl+Alt+V' }],
+    ['Infos statistique rapide', () => winQuickInfo(), { k: 'Ctrl+Alt+V' }],
     ['Prédiction de propagation', NA],
     ['Table de relations croisées', NA, { k: 'Ctrl+K' }],
     ['Vue du Callbook', NA], SEP,
@@ -333,6 +333,7 @@ document.addEventListener('keydown', (e) => {
     if (k === 'a' && !inField(e)) { e.preventDefault(); return winAdd(); }
     if (map[k]) { e.preventDefault(); return map[k](); }
   }
+  if (e.altKey && e.ctrlKey && k === 'v') { e.preventDefault(); return winQuickInfo(); }
   if (e.altKey && !e.ctrlKey && k === 'w') { e.preventDefault(); return viewSelect(); }
 });
 document.addEventListener('focusin', (e) => { if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== 'file' && e.target.type !== 'checkbox') S.lastField = e.target; });
@@ -554,6 +555,7 @@ function pickRow(e, q, tr) {
   else { S.selIds = new Set(); S.selId = q.id; }
   if (!e.shiftKey) S.selId = q.id;
   if (!S.selIds.size) S.selIds = new Set([q.id]);
+  followCall(q.call);
   renderSel();
 }
 function renderSel() {
@@ -750,6 +752,60 @@ async function winRefresh(all) {
       el('fieldset', { class: 'srfs rfgrid' + (cbOff ? ' off' : '') }, el('legend', {}, 'Mise à jour depuis QRZ.COM'), ...R.flatMap((x) => x.el),
         el('div', { class: 'hint', style: 'grid-column:span 2;opacity:1' }, cbOff ? 'CallBook QRZ.com non configuré :' : `✔ CallBook QRZ.com configuré (${cbInfo.user})`, el('button', { onclick: () => winCallbook(() => winRefresh(all)) }, '⚙ Paramètres QRZ.com')))),
     msg, el('div', { class: 'rfbtns' }, bGo, bStop, el('button', { onclick: () => closeWin(id) }, '✖ Annuler'))), { w: 1040, x: 60, y: 10 });
+}
+// Affiche › Infos statistique rapide (Ctrl+Alt+V) : pays, régions, zones, situation DXCC par bande et QSO précédents d'un indicatif
+const loc2ll = (g) => { g = String(g || '').trim().toUpperCase(); if (!/^[A-R]{2}\d{2}/.test(g)) return null; let lon = (g.charCodeAt(0) - 65) * 20 - 180 + +g[2] * 2, lat = (g.charCodeAt(1) - 65) * 10 - 90 + +g[3];
+  if (/^[A-R]{2}\d{2}[A-X]{2}/.test(g)) { lon += (g.charCodeAt(4) - 65) / 12 + 1 / 24; lat += (g.charCodeAt(5) - 65) / 24 + 1 / 48; } else { lon += 1; lat += 0.5; } return { lat, lon }; };
+const distAz = (a, b) => { const r = Math.PI / 180, p1 = a.lat * r, p2 = b.lat * r, dl = (b.lon - a.lon) * r;
+  const d = 6371 * Math.acos(Math.min(1, Math.max(-1, Math.sin(p1) * Math.sin(p2) + Math.cos(p1) * Math.cos(p2) * Math.cos(dl))));
+  const az = (Math.atan2(Math.sin(dl) * Math.cos(p2), Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl)) / r + 360) % 360; return { d: Math.round(d), az }; };
+// la fenêtre Infos statistique rapide suit la ligne choisie dans le carnet et l'indicatif tapé dans Ajout de QSOs
+function followCall(c) {
+  c = String(c || '').trim().toUpperCase(); if (c.length < 3 || !wins.has('quickinfo')) return;
+  const i = wins.get('quickinfo').querySelector('.qicall'); if (!i || i.value === c) return; i.value = c; i.dispatchEvent(new Event('change'));
+}
+async function winQuickInfo(call0) {
+  const id = 'quickinfo';
+  if (wins.has(id)) { makeWin(id); const c = wins.get(id).querySelector('.qicall'); if (call0 && c) { c.value = call0; c.dispatchEvent(new Event('change')); } return; }
+  const call = el('input', { class: 'up qicall', 'aria-label': 'Indicatif', value: call0 || selCall() || '' });
+  const ro = (l, w) => el('input', { readOnly: true, 'aria-label': l, style: w ? `width:${w}px` : '' });
+  const F = { dist: ro('Distance', 70), az: ro('Dir. Ant.', 70), cont: ro('Continent', 70), waz: ro('WAZ', 70), utc: ro('Dif. Heure', 60), itu: ro('ITU', 60), wae: ro('WAE', 80), wpx: ro('WPX', 80) };
+  const pays = el('div', { class: 'qibox' }), region = el('div', { class: 'qibox' }), dxl = el('div', { class: 'ctlist qil' }), rgl = el('div', { class: 'ctlist qil' });
+  const bandsBox = el('div', { class: 'qibands' }), msg = el('span', { class: 'gmsg' });
+  const g = swGrid([{ label: 'Date', ro: true, w: 90 }, { label: 'Indicatif', ro: true, w: 90 }, { label: 'Qrg', ro: true, type: 'n', w: 70 }, { label: 'Mode', ro: true, w: 60 }, { label: 'RST envoyé', ro: true, w: 70 }, { label: 'RST reçu', ro: true, w: 70 },
+    { label: 'QSL-S', ro: true, w: 46 }, { label: 'QSL-R', ro: true, w: 46 }, { label: 'LoTW_R', ro: true, w: 50 }, { label: 'eQSL_R', ro: true, w: 50 }, { label: 'Opérateur', ro: true, w: 120 }, { label: 'Qth', ro: true, w: 160 },
+    { label: 'Région', ro: true, w: 80 }, { label: 'Sub-Region', ro: true, w: 90 }, { label: 'Continent', ro: true, w: 60 }, { label: 'Dxcc', ro: true, w: 50 }, { label: 'WPX', ro: true, w: 50 }, { label: 'Wae', ro: true, w: 50 }, { label: 'WAZ', ro: true, type: 'n', w: 46 }, { label: 'Itu', ro: true, type: 'n', w: 46 }], []);
+  const qsoBox = el('div', { class: 'qiqsos' }, g.el);
+  const flag = (v) => (/^[YV]/i.test(String(v || '')) ? '1' : '0');
+  async function go() {
+    const c = call.value.trim().toUpperCase(); if (!c) return; call.value = c; msg.textContent = 'Recherche…';
+    try {
+      const [r, q] = await Promise.all([api('/api/quickinfo?call=' + encodeURIComponent(c)), api('/api/qso?' + new URLSearchParams({ callx: c, limit: 500, sort: 'qso_date', dir: 'desc' }))]);
+      const i = r.info || {};
+      dxl.replaceChildren(...(r.found ? [el('div', { class: 'cti cur' }, r.dxcc.abbr)] : [])); rgl.replaceChildren(...r.regions.map((x, k) => el('div', { class: 'cti' + (k ? '' : ' cur') }, x.abbr)));
+      pays.textContent = r.found ? `${r.dxcc.abbr}      = ${r.dxcc.name}` : 'indicatif non reconnu par la table des pays';
+      region.textContent = r.regions.length ? `${r.regions[0].abbr}, ${r.regions[0].name || ''}${r.regions[0].nr ? ', ' + r.regions[0].nr : ''}` : '';
+      const me = loc2ll(r.myGrid), him = loc2ll(r.grid) || (Number.isFinite(i.lat) && Number.isFinite(i.lon) ? { lat: i.lat, lon: i.lon } : null), da = me && him ? distAz(me, him) : null;
+      F.dist.value = da ? da.d : ''; F.az.value = da ? da.az.toFixed(2).replace('.', ',') : ''; F.cont.value = i.contName ? (CONFIG && (CONFIG.continents || {})[i.cont]) || '' : '';
+      F.cont.value = ['', 'AF', 'AS', 'EU', 'NA', 'OC', 'SA', 'AN'][i.cont] || ''; F.waz.value = i.waz ?? ''; F.itu.value = i.itu ?? ''; F.utc.value = i.utc !== undefined && i.utc !== null ? (+i.utc).toFixed(2).replace('.', ',') : ''; F.wae.value = i.wae || ''; F.wpx.value = r.pfx || '';
+      const C = (v) => (v & 6 ? ['C', 'k-c'] : v ? ['W', 'k-w'] : ['', 'k-n']);
+      bandsBox.innerHTML = '<table class="stm classic qib"><thead><tr><th class="stk"></th>' + r.bands.map((b) => `<th class="stsub vert"><span>${b}</span></th>`).join('') + '</tr></thead><tbody><tr><td class="stk qidx">DXCC</td>'
+        + (r.dxBands || r.bands.map(() => 0)).map((v) => { const [t, k] = C(v); return `<td class="stc ${k}">${t}</td>`; }).join('') + '</tr></tbody></table>';
+      g.set(q.rows.map((x) => { let e = {}; try { e = x.extra ? JSON.parse(x.extra) : {}; } catch (_) {}
+        return [fmtDate(x.qso_date), x.call, x.freq ?? '', x.mode || '', x.rst_sent || '', x.rst_rcvd || '', flag(x.qsl_sent), flag(x.qsl_rcvd), flag(x.lotw_rcvd), flag(x.eqsl_rcvd), x.name || '', x.qth || '', e.state || '', e.cnty || '', x.cont || '', r.found ? r.dxcc.abbr : '', e.pfx || r.pfx || '', e.app_swisslog_p_wae || i.wae || '', x.cqz ?? '', x.ituz ?? '']; }));
+      for (const tr of g.el.querySelectorAll('tbody tr')) [6, 7, 8, 9].forEach((j) => { const td = tr.children[j + 1]; if (td) td.classList.add(td.textContent.trim() === '1' ? 'qi1' : 'qi0'); });
+      msg.textContent = `${q.total} QSO avec ${c}`;
+    } catch (e) { msg.textContent = 'Erreur : ' + e.message; }
+  }
+  call.addEventListener('change', go); call.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+  const L = (t, f) => el('label', { class: 'qif' }, el('span', {}, t), f);
+  const hide = el('button', { onclick: () => { qsoBox.hidden = !qsoBox.hidden; hide.textContent = qsoBox.hidden ? 'Montrer QSOs' : 'Cacher QSOs'; } }, 'Cacher QSOs');
+  makeWin(id, 'Infos statistique rapide', el('div', { class: 'qiwin' }, el('div', { class: 'hint' }, 'Suit la ligne choisie dans le carnet et l’indicatif tapé dans Ajout de QSOs.'),
+    el('div', { class: 'qitop' }, el('div', { class: 'qic' }, L('Indicatif :', call), el('div', { class: 'qilists' }, el('div', {}, el('div', { class: 'qilab' }, 'DXCC(s):'), dxl), el('div', {}, el('div', { class: 'qilab' }, 'Région(s):'), rgl))),
+      el('div', { class: 'qipr' }, L('Pays:', pays), L('Région:', region))),
+    el('div', { class: 'qinums' }, L('Distance:', F.dist), L('Continent:', F.cont), L('Dif. Heure:', F.utc), L('WAE:', F.wae), L('Dir. Ant. :', F.az), L('WAZ:', F.waz), L('ITU:', F.itu), L('WPX:', F.wpx)),
+    el('div', { class: 'qimid' }, hide, bandsBox, msg), qsoBox), { w: Math.min(1300, $('#desk').clientWidth - 20), h: 620, x: 10, y: 10 });
+  call.focus(); call.select(); if (call.value) go();
 }
 // Affiche › QSL Manager (Ctrl+M) : « Définitions QSL-Manager » de Swisslog
 async function winQslMgr() {
@@ -1074,6 +1130,7 @@ function qsoForm(mode, data = {}) {
     } catch (e) { /* silencieux */ }
   };
   out.status = el('span', { class: 'qstatus', 'aria-live': 'polite' });
+  f.call.addEventListener('input', () => { clearTimeout(f.call._qi); f.call._qi = setTimeout(() => followCall(f.call.value.trim()), 600); });
   f.call.addEventListener('input', () => {
     f.call.value = f.call.value.toUpperCase();
     if (mode === 'add' && !started && f.call.value) { started = true; f.time_on.value = utcNow().slice(11, 19); f.qso_date.value = fmtDate(utcNow().slice(0, 10)); }
@@ -4481,6 +4538,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.41'),
+    el('ul', {}, ['Affiche › Infos statistique rapide (Ctrl+Alt+V) : suit la ligne choisie dans le carnet et l\'indicatif tapé dans Ajout de QSOs ; DXCC et régions, pays, distance et direction d\'antenne, zones, WAE, WPX, situation DXCC par bande (C / W) et QSO précédents avec l\'indicatif ; « Cacher QSOs »'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.40'),
     el('ul', {}, ['Affiche › Affichage rapide des statistiques : grisé pour l\'instant'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.39'),
