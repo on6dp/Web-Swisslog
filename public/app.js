@@ -5348,6 +5348,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.72'),
+    el('ul', {}, ['Fenêtres d\'ajout et d\'édition de QSO agrandissables (coin en bas à droite, ou ☐) : la partie des onglets s\'agrandit avec la fenêtre ; la taille est gardée'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.71'),
     el('ul', {}, ['Fenêtre QSO, onglet Nouv.QSOs (QSO du jour) : même quadrillage que Préc.QSOs'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.70'),

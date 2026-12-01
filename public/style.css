@@ -623,3 +623,5 @@ body.colresizing,body.colresizing *{cursor:col-resize!important;user-select:none
 .cbg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px 12px}.cbg .agl{display:flex;align-items:center;gap:5px;min-width:0}.cbg .agl span{white-space:nowrap;font-weight:700;min-width:auto}.cbg .agl input,.cbg .agl textarea{flex:1;min-width:0;width:0;background:#f8fbff}
 .cbg .wide{grid-column:1/-1}.cbg .w2{grid-column:span 2}.cbg textarea{resize:vertical}
 .qslitab td.qi-c{background:#16a34a;color:#fff}
+/* fenêtres QSO agrandissables : la partie des onglets suit la taille de la fenêtre */
+.wbody>.qsobody{flex:1 1 auto}.qsobody .tabpane{flex:1 1 350px;height:auto;min-height:350px}
