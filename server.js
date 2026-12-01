@@ -23,7 +23,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '0.56'; // à augmenter à chaque mise à jour publiée
+const VERSION = '0.57'; // à augmenter à chaque mise à jour publiée
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -731,6 +731,8 @@ const server = http.createServer(async (req, res) => {
       const e = lookupCty(call);
       const prev = db.prepare('SELECT id,qso_date,time_on,band,freq,mode,rst_sent,rst_rcvd,name,qth,gridsquare FROM qso WHERE call=? ORDER BY qso_date DESC, time_on DESC LIMIT 50').all(call);
       const last = prev.find((x) => x.name || x.qth || x.gridsquare) || {};
+      // Information QSL pour l'indicatif : par bande et mode, QSL envoyée (S) / reçue (R) / électronique (L)
+      const qslInfo = db.prepare("SELECT band, mode, MAX(qsl_sent = 'Y') s, MAX(qsl_rcvd = 'Y') r, MAX(lotw_rcvd = 'Y' OR eqsl_rcvd = 'Y') l FROM qso WHERE call = ? GROUP BY band, mode").all(call);
       let geo = null;
       const pos = gridToLatLon(grid || last.gridsquare) || (e ? { lat: e.lat, lon: e.lon } : null);
       const HOME = home();
@@ -740,7 +742,7 @@ const server = http.createServer(async (req, res) => {
         const w = db.prepare('SELECT band, mode, COUNT(*) n FROM qso WHERE country=? GROUP BY band, mode').all(e.country);
         worked = { qsos: w.reduce((a, b) => a + b.n, 0), bands: [...new Set(w.map((x) => x.band))], modes: [...new Set(w.map((x) => x.mode))] };
       }
-      return send(res, 200, { call, entity: e, geo, prev, last: { name: last.name, qth: last.qth, gridsquare: last.gridsquare }, worked });
+      return send(res, 200, { call, entity: e, geo, qslInfo, prev, last: { name: last.name, qth: last.qth, gridsquare: last.gridsquare }, worked });
     }
 
     if (p === '/api/import-rows' && req.method === 'POST') {
