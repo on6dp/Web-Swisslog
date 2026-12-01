@@ -168,7 +168,7 @@ const MENUS = () => ({
     ['Agenda / Rendez-vous / DX Alertes', () => winAgenda()], SEP,
     ['Statistique (nouveau)', () => winStatNew()],
     ['Couleur des statistiques', () => winStatColors(() => { const w = wins.get('statshow'); if (w) w.querySelector('.tabs .tab.on')?.click(); })], SEP,
-    ['Statistique', () => winStatNew(), { k: 'Ctrl+S' }],
+    ['Statistique', () => winStatNew(true), { k: 'Ctrl+S' }],
     ['Affichage rapide des statistiques', () => winStats(), { k: 'Ctrl+U' }],
     ['Infos statistique rapide', NA, { k: 'Ctrl+Alt+V' }],
     ['Prédiction de propagation', NA],
@@ -329,7 +329,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'F2') { e.preventDefault(); return winAdd(); }
   if (e.key === 'Escape') closeMenus();
   if (e.ctrlKey && !e.altKey && !e.shiftKey) {
-    const map = { l: showLast, s: winStatNew, u: winStats, b: () => winCallbookLookup(), q: () => winReports({ show: true, src: 'win' }), r: () => winReports({ src: 'all' }), g: () => showGroupView(), m: () => winQslMgr(), p: () => winReports({ show: true, src: 'all' }) };
+    const map = { l: showLast, s: () => winStatNew(true), u: winStats, b: () => winCallbookLookup(), q: () => winReports({ show: true, src: 'win' }), r: () => winReports({ src: 'all' }), g: () => showGroupView(), m: () => winQslMgr(), p: () => winReports({ show: true, src: 'all' }) };
     if (k === 'a' && !inField(e)) { e.preventDefault(); return winAdd(); }
     if (map[k]) { e.preventDefault(); return map[k](); }
   }
@@ -2821,7 +2821,7 @@ const STAT_ST = [['R', 'Rejected', '#7f1d1d', '#ffffff'], ['-', 'Needed', '#ff00
   ['E', 'Submitted', '#16a34a', '#000000'], ['A', 'Accepted', '#15803d', '#ffffff']];
 const statColors = () => { const s = store.get('statColors', {}); return STAT_ST.map(([t, n, bg, fg], i) => ({ id: i, name: n, text: (s[i] && s[i].text) ?? t, bg: (s[i] && s[i].bg) || bg, fg: (s[i] && s[i].fg) || fg, asText: s[i] ? s[i].asText !== false : true })); };
 const statCell = (bits) => (!bits ? 1 : (bits & 6) === 6 ? 5 : bits & 2 ? 3 : bits & 4 ? 4 : 2); // index dans STAT_ST
-async function winStatNew() {
+async function winStatNew(classic) {
   const id = 'statnew';
   if (wins.has(id)) return makeWin(id);
   await loadConfig();
@@ -2861,7 +2861,7 @@ async function winStatNew() {
     if (!cur) return (msg.textContent = 'Choisissez ou créez un rapport (bandes et modes).');
     takeForm(); if (!cur.bands.length || !cur.modes.length) return (msg.textContent = 'Cochez au moins une bande et un mode.');
     if (dirty) await save();
-    store.set('statCur', curStat); store.set('statRep', cur.name); closeWin(id); winStatShow(curStat, JSON.parse(JSON.stringify(cur)));
+    store.set('statCur', curStat); store.set('statRep', cur.name); closeWin(id); winStatShow(curStat, JSON.parse(JSON.stringify(cur)), { classic });
   };
   const upRep = el('input', { type: 'file', hidden: true, accept: '.mdb,.sqlite,.db', onchange: async () => {
     const f = upRep.files[0]; if (!f) return; msg.textContent = `Envoi de ${f.name} et lecture des rapports… (un gros carnet peut prendre quelques minutes)`;
@@ -2889,28 +2889,31 @@ async function winStatNew() {
   const c = statList.querySelector('.cur'); if (c) c.scrollIntoView({ block: 'center' });
 }
 // tableau : onglets Contacté / Attendu / Totaux, menu Fonctions (Rafraîchit, Couleurs, Style, Fermer)
-async function winStatShow(stat, rep) {
-  const id = 'statshow';
+async function winStatShow(stat, rep, opt = {}) {
+  const classic = !!opt.classic, id = classic ? 'statclassic' : 'statshow';
   if (wins.has(id)) closeWin(id);
   const groupOf = (name, kind) => { const g = (kind === 'b' ? CONFIG.repbands : CONFIG.repmodes || []).find((x) => x.name === name); return g ? (kind === 'b' ? g.bands : g.modes) : [name]; };
   const cols = [];
   if (rep.order === 'mb') { for (const m of rep.modes) for (const b of rep.bands) cols.push({ band: b, mode: m, bands: groupOf(b, 'b'), modes: groupOf(m, 'm') }); }
   else for (const b of rep.bands) for (const m of rep.modes) cols.push({ band: b, mode: m, bands: groupOf(b, 'b'), modes: groupOf(m, 'm') });
-  let data = null, view = 'c';
+  let data = null, view = 'c', clSearch = '';
   const body = el('div', { class: 'stview' }), info = el('span', { class: 'gmsg' });
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   function matrixHtml(rows) {
     const C = statColors(), top = rep.order === 'mb' ? 'mode' : 'band', sub = top === 'band' ? 'mode' : 'band', g = [];
     for (const c of cols) { if (!g.length || g[g.length - 1].k !== c[top]) g.push({ k: c[top], n: 0 }); g[g.length - 1].n++; }
     const w = store.get('statColW', 16) + 10;
-    let h = `<table class="stm"><thead><tr><th class="stk" ${rep.description ? 'colspan="2"' : ''}></th>${g.map((x) => `<th class="stg" colspan="${x.n}">${esc(x.k)}</th>`).join('')}</tr>`;
-    h += `<tr><th class="stk">Clé</th>${rep.description ? '<th class="stdesc">Description</th>' : ''}${cols.map((c) => `<th class="stsub" style="min-width:${w}px">${esc(c[sub])}</th>`).join('')}</tr></thead><tbody>`;
+    let h = classic ? `<table class="stm classic"><thead><tr><th class="stk kl"></th>${g.map((x) => `<th class="stg" colspan="${x.n}">${esc(x.k)}</th>`).join('')}</tr><tr><th class="stk kl"><input class="stsearch" aria-label="Recherche" placeholder="recherche…"></th>${cols.map((c) => `<th class="stsub vert"><span>${esc(c[sub])}</span></th>`).join('')}</tr></thead><tbody>`
+      : `<table class="stm"><thead><tr><th class="stk" ${rep.description ? 'colspan="2"' : ''}></th>${g.map((x) => `<th class="stg" colspan="${x.n}">${esc(x.k)}</th>`).join('')}</tr>`
+      + `<tr><th class="stk">Clé</th>${rep.description ? '<th class="stdesc">Description</th>' : ''}${cols.map((c) => `<th class="stsub" style="min-width:${w}px">${esc(c[sub])}</th>`).join('')}</tr></thead><tbody>`;
     for (const r of rows) {
-      h += `<tr${r.deleted ? ' class="stdel"' : ''}><td class="stk">${esc(r.key)}</td>${rep.description ? `<td class="stdesc">${esc(r.desc)}</td>` : ''}`;
-      if (rep.detail !== false) for (let i = 0; i < cols.length; i++) { const s = C[statCell(r.cells ? r.cells[i] : 0)]; h += `<td class="stc" style="background:${s.bg};color:${s.fg}">${s.asText ? esc(s.text) : ''}</td>`; }
+      h += classic ? `<tr${r.deleted ? ' class="stdel"' : ''}><td class="stk kl">${esc(r.key)}${rep.description && r.desc ? ' - ' + esc(r.desc) : ''}</td>` : `<tr${r.deleted ? ' class="stdel"' : ''}><td class="stk">${esc(r.key)}</td>${rep.description ? `<td class="stdesc">${esc(r.desc)}</td>` : ''}`;
+      if (rep.detail !== false) for (let i = 0; i < cols.length; i++) { const v = r.cells ? r.cells[i] : 0;
+        if (classic) { h += v & 6 ? '<td class="stc k-c">C</td>' : v ? '<td class="stc k-w">W</td>' : '<td class="stc k-n">-</td>'; continue; }
+        const s = C[statCell(v)]; h += `<td class="stc" style="background:${s.bg};color:${s.fg}">${s.asText ? esc(s.text) : ''}</td>`; }
       h += '</tr>';
     }
-    if (rep.total !== false) {
+    if (rep.total !== false && !classic) {
       const wk = cols.map((_, i) => rows.filter((r) => r.cells && r.cells[i]).length), cf = cols.map((_, i) => rows.filter((r) => r.cells && r.cells[i] & 6).length);
       h += `<tr class="sttot"><td class="stk">Total</td>${rep.description ? '<td class="stdesc">contactés / confirmés</td>' : ''}${cols.map((_, i) => `<td class="stc">${wk[i]}<br>${cf[i]}</td>`).join('')}</tr>`;
     }
@@ -2921,12 +2924,19 @@ async function winStatShow(stat, rep) {
     const rows = data.rows.filter((r) => r.cells), modes = rep.modes, bands = rep.bands;
     const ix = (b, m) => cols.findIndex((c) => c.band === b && c.mode === m);
     const cnt = (pred) => { let w = 0, c = 0; for (const r of rows) { let ww = false, cc = false; for (const i of pred) { const v = r.cells[i]; if (v) ww = true; if (v & 6) cc = true; } if (ww) w++; if (cc) c++; } return [w, c]; };
-    const line = (label, b) => `<tr${b ? '' : ' class="sttot"'}><td class="stk">${esc(label)}</td>${[...modes.map((m) => cnt(b ? [ix(b, m)] : bands.map((x) => ix(x, m)))), cnt(b ? modes.map((m) => ix(b, m)) : cols.map((_, i) => i))].map(([w, c]) => `<td class="stn">${w}</td><td class="stn">${c}</td>`).join('')}</tr>`;
-    return `<table class="stm tot"><thead><tr><th class="stg">Mode</th>${[...modes, 'Tous modes'].map((m) => `<th class="stg" colspan="2">${esc(m)}</th>`).join('')}</tr><tr><th class="stsub">Bande</th>${[...modes, 'x'].map(() => '<th class="stsub">Contacté</th><th class="stsub">confirmé</th>').join('')}</tr></thead><tbody>`
+    const line = (label, b) => `<tr${b ? '' : ' class="sttot"'}><td class="stk">${esc(classic && !b ? 'Tot.' : label)}</td>${[...modes.map((m) => cnt(b ? [ix(b, m)] : bands.map((x) => ix(x, m)))), cnt(b ? modes.map((m) => ix(b, m)) : cols.map((_, i) => i))].map(([w, c]) => `<td class="stn">${w}</td><td class="stn">${c}</td>`).join('')}</tr>`;
+    return `<table class="stm tot${classic ? ' classic' : ''}"><thead><tr><th class="stg">${classic ? '' : 'Mode'}</th>${[...modes, classic ? 'Total' : 'Tous modes'].map((m) => `<th class="stg" colspan="2">${esc(m)}</th>`).join('')}</tr><tr><th class="stsub">Bande</th>${[...modes, 'x'].map(() => '<th class="stsub">Contacté</th><th class="stsub">confirmé</th>').join('')}</tr></thead><tbody>`
       + bands.map((b) => line(b, b)).join('') + line('Total toutes bandes', null) + '</tbody></table>';
   }
   function draw() {
     if (!data) return;
+    if (classic) {
+      body.innerHTML = `<div class="stcl-m">${matrixHtml(data.rows)}</div><div class="stcl-t">${totalsHtml()}</div>`;
+      const s = body.querySelector('.stsearch'); s.value = clSearch; s.addEventListener('input', () => { clSearch = s.value; const q = s.value.trim().toUpperCase(); const trs = [...body.querySelectorAll('.stcl-m tbody tr')];
+        trs.forEach((tr) => tr.classList.remove('hit')); if (!q) return; const tr = trs.find((x) => x.firstChild.textContent.toUpperCase().startsWith(q)) || trs.find((x) => x.firstChild.textContent.toUpperCase().includes(q)); if (tr) { tr.classList.add('hit'); tr.scrollIntoView({ block: 'center' }); } });
+      const n = data.rows.filter((r) => r.cells), cf = n.filter((r) => r.cells.some((v) => v & 6));
+      info.textContent = `${n.length} contactés, ${cf.length} confirmés (carte, LoTW ou eQSL)`; return;
+    }
     tabs.forEach(([k, b]) => b.classList.toggle('on', k === view));
     if (view === 't') body.innerHTML = totalsHtml();
     else body.innerHTML = matrixHtml(view === 'a' ? data.rows.filter((r) => !(r.cells && r.cells.some((v) => v & 6))) : data.rows);
@@ -2954,12 +2964,12 @@ async function winStatShow(stat, rep) {
   const fmenu = [['⟳ Rafraîchit les Statistiques', refresh], ['🎨 Couleurs', () => winStatColors(draw)], ['A Style', () => winStatStyle()], SEP, ['Fermer', () => closeWin(id)]];
   const fbtn = el('div', { class: 'menu wmenu' }); const drop = el('div', { class: 'drop', role: 'menu' });
   fbtn.append(el('button', { onclick: (e) => { e.stopPropagation(); const was = fbtn.classList.contains('open'); closeMenus(); if (!was) { drop.replaceChildren(); buildItems(fmenu, drop); fbtn.classList.add('open'); } } }, 'Fonctions ▾'), drop);
-  makeWin(id, `${stat} — ${rep.name}`, el('div', { class: 'stshow' },
+  makeWin(id, classic ? `Statistique [${stat} / ${rep.name}]` : `${stat} — ${rep.name}`, el('div', { class: 'stshow' + (classic ? ' classic' : '') },
     el('div', { class: 'sttools' }, fbtn, el('button', { onclick: () => winStatColors(draw) }, '🎨 Couleurs'), el('button', { onclick: () => winStatStyle() }, 'A Style'), el('button', { title: 'Rafraîchit les Statistiques', 'aria-label': 'Rafraîchit les Statistiques', onclick: refresh }, '⟳'),
       el('button', { title: 'Imprime', 'aria-label': 'Imprime', onclick: () => preview(true) }, '🖶'), el('button', { title: 'Prévisualise', 'aria-label': 'Prévisualise', onclick: () => preview(false) }, '🔍 Prévisualise'),
       el('button', { title: 'Format de rapport', 'aria-label': 'Format de rapport', onclick: () => winStatFormat() }, '⚙'), el('button', { title: 'Mise en page', 'aria-label': 'Mise en page', onclick: () => winStatPage() }, '📖 Mise en page'), info),
-    el('div', { class: 'tabs' }, ...tabs.map((x) => x[1])), body), { w: Math.min(1400, $('#desk').clientWidth - 20), h: Math.min(820, $('#desk').clientHeight - 20), x: 10, y: 4 });
-  document.querySelector('.win[data-id="statshow"]')?.classList.add('st-' + (store.get('statStyle', 'standard')));
+    classic ? '' : el('div', { class: 'tabs' }, ...tabs.map((x) => x[1])), body), { w: Math.min(1400, $('#desk').clientWidth - 20), h: Math.min(820, $('#desk').clientHeight - 20), x: 10, y: 4 });
+  document.querySelector(`.win[data-id="${id}"]`)?.classList.add('st-' + (store.get('statStyle', 'standard')));
   refresh();
 }
 // impression des statistiques : « Mise en page » (livre ouvert) et « Format de rapport » (roue dentée)
@@ -4471,6 +4481,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.39'),
+    el('ul', {}, ['Affiche › Statistique (Ctrl+S) : tableau classique de Swisslog « Statistique [DXCC / …] » : C = confirmé (carte ou LoTW / eQSL ensemble), W = contacté, - ; recherche ; totaux en bas (Tot. = entités distinctes)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.38'),
     el('ul', {}, ['Statistique : Nouveau reprend les bandes, modes et options affichés avec un nom à donner ; Sauve l\'ajoute à la liste des rapports', 'Affiche › Statistique (Ctrl+S) : même fenêtre « Sélectionner statistique / diplôme », statistiques rangées en Privé / Standard ; bouton « Rapports de Swisslog » pour reprendre les rapports (table STATREP) du carnet .mdb'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.36'),
