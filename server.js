@@ -15,13 +15,14 @@ const statdb = require('./lib/statdb');
 const { SwlCtry } = require('./lib/swlctry');
 const { Qrz } = require('./lib/qrz');
 const statMatrix = require('./lib/statmatrix');
+const { Cluster } = require('./lib/cluster');
 
 const PORT = parseInt(process.env.PORT || '9100', 10);
 const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '0.44'; // à augmenter à chaque mise à jour publiée
+const VERSION = '0.45'; // à augmenter à chaque mise à jour publiée
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -393,6 +394,66 @@ const decodeAnsi = (b) => { const u = b.toString('utf8'); return u.includes('�
 // ---------------------------------------------------------------- table des pays de Swisslog (Swlctry) : DATA/swlctry.db
 const CTRYDB = path.join(DATA, 'swlctry.db');
 const swlctry = new SwlCtry(CTRYDB);
+
+// ---------------------------------------------------------------- DX-Cluster (Affiche › Messages DX-Cluster)
+const CLUSTER_FILE = path.join(DATA, 'cluster.json');
+const CLUSTER_DEFAULT = { enabled: false, host: 'dxc.on0dxc.be', port: 8000, call: '', commands: '', maxRows: 300, sound: false };
+const clusterConf = () => { try { return { ...CLUSTER_DEFAULT, ...JSON.parse(fs.readFileSync(CLUSTER_FILE, 'utf8')) }; } catch (_) { return { ...CLUSTER_DEFAULT }; } };
+const cluster = new Cluster();
+const sseClients = new Set();
+const sse = (ev, data) => { const s = `event: ${ev}\ndata: ${JSON.stringify(data)}\n\n`; for (const r of sseClients) r.write(s); };
+// listes des utilisateurs LoTW et eQSL (AG), rechargées chaque jour
+const userLists = { lotw: new Set(), eqsl: new Set(), when: {} };
+const LISTS = { lotw: ['https://lotw.arrl.org/lotw-user-activity.csv', 'lotw-users.csv'], eqsl: ['https://www.eqsl.cc/qslcard/DownloadedFiles/AGMemberList.txt', 'eqsl-ag.txt'] };
+function loadList(k) {
+  const f = path.join(DATA, LISTS[k][1]); if (!fs.existsSync(f)) return;
+  const s = new Set(); for (const l of fs.readFileSync(f, 'latin1').split(/\r?\n/)) { const c = l.split(',')[0].trim().toUpperCase(); if (/^[A-Z0-9/]{3,}$/.test(c)) s.add(c); }
+  userLists[k] = s; userLists.when[k] = fs.statSync(f).mtimeMs;
+}
+async function refreshLists(force) {
+  for (const k of Object.keys(LISTS)) {
+    const f = path.join(DATA, LISTS[k][1]);
+    if (!force && fs.existsSync(f) && Date.now() - fs.statSync(f).mtimeMs < 24 * 3600e3) { if (!userLists[k].size) loadList(k); continue; }
+    try { const r = await fetch(LISTS[k][0], { signal: AbortSignal.timeout(60000) }); if (!r.ok) throw new Error('HTTP ' + r.status); fs.writeFileSync(f, Buffer.from(await r.arrayBuffer())); loadList(k); }
+    catch (e) { console.log(`liste ${k} : ${e.message}`); loadList(k); }
+  }
+}
+const MODES_RX = /\b(FT8|FT4|FT2|CW|RTTY|PSK31|PSK63|PSK|JT65|JT9|MSK144|Q65|JS8|SSTV|OLIVIA|FM|AM|SSB|USB|LSB|DIGI|WSPR|FST4)\b/i;
+function spotMode(sp, band) {
+  const m = MODES_RX.exec(sp.comment); if (m) { const x = m[1].toUpperCase(); return x === 'USB' || x === 'LSB' ? 'SSB' : x; }
+  const k = sp.qrg % 1000; // fréquences FT8 habituelles
+  if ([1840, 3573, 5357, 7074, 10136, 14074, 18100, 21074, 24915, 28074, 50313].some((f) => Math.abs(sp.qrg - f) < 3)) return 'FT8';
+  void k; void band; return '';
+}
+// état DXCC par bande : N = nouveau DXCC, B = nouvelle bande, W = contacté, C = confirmé
+let dxState = { at: 0, sig: '', map: new Map(), bands: [] };
+function dxStatus() {
+  const sig = (() => { try { const r = db.prepare('SELECT COUNT(*) n, MAX(id) m FROM qso').get(); return r.n + ':' + r.m; } catch (_) { return ''; } })();
+  if (dxState.sig === sig && Date.now() - dxState.at < 30 * 60e3) return dxState;
+  const bands = cfg().bands.map((b) => b[0]);
+  try {
+    const m = statMatrix.compute({ db, swlctry, statdb, sdb: sdbOpen(), lookupCty, stat: 'DXCC', cols: bands.map((b) => ({ band: b, mode: '*', bands: [b], modes: ['*'] })), deleted: true });
+    const map = new Map(); for (const r of m.rows || []) if (r.cells) map.set(r.key, r.cells);
+    dxState = { at: Date.now(), sig, map, bands };
+  } catch (e) { console.log('dxStatus : ' + e.message); dxState = { at: Date.now(), sig, map: dxState.map, bands }; }
+  return dxState;
+}
+function enrichSpot(sp) {
+  const band = bandOf(sp.qrg); const o = { ...sp, band, mode: spotMode(sp, band), lotw: userLists.lotw.has(sp.call) || userLists.lotw.has(sp.call.split('/').sort((a, b) => b.length - a.length)[0]), eqsl: userLists.eqsl.has(sp.call) };
+  try {
+    const c = swlctry.ok ? swlctry.lookup(sp.call, new Date().toISOString().slice(0, 10)) : null;
+    if (c) { o.dxcc = c.abbr || c.dxcc || ''; o.country = c.name || ''; }
+    if (o.dxcc) { const st = dxStatus(), cells = st.map.get(o.dxcc), i = st.bands.indexOf(band);
+      // colonne DXCC (comme Swisslog) : C vert = DXCC confirmé, W = contacté non confirmé, rouge = nouveau DXCC ; bst = état sur la bande du spot
+      if (!cells || !cells.some((x) => x)) o.st = 'N'; else o.st = cells.some((x) => x & 6) ? 'C' : 'W';
+      if (cells && i >= 0) { const b = cells[i] || 0; o.bst = b & 6 ? 'C' : b ? 'W' : 'N'; } }
+  } catch (_) {}
+  return o;
+}
+cluster.on('spot', (sp) => sse('spot', enrichSpot(sp)));
+cluster.on('line', (l) => sse('line', l));
+cluster.on('state', (s) => sse('state', s));
+
 const qrz = new Qrz(path.join(DATA, 'callbook.json'));
 
 // ---------------------------------------------------------------- QSL-Manager : fichiers texte « INDICATIF MANAGER » (RACB, DF6EX…)
@@ -1244,6 +1305,29 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, c);
     }
     // ---------- Affiche › Infos statistique rapide : pays, régions, zones et situation DXCC par bande d'un indicatif
+    // ---------- DX-Cluster
+    if (p === '/api/cluster/stream' && req.method === 'GET') {
+      res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no', Connection: 'keep-alive' });
+      res.write(`event: state\ndata: ${JSON.stringify(cluster.state)}\n\n`); sseClients.add(res);
+      const ping = setInterval(() => res.write(': ping\n\n'), 25000);
+      req.on('close', () => { clearInterval(ping); sseClients.delete(res); }); return;
+    }
+    if (p === '/api/cluster/spots' && req.method === 'GET') { const n = Math.min(2000, +(u.searchParams.get('n') || 300)); return send(res, 200, { state: cluster.state, spots: cluster.spots.slice(-n).map(enrichSpot), lists: { lotw: userLists.lotw.size, eqsl: userLists.eqsl.size } }); }
+    if (p === '/api/cluster/lines' && req.method === 'GET') return send(res, 200, { state: cluster.state, lines: cluster.lines.slice(-500) });
+    if (p === '/api/cluster/conf' && req.method === 'GET') return send(res, 200, clusterConf());
+    if (p === '/api/cluster/conf' && req.method === 'PUT') {
+      const b = JSON.parse((await readBody(req)).toString('utf8')), c = { ...clusterConf() };
+      if (b.enabled !== undefined) c.enabled = !!b.enabled;
+      if (b.host !== undefined) c.host = String(b.host).trim().replace(/[^\w.\-]/g, '').slice(0, 120);
+      if (b.port !== undefined) c.port = Math.max(1, Math.min(65535, +b.port || 7300));
+      if (b.call !== undefined) c.call = String(b.call).trim().toUpperCase().replace(/[^A-Z0-9/\-]/g, '').slice(0, 20);
+      if (b.commands !== undefined) c.commands = String(b.commands).slice(0, 2000);
+      if (b.maxRows !== undefined) c.maxRows = Math.max(50, Math.min(2000, +b.maxRows || 300));
+      if (b.sound !== undefined) c.sound = !!b.sound;
+      fs.writeFileSync(CLUSTER_FILE, JSON.stringify(c, null, 1)); cluster.configure(c); return send(res, 200, c);
+    }
+    if (p === '/api/cluster/send' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')); return send(res, cluster.write(String(b.text || '').slice(0, 250)) ? 200 : 409, { ok: true, state: cluster.state }); }
+    if (p === '/api/cluster/lists' && req.method === 'POST') { await refreshLists(true); return send(res, 200, { lotw: userLists.lotw.size, eqsl: userLists.eqsl.size }); }
     if (p === '/api/quickinfo' && req.method === 'GET') {
       const call = String(u.searchParams.get('call') || '').toUpperCase().trim(); if (!call) return send(res, 400, { error: 'indicatif manquant' });
       const t = swlctry.ok ? swlctry.test(call, new Date().toISOString().slice(0, 10)) : null;
@@ -1452,4 +1536,6 @@ const server = http.createServer(async (req, res) => {
     return send(res, 500, { error: e.message });
   }
 });
+refreshLists(false); setInterval(() => refreshLists(false), 6 * 3600e3);
+cluster.configure(clusterConf());
 server.listen(PORT, HOST, () => console.log(`ON6DP Log v${VERSION} sur http://${HOST}:${PORT} (${MY_CALL} / ${MY_GRID})`));

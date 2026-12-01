@@ -542,3 +542,12 @@ body.carnet-off #st-right{display:none}
 .cbedit{display:flex;flex-direction:column;gap:6px}.cbedit .agl span{min-width:90px}.cbedit .agl input{flex:1}
 .cbhead{display:flex;flex-direction:column;gap:6px;padding:8px;background:#bcd3ef;border-radius:10px}.cbrow{display:flex;gap:12px;align-items:center}.cbrow .agl{flex:1}.cbpane{display:flex;flex-direction:column;gap:6px;padding:8px;background:#bcd3ef;border-radius:10px}.cbpane textarea{width:100%}
 .cbband{background:#fdd94d;border-radius:8px;padding:5px 8px}.cbgb{font-weight:700;background:#1e40af;color:#fff;border-radius:6px;padding:2px 8px;opacity:.45}.cbgb.on{opacity:1}.cbsort{cursor:pointer}.cbgrid tr.cbgrp td,.cbtgrid tr.cbgrp td{background:#dbe6f5;font-weight:800;color:#1e3a8a}
+/* Affiche › Messages DX-Cluster / Fenêtre de contrôle Telnet */
+.clwin,.tnwin{display:flex;flex-direction:column;gap:6px;height:100%;min-height:0}.clgrid{flex:1;min-height:0;overflow:auto}
+.clgrid table{font-family:Consolas,"DejaVu Sans Mono",monospace}.clgrid td{white-space:nowrap;padding:1px 5px;font-weight:600}.clgrid td.n{text-align:right}.clgrid td.dxc{font-weight:800}.clgrid td.cm{max-width:330px;overflow:hidden;text-overflow:ellipsis}
+.clgrid tr{cursor:pointer}.clgrid tr.cur td:not(.fl){background:#4f46e5;color:#fff}
+.clgrid th.vt{width:18px;padding:2px 0}.clgrid th.vt span{writing-mode:vertical-rl;transform:rotate(180deg);display:inline-block}
+.fl{width:18px;text-align:center;font-weight:800;padding:0 2px!important}.fl.l{background:#7f1d1d;color:#fff}.fl.e{background:#1e1b8f;color:#fff}.fl.dxC{background:#7ee324;color:#14532d}.fl.dxW{background:#fde047;color:#713f12}.fl.dxN{background:#ef1c1c;color:#fff}
+span.fl{display:inline-block;border-radius:4px;padding:0 4px!important}.cllegend{font-size:12px;font-weight:700;color:#334}
+.tnout{flex:1;min-height:0;overflow:auto;background:#0b1020;color:#cfe3ff;font-family:Consolas,"DejaVu Sans Mono",monospace;font-size:12.5px;padding:6px;border-radius:10px;white-space:pre-wrap}.tnout .tno{color:#fde047}.tnout .tni{color:#86efac}.tnwin .cbrow input{flex:1}
+.clgrid table{table-layout:fixed;width:100%}.clgrid td{overflow:hidden;text-overflow:ellipsis}.clgrid td.cm{max-width:none}.clpause.on{background:#fde047}
