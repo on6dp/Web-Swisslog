@@ -1104,7 +1104,7 @@ async function winCbTable() {
     rows.forEach((r, i) => { if (group && r.qslmgr !== g) { g = r.qslmgr; out.push(el('tr', { class: 'cbgrp' }, el('td', { colspan: COLSC.length + 1 }, '⊟ IsQSLMgr : ' + (g ? 'Yes' : 'No')))); } out.push(row(r, i)); });
     tb.replaceChildren(...out);
     function row(r, i) { const tr = el('tr', { class: (i % 2 ? 'alt' : '') + (r === cur ? ' cur' : ''), onclick: () => { cur = r; draw(); }, ondblclick: () => edit(r) }, el('td', { class: 'ind' }, r === cur ? '▶' : ''),
-      ...COLSC.map(([k]) => el('td', {}, k === 'qslmgr' ? (r.qslmgr ? 'Yes' : 'No') : r[k] ?? ''))); return tr; }
+      ...COLSC.map(([k]) => el('td', { class: k === 'call' ? 'callb' : '' }, k === 'qslmgr' ? (r.qslmgr ? 'Yes' : 'No') : r[k] ?? ''))); return tr; }
     const pages = Math.max(1, Math.ceil(total / PS)); pinfo.textContent = `${total.toLocaleString('fr-BE')} indicatifs · page ${page + 1} / ${pages}`; bPrev.disabled = page === 0; bNext.disabled = page >= pages - 1;
   }
   async function load() {
@@ -3359,7 +3359,7 @@ async function winStatQsos(stat, statName, row, col) {
     const r = res; if (!r) return; let cur = null;
     tb.replaceChildren(...r.rows.map((q, i) => { const x = ex(q), tr = el('tr', { class: i % 2 ? 'alt' : '', title: 'Double-clic : édite le QSO', onclick: () => { if (cur) cur.classList.remove('cur'); cur = tr; tr.classList.add('cur'); }, ondblclick: () => winEdit(q.id) },
       ...C.map(([h, f, isCk]) => { if (isCk) return ck(f(q, x, r.eqslAg[i])); if (h === 'Statut') { const s = SC[statCell(bitsOf(q))] || {}; return el('td', { class: 'sqst', style: `background:${s.bg};color:${s.fg}` }, statut(q)); }
-        return el('td', { class: h === 'QRG' || h === 'ITU' ? 'n' : '' }, String(f(q, x, r.eqslAg[i]) ?? '')); })); return tr; }));
+        return el('td', { class: h === 'QRG' || h === 'ITU' ? 'n' : h === 'Indicatif' ? 'callb' : '' }, String(f(q, x, r.eqslAg[i]) ?? '')); })); return tr; }));
   }
   const w = wins.get(id); w.sqMove = (f, t, af) => { const keys = moveKey(C.map((c) => c[0]), f, t, af); C.sort((x, y) => keys.indexOf(x[0]) - keys.indexOf(y[0])); store.set('sqOrder', keys);
     const tbl = w.querySelector('.sqbody table'); tbl.querySelector('thead').replaceWith(thead()); render(); };
@@ -4985,6 +4985,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.54'),
+    el('ul', {}, ['Indicatifs en gras dans le carnet, la liste des QSO d\'une statistique et la Vue du Callbook'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.53'),
     el('ul', {}, ['Carnet : colonnes renommées LOTW_RX, LOTW_TX, eQSL_RX, eQSL_TX (aussi pour LOTW_RECEIVED, LOTW_Send, eQSL_RECEIVED, eQSL_Send des recherches .spq)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.52'),
