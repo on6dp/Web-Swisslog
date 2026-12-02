@@ -5796,6 +5796,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.01'),
+    el('ul', {}, ['Petite marge à gauche et à droite dans les fenêtres ; champs moins longs dans les fenêtres simples (ex. Interface Transceiver : configuration)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.00'),
     el('ul', {}, ['Options › Sauve le bureau… / Rappelle le bureau… : bureaux nommés (« Sauve les propriétés du bureau », « Sélectionner le bureau SVP » avec Défaut)', 'Options › Statistiques actives : liste des statistiques à contrôler lors de l\'introduction d\'un nouveau QSO (Tout activer, Tout désactiver)', 'Options › Activer le réseau : avertissement Oui / Non avant activation'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.99'),
@@ -6549,7 +6551,7 @@ function winTrxConf(n) {
     el('label', { class: 'agl' }, el('span', {}, 'Interrogation (ms) :'), F.poll), el('label', { class: 'chk' }, F.follow, ' La QRG et le mode du TRX suivent dans la fenêtre Ajout de QSO (avant de taper l’indicatif)'),
     el('p', { class: 'hint' }, 'Le TRX est branché en USB sur le PC où le navigateur est ouvert (Chrome ou Edge). « Connecte le TRX » demande le port série (port « Enhanced » / CAT du FTX-1). Réglage du TRX : CAT RATE = la même vitesse.'),
     el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: () => { if (act.checked) store.set('trxActive', n); store.set('trx' + n, { name: F.name.value.trim() || TRX_NAMES[n - 1], baud: +F.baud.value, poll: +F.poll.value || 400, follow: F.follow.checked }); closeWin(id); trxNotify(); } }, '✔ OK'),
-      el('button', { onclick: () => closeWin(id) }, 'Annuler'))), { w: 560, x: 320, y: 80 });
+      el('button', { onclick: () => closeWin(id) }, 'Annuler'))), { w: 470, x: 320, y: 80 });
 }
 // ---------------------------------------------------------------- taille de l'affichage du carnet : on le réduit pour laisser la place à d'autres fenêtres (DX-Cluster, Carte de bande…)
 // taille gardée en fraction du bureau (w, h entre 0.2 et 1) ; null = plein écran
