@@ -426,7 +426,7 @@ function showGroupView() {
   openCarnet();
   const g = grpTarget() || GROUPS[0]; if (!g) return winGroups('create');
   if ($('#grp-target').value !== String(g.id)) { $('#grp-target').value = g.id; $('#grp-nr').value = g.id; store.set('grpTarget', String(g.id)); }
-  S.groupView = true; $('#tb3').classList.add('gview'); $('#grp-lbl').textContent = 'Groupe :';
+  groupBar(true); S.groupView = true; $('#tb3').classList.add('gview'); $('#grp-lbl').textContent = 'Groupe :';
   S.sort = 'call'; S.dir = 'asc'; S.filters = {};
   setSource({ label: 'Groupe ' + g.name, grp: g.id });
 }
@@ -438,11 +438,13 @@ async function grpAdd(all) {
   const f = currentFilters(); const { n } = await jpost('/api/bulk', { filters: f, all: !hasFilter(f), action: 'count' });
   confirmWin(`Ajouter les ${n.toLocaleString('fr-BE')} QSO affichés au groupe « ${g.name} » ?`, 'Ajouter', () => run({ filters: f }));
 }
+// la ligne « Groupe cible » n'apparaît que quand on travaille avec les groupes de QSO (Créer un groupe de QSO's, Affiche › Groupe de QSOs) ; ✕ la cache
+function groupBar(on) { document.body.classList.toggle('grpbar-on', !!on); store.set('grpBar', !!on); }
 function buildGroupBar() {
-  const t3 = $('#tb3');
+  const t3 = $('#tb3'); if (store.get('grpBar', false)) document.body.classList.add('grpbar-on');
   const sel = el('select', { id: 'grp-target', 'aria-label': 'Groupe cible', onchange: () => { store.set('grpTarget', sel.value); $('#grp-nr').value = sel.value; if (S.groupView) showGroupView(); } });
   const nr = el('input', { id: 'grp-nr', class: 'num', 'aria-label': 'Numéro du groupe', onchange: () => { if (GROUPS.some((g) => String(g.id) === nr.value.trim())) { sel.value = nr.value.trim(); store.set('grpTarget', sel.value); } else nr.value = sel.value; } });
-  t3.append(el('span', { class: 'lbl', id: 'grp-lbl' }, 'Groupe cible :'), sel,
+  t3.append(el('button', { class: 'tb grpx', title: 'Cacher la ligne des groupes de QSO', 'aria-label': 'Cacher la ligne des groupes', onclick: () => { endGroupView(); groupBar(false); } }, '✕'), el('span', { class: 'lbl', id: 'grp-lbl' }, 'Groupe cible :'), sel,
     el('button', { class: 'tb', title: 'Créer un nouveau groupe de QSO', onclick: () => winGroups('create') }, '🆕 Nouv. grpe'),
     el('button', { class: 'tb gadd', title: 'Ajoute les QSO sélectionnés (Ctrl+clic, Maj+clic) au groupe cible', onclick: () => grpAdd(false) }, 'Groupe ⬅'),
     el('button', { class: 'tb gadd', title: 'Ajoute tous les QSO affichés au groupe cible', onclick: () => grpAdd(true) }, 'Groupe ⇇'),
@@ -452,7 +454,7 @@ function buildGroupBar() {
 }
 // Fonctions › Créer un groupe de QSO's / Source des QSO's › Groupe : « Sélection d'un groupe de QSOs »
 async function winGroups(mode) {
-  const id = 'groups';
+  const id = 'groups'; groupBar(true);
   if (wins.has(id)) closeWin(id);
   let list = [], cur = null, isNew = false;
   const msg = el('span', { class: 'gmsg', 'aria-live': 'polite' }), say = (t) => { msg.textContent = t || ''; };
@@ -5516,6 +5518,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.87'),
+    el('ul', {}, ['La ligne « Groupe cible » n\'est plus là d\'office : elle apparaît avec Fonctions › Créer un groupe de QSO\'s ou Affiche › Groupe de QSOs, et ✕ (à gauche de la ligne) la cache'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.86'),
     el('ul', {}, ['La fenêtre « Affichage: Carnet de trafic » contient maintenant ses barres d\'outils (icônes du carnet et groupes de QSO), comme dans Swisslog : elles se déplacent avec le carnet réduit'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.85'),
