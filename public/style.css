@@ -658,3 +658,9 @@ body.winrsz-gr *{cursor:ew-resize!important;user-select:none!important}body.winr
 .trxdown{position:absolute;right:8px;bottom:6px;background:#fff;color:#dc2626;font-weight:900;padding:0 6px}.trxbtns{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}.trxmb{font-weight:800;padding:4px 2px;background:linear-gradient(#f8fafc,#cbd5e1);border-radius:7px}
 .trxmb.on{background:linear-gradient(#7dd3fc,#0284c7);color:#fff}.trxbot{display:flex;gap:6px;align-items:center}.trxbot select{flex:1}
 .lcdbox.cat{box-shadow:0 0 0 2px #22c55e inset}
+/* Carte du Monde */
+.wmwin{display:flex;flex-direction:column;height:100%;min-height:0;gap:4px}.wmtools{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.wmb{padding:3px 8px;font-weight:800}.wmb.on{background:linear-gradient(#7dd3fc,#0284c7);color:#fff}
+.wml{display:flex;align-items:center;gap:4px;font-weight:700}.wml select{max-width:200px}.wmbox{flex:1;min-height:0;position:relative;background:#000;border-radius:8px;overflow:hidden}.wmcv{display:block;cursor:grab}.wmcv:active{cursor:grabbing}
+.wmstat{display:flex;gap:16px;align-items:center;font-weight:700;font-size:12.5px;padding:2px 6px;background:#dbe6f5;border-radius:8px;flex-wrap:wrap}.wmleg{display:flex;gap:4px;align-items:center;margin-left:auto}.wmleg i{display:inline-block;width:11px;height:11px;border-radius:50%;border:1px solid #111}
+.wmobjwin{display:flex;flex-direction:column;gap:6px;height:100%}.wmlist{flex:1;min-height:0;overflow:auto;background:#fff}
+.win[data-id="jtmap"]{min-width:200px}

@@ -5,3 +5,4 @@ data/
 cty.dat
 node_modules/
 *.tar.gz
+public/vendor/countries-*.json

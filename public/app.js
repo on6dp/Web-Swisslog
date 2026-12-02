@@ -183,7 +183,7 @@ const MENUS = () => ({
     ['Interface Rotor', NA],
     ['Interface Transceiver', () => winTrx()],
     ['K1EL WinKeyer', NA],
-    ['Carte du Monde', NA],
+    ['Carte du Monde', () => winWorldMap()],
     ['S-Meter', NA],
   ],
   'Options': [
@@ -1538,9 +1538,9 @@ const AUTONOME_EARLY = () => new URLSearchParams(location.search).has('autonome'
 let soloId = null;
 const DETACH = {
   statshow: (a) => winStatShow(a.stat, a.rep, a.opt || {}), cluster: () => winCluster(), telnet: () => winTelnet(), cbtable: () => winCbTable(),
-  quickinfo: () => winQuickInfo(), prop: () => winProp(), agenda: () => winAgenda(), net: () => winNet(), qslmgr: () => winQslMgr(), bandmap: () => winBandMap(), jtmap: () => winJtMap(),
+  quickinfo: () => winQuickInfo(), prop: () => winProp(), agenda: () => winAgenda(), net: () => winNet(), qslmgr: () => winQslMgr(), bandmap: () => winBandMap(), jtmap: () => winJtMap(), worldmap: () => winWorldMap(),
 };
-const DETACH_ID = { jtmap: 'jtmap', bandmap: 'bandmap', cluster: 'cluster', telnet: 'telnet', cbtable: 'cbtable', quickinfo: 'quickinfo', prop: 'prop' };
+const DETACH_ID = { worldmap: 'worldmap', jtmap: 'jtmap', bandmap: 'bandmap', cluster: 'cluster', telnet: 'telnet', cbtable: 'cbtable', quickinfo: 'quickinfo', prop: 'prop' };
 function detachWin(id) {
   const w = wins.get(id); if (!w || !w.detach) return;
   const r = w.getBoundingClientRect(), { k, a } = w.detach;
@@ -5511,6 +5511,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.81'),
+    el('ul', {}, ['Affiche › Carte du Monde (« Mappemonde ») : projection sphérique (on la tourne à la souris), azimutale équidistante centrée sur le QTH, plate, Mercator ou naturelle ; frontières des pays, nuit et ligne grise en direct, méridiens ; DXCC\'s par bande (vert confirmé, jaune contacté, rouge pas contacté), carrés QTH Locator contactés, filtre Modes, spots du DX-Cluster ; clic = chemin (grand cercle) avec Azimut et Distance, échelle en km ; Objets (Pays, DXCC, Locators, Spots : clic = centrer)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.80'),
     el('ul', {}, ['Affiche › Interface Transceiver : pilotage du transceiver 1 (FTX-1 et autres Yaesu récents) par le port USB du PC, depuis Chrome / Edge — fréquence, mode, S-mètre ; boutons USB, LSB, CW-U, CW-L, AM, FM, DATA-U, DATA-L, RTTY-U, RTTY-L, DATA-FM, D-FM-N ; choix de bande ; ⬇ reporte QRG et mode dans l\'Ajout de QSO ; la Carte de bande (CAT) et les spots règlent le TRX ; Options › Interface Transceiver › Configuration'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.79'),
@@ -5692,6 +5694,139 @@ function winNews() {
     el('h3', {}, 'Version 0.1'), el('p', {}, 'Carnet de trafic, Ajout / Edition de QSO, import / export ADIF, statistiques par bande et par mode.')), { w: 620, h: 520, x: 220, y: 30 });
 }
 
+// ---------------------------------------------------------------- Affiche › Carte du Monde (« Mappemonde ») : projection sphérique ou autre, jour / nuit, DXCC et locators contactés, spots, chemin
+let d3Loading = null, worldTopo = null;
+const loadD3 = () => (window.d3 ? Promise.resolve() : (d3Loading ||= new Promise((ok, ko) => { const s = el('script', { src: 'vendor/d3.min.js' }); s.onload = ok; s.onerror = () => ko(new Error('d3 introuvable')); document.head.append(s); })));
+// TopoJSON → GeoJSON (frontières world-atlas)
+function topoFeatures(topo, name) {
+  const tf = topo.transform, arcs = topo.arcs.map((a) => { let x = 0, y = 0; return a.map((p) => (tf ? (x += p[0], y += p[1], [x * tf.scale[0] + tf.translate[0], y * tf.scale[1] + tf.translate[1]]) : p)); });
+  const arc = (i) => (i < 0 ? arcs[~i].slice().reverse() : arcs[i]), ring = (ix) => { const pts = []; ix.forEach((i, k) => { const a = arc(i); pts.push(...(k ? a.slice(1) : a)); }); return pts; };
+  return topo.objects[name].geometries.map((g) => ({ type: 'Feature', id: g.id, properties: g.properties || {},
+    geometry: g.type === 'Polygon' ? { type: 'Polygon', coordinates: g.arcs.map(ring) } : g.type === 'MultiPolygon' ? { type: 'MultiPolygon', coordinates: g.arcs.map((p) => p.map(ring)) } : null })).filter((f) => f.geometry);
+}
+// point subsolaire (à ±0,5° près) pour la ligne jour / nuit
+function subSolar(t = Date.now()) {
+  const n = t / 864e5 + 2440587.5 - 2451545.0, rad = Math.PI / 180, L = (280.46 + 0.9856474 * n) % 360, g = ((357.528 + 0.9856003 * n) % 360) * rad;
+  const lam = (L + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * rad, eps = (23.439 - 4e-7 * n) * rad;
+  const dec = Math.asin(Math.sin(eps) * Math.sin(lam)), ra = Math.atan2(Math.cos(eps) * Math.sin(lam), Math.cos(lam)) / rad, gmst = ((18.697374558 + 24.06570982441908 * n) % 24) * 15;
+  let lon = ra - gmst; lon = ((lon + 540) % 360) - 180; return [lon, dec / rad];
+}
+const azimuth = (a, b) => { const r = Math.PI / 180, f1 = a[1] * r, f2 = b[1] * r, dl = (b[0] - a[0]) * r; return ((Math.atan2(Math.sin(dl) * Math.cos(f2), Math.cos(f1) * Math.sin(f2) - Math.sin(f1) * Math.cos(f2) * Math.cos(dl)) / r) + 360) % 360; };
+const ll2loc = (lon, lat) => { const L = 'ABCDEFGHIJKLMNOPQR', l = 'abcdefghijklmnopqrstuvwx'; lon += 180; lat += 90;
+  return L[Math.floor(lon / 20)] + L[Math.floor(lat / 10)] + Math.floor((lon % 20) / 2) + Math.floor(lat % 10) + l[Math.floor((lon % 2) * 12)] + l[Math.floor((lat % 1) * 24)]; };
+async function winWorldMap() {
+  const id = 'worldmap'; if (wins.has(id)) return makeWin(id);
+  try { await loadD3(); } catch (e) { return alertWin('Carte du Monde : ' + e.message); }
+  if (!worldTopo) try { const r = await fetch('vendor/countries-50m.json'); worldTopo = r.ok ? await r.json() : null; } catch (_) { worldTopo = null; }
+  const countries = worldTopo ? topoFeatures(worldTopo, 'countries') : [];
+  let W = await api('/api/worldmap?dxcc=0').catch(() => ({ ents: [], grids: [], bands: [], modes: [] }));
+  const home = W.home ? [W.home.lon, W.home.lat] : [4.35, 50.5];
+  const O = { grid: store.get('wmGrid', true), path: store.get('wmPath', true), spots: store.get('wmSpots', false), proj: store.get('wmProj', 'ortho'), dxcc: store.get('wmDxcc', ''), loc: store.get('wmLoc', ''), mode: store.get('wmMode', ''), names: store.get('wmNames', true) };
+  let rot = store.get('wmRot', [-home[0], -home[1] + 20]), k = store.get('wmScale', 1), pan = [0, 0], target = null, spots = [], ents = W.ents, grids = [];
+  const cv = el('canvas', { class: 'wmcv', 'aria-label': 'Carte du monde' }), ctx = cv.getContext('2d');
+  const sAz = el('span', {}, 'Azimut :'), sDist = el('span', {}, 'Distance :'), sLoc = el('span', {}), sObj = el('span', { class: 'wmobj' }), msg = el('span', { class: 'gmsg' }, worldTopo ? '' : 'Frontières absentes : relancez install.sh sur le VPS (téléchargement de la carte)');
+  const PROJ = { ortho: 'Sphérique', azeq: 'Azimutale équidistante (centrée sur le QTH)', equi: 'Plate (équirectangulaire)', merc: 'Mercator', nat: 'Naturelle' };
+  const proj = () => { const w = cv.width, h = cv.height, s = Math.min(w, h) / 2.1 * k, c = [w / 2 + pan[0], h / 2 + pan[1]];
+    if (O.proj === 'ortho') return d3.geoOrthographic().scale(s).translate(c).rotate(rot).clipAngle(90);
+    if (O.proj === 'azeq') return d3.geoAzimuthalEquidistant().scale(s / 3.15).translate(c).rotate([-home[0], -home[1]]).clipAngle(179.9);
+    if (O.proj === 'merc') return d3.geoMercator().scale(s / 3.3).translate(c).rotate([rot[0], 0]);
+    if (O.proj === 'nat') return d3.geoNaturalEarth1().scale(s / 2.9).translate(c).rotate([rot[0], 0]);
+    return d3.geoEquirectangular().scale(s / 3.3).translate(c).rotate([rot[0], 0]); };
+  const COL = { conf: '#16a34a', wrk: '#facc15', none: '#dc2626' };
+  function draw() {
+    const P = proj(), path = d3.geoPath(P, ctx), w = cv.width, h = cv.height; ctx.clearRect(0, 0, w, h); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, w, h);
+    ctx.beginPath(); path({ type: 'Sphere' }); ctx.fillStyle = '#2b7fa3'; ctx.fill();
+    ctx.beginPath(); countries.forEach((f) => path(f)); ctx.fillStyle = '#e9e4cf'; ctx.fill(); ctx.lineWidth = 0.6; ctx.strokeStyle = '#475569'; ctx.stroke();
+    // carrés locator contactés (4 caractères)
+    if (O.loc) for (const g of grids) { const lo = (g.g.charCodeAt(0) - 65) * 20 - 180 + +g.g[2] * 2, la = (g.g.charCodeAt(1) - 65) * 10 - 90 + +g.g[3];
+      ctx.beginPath(); path({ type: 'Polygon', coordinates: [[[lo, la], [lo, la + 1], [lo + 2, la + 1], [lo + 2, la], [lo, la]]] }); ctx.fillStyle = g.c || g.l ? 'rgba(22,163,74,.55)' : 'rgba(250,204,21,.6)'; ctx.fill(); }
+    if (O.grid) { ctx.beginPath(); path(d3.geoGraticule().step([20, 10])()); ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 0.6; ctx.stroke(); }
+    // nuit et pénombre (ligne grise)
+    const ss = subSolar(), anti = [ss[0] + 180, -ss[1]];
+    for (const [r, a] of [[90, 0.28], [96, 0.12], [102, 0.08]]) { ctx.beginPath(); path(d3.geoCircle().center(anti).radius(r)()); ctx.fillStyle = `rgba(0,0,30,${a})`; ctx.fill(); }
+    ctx.beginPath(); path({ type: 'Sphere' }); ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1; ctx.stroke();
+    // entités DXCC
+    if (O.dxcc) for (const e of ents) { const p = P([e.lon, e.lat]); if (!p || (O.proj === 'ortho' && d3.geoDistance([e.lon, e.lat], [-rot[0], -rot[1]]) > Math.PI / 2)) continue;
+      ctx.beginPath(); ctx.arc(p[0], p[1], 4, 0, 7); ctx.fillStyle = e.st & 6 ? COL.conf : e.st ? COL.wrk : COL.none; ctx.fill(); ctx.strokeStyle = '#111'; ctx.lineWidth = 0.7; ctx.stroke();
+      if (O.names && k >= 1.8) { ctx.font = '700 10px Arial'; ctx.fillStyle = '#111'; ctx.fillText(e.abbr, p[0] + 5, p[1] - 4); } }
+    // spots du DX-Cluster
+    if (O.spots) { ctx.font = '700 11px Consolas,monospace'; for (const s of spots) { const e = ents.find((x) => x.abbr === s.dxcc); if (!e) continue; const p = P([e.lon, e.lat]);
+      if (!p || (O.proj === 'ortho' && d3.geoDistance([e.lon, e.lat], [-rot[0], -rot[1]]) > Math.PI / 2)) continue;
+      ctx.fillStyle = '#1d4ed8'; ctx.fillRect(p[0] - 3, p[1] - 3, 6, 6); ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 3; ctx.strokeText(s.call, p[0] + 6, p[1] + 4); ctx.fillText(s.call, p[0] + 6, p[1] + 4); } }
+    // QTH et chemin (grand cercle) vers la cible
+    const hp = P(home); if (hp) { ctx.beginPath(); ctx.arc(hp[0], hp[1], 5, 0, 7); ctx.fillStyle = '#dc2626'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke(); }
+    if (O.path && target) { ctx.beginPath(); path({ type: 'LineString', coordinates: [home, target] }); ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2.2; ctx.setLineDash([7, 4]); ctx.stroke(); ctx.setLineDash([]);
+      const tp = P(target); if (tp) { ctx.beginPath(); ctx.arc(tp[0], tp[1], 4.5, 0, 7); ctx.fillStyle = '#facc15'; ctx.fill(); ctx.strokeStyle = '#000'; ctx.stroke(); } }
+    // échelle (km)
+    const c0 = P.invert([w / 2 - 50, h / 2]), c1 = P.invert([w / 2 + 50, h / 2]); // échelle mesurée au centre de la carte
+    if (c0 && c1 && !isNaN(c0[0]) && !isNaN(c1[0])) { const km = Math.round(d3.geoDistance(c0, c1) * 6371); ctx.strokeStyle = '#ef4444'; ctx.fillStyle = '#ef4444'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(w - 160, h - 26); ctx.lineTo(w - 60, h - 26); ctx.stroke();
+      ctx.font = '700 11px Arial'; ctx.fillText('0', w - 163, h - 32); ctx.fillText(km + ' KM', w - 92, h - 32); }
+  }
+  const setTarget = (ll, label) => { target = ll; const d = Math.round(d3.geoDistance(home, ll) * 6371), az = azimuth(home, ll); sAz.textContent = `Azimut : ${az.toFixed(1)}°`; sDist.textContent = `Distance : ${d} km`; sObj.textContent = label || ll2loc(ll[0], ll[1]); draw(); };
+  const fit = () => { const r = cv.parentElement.getBoundingClientRect(); cv.width = Math.max(200, Math.floor(r.width)); cv.height = Math.max(150, Math.floor(r.height)); draw(); };
+  const save = () => { store.set('wmRot', rot); store.set('wmScale', k); };
+  // rotation (sphère) ou déplacement (autres projections) à la souris ; molette = zoom
+  let drag = null;
+  cv.addEventListener('mousedown', (e) => { drag = { x: e.clientX, y: e.clientY, rot: rot.slice(), pan: pan.slice(), moved: false }; });
+  addEventListener('mouseup', () => { if (drag) { if (drag.moved) save(); drag = null; } });
+  cv.addEventListener('mousemove', (e) => {
+    const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+      if (O.proj === 'ortho') { const s = 90 / (Math.min(cv.width, cv.height) / 2.1 * k) * 1.3; rot = [drag.rot[0] + dx * s, Math.max(-90, Math.min(90, drag.rot[1] - dy * s))]; } else if (O.proj === 'azeq') pan = [drag.pan[0] + dx, drag.pan[1] + dy]; else { rot = [drag.rot[0] + dx * 0.3, 0]; pan = [drag.pan[0], drag.pan[1] + dy]; }
+      draw(); return; }
+    const ll = proj().invert([x, y]); if (!ll || isNaN(ll[0]) || (O.proj === 'ortho' && d3.geoDistance(ll, [-rot[0], -rot[1]]) > Math.PI / 2)) { sLoc.textContent = ''; return; }
+    const d = Math.round(d3.geoDistance(home, ll) * 6371), az = azimuth(home, ll); sLoc.textContent = `${ll2loc(ll[0], ll[1])}  ${Math.abs(ll[1]).toFixed(2)}${ll[1] >= 0 ? 'N' : 'S'} ${Math.abs(ll[0]).toFixed(2)}${ll[0] >= 0 ? 'E' : 'W'}`;
+    if (!target) { sAz.textContent = `Azimut : ${az.toFixed(1)}°`; sDist.textContent = `Distance : ${d} km`; }
+    let best = null, bd = 64; if (O.dxcc || O.spots) for (const en of ents) { const p = proj()([en.lon, en.lat]); if (!p) continue; const q = (p[0] - x) ** 2 + (p[1] - y) ** 2; if (q < bd) { bd = q; best = en; } }
+    cv.title = best ? `${best.abbr} — ${best.name} : ${best.st & 6 ? 'confirmé' : best.st ? 'contacté' : 'pas contacté'}` : '';
+  });
+  cv.addEventListener('click', (e) => { if (drag && drag.moved) return; const r = cv.getBoundingClientRect(), ll = proj().invert([e.clientX - r.left, e.clientY - r.top]); if (ll && !isNaN(ll[0])) setTarget(ll); });
+  cv.addEventListener('wheel', (e) => { e.preventDefault(); k = Math.min(40, Math.max(0.5, k * (e.deltaY < 0 ? 1.2 : 1 / 1.2))); draw(); save(); }, { passive: false });
+  const zoom = (f) => { k = Math.min(40, Math.max(0.5, k * f)); draw(); save(); };
+  const tog = (key, b) => { O[key] = !O[key]; store.set({ grid: 'wmGrid', path: 'wmPath', spots: 'wmSpots', names: 'wmNames' }[key], O[key]); b.classList.toggle('on', O[key]); if (key === 'spots' && O.spots) loadSpots(); draw(); };
+  const tb = (t, key, tip) => { const b = el('button', { class: 'wmb' + (O[key] ? ' on' : ''), title: tip, onclick: () => tog(key, b) }, t); return b; };
+  const sel = (opts, v, l, fn) => { const s = el('select', { 'aria-label': l }, ...opts.map(([x, t]) => el('option', { value: x, selected: x === v }, t))); s.addEventListener('change', () => fn(s.value)); return s; };
+  const bandOpts = [['', '—'], ['*', 'Toutes'], ...W.bands.map((b) => [b, b])];
+  const reload = async () => { const q = new URLSearchParams({ band: (O.dxcc === '*' ? '' : O.dxcc) || (O.loc === '*' ? '' : O.loc) || '', mode: O.mode, dxcc: O.dxcc ? 1 : 0 });
+    msg.textContent = 'Lecture du log…'; try { const r = await api('/api/worldmap?' + q); ents = r.ents; grids = O.loc ? (await api('/api/worldmap?' + new URLSearchParams({ band: O.loc === '*' ? '' : O.loc, mode: O.mode, dxcc: 0 }))).grids : []; msg.textContent = worldTopo ? '' : msg.textContent; } catch (e) { msg.textContent = e.message; } draw(); };
+  const loadSpots = async () => { try { spots = (await api('/api/cluster/spots?n=300')).spots.filter((s) => Date.now() - s.at < 30 * 60e3); } catch (_) { spots = []; } draw(); };
+  const bHome = el('button', { class: 'wmb', title: 'Centrer sur mon QTH', onclick: () => { rot = [-home[0], -home[1]]; pan = [0, 0]; draw(); save(); } }, 'QTH');
+  const bDx = el('button', { class: 'wmb', title: 'Station DX de la fenêtre Ajout de QSO (ou dernier indicatif consulté)', onclick: () => { const g = S.lastGeo; if (!g) return (msg.textContent = 'Tapez un indicatif dans l’Ajout de QSO'); rot = [-g.lon, -g.lat]; setTarget([g.lon, g.lat], `${g.call} ${g.country || ''}`); save(); } }, 'DX');
+  makeWin(id, 'Mappemonde', el('div', { class: 'wmwin' }, el('div', { class: 'wmtools' },
+    tb('▦', 'grid', 'Méridiens et parallèles'), bHome, tb('⟋', 'path', 'Chemin (grand cercle) vers le point cliqué'), bDx, el('button', { class: 'wmb', title: 'Zoom avant', 'aria-label': 'Zoom avant', onclick: () => zoom(1.4) }, '🔍+'),
+    el('button', { class: 'wmb', title: 'Zoom arrière', 'aria-label': 'Zoom arrière', onclick: () => zoom(1 / 1.4) }, '🔍−'), el('button', { class: 'wmb', title: 'Vue d’ensemble', onclick: () => { k = 1; pan = [0, 0]; draw(); save(); } }, '🌍'),
+    tb('Spots', 'spots', 'Spots du DX-Cluster (30 min)'), tb('Noms', 'names', 'Préfixes DXCC sur la carte (zoom)'),
+    el('label', { class: 'wml' }, 'DXCC’s :', sel(bandOpts, O.dxcc, 'DXCC', (v) => { O.dxcc = v; store.set('wmDxcc', v); reload(); })),
+    el('label', { class: 'wml' }, 'QTH Locator :', sel(bandOpts, O.loc, 'QTH Locator', (v) => { O.loc = v; store.set('wmLoc', v); reload(); })),
+    el('label', { class: 'wml' }, 'Modes :', sel([['', 'Tous'], ...W.modes.map((m) => [m, m])], O.mode, 'Modes', (v) => { O.mode = v; store.set('wmMode', v); reload(); })),
+    el('label', { class: 'wml' }, 'Projection :', sel(Object.entries(PROJ), O.proj, 'Projection', (v) => { O.proj = v; store.set('wmProj', v); pan = [0, 0]; draw(); })),
+    el('button', { class: 'wmb', onclick: () => winWmObjects() }, 'Objets')),
+    el('div', { class: 'wmbox' }, cv), el('div', { class: 'wmstat' }, sObj, sAz, sDist, sLoc, el('span', { class: 'wmleg' }, el('i', { style: 'background:#16a34a' }), 'confirmé ', el('i', { style: 'background:#facc15' }), 'contacté ', el('i', { style: 'background:#dc2626' }), 'pas contacté'), msg)),
+    { w: Math.min(1300, $('#desk').clientWidth - 20), h: Math.min(660, $('#desk').clientHeight - 20), x: 10, y: 4 });
+  const w = wins.get(id); w.wm = { center: (ll, label) => { if (O.proj === 'ortho') rot = [-ll[0], -ll[1]]; else rot = [-ll[0], 0]; pan = [0, 0]; setTarget(ll, label); save(); }, ents: () => ents, countries, grids: () => grids, spots: () => spots };
+  new ResizeObserver(() => fit()).observe(cv.parentElement);
+  const tick = setInterval(draw, 60e3); w.onclose = () => clearInterval(tick);
+  fit(); if (O.dxcc || O.loc) reload(); if (O.spots) loadSpots();
+}
+// Carte du Monde › Objets : couches (Pays, DXCC, Locators contactés, Spots) et leurs objets ; clic = centrer la carte
+function winWmObjects() {
+  const id = 'wmobjects'; if (wins.has(id)) return makeWin(id);
+  const wm = () => wins.get('worldmap') && wins.get('worldmap').wm; if (!wm()) return;
+  const LAY = { pays: 'Pays (frontières)', dxcc: 'DXCC', loc: 'Locators contactés', spots: 'Spots du DX-Cluster' };
+  const lay = el('select', { 'aria-label': 'Couche' }, ...Object.entries(LAY).map(([k, t]) => el('option', { value: k }, t))), q = el('input', { 'aria-label': 'Recherche', placeholder: 'recherche…' }), list = el('div', { class: 'ctlist wmlist', role: 'listbox' });
+  let sortAZ = true;
+  const items = () => { const m = wm(); if (!m) return [];
+    if (lay.value === 'pays') return m.countries.map((f) => { const c = d3.geoCentroid(f); return { t: f.properties.name || String(f.id), ll: c }; });
+    if (lay.value === 'dxcc') return m.ents().map((e) => ({ t: `${e.abbr} — ${e.name}${e.st & 6 ? ' (confirmé)' : e.st ? ' (contacté)' : ''}`, ll: [e.lon, e.lat] }));
+    if (lay.value === 'loc') return m.grids().map((g) => ({ t: `${g.g} — ${g.n} QSO${g.c || g.l ? ', confirmé' : ''}`, ll: [(g.g.charCodeAt(0) - 65) * 20 - 180 + +g.g[2] * 2 + 1, (g.g.charCodeAt(1) - 65) * 10 - 90 + +g.g[3] + 0.5] }));
+    return m.spots().map((s) => { const e = m.ents().find((x) => x.abbr === s.dxcc); return e ? { t: `${s.call} — ${s.qrg} ${s.mode || ''}`, ll: [e.lon, e.lat] } : null; }).filter(Boolean); };
+  const drawL = () => { const f = q.value.trim().toLowerCase(); let it = items().filter((x) => !f || x.t.toLowerCase().includes(f)); if (sortAZ) it.sort((a, b) => a.t.localeCompare(b.t, 'fr'));
+    list.replaceChildren(...it.slice(0, 2000).map((x) => el('div', { class: 'cti', role: 'option', tabindex: 0, onclick: () => wm() && wm().center(x.ll, x.t) }, x.t))); };
+  lay.addEventListener('change', drawL); q.addEventListener('input', drawL);
+  makeWin(id, 'Objets couche', el('div', { class: 'wmobjwin' }, el('label', { class: 'agl' }, el('span', {}, 'Couche :'), lay), list, el('label', { class: 'agl' }, el('span', {}, 'Recherche :'), q),
+    el('div', { class: 'wbtns' }, el('button', { onclick: () => { sortAZ = !sortAZ; drawL(); } }, 'Tri'), el('button', { onclick: () => closeWin(id) }, '✖ Fermer'))), { w: 380, h: 520, x: 60, y: 60 });
+  drawL();
+}
 // ---------------------------------------------------------------- Interface Transceiver (CAT) : le navigateur parle au TRX par le port USB série (Web Serial, Chrome / Edge)
 // transceiver 1 ; protocole Yaesu « nouvelle génération » (FTX-1, FTDX10, FT-710, FTDX101) : FA (VFO A), MD0 (mode), SM0 (S-mètre)
 const TRX_MODES = [['LSB', '1'], ['USB', '2'], ['CW-U', '3'], ['FM', '4'], ['AM', '5'], ['RTTY-L', '6'], ['CW-L', '7'], ['DATA-L', '8'], ['RTTY-U', '9'], ['DATA-FM', 'A'], ['FM-N', 'B'], ['DATA-U', 'C'], ['AM-N', 'D'], ['PSK', 'E'], ['D-FM-N', 'F']];

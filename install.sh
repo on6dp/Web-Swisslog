@@ -25,6 +25,12 @@ sudo mkdir -p "$APP/lib" "$APP/tools"
 sudo cp -r "$SRC/lib/." "$APP/lib/"
 sudo cp -r "$SRC/tools/." "$APP/tools/"
 sudo cp -r "$SRC/public/." "$APP/public/"
+# carte du monde (Affiche › Carte du Monde) : frontières des pays (Natural Earth 1:50m, world-atlas), téléchargées une fois
+sudo mkdir -p "$APP/public/vendor"
+if [ ! -s "$APP/public/vendor/countries-50m.json" ]; then
+  sudo curl -fsSL -o "$APP/public/vendor/countries-50m.json" https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json \
+    || echo "ATTENTION : carte des pays non téléchargée (Carte du Monde sans frontières) — relancez install.sh plus tard"
+fi
 sudo mkdir -p "$APP/reports" && sudo cp -r "$SRC/reports/." "$APP/reports/"
 
 # 3. table des pays (cty.dat de AD1C) : country-files.com bloque les téléchargements hors navigateur,

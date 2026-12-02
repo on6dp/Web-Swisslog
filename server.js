@@ -24,7 +24,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '0.80'; // à augmenter à chaque mise à jour publiée
+const VERSION = '0.81'; // à augmenter à chaque mise à jour publiée
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -1460,6 +1460,22 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/cluster/send' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')); return send(res, cluster.write(String(b.text || '').slice(0, 250)) ? 200 : 409, { ok: true, state: cluster.state }); }
     if (p === '/api/cluster/lists' && req.method === 'POST') { await refreshLists(true); return send(res, 200, { lotw: userLists.lotw.size, eqsl: userLists.eqsl.size }); }
+    // ---------- Affiche › Carte du Monde : entités DXCC (position, état contacté / confirmé), carrés locator contactés, QTH
+    if (p === '/api/worldmap' && req.method === 'GET') {
+      const band = u.searchParams.get('band') || '', mode = u.searchParams.get('mode') || '', bands = cfg().bands.map((b) => b[0]);
+      let ents = [];
+      if (swlctry.ok) {
+        const D = swlctry.db(), ll = D.prepare('SELECT LONGITUDE lon, LATITUDE lat FROM CTRY_INFO_TAB WHERE CTRYINFOID = ?');
+        ents = swlctry.list('').filter((d) => d.deleted !== 'D').map((d) => { const i = ll.get(d.ctryinfoid) || {}; return { abbr: d.abbr, name: d.name, lat: i.lat, lon: i.lon, st: 0 }; }).filter((e) => Number.isFinite(e.lat) && Number.isFinite(e.lon));
+        if (u.searchParams.get('dxcc') !== '0') {
+          try { const m = statMatrix.compute({ db, swlctry, statdb, sdb: sdbOpen(), lookupCty, stat: 'DXCC', cols: [{ band: band || 'all', mode: mode || '*', bands: band ? [band] : bands, modes: [mode || '*'] }], deleted: false });
+            const st = new Map((m.rows || []).map((r) => [r.key, r.cells ? r.cells[0] : 0])); for (const e of ents) e.st = st.get(e.abbr) || 0; } catch (_) {}
+        }
+      }
+      const W = ["IFNULL(gridsquare, '') <> ''"], A = {}; if (band) { W.push('band = :b'); A.b = band; } if (mode) { W.push('mode = :m'); A.m = mode; }
+      const grids = db.prepare(`SELECT upper(substr(gridsquare, 1, 4)) g, COUNT(*) n, MAX(qsl_rcvd = 'Y') c, MAX(lotw_rcvd = 'Y' OR eqsl_rcvd = 'Y') l FROM qso WHERE ${W.join(' AND ')} GROUP BY g`).all(A).filter((r) => /^[A-R]{2}\d{2}$/.test(r.g));
+      return send(res, 200, { home: home(), myGrid: stationGrid(), ents, grids, bands, modes: cfg().modes.map((x) => x[0]) });
+    }
     if (p === '/api/quickinfo' && req.method === 'GET') {
       const call = String(u.searchParams.get('call') || '').toUpperCase().trim(); if (!call) return send(res, 400, { error: 'indicatif manquant' });
       const t = swlctry.ok ? swlctry.test(call, new Date().toISOString().slice(0, 10)) : null;
