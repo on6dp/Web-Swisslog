@@ -190,7 +190,7 @@ const MENUS = () => ({
   'Options': [
     ['Options pour la fenêtre active', NA, { hdr: true }],
     ['Langue', () => winLang()],
-    ['Imprime / Affichage le 0 barré...', () => togglePref('zero'), { chk: 'zero' }],
+    ['Imprime / Affichage le 0 barré...', () => winZero()],
     ['Définir les polices de caractères pour toutes les fenêtres', () => winFonts()], SEP,
     ['Callbook CD / Bases de donnés Internet', NA],
     ['Définitions QSL-Manager', NA],
@@ -3051,7 +3051,7 @@ function spqCell(m, c, q) {
     const n = +v;
     s = c.format && /[0#]/.test(c.format) ? fmtNumD(n, c.format, m.decSep) : /int|smallint|word/i.test(c.type) ? String(Math.round(n)) : String(+n.toFixed(3)).replace('.', m.decSep);
   } else s = String(v);
-  return prefs.zero ? s.replace(/0/g, 'Ø') : s; // Options › Imprime / Affichage le 0 barré
+  return prefs.zero ? s.replace(/0/g, zeroChar()) : s; // Options › Imprime / Affichage le 0 barré
 }
 const PAPERS = { A4: [8.27, 11.69], Letter: [8.5, 11], A3: [11.69, 16.54] };
 // mise en page des listes (.spq) : tailles en points (1/72 pouce)
@@ -5518,6 +5518,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.90'),
+    el('ul', {}, ['Options › Imprime / Affichage le 0 barré : fenêtre « Caractère utilisé pour le zéro barré » (case à cocher, valeur décimale — 216 = Ø —, caractère sélectionné)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.89'),
     el('ul', {}, ['Options › Langue : fenêtre « Sélectionne la langue » (Allemand, Anglais, Espagnol, Français, Italien, Portugais) ; le log web est pour l\'instant en français'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.88'),
@@ -5719,6 +5721,19 @@ function winNews() {
 
 // Affiche › Affichage rapide des statistiques (Ctrl+U) : « Info statistique » de l'indicatif de la ligne sélectionnée du carnet
 function quickStatsSel() { const q = S.rows && S.rows.find((r) => r.id === S.selId); winQuickInfo(q ? q.call : selCall()); }
+// Options › Imprime / Affichage le 0 barré : « Caractère utilisé pour le zéro barré » (valeur décimale, par défaut 216 = Ø)
+const zeroChar = () => String.fromCharCode(+store.get('zeroCode', 216) || 216);
+function winZero() {
+  const id = 'zero'; if (wins.has(id)) return makeWin(id);
+  const ck = el('input', { type: 'checkbox', checked: !!prefs.zero, 'aria-label': 'Imprime / Affichage Zéro barré' }), code = el('input', { type: 'number', min: 33, max: 65535, value: +store.get('zeroCode', 216) || 216, 'aria-label': 'Valeur décimale pour le zéro barré', style: 'width:90px' });
+  const ch = el('input', { readOnly: true, value: zeroChar(), 'aria-label': 'Caractère sélectionné', style: 'width:90px;font-weight:800' });
+  code.addEventListener('input', () => { const n = +code.value; ch.value = n >= 33 ? String.fromCharCode(n) : ''; });
+  ch.readOnly = false; ch.addEventListener('input', () => { if (ch.value) { code.value = ch.value.codePointAt(ch.value.length - 1); ch.value = ch.value.slice(-1); } });
+  const R = (t, e) => el('div', { class: 'zrow' }, el('span', {}, t), e);
+  makeWin(id, 'Caractère utilisé pour le zéro barré', el('div', { class: 'cbedit' }, el('label', { class: 'chk' }, ck, ' Imprime / Affichage Zéro barré'), R('Valeur décimale pour le zéro barré :', code), R('Caractère sélectionné :', ch),
+    el('p', { class: 'hint' }, 'À l’écran, les 0 sont barrés par la police ; à l’impression des rapports, les 0 sont remplacés par ce caractère.'),
+    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: () => { store.set('zeroCode', +code.value || 216); setPref('zero', ck.checked); closeWin(id); if (typeof renderRows === 'function') renderRows(); } }, '✔ OK'), el('button', { onclick: () => closeWin(id) }, '✖ Annuler'))), { w: 420, x: 420, y: 140 });
+}
 // Options › Langue : « Sélectionne la langue » (le log web est en français ; le choix est gardé pour les traductions à venir)
 function winLang() {
   const id = 'lang'; if (wins.has(id)) return makeWin(id);

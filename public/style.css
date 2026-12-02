@@ -702,3 +702,4 @@ body:not(.grpbar-on) #tb3{display:none!important}.grpx{padding:0 7px;font-weight
 .carnet-edge:hover{background:rgba(59,130,246,.4)}#carnet-rsz{width:22px;height:22px;background-color:rgba(226,232,240,.9)}
 body.carnetrsz-w,body.carnetrsz-w *{cursor:ew-resize!important;user-select:none!important}body.carnetrsz-h,body.carnetrsz-h *{cursor:ns-resize!important;user-select:none!important}
 .langwin{display:grid;grid-template-columns:1fr auto;gap:8px}.langlist{min-height:190px;background:#fff}.langb{display:flex;flex-direction:column;gap:8px}.langb button{min-width:90px}.langwin .hint{grid-column:1/-1;margin:0}
+.zrow{display:flex;justify-content:space-between;align-items:center;font-weight:700;gap:10px}
