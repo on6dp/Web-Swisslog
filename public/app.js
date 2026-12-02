@@ -189,7 +189,7 @@ const MENUS = () => ({
   ],
   'Options': [
     ['Options pour la fenêtre active', NA, { hdr: true }],
-    ['Langue', NA],
+    ['Langue', () => winLang()],
     ['Imprime / Affichage le 0 barré...', () => togglePref('zero'), { chk: 'zero' }],
     ['Définir les polices de caractères pour toutes les fenêtres', () => winFonts()], SEP,
     ['Callbook CD / Bases de donnés Internet', NA],
@@ -5518,6 +5518,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.89'),
+    el('ul', {}, ['Options › Langue : fenêtre « Sélectionne la langue » (Allemand, Anglais, Espagnol, Français, Italien, Portugais) ; le log web est pour l\'instant en français'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.88'),
     el('ul', {}, ['Fenêtre du carnet : largeur et hauteur réglables aussi par le bord droit et le bord du bas (ils s\'éclairent en bleu au survol), en plus du coin ◢'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.87'),
@@ -5717,6 +5719,17 @@ function winNews() {
 
 // Affiche › Affichage rapide des statistiques (Ctrl+U) : « Info statistique » de l'indicatif de la ligne sélectionnée du carnet
 function quickStatsSel() { const q = S.rows && S.rows.find((r) => r.id === S.selId); winQuickInfo(q ? q.call : selCall()); }
+// Options › Langue : « Sélectionne la langue » (le log web est en français ; le choix est gardé pour les traductions à venir)
+function winLang() {
+  const id = 'lang'; if (wins.has(id)) return makeWin(id);
+  const L = ['Allemand', 'Anglais', 'Espagnol', 'Français', 'Italien', 'Portugais']; let cur = store.get('lang', 'Français');
+  const msg = el('p', { class: 'hint' }), list = el('div', { class: 'ctlist langlist', role: 'listbox', 'aria-label': 'Langue' });
+  const draw = () => { list.replaceChildren(...L.map((l) => el('div', { class: 'cti' + (l === cur ? ' on' : ''), role: 'option', tabindex: 0, 'aria-selected': l === cur, onclick: () => { cur = l; draw(); }, ondblclick: ok }, l)));
+    msg.textContent = cur === 'Français' ? '' : `Le log web n'existe pour l'instant qu'en français : la langue « ${cur} » sera utilisée quand sa traduction sera faite.`; };
+  function ok() { store.set('lang', cur); closeWin(id); }
+  makeWin(id, 'Sélectionne la langue', el('div', { class: 'langwin' }, list, el('div', { class: 'langb' }, el('button', { class: 'ok', onclick: ok }, 'OK'), el('button', { onclick: () => closeWin(id) }, 'Annuler')), msg), { w: 380, x: 400, y: 120 });
+  draw();
+}
 // ---------------------------------------------------------------- Affiche › Table de relations croisées (Ctrl+K) : définitions .PVT de Swisslog
 async function winPivot() {
   const id = 'pivot'; if (wins.has(id)) return makeWin(id);
