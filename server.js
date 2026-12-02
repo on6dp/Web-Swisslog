@@ -27,7 +27,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '0.99'; // à augmenter à chaque mise à jour publiée
+const VERSION = '1.00'; // à augmenter à chaque mise à jour publiée
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -79,6 +79,7 @@ function cfg() {
   if (cfgCache && cfgCache.db === dbName) return cfgCache.v;
   const j = (k) => { try { const v = getMeta('cfg_' + k); return v ? JSON.parse(v) : null; } catch (_) { return null; } };
   const v = { bands: j('bands') || config.bands, modes: j('modes') || config.modes, bandplan: j('bandplan') || config.bandplan, repbands: j('repbands') || config.repbands || DEFAULT_REPBANDS, repmodes: j('repmodes') || config.repmodes || DEFAULT_REPMODES, sortrules: j('sortrules') || config.sortrules || DEFAULT_SORTRULES, qsltext: j('qsltext') || config.qsltext || DEFAULT_QSLTEXT, nets: j('nets') || [], agenda: j('agenda') || [], statreps: j('statreps') || DEFAULT_STATREPS, addopts: j('addopts') || {}, myqths: j('myqths') || [], myqth: j('myqth') || '', qslactions: j('qslactions') || ['Buro', 'Direct', 'eQSL', 'EURAO', 'LOTW', 'LOTW+eQSL', 'Non', 'OQRSBureau', 'Via'] };
+  v.statoff = j('statoff') || []; // Options › Statistiques actives : statistiques désactivées
   cfgCache = { db: dbName, v }; return v;
 }
 const bandOf = (khz) => { for (const [b, lo, hi] of cfg().bands) if (khz >= lo && khz <= hi) return b; return ''; };
@@ -1284,6 +1285,7 @@ const server = http.createServer(async (req, res) => {
         setMeta(db, 'cfg_myqths', JSON.stringify(next.myqths)); }
       if (typeof b.myqth === 'string') { next.myqth = b.myqth.slice(0, 40); setMeta(db, 'cfg_myqth', JSON.stringify(next.myqth)); }
       if (Array.isArray(b.qslactions)) { next.qslactions = [...new Set(b.qslactions.map((x) => String(x || '').trim().slice(0, 30)).filter(Boolean))].slice(0, 100); setMeta(db, 'cfg_qslactions', JSON.stringify(next.qslactions)); }
+      if (Array.isArray(b.statoff)) { next.statoff = [...new Set(b.statoff.map((x) => String(x || '').trim().slice(0, 60)).filter(Boolean))].slice(0, 2000); setMeta(db, 'cfg_statoff', JSON.stringify(next.statoff)); }
       if (Array.isArray(b.statreps)) {
         next.statreps = b.statreps.filter((r) => r && String(r.name || '').trim()).slice(0, 200).map((r) => ({ name: String(r.name).trim().slice(0, 60), desc: String(r.desc || '').slice(0, 200),
           bands: (r.bands || []).map(String).slice(0, 60), modes: (r.modes || []).map(String).slice(0, 120), order: r.order === 'mb' ? 'mb' : 'bm',

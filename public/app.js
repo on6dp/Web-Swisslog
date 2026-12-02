@@ -23,7 +23,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem('on6dplog.' + k); return v ? JSON.parse(v) : d; } catch (_) { return d; } },
   set(k, v) { try { localStorage.setItem('on6dplog.' + k, JSON.stringify(v)); } catch (_) {} },
 };
-const PREFS_DEFAULT = { smeter: true, autoFit: true, quickStats: true, autoRefresh: true, saveOnQuit: true, fcc: true, network: true, statsActive: false, zero: false,
+const PREFS_DEFAULT = { smeter: true, autoFit: true, quickStats: true, autoRefresh: true, saveOnQuit: true, fcc: true, network: false, statsActive: false, zero: false,
   font: 'Inter, "Segoe UI", system-ui, sans-serif', fontSize: 13, deskBg: '#f3f5f8' };
 const prefs = { ...PREFS_DEFAULT, ...store.get('prefs', {}) };
 const pref = (k) => prefs[k];
@@ -215,10 +215,10 @@ const MENUS = () => ({
     ['Couleurs Windows', () => winWinColor()],
     ['Police de caractère pour la fenêtre active', () => winFontDlg('active')],
     ['Sauve le bureau en quittant', () => togglePref('saveOnQuit'), { chk: 'saveOnQuit' }],
-    ['Sauve le bureau...', () => saveDesk(true)],
-    ['Rappelle le bureau...', () => restoreDesk(true)],
-    ['Statistiques actives', () => togglePref('statsActive'), { chk: 'statsActive' }],
-    ['Activer le réseau', () => togglePref('network'), { chk: 'network' }],
+    ['Sauve le bureau...', () => winDesks(true)],
+    ['Rappelle le bureau...', () => winDesks(false)],
+    ['Statistiques actives', () => winStatActive()],
+    ['Activer le réseau', () => netToggle(), { chk: 'network' }],
   ],
   'Assistance': [
     ['Imprime les Cartes QSL', NA],
@@ -1810,6 +1810,35 @@ function winSaveProps() {
         else { const d = store.get('desk', {}); d[wid] = { ...(d[wid] || {}), ...geo(), open: true }; store.set('desk', d); } closeWin(id); } }, '✔ OK'), el('button', { onclick: () => closeWin(id) }, '✖ Annuler'))),
     { w: 480, x: Math.min(innerWidth - 500, tw.offsetLeft + 40), y: Math.max(10, tw.offsetTop + 30) });
 }
+// Options › Sauve le bureau… / Rappelle le bureau… : bureaux nommés (« Sauve les propriétés du bureau » : LOGBOOK, ON6DP…)
+const DESK_OPEN = { add: () => winAdd(), stats: () => winStats(), compass: () => winCompass(), cluster: () => winCluster(), telnet: () => winTelnet(), cbtable: () => winCbTable(), quickinfo: () => winQuickInfo(),
+  prop: () => winProp(), agenda: () => winAgenda(), net: () => winNet(), qslmgr: () => winQslMgr(), bandmap: () => winBandMap(), jtmap: () => winJtMap(), worldmap: () => winWorldMap(), trx: () => winTrx(), winkeyer: () => winKeyer() };
+function deskSnap() { const d = {}; for (const [id, w] of wins) if (DESK_OPEN[id]) d[id] = { x: w.offsetLeft, y: w.offsetTop, w: w.offsetWidth, h: w.offsetHeight, open: true };
+  return { wins: d, carnetSize: store.get('carnetSize', null), carnetPos: store.get('carnetPos', null), deskBg: prefs.deskBg }; }
+async function deskApply(s) {
+  for (const id of [...wins.keys()]) if (DESK_OPEN[id] && !s.wins[id]) closeWin(id, true);
+  const d = store.get('desk', {}); for (const [id, g] of Object.entries(s.wins)) d[id] = { ...(d[id] || {}), ...g }; store.set('desk', d);
+  for (const [id, g] of Object.entries(s.wins)) { try { if (!wins.has(id)) await DESK_OPEN[id](); const w = wins.get(id); if (w) Object.assign(w.style, { left: g.x + 'px', top: g.y + 'px', width: g.w + 'px', height: g.h + 'px' }); } catch (_) {} }
+  if (s.carnetSize !== undefined) { store.set('carnetSize', s.carnetSize); store.set('carnetPos', s.carnetPos); try { carnetSize(s.carnetSize, true); } catch (_) {} }
+  if (s.deskBg) setPref('deskBg', s.deskBg);
+}
+function winDesks(saving) {
+  const id = 'desks'; if (wins.has(id)) closeWin(id, true);
+  const all = store.get('desks', {}), names = () => (saving ? [] : ['Défaut']).concat(Object.keys(all));
+  // « Défaut » : le bureau sauvé automatiquement (en quittant / Sauve le bureau)
+  const defSnap = () => { const d = store.get('desk', {}); return { wins: Object.fromEntries(Object.entries(d).filter(([k, g]) => g.open && DESK_OPEN[k])) }; };
+  let cur = names()[0] || ''; const desc = el('input', { value: cur || 'LOGBOOK', 'aria-label': 'Description' }), box = el('div', { class: 'wpl', tabindex: 0 });
+  const draw = () => box.replaceChildren(...names().map((n) => el('div', { class: 'wpi' + (n === cur ? ' on' : ''), onclick: () => { cur = n; desc.value = n; draw(); }, ondblclick: () => { cur = n; ok(); } }, n)));
+  const ok = async () => { const n = desc.value.trim().slice(0, 40);
+    if (saving) { if (!n) return alertWin('Donnez une description au bureau.'); all[n] = deskSnap(); store.set('desks', all); saveDesk(); closeWin(id); return; }
+    const s = cur === 'Défaut' ? defSnap() : all[cur]; if (!s) return; closeWin(id); await deskApply(s); };
+  draw();
+  makeWin(id, saving ? 'Sauve les propriétés du bureau' : 'Sélectionner le bureau SVP', el('div', { class: 'wpw' }, box, el('div', { class: 'olr wpd' }, el('b', {}, 'Description :'), desc, saving ? '' : ''),
+    el('p', { class: 'hint' }, saving ? 'OK sauve sous cette description les fenêtres ouvertes, leurs positions et tailles, la taille du carnet et la couleur de fond.' : 'Choisissez un bureau (double-clic ou OK) : les fenêtres sont rouvertes à leur place.'),
+    el('div', { class: 'wbtns' }, saving ? el('button', { onclick: () => { const n = desc.value.trim().slice(0, 40); if (!n) return; all[n] = deskSnap(); cur = n; store.set('desks', all); draw(); } }, '➕ Nouveau') : '',
+      el('button', { onclick: () => { if (cur === 'Défaut') return alertWin('Le bureau « Défaut » ne peut pas être supprimé.'); if (!cur || !all[cur]) return; delete all[cur]; store.set('desks', all); cur = names()[0] || ''; desc.value = cur; draw(); } }, '➖ Supprime'), el('span', { style: 'flex:1' }),
+      el('button', { class: 'ok', onclick: ok }, '✔ OK'), el('button', { onclick: () => closeWin(id) }, '✖ Annuler'))), { w: 480, x: 300, y: 80 });
+}
 function restoreDesk(announce) {
   const d = store.get('desk', {});
   // la fenêtre Ajout de QSOs ne s'ouvre jamais d'office au chargement de la page (F2, +QSO ou Affiche › Ajout de QSOs)
@@ -1843,11 +1872,34 @@ const RST_LIST = ['-24', '-20', '-15', '-10', '-05', '+00', '+05', '+10', '599',
 const wpxOf = (call) => { const b = (call || '').split('/').sort((a, c) => c.length - a.length)[0] || ''; const m = b.match(/^([A-Z0-9]*?\d+)[A-Z]/); return m ? m[1] : b.replace(/[A-Z]+$/, '') + (/\d$/.test(b) ? '' : '0'); };
 // statistiques de membres (champ spécial C_SPn de la fiche Callbook) : AGCW, CWOPS, FISTS… — liste des définitions, une seule fois
 let memberDefs = null;
+// Options › Activer le réseau : avertissement de Swisslog (Oui / Non) avant d'activer
+function netToggle() {
+  if (prefs.network) return setPref('network', false);
+  const id = 'netwarn'; if (wins.has(id)) return makeWin(id);
+  makeWin(id, 'Avertissement', el('div', {}, el('div', { class: 'msg', style: 'white-space:pre-line' }, el('span', { style: 'font-size:28px;float:left;margin:0 12px 6px 0' }, '⚠️'),
+    'Vous ne devriez pas activer cette option SAUF si vous souhaitez configurer la base de données Swisslog pour qu\u2019elle soit partagée au sein d\u2019un réseau. Cela nécessite une configuration spéciale qui est expliquée dans la documentation.\nVoulez-vous vraiment activer cette fonction ?'),
+    el('div', { class: 'wbtns', style: 'justify-content:center' }, el('button', { class: 'primary', onclick: () => { setPref('network', true); closeWin(id); } }, 'Oui'), el('button', { onclick: () => closeWin(id) }, 'Non'))), { w: 640, x: 260, y: 140 });
+}
+// Options › Statistiques actives : « Veuillez marquer toutes les statistiques qui seront contrôlées lors de l'introduction d'un nouveau QSO »
+async function winStatActive() {
+  const id = 'statactive'; if (wins.has(id)) return makeWin(id);
+  const rows = await api('/api/statdef?type=S').then((r) => r.rows || []).catch(() => []);
+  const names = [...new Set(rows.map((r) => String(r.NAME || '').trim()).filter(Boolean))].sort((p, q) => p.localeCompare(q, 'fr', { numeric: true }));
+  if (!names.length) return alertWin('Aucune statistique définie dans la base des statistiques (Statistiques › Définitions).');
+  const off = new Set(CONFIG.statoff || []), cb = names.map((n) => [n, el('input', { type: 'checkbox', checked: !off.has(n) })]);
+  const all = (v) => cb.forEach(([, c]) => (c.checked = v));
+  makeWin(id, 'Statistiques actives', el('div', { class: 'saw' }, el('div', { class: 'sah' }, 'Veuillez marquer toutes les statistiques qui seront contrôlées lors de l’introduction d’un nouveau QSO. La désactivation des statistiques améliore les performances.'),
+    el('div', { class: 'sal' }, ...cb.map(([n, c]) => el('label', { class: 'chk' }, c, ' ' + n))),
+    el('div', { class: 'wbtns' }, el('button', { onclick: () => all(true) }, 'Tout activer'), el('button', { onclick: () => all(false) }, 'Tout désactiver'), el('span', { style: 'flex:1' }),
+      el('button', { class: 'ok', onclick: async () => { const l = cb.filter(([, c]) => !c.checked).map(([n]) => n); try { await jpost('/api/config', { statoff: l }, 'PUT'); CONFIG.statoff = l; closeWin(id); } catch (e) { alertWin('Erreur : ' + e.message); } } }, '✔ OK'))),
+    { w: 360, h: 560, x: 360, y: 30 });
+}
 function memberStats() {
   if (!memberDefs) memberDefs = Promise.all(['S', 'P'].map((t) => api('/api/statdef?type=' + t).then((r) => r.rows || []).catch(() => []))).then(([x, y]) => {
     const m = new Map(); for (const r of [...x, ...y]) { const mm = /^(?:C_)?SP(\d+)$/i.exec(String(r.FIELD || '').replace(/^.*\./, '')); if (mm && r.NAME && !m.has(String(r.NAME).trim())) m.set(String(r.NAME).trim(), 'c_sp' + mm[1]); }
     return [...m].sort((p, q) => p[0].localeCompare(q[0], 'fr', { numeric: true })); });
-  return memberDefs;
+  // Options › Statistiques actives : les statistiques désactivées ne sont pas contrôlées dans l'Ajout de QSO
+  return memberDefs.then((l) => l.filter(([n]) => !(CONFIG.statoff || []).includes(n)));
 }
 function qsoForm(mode, data = {}) {
   const f = {}, out = {};
@@ -5744,6 +5796,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.00'),
+    el('ul', {}, ['Options › Sauve le bureau… / Rappelle le bureau… : bureaux nommés (« Sauve les propriétés du bureau », « Sélectionner le bureau SVP » avec Défaut)', 'Options › Statistiques actives : liste des statistiques à contrôler lors de l\'introduction d\'un nouveau QSO (Tout activer, Tout désactiver)', 'Options › Activer le réseau : avertissement Oui / Non avant activation'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.99'),
     el('ul', {}, ['Options › Sauve le bureau en quittant (case à cocher) : le bureau est aussi sauvé quand on ferme l\'onglet ou le navigateur'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.98'),

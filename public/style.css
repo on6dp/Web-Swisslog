@@ -730,3 +730,4 @@ body.carnetrsz-w,body.carnetrsz-w *{cursor:ew-resize!important;user-select:none!
 /* boîte Couleurs (comme Windows) */
 .cdw{display:flex;flex-direction:column;gap:6px}.cdl{font-weight:700}.cdg{display:grid;grid-template-columns:repeat(8,22px);gap:5px}.cdsw{width:22px;height:18px;padding:0;border:1px solid #475569;border-radius:3px;min-width:0}
 .cdsw.on{outline:2px solid #000;outline-offset:1px}.cdmore{display:flex;flex-direction:column;gap:6px}.cdprev{display:inline-block;width:40px;height:22px;border:1px solid #475569;border-radius:4px}
+.saw{display:flex;flex-direction:column;gap:6px;height:100%}.sah{background:#a9c6ea;border:2px solid #64748b;border-radius:10px;padding:8px;text-align:center;font-weight:700}.sal{flex:1;overflow:auto;display:flex;flex-direction:column;gap:3px;background:#f0f8ff;border:1px solid #94a3b8;border-radius:8px;padding:6px}
