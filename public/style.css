@@ -711,3 +711,9 @@ body.carnetrsz-w,body.carnetrsz-w *{cursor:ew-resize!important;user-select:none!
 .cbowin{display:flex;flex-direction:column;gap:6px}.cbopt{display:flex;flex-direction:column;gap:8px;padding:8px;background:#eef4fb;border-radius:10px}.cbcds{display:flex;flex-direction:column;gap:4px;padding-bottom:8px;border-bottom:1px solid #94a3b8}
 .cbnet{display:flex;flex-direction:column;gap:6px}.cbprov{display:flex;flex-direction:column;gap:3px}.cbpr{display:flex;align-items:center;gap:6px;margin-left:22px;font-weight:700}.cbpr input{flex:1;min-width:0}
 .cbch{text-align:center;font-weight:800}.cbcp{display:grid;grid-template-columns:1fr 1fr;gap:8px 20px;padding:12px 20px;border:1px solid #94a3b8;border-radius:10px;margin:0 30px}
+/* Interface CW (CWType / CWGET) et Interface contrôle Rotor */
+.cwiw{display:flex;flex-direction:column;gap:6px;height:100%}.cwih{display:flex;gap:6px;background:#a9c6ea;padding:6px;border-radius:10px}.cwil{flex:1;display:flex;flex-direction:column;gap:8px}.cwir{display:flex;align-items:center;gap:6px}
+.cwit{font-weight:700;padding-left:12px}.cwiby{width:180px;border:1px solid #64748b;border-radius:8px;padding:4px;font-weight:700}.cwini{flex:1;min-height:230px;font-family:Consolas,monospace;background:#f0f8ff;border-radius:10px}
+.rotw{display:flex;flex-direction:column;gap:6px}.rotp{display:flex;flex-direction:column;gap:6px;padding:10px 14px;background:#a9c6ea;border-radius:10px}.rotpb{align-self:flex-start;min-width:180px}
+.rotb{display:grid;grid-template-columns:repeat(4,1fr);gap:4px 10px;padding:6px 8px;background:#f0f8ff;border:1px solid #64748b;border-radius:8px}
+.cwdw{display:flex;flex-direction:column;gap:6px}.cwdh{background:#a9c6ea;padding:6px 10px;border-radius:10px;font-weight:800;font-size:1.05em}.cwdp{display:flex;align-items:center;gap:8px;padding:24px 30px;background:#a9c6ea;border-radius:10px}

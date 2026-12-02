@@ -195,9 +195,10 @@ const MENUS = () => ({
     ['Définir les polices de caractères pour toutes les fenêtres', () => winFontDlg('all')], SEP,
     ['Callbook CD / Bases de donnés Internet', () => winCallbookOpts()],
     ['Définitions QSL-Manager', () => winQslMgr()],
-    ['Interface Rotor', null, { sub: [1, 2, 3, 4].map((n) => [`Rotor ${n}`, NA]) }],
-    ['Interface Transceiver', null, { sub: [['Configuration...', () => winTrxConf()]] }],
-    ['Interface CW', null, { sub: [['Configuration...', NA]] }],
+    ['Interface Rotor', null, { subFn: () => [1, 2, 3, 4].map((n) => [rotConf(n).name || `Rotor ${n}`, () => winRotor(n), { chkFn: () => !!(ROT[n] && ROT[n].port) }]) }],
+    ['Interface Transceiver', null, { subFn: () => [1, 2, 3, 4, 5, 6, 7, 8].map((n) => [trxConfN(n).name, () => winTrxConf(n), { chkFn: () => trxActive() === n }]) }],
+    ['Interface CW', null, { subFn: () => [...[['CWType', 'cwtype'], ['K1EL WinKeyer', 'winkeyer']].map(([t, k]) => [t, () => cwIface(k, t), { chkFn: () => store.get('cwIface', 'winkeyer') === k }]), SEP,
+      ...[['CWGet', 'cwget'], ['CW Skimmer', 'cwskimmer'], ['MRP40', 'mrp40'], ['SDC Skimmer', 'sdc'], ['Aucun', 'none']].map(([t, k]) => [t, () => cwIface(k, t), { chkFn: () => store.get('cwIface', 'winkeyer') === k }])] }],
     ['Interface Modes Numériques', null, { sub: [['Configuration...', NA]] }], SEP,
     ['Activer la liaison vers DX Atlas', NA], SEP,
     ["Rechercher l'état américain dans la base de données FCC pour les fenêtres de message DX et de cartes de bande", () => togglePref('fcc'), { chk: 'fcc' }],
@@ -282,13 +283,13 @@ function buildItems(items, drop) {
     if (it === SEP) { drop.append(el('hr')); continue; }
     const [lab, fn, o = {}] = it;
     const label = typeof lab === 'function' ? lab() : lab;
-    const checked = o.chk ? !!prefs[o.chk] : o.chkFn ? o.chkFn() : false;
-    const b = el('button', { role: 'menuitem', class: (o.hdr ? 'hdr ' : '') + (o.sub ? 'hassub' : ''), disabled: !fn && !o.sub,
-      title: !fn && !o.sub && !o.hdr ? 'Prévu dans une prochaine version' : null },
-      el('span', { class: 'chk' }, checked ? '✓' : ''), el('span', { class: 'lab' }, label), el('span', { class: 'key' }, o.k || (o.sub ? '›' : '')));
-    if (o.sub) {
+    const checked = o.chk ? !!prefs[o.chk] : o.chkFn ? o.chkFn() : false; const sub = o.subFn ? o.subFn() : o.sub;
+    const b = el('button', { role: 'menuitem', class: (o.hdr ? 'hdr ' : '') + (sub ? 'hassub' : ''), disabled: !fn && !sub,
+      title: !fn && !sub && !o.hdr ? 'Prévu dans une prochaine version' : null },
+      el('span', { class: 'chk' }, checked ? '✓' : ''), el('span', { class: 'lab' }, label), el('span', { class: 'key' }, o.k || (sub ? '›' : '')));
+    if (sub) {
       const sd = el('div', { class: 'drop subdrop', role: 'menu' });
-      buildItems(o.sub, sd);
+      buildItems(sub, sd);
       const wrap = el('div', { class: 'subwrap' }, b, sd);
       // le sous-menu est placé par rapport à l'écran : il n'est jamais coupé par le défilement du menu parent
       const place = () => {
@@ -5613,6 +5614,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.93'),
+    el('ul', {}, ['Options › Interface Rotor › Rotor 1…4 : fenêtre « Interface contrôle Rotor » (interface, nom, départ automatique, port de communication, bandes gérées, Début / Arrêt)', 'Options › Interface Transceiver : 8 transceivers (FTX-1, GUOHETEC PMR-171, Transceiver 3…8), le transceiver actif est coché', 'Options › Interface CW : CWType, K1EL WinKeyer, CWGet, CW Skimmer, MRP40, SDC Skimmer, Aucun ; fenêtres CW Interface (CWType) et CW-GET Interface (CWGET) avec le fichier INI, Options CWSkimmer / MRP40 / SDC Skimmer (répertoire)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.92'),
     el('ul', {}, ['Options › Callbook CD / Bases de donnés Internet comme Swisslog : type de Callbook, base de données Internet (HAMQTH gratuit, QRZ, QRZCQ ; HamCall pas encore), identifiants (les mots de passe restent sur le serveur), proxy, temporisation ; onglet « Instruction de copie des champs » avec Copie automatique dans l\'Ajout de QSO', 'Options › Définitions QSL-Manager ; Options › Interface Rotor › Rotor 1…4 (à venir)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.91'),
@@ -6186,7 +6189,11 @@ function winKeyerMacros(done) {
 const TRX_MODES = [['LSB', '1'], ['USB', '2'], ['CW-U', '3'], ['FM', '4'], ['AM', '5'], ['RTTY-L', '6'], ['CW-L', '7'], ['DATA-L', '8'], ['RTTY-U', '9'], ['DATA-FM', 'A'], ['FM-N', 'B'], ['DATA-U', 'C'], ['AM-N', 'D'], ['PSK', 'E'], ['D-FM-N', 'F']];
 const TRX_BTNS = ['USB', 'LSB', 'CW-U', 'CW-L', 'AM', 'FM', 'DATA-U', 'DATA-L', 'RTTY-U', 'RTTY-L', 'DATA-FM', 'D-FM-N'];
 const TRX = { port: null, writer: null, reader: null, buf: '', freq: 0, mode: '', smeter: 0, ok: false, poll: null, subs: new Set() };
-const trxConf = () => ({ name: 'FTX-1', baud: 38400, poll: 400, follow: true, ...store.get('trx1', {}) });
+// 8 transceivers (Options › Interface Transceiver) ; celui choisi comme actif est piloté par le CAT
+const TRX_NAMES = ['FTX-1', 'GUOHETEC PMR-171', 'Transceiver 3', 'Transceiver 4', 'Transceiver 5', 'Transceiver 6', 'Transceiver 7', 'Transceiver 8'];
+const trxActive = () => +store.get('trxActive', 1) || 1;
+const trxConfN = (n) => ({ name: TRX_NAMES[n - 1], baud: 38400, poll: 400, follow: true, ...store.get('trx' + n, {}) });
+const trxConf = () => trxConfN(trxActive());
 const trxLogMode = (m) => (/^(USB|LSB)$/.test(m) ? 'SSB' : /^CW/.test(m) ? 'CW' : /^RTTY/.test(m) ? 'RTTY' : /^(AM|AM-N)$/.test(m) ? 'AM' : /^(FM|FM-N)$/.test(m) ? 'FM' : '');
 async function trxSend(cmd) { if (!TRX.writer) return; await TRX.writer.write(new TextEncoder().encode(cmd)); }
 function trxNotify() { for (const f of TRX.subs) f(); smeterDraw(); const b = document.querySelector('.lcdbox'); if (b) { b.title = TRX.ok ? `Transceiver 1 (${trxConf().name}) : fréquence et mode lus par le CAT` : 'Fréquence / mode du dernier QSO saisi'; b.classList.toggle('cat', TRX.ok); } }
@@ -6252,15 +6259,81 @@ function winTrx() {
     el('div', { class: 'trxbot' }, bConn, band, el('button', { title: 'Configuration de l’interface transceiver', onclick: () => winTrxConf() }, '⚙'))), { w: 520, x: Math.max(0, $('#desk').clientWidth - 540), y: 40 });
   TRX.subs.add(draw); wins.get(id).onclose = () => TRX.subs.delete(draw); draw();
 }
-function winTrxConf() {
-  const id = 'trxconf'; if (wins.has(id)) return makeWin(id);
-  const c = trxConf(), F = { name: el('input', { value: c.name, 'aria-label': 'Nom du transceiver' }), baud: el('select', { 'aria-label': 'Vitesse' }, ...[4800, 9600, 19200, 38400, 57600, 115200].map((b) => el('option', { value: b, selected: +c.baud === b }, b + ' bauds'))),
+// Options › Interface CW : CWType, K1EL WinKeyer, CWGet, CW Skimmer, MRP40, SDC Skimmer, Aucun
+function cwIface(k, t) {
+  store.set('cwIface', k);
+  if (k === 'winkeyer') return winKeyerOpts();
+  if (k === 'none') return;
+  if (k === 'cwtype' || k === 'cwget') return winCwIni(k, t);
+  if (k === 'cwskimmer' || k === 'mrp40' || k === 'sdc') return winCwDir(k, t);
+  alertWin(`${t} est un programme Windows qui dialogue avec Swisslog sur le même PC. Le log web tourne sur le VPS et ne peut pas le piloter : pour la CW, utilisez le K1EL WinKeyer (Affiche › K1EL WinKeyer), branché en USB sur le PC du navigateur.`);
+}
+// CWSkimmer / MRP40 / SDC Skimmer Options : « Sélectionnez les Options HamScope » — Choix du répertoire
+function winCwDir(k, t) {
+  const id = 'cwdir' + k; if (wins.has(id)) return makeWin(id);
+  const T = { cwskimmer: 'CWSkimmer', mrp40: 'MRP40', sdc: 'SDC' }[k] || t;
+  const port = el('input', { value: store.get('cwport_' + k, '7701'), 'aria-label': 'Port', style: 'width:80px' });
+  const dir = el('input', { value: store.get('cwdir_' + k, ''), 'aria-label': 'Choix du répertoire', style: 'flex:1' });
+  makeWin(id, T + ' Options', el('div', { class: 'cwdw' }, el('div', { class: 'cwdh' }, 'Sélectionnez les Options HamScope'),
+    el('div', { class: 'cwdp' }, el('b', {}, 'Choix du répertoire :'), dir), k === 'sdc' ? el('div', { class: 'cwdp', style: 'padding-top:0;margin-top:-6px' }, el('b', { style: 'width:150px;text-align:right' }, 'Port :'), port, el('span', { style: 'flex:1' })) : '',
+    el('p', { class: 'hint' }, 'Chemin du programme sur le PC Windows de la station (le navigateur ne peut pas parcourir les dossiers du PC : tapez ou collez le chemin).'),
+    el('div', { class: 'wbtns', style: 'justify-content:center' }, el('button', { class: 'ok', onclick: () => { store.set('cwdir_' + k, dir.value.trim()); if (k === 'sdc') store.set('cwport_' + k, port.value.trim() || '7701'); closeWin(id); } }, '✔ OK'), el('button', { onclick: () => closeWin(id) }, '✖ Annuler'))),
+    { w: 620, x: 260, y: 120 });
+}
+// CW Interface (CWType) / CW-GET Interface (CWGET) : répertoire du programme + fichier .INI (gardés dans ce navigateur)
+function winCwIni(k, t) {
+  const id = 'cwini' + k; if (wins.has(id)) return makeWin(id);
+  const U = k === 'cwget' ? 'CWGET' : 'CWType', c = store.get('cwini_' + k, { dir: '', ini: '' });
+  const dir = el('input', { value: c.dir, 'aria-label': U + ' Répertoire', style: 'flex:1' }), ini = el('textarea', { class: 'cwini', spellcheck: 'false', wrap: 'off', 'aria-label': U + '.INI' }, c.ini);
+  const save = () => store.set('cwini_' + k, { dir: dir.value.trim(), ini: ini.value });
+  const imp = el('input', { type: 'file', accept: '.ini,.txt', style: 'display:none', onchange: async () => { const f = imp.files[0]; if (f) ini.value = await f.text(); } });
+  makeWin(id, k === 'cwget' ? 'CW-GET Interface (CWGET)' : 'CW Interface (CWType)', el('div', { class: 'cwiw' },
+    el('div', { class: 'cwih' }, el('div', { class: 'cwil' }, el('div', { class: 'cwir' }, el('b', {}, U + '  Répertoire :'), dir, el('button', { title: 'Ouvrir un fichier ' + U + '.INI', onclick: () => imp.click() }, '📂'), imp),
+      el('div', { class: 'cwit' }, U.toUpperCase() === 'CWGET' ? 'CWGET.INI Fichier. -  Référez-vous à la documentation de CWGET pour la syntaxe du fichier INI' : 'CWType.INI Fichier. -  Référez-vous à la documentation de CWType pour la syntaxe du fichier INI')),
+      el('div', { class: 'cwiby' }, 'Interface pour CWType, TrueTTY et CWGet par Sergei, UA9OSV')), ini,
+    el('p', { class: 'hint' }, t + ' tourne sous Windows sur le PC de la station : le log web garde ici le répertoire et le fichier INI, mais ne peut pas lancer le programme depuis le serveur.'),
+    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: () => { save(); closeWin(id); } }, '✔ OK'), el('button', { onclick: () => closeWin(id) }, '✖ Annuler'),
+      el('button', { onclick: () => { save(); const u = URL.createObjectURL(new Blob([ini.value.replace(/\r?\n/g, '\r\n')], { type: 'text/plain' })); el('a', { href: u, download: U + '.INI' }).click(); setTimeout(() => URL.revokeObjectURL(u), 3000); } }, '💾 Enregistrer'))),
+    { w: 780, h: 470, x: 220, y: 50 });
+}
+// ---------------------------------------------------------------- Options › Interface Rotor › Rotor 1…4 : « Interface contrôle Rotor n » (port série via Web Serial)
+const ROT_IF = ['Aucun', 'ARSWIN (EA4TX)', 'ARS-USB (EA4TX)', 'Green Heron RT-21', 'Hy-Gain DCU-1', 'Hamlib rotctld', 'M2 RC2800', 'Prosistel', 'PstRotator', 'RotorEZ / Idiom Press', 'SPID ROT1PROG / ROT2PROG', 'Yaesu GS-232A', 'Yaesu GS-232B'];
+const ROT_BANDS = ['80m', '60m', '40m', '30m', '20m', '17m', '15m', '12m', '10m', '6m', '4m', '2m', '70cm', '23cm', '13cm'];
+const ROT = {}; const rotConf = (n) => ({ iface: 'Aucun', name: '', auto: false, tb: false, baud: 9600, bands: [], ...store.get('rotor' + n, {}) });
+async function rotStart(n) {
+  if (!('serial' in navigator)) throw new Error('Le port série demande Chrome ou Edge (Web Serial).');
+  const c = rotConf(n); if (c.iface === 'Aucun') throw new Error('Choisissez d’abord l’interface rotor utilisée.');
+  if (ROT[n] && ROT[n].port) return; const port = await navigator.serial.requestPort(); await port.open({ baudRate: +c.baud || 9600 }); ROT[n] = { port };
+}
+async function rotStop(n) { const r = ROT[n]; if (!r || !r.port) return; try { await r.port.close(); } catch (_) {} delete ROT[n]; }
+function winRotor(n) {
+  const id = 'rotor' + n; if (wins.has(id)) return makeWin(id);
+  const c = rotConf(n), F = { iface: el('select', { 'aria-label': 'Interface rotor utilisée' }, ...ROT_IF.map((x) => el('option', { selected: x === c.iface }, x))), name: el('input', { value: c.name, 'aria-label': 'Nom' }),
+    auto: el('input', { type: 'checkbox', checked: c.auto }), tb: el('input', { type: 'checkbox', checked: c.tb }), baud: el('select', { 'aria-label': 'Vitesse' }, ...[1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200].map((b) => el('option', { selected: b === +c.baud }, b))) };
+  const bk = Object.fromEntries(ROT_BANDS.map((b) => [b, el('input', { type: 'checkbox', checked: c.bands.includes(b) })]));
+  const st = el('span', { class: 'gmsg' }, ROT[n] && ROT[n].port ? 'Port ouvert' : ''), portBox = el('div', { class: 'rotport', hidden: true }, el('label', { class: 'agl' }, el('span', {}, 'Vitesse (bauds) :'), F.baud));
+  const get = () => ({ iface: F.iface.value, name: F.name.value.trim(), auto: F.auto.checked, tb: F.tb.checked, baud: +F.baud.value, bands: ROT_BANDS.filter((b) => bk[b].checked) });
+  const order = [0, 4, 8, 12, 1, 5, 9, 13, 2, 6, 10, 14, 3, 7, 11]; // colonnes comme Swisslog : 80m 60m 40m 30m | 20m 17m 15m 12m | …
+  makeWin(id, `Interface contrôle Rotor ${n}`, el('div', { class: 'rotw' }, el('div', { class: 'tabs' }, el('button', { class: 'tab on' }, 'Sélection')),
+    el('div', { class: 'rotp' }, el('b', {}, 'Interface rotor utilisée :'), F.iface, el('b', {}, 'Nom :'), F.name, el('label', { class: 'chk' }, F.auto, ' Départ automatique'), el('label', { class: 'chk' }, F.tb, ' Affiche les caractéristiques du rotor dans la barre d’outils'),
+      el('div', { style: 'height:30px' }), el('button', { class: 'rotpb', onclick: () => { portBox.hidden = !portBox.hidden; } }, 'Port de Communication'), portBox,
+      el('div', {}, 'Sélectionnez les bandes que ce rotor gère :'), el('div', { class: 'rotb' }, ...order.map((i) => el('label', { class: 'chk' }, bk[ROT_BANDS[i]], ' ' + ROT_BANDS[i]))),
+      el('div', { class: 'wbtns', style: 'justify-content:center' }, el('button', { onclick: async () => { store.set('rotor' + n, get()); try { await rotStart(n); st.textContent = 'Port ouvert'; } catch (e) { st.textContent = e.message; } } }, 'Début'),
+        el('button', { onclick: async () => { await rotStop(n); st.textContent = 'Port fermé'; } }, 'Arrêt')), st,
+      el('p', { class: 'hint' }, 'La commande du rotor (azimut vers la station DX) viendra plus tard ; cette fenêtre enregistre déjà la configuration.')),
+    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: () => { store.set('rotor' + n, get()); closeWin(id); } }, '✔ OK'), el('button', { onclick: () => closeWin(id) }, '✖ Annuler'), el('button', { onclick: () => closeWin(id) }, '⊗ Fermer'))),
+    { w: 450, x: 300 + n * 20, y: 40 + n * 20 });
+}
+function winTrxConf(n) {
+  n = n || trxActive(); const id = 'trxconf'; if (wins.has(id)) closeWin(id, true);
+  const c = trxConfN(n), F = { name: el('input', { value: c.name, 'aria-label': 'Nom du transceiver' }), baud: el('select', { 'aria-label': 'Vitesse' }, ...[4800, 9600, 19200, 38400, 57600, 115200].map((b) => el('option', { value: b, selected: +c.baud === b }, b + ' bauds'))),
     poll: el('input', { value: c.poll, 'aria-label': 'Interrogation (ms)', style: 'width:90px' }), follow: el('input', { type: 'checkbox', checked: !!c.follow }) };
-  makeWin(id, 'Interface Transceiver : configuration', el('div', { class: 'cbedit' }, el('label', { class: 'agl' }, el('span', {}, 'Transceiver 1 :'), F.name),
+  const act = el('input', { type: 'checkbox', checked: trxActive() === n });
+  makeWin(id, `Interface Transceiver ${n} : configuration`, el('div', { class: 'cbedit' }, el('label', { class: 'agl' }, el('span', {}, `Transceiver ${n} :`), F.name), el('label', { class: 'chk' }, act, ' Transceiver actif (piloté par le log)'),
     el('label', { class: 'agl' }, el('span', {}, 'Protocole :'), el('span', { style: 'font-weight:700' }, 'Yaesu CAT (FTX-1, FTDX10, FT-710, FTDX101)')), el('label', { class: 'agl' }, el('span', {}, 'Vitesse :'), F.baud),
     el('label', { class: 'agl' }, el('span', {}, 'Interrogation (ms) :'), F.poll), el('label', { class: 'chk' }, F.follow, ' La QRG et le mode du TRX suivent dans la fenêtre Ajout de QSO (avant de taper l’indicatif)'),
     el('p', { class: 'hint' }, 'Le TRX est branché en USB sur le PC où le navigateur est ouvert (Chrome ou Edge). « Connecte le TRX » demande le port série (port « Enhanced » / CAT du FTX-1). Réglage du TRX : CAT RATE = la même vitesse.'),
-    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: () => { store.set('trx1', { name: F.name.value.trim() || 'FTX-1', baud: +F.baud.value, poll: +F.poll.value || 400, follow: F.follow.checked }); closeWin(id); trxNotify(); } }, '✔ OK'),
+    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: () => { if (act.checked) store.set('trxActive', n); store.set('trx' + n, { name: F.name.value.trim() || TRX_NAMES[n - 1], baud: +F.baud.value, poll: +F.poll.value || 400, follow: F.follow.checked }); closeWin(id); trxNotify(); } }, '✔ OK'),
       el('button', { onclick: () => closeWin(id) }, 'Annuler'))), { w: 560, x: 320, y: 80 });
 }
 // ---------------------------------------------------------------- taille de l'affichage du carnet : on le réduit pour laisser la place à d'autres fenêtres (DX-Cluster, Carte de bande…)
