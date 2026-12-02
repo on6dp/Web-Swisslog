@@ -199,7 +199,10 @@ const MENUS = () => ({
     ['Interface Transceiver', null, { subFn: () => [1, 2, 3, 4, 5, 6, 7, 8].map((n) => [trxConfN(n).name, () => winTrxConf(n), { chkFn: () => trxActive() === n }]) }],
     ['Interface CW', null, { subFn: () => [...[['CWType', 'cwtype'], ['K1EL WinKeyer', 'winkeyer']].map(([t, k]) => [t, () => cwIface(k, t), { chkFn: () => store.get('cwIface', 'winkeyer') === k }]), SEP,
       ...[['CWGet', 'cwget'], ['CW Skimmer', 'cwskimmer'], ['MRP40', 'mrp40'], ['SDC Skimmer', 'sdc'], ['Aucun', 'none']].map(([t, k]) => [t, () => cwIface(k, t), { chkFn: () => store.get('cwIface', 'winkeyer') === k }])] }],
-    ['Interface Modes Numériques', null, { sub: [['Configuration...', NA]] }], SEP,
+    ['Interface Modes Numériques', null, { subFn: () => { const it = ([t, k]) => [t, () => digIface(k, t), { chkFn: () => store.get('digIface', 'fldigi') === k }];
+      return [...[['HamScope', 'hamscope'], ['MixW', 'mixw'], ['TrueTTY', 'truetty'], ['FLDIGI', 'fldigi'], ['MultiPSK', 'multipsk']].map(it), SEP,
+        ['Digital Master 780 / N1MM', () => digIface('dm780', 'Digital Master 780 / N1MM')], ['JT65-HF HB9HQX Edition', () => digIface('jt65hf', 'JT65-HF HB9HQX Edition')],
+        ['WSJT-X / JTDX / MSHV / JS8Call Réglages UDP', () => winJtConf()], ['SIM PSK', () => digIface('simpsk', 'SIM PSK')]]; } }], SEP,
     ['Activer la liaison vers DX Atlas', NA], SEP,
     ["Rechercher l'état américain dans la base de données FCC pour les fenêtres de message DX et de cartes de bande", () => togglePref('fcc'), { chk: 'fcc' }],
     ['Recherche des activateurs LLOTA', NA],
@@ -5614,6 +5617,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.94'),
+    el('ul', {}, ['Options › Interface Modes Numériques : HamScope, MixW, TrueTTY, FLDIGI, MultiPSK (le programme choisi est coché), Digital Master 780 / N1MM, JT65-HF HB9HQX Edition, WSJT-X / JTDX / MSHV / JS8Call Réglages UDP, SIM PSK'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.93'),
     el('ul', {}, ['Options › Interface Rotor › Rotor 1…4 : fenêtre « Interface contrôle Rotor » (interface, nom, départ automatique, port de communication, bandes gérées, Début / Arrêt)', 'Options › Interface Transceiver : 8 transceivers (FTX-1, GUOHETEC PMR-171, Transceiver 3…8), le transceiver actif est coché', 'Options › Interface CW : CWType, K1EL WinKeyer, CWGet, CW Skimmer, MRP40, SDC Skimmer, Aucun ; fenêtres CW Interface (CWType) et CW-GET Interface (CWGET) avec le fichier INI, Options CWSkimmer / MRP40 / SDC Skimmer (répertoire)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.92'),
@@ -6260,6 +6265,11 @@ function winTrx() {
   TRX.subs.add(draw); wins.get(id).onclose = () => TRX.subs.delete(draw); draw();
 }
 // Options › Interface CW : CWType, K1EL WinKeyer, CWGet, CW Skimmer, MRP40, SDC Skimmer, Aucun
+// Options › Interface Modes Numériques : programme choisi (coché) ; WSJT-X / JTDX / MSHV / JS8Call → réglages UDP
+function digIface(k, t) {
+  if (['hamscope', 'mixw', 'truetty', 'fldigi', 'multipsk'].includes(k)) store.set('digIface', k);
+  alertWin(`${t} : programme choisi pour les modes numériques. C\u2019est un programme qui tourne sur le PC de la station ; le log web reçoit déjà les QSO de WSJT-X / JTDX / MSHV / JS8Call par UDP (Réglages UDP). Pour ${t}, envoyez-moi la capture de sa fenêtre d\u2019options dans Swisslog et je la reproduis.`);
+}
 function cwIface(k, t) {
   store.set('cwIface', k);
   if (k === 'winkeyer') return winKeyerOpts();
