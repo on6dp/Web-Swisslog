@@ -5515,6 +5515,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.84'),
+    el('ul', {}, ['WinKeyer, 2e icône ⚙ « Réglages de Winkeyer de K1EL » : port, mode de manip (Iambic B / A, Ultimatic, Bug), mode Ultimatic, vitesse, point de commutation, pondération, pot min / max, délais PTT, temps intercalaire, Farnsworth, broche 5, espacements, inversion des pédales, échos, watchdog, vitesse par le pot, 1ère extension, compensation, rapport point/trait, tonalité locale, couleurs — envoyés au WinKeyer', 'WinKeyer, 3e icône 📝 « Editeur de macros CW » comme Swisslog : Nom de Macro, Raccourci (F1…F12), Répéter, Etiquette de bouton, Champs de variable (%CALL%, %MY_CALL%, %RSTS%, %MY_QTH%… et [L] = enregistre le QSO) ; macros CQ (F1), Reply (F2), QRZ (F3), TU + LOG QSO (F4, bouton 73)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.83'),
     el('ul', {}, ['Affiche › K1EL WinKeyer : manipulateur CW par le port USB du PC (Chrome / Edge) — Break-in, vitesse (curseur et mpm), Tune, effacer, boutons CQ / Reply / QRZ / 73 et liste Macros (CQ, QRZ, Reply, TU + LOG QSO qui enregistre le QSO ; variables {MYCALL}, {CALL}, {RST}, {NAME}, {LOG}…), zones « Entrée CW » et « Echo CW Winkeyer » ; Échap vide le tampon'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.82'),
@@ -5837,8 +5839,16 @@ function winWmObjects() {
 }
 // ---------------------------------------------------------------- Affiche › K1EL WinKeyer : manipulateur CW branché en USB sur le PC (Web Serial, 1200 bauds 8N2)
 const WK = { port: null, writer: null, reader: null, ok: false, ver: 0, subs: new Set(), echo: '' };
-const WK_MACROS = [['CQ', 'CQ CQ DE {MYCALL} {MYCALL} K'], ['Reply', '{CALL} DE {MYCALL} UR {RST} {RST} BK'], ['QRZ', 'QRZ? DE {MYCALL} K'], ['73', '{CALL} TU 73 DE {MYCALL} SK'], ['TU + LOG QSO', '{CALL} TU 73 {LOG}']];
-const wkConf = () => ({ wpm: 16, breakin: true, macros: WK_MACROS.map(([n, t]) => ({ n, t, btn: n !== 'TU + LOG QSO' })), ...store.get('wk', {}) });
+// macros comme Swisslog : nom, raccourci (F1…F12), répéter, étiquette de bouton, texte (%MY_CALL%, %CALL%, %RSTS%… ; [L] = enregistre le QSO)
+const WK_MACROS = [{ n: 'CQ', key: 'F1', rep: 3, btn: 'CQ', t: 'CQ CQ CQ DE %MY_CALL% %MY_CALL% %MY_CALL% K' }, { n: 'QRZ', key: 'F3', rep: 1, btn: 'QRZ', t: 'QRZ DE %MY_CALL% K' },
+  { n: 'Reply', key: 'F2', rep: 1, btn: 'Reply', t: '%CALL% DE %MY_CALL% UR %RSTS% %RSTS% IN %MY_QTH% %MY_QTH% BK' }, { n: 'TU + LOG QSO', key: 'F4', rep: 1, btn: '73', t: 'DE %MY_CALL% [L]' }];
+const WK_VARS = [['%CALL%', 'Indicatif'], ['%MY_CALL%', 'Mon indicatif'], ['%RSTS%', 'RST envoyé (9 → N)'], ['%RSTR%', 'RST reçu'], ['%NAME%', 'Opérateur'], ['%QTH%', 'QTH'], ['%LOC%', 'QTH-Locator'],
+  ['%MY_QTH%', 'Mon QTH'], ['%MY_LOC%', 'Mon locator'], ['%MY_NAME%', 'Mon prénom'], ['%NR%', 'N° envoyé'], ['[L]', 'Enregistre le QSO']];
+const WK_OPT_DEF = { keyMode: 0, ultimatic: 0, weight: 50, switchpoint: 50, potMin: 5, potMax: 25, pttLead: 0, pttTail: 0, letterSpace: '1.0', farns: 18, farnsOff: true, pin5: 'sidetone', sidetone: 752,
+  autospace: true, contest: false, swap: false, paddleEcho: true, watchdog: true, serialEcho: true, potSpeed: false, firstExt: 0, comp: 0, ratio: 3, colWait: '#ffffff', colWk: '#2563eb', colTx: '#ffffff' };
+const wkConf = () => { const s = store.get('wk', {}); let m = Array.isArray(s.macros) && s.macros.length && s.macros[0].t !== undefined && s.macros[0].key !== undefined ? s.macros : WK_MACROS.map((x) => ({ ...x }));
+  return { wpm: 16, breakin: true, ...s, macros: m, opt: { ...WK_OPT_DEF, ...(s.opt || {}) } }; };
+const wkSave = (patch) => store.set('wk', { ...store.get('wk', {}), ...patch });
 const wkNotify = () => { for (const f of WK.subs) f(); };
 async function wkWrite(bytes) { if (WK.writer) await WK.writer.write(bytes instanceof Uint8Array ? bytes : Uint8Array.from(bytes)); }
 async function wkConnect() {
@@ -5851,9 +5861,18 @@ async function wkConnect() {
         for (const b of value) { if (!WK.ver && b >= 10 && b <= 40) { WK.ver = b; continue; } if ((b & 0xc0) === 0xc0 || (b & 0xc0) === 0x80) continue; WK.echo += String.fromCharCode(b); }
         if (WK.echo.length > 5000) WK.echo = WK.echo.slice(-4000); wkNotify(); } } catch (_) {} finally { try { rd.releaseLock(); } catch (_) {} } })();
     await wkWrite([0x00, 0x02]); // Admin : Host Open (le WinKeyer répond par sa version)
-    await new Promise((r) => setTimeout(r, 300)); await wkWrite([0x02, Math.max(5, Math.min(99, wkConf().wpm))]); // vitesse
-    wkNotify();
+    await new Promise((r) => setTimeout(r, 300)); await wkApply(); wkNotify();
   } catch (e) { if (e.name !== 'NotFoundError') alertWin('Connexion au WinKeyer impossible : ' + e.message); WK.ok = false; wkNotify(); }
+}
+// envoie les « Réglages de Winkeyer » (protocole WK2 / WK3) au boîtier
+async function wkApply() {
+  if (!WK.ok) return; const c = wkConf(), o = c.opt, B = (n) => Math.max(0, Math.min(255, Math.round(+n || 0)));
+  const mode = (o.watchdog ? 0 : 0x80) | (o.paddleEcho ? 0x40 : 0) | ((+o.keyMode & 3) << 4) | (o.swap ? 0x08 : 0) | (o.serialEcho ? 0x04 : 0) | (o.autospace ? 0x02 : 0) | (o.contest ? 0x01 : 0);
+  const pin = ((+o.ultimatic & 3) << 6) | 0x08 | (o.pin5 === 'sidetone' ? 0x02 : 0x01); // sortie de manip 1, broche 5 = tonalité locale ou PTT
+  const st = WK.ver >= 30 ? B(62500 / Math.max(200, +o.sidetone || 752)) : Math.max(1, Math.min(10, Math.round(4000 / Math.max(400, +o.sidetone || 750))));
+  const cmds = [[0x0e, mode], [0x09, pin], [0x01, st], [0x03, B(o.weight)], [0x12, B(o.switchpoint)], [0x04, B(o.pttLead / 10), B(o.pttTail / 10)], [0x05, B(o.potMin), B(Math.max(1, o.potMax - o.potMin)), 0],
+    [0x0d, o.farnsOff ? 0 : B(o.farns)], [0x10, B(o.firstExt)], [0x11, B(o.comp)], [0x17, B(Math.max(33, Math.min(66, (+o.ratio || 3) * 50 / 3)))], [0x02, o.potSpeed ? 0 : Math.max(5, Math.min(99, +c.wpm || 16))]];
+  for (const x of cmds) await wkWrite(x);
 }
 async function wkDisconnect() {
   try { await wkWrite([0x00, 0x03]); } catch (_) {} // Admin : Host Close
@@ -5861,56 +5880,107 @@ async function wkDisconnect() {
   WK.port = WK.writer = WK.reader = null; WK.ver = 0; wkNotify();
 }
 // texte → caractères CW acceptés par le WinKeyer (majuscules ; les autres signes sont ignorés)
-const wkText = (t) => String(t).toUpperCase().replace(/[^A-Z0-9 .,?/=+\-:'()"@!&;_$]/g, '');
+const wkText = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9 .,?/=+\-:'()"@!&;_$]/g, '');
 async function wkSend(t) { const s = wkText(t); if (!s || !WK.ok) return false; await wkWrite(new TextEncoder().encode(s)); return true; }
-// variables des macros : {MYCALL} {CALL} {RST} {NAME} {QTH} {LOC}
+// champs de variable (fenêtre Ajout de QSO, Mon QTH)
 function wkExpand(t) {
   const w = wins.get('add'), v = (l) => (w && w.querySelector(`[aria-label="${l}"]`) ? w.querySelector(`[aria-label="${l}"]`).value.trim() : '');
-  const rst = (v('RST envoyé') || v('RST envoyé').trim() || '599').replace(/9/g, 'N').replace(/^5/, '5');
-  return t.replace(/\{MYCALL\}/g, (S.info.myCall || 'ON6DP')).replace(/\{CALL\}/g, v('Indicatif') || '?').replace(/\{RST\}/g, rst.replace(/N/g, 'N')).replace(/\{NAME\}/g, v('Opérateur'))
-    .replace(/\{QTH\}/g, v('QTH')).replace(/\{LOC\}/g, (S.info.myGrid || '').slice(0, 4));
+  const mq = (CONFIG && (CONFIG.myqths || []).find((x) => x.abbr === CONFIG.myqth)) || {}, cut = (r) => String(r || '').replace(/9/g, 'N');
+  const map = { '%CALL%': v('Indicatif') || '?', '%MY_CALL%': S.info.myCall || 'ON6DP', '%RSTS%': cut(v('RST envoyé') || '599'), '%RSTR%': v('RST reçu'), '%NAME%': v('Opérateur'), '%QTH%': v('QTH'), '%LOC%': v('QTH-Locator'),
+    '%MY_QTH%': String(mq.qth || '').replace(/\s*\(.*\)$/, ''), '%MY_LOC%': (mq.grid || S.info.myGrid || ''), '%MY_NAME%': mq.opname || '', '%NR%': v('Numéro envoyé'),
+    '{MYCALL}': S.info.myCall || 'ON6DP', '{CALL}': v('Indicatif') || '?', '{RST}': cut(v('RST envoyé') || '599'), '{NAME}': v('Opérateur'), '{QTH}': v('QTH'), '{LOC}': (S.info.myGrid || '').slice(0, 4) };
+  return t.replace(/%[A-Z_]+%|\{[A-Z]+\}/g, (k) => (k in map ? map[k] : k));
 }
+let wkPlay = null; // envoie une macro (utilisée aussi par les touches F1…F12)
 function winKeyer() {
   const id = 'winkeyer'; if (wins.has(id)) return makeWin(id);
   const c = wkConf();
-  const inp = el('textarea', { class: 'wkin', 'aria-label': 'Entrée CW', spellcheck: 'false' }), echo = el('div', { class: 'wkecho', 'aria-live': 'polite' });
+  const inp = el('textarea', { class: 'wkin', 'aria-label': 'Entrée CW', spellcheck: 'false' }), echo = el('div', { class: 'wkecho', 'aria-live': 'polite' }), st = el('span', { class: 'gmsg' });
   const sp = el('input', { type: 'range', min: 5, max: 50, value: c.wpm, 'aria-label': 'Vitesse' }), spn = el('input', { type: 'number', min: 5, max: 99, value: c.wpm, 'aria-label': 'Vitesse (mpm)', style: 'width:56px' });
-  const setWpm = (n) => { n = Math.max(5, Math.min(99, +n || 16)); sp.value = n; spn.value = n; store.set('wk', { ...wkConf(), wpm: n }); if (WK.ok) wkWrite([0x02, n]); };
+  const setWpm = (n) => { n = Math.max(5, Math.min(99, +n || 16)); sp.value = n; spn.value = n; wkSave({ wpm: n }); if (WK.ok) wkWrite([0x02, n]); };
   sp.addEventListener('input', () => setWpm(sp.value)); spn.addEventListener('change', () => setWpm(spn.value));
-  let breakin = c.breakin; const bBrk = el('button', { class: 'wkbrk' + (breakin ? ' on' : ''), title: 'Break-in : les caractères partent dès qu’on les tape (sinon : la ligne part avec Entrée)', onclick: () => { breakin = !breakin; bBrk.classList.toggle('on', breakin); store.set('wk', { ...wkConf(), breakin }); } }, 'Break-in');
-  // break-in : chaque caractère tapé part tout de suite ; sinon, Entrée envoie la ligne
+  let breakin = c.breakin; const bBrk = el('button', { class: 'wkbrk' + (breakin ? ' on' : ''), title: 'Break-in : les caractères partent dès qu’on les tape (sinon : la ligne part avec Entrée)', onclick: () => { breakin = !breakin; bBrk.classList.toggle('on', breakin); wkSave({ breakin }); } }, 'Break-in');
   inp.addEventListener('beforeinput', (e) => { if (!breakin || !WK.ok) return; if (e.inputType === 'insertText' && e.data) wkSend(e.data); });
-  inp.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); wkWrite([0x0a]); } // vide le tampon du WinKeyer
+  inp.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); wkWrite([0x0a]); }
     if (e.key === 'Enter' && !e.shiftKey) { if (!breakin) { e.preventDefault(); const lines = inp.value.split('\n'); wkSend(lines[lines.length - 1] + ' '); inp.value += '\n'; } else if (WK.ok) wkSend(' '); } });
-  const macros = el('select', { 'aria-label': 'Macros' }, el('option', { value: '' }, ''), ...c.macros.map((m, i) => [m, i]).sort((x, y) => x[0].n.localeCompare(y[0].n, 'fr', { numeric: true })).map(([m, i]) => el('option', { value: i, title: m.t }, m.n)));
-  // {LOG} : enregistre le QSO de la fenêtre Ajout de QSO après l'envoi (macro « TU + LOG QSO »)
-  const play = (t) => { const log = /\{LOG\}/.test(t), s = wkExpand(t.replace(/\{LOG\}/g, '')).trim(); if (!WK.ok) { st.textContent = 'WinKeyer non connecté'; return; } wkSend(s + ' ');
+  const play = (m) => { if (!m) return; const log = /\[L\]|\{LOG\}/.test(m.t), one = wkExpand(m.t.replace(/\[L\]|\{LOG\}/g, '')).trim(), s = Array(Math.max(1, +m.rep || 1)).fill(one).join(' ');
+    if (!WK.ok) { st.textContent = 'WinKeyer non connecté'; return; } wkSend(s + ' ');
     inp.value += (inp.value && !inp.value.endsWith('\n') ? '\n' : '') + s + '\n'; inp.scrollTop = inp.scrollHeight;
     if (log) { const w = wins.get('add'), b = w && [...w.querySelectorAll('button')].find((x) => x.textContent === 'Sauve'); if (b) { b.click(); st.textContent = 'QSO enregistré'; } else st.textContent = 'Pas de fenêtre Ajout de QSO ouverte : QSO non enregistré'; } };
-  macros.addEventListener('change', () => { if (macros.value !== '') { play(wkConf().macros[+macros.value].t); macros.value = ''; } });
+  wkPlay = play;
+  const macros = el('select', { 'aria-label': 'Macros' }, el('option', { value: '' }, ''), ...c.macros.map((m, i) => [m, i]).sort((x, y) => x[0].n.localeCompare(y[0].n, 'fr', { numeric: true })).map(([m, i]) => el('option', { value: i, title: m.t }, m.n)));
+  macros.addEventListener('change', () => { if (macros.value !== '') { play(wkConf().macros[+macros.value]); macros.value = ''; } });
   const tune = el('button', { title: 'Accord : porteuse (clé enfoncée) — cliquer encore pour arrêter', onclick: () => { const on = !tune.classList.contains('on'); tune.classList.toggle('on', on); if (WK.ok) wkWrite([0x0b, on ? 1 : 0]); } }, '⎍ Tune');
-  const st = el('span', { class: 'gmsg' }), bConn = el('button', { onclick: () => (WK.ok ? wkDisconnect() : wkConnect()) });
-  const mBtns = el('div', { class: 'wkmb' }, ...c.macros.filter((m) => m.btn !== false).slice(0, 12).map((m) => el('button', { title: m.t, onclick: () => play(m.t) }, m.n)));
+  const bConn = el('button', { onclick: () => (WK.ok ? wkDisconnect() : wkConnect()) });
+  const mBtns = el('div', { class: 'wkmb' }, ...c.macros.filter((m) => m.btn).map((m) => el('button', { title: `${m.n}${m.key ? ' (' + m.key + ')' : ''} : ${m.t}`, onclick: () => play(m) }, m.btn)));
   const draw = () => { const w = wins.get(id); if (w) w.setTitle(`K1EL WinKeyer: ${WK.ok ? 'Connecté' + (WK.ver ? ' (v' + WK.ver + ')' : '') : 'Déconnecté'}`); bConn.textContent = WK.ok ? '⛔ Déconnecte' : '🔌 Connecte';
-    echo.textContent = WK.echo; echo.scrollTop = echo.scrollHeight; };
+    echo.textContent = WK.echo; echo.scrollTop = echo.scrollHeight; const o = wkConf().opt; inp.style.background = o.colWait; echo.style.color = o.colWk; };
   makeWin(id, 'K1EL WinKeyer: Déconnecté', el('div', { class: 'wkwin' },
     el('div', { class: 'wktools' }, bBrk, el('span', { class: 'wkl' }, 'Vitesse'), sp, spn, el('span', {}, 'mpm'),
-      el('button', { title: 'Efface l’entrée et vide le tampon du WinKeyer', onclick: () => { inp.value = ''; WK.echo = ''; draw(); if (WK.ok) wkWrite([0x0a]); } }, '🧽'), tune,
-      el('button', { title: 'Édition des macros', onclick: () => winKeyerMacros(() => { closeWin(id); winKeyer(); }) }, '📝 Macros'), macros, el('button', { title: 'Envoie la macro choisie', onclick: () => { if (macros.value !== '') play(wkConf().macros[+macros.value].t); } }, '▶'), bConn),
-    mBtns, el('div', { class: 'wkhead' }, 'Entrée CW'), inp, el('div', { class: 'wkhead' }, 'Echo CW Winkeyer'), echo, st), { w: 820, h: 440, x: 260, y: 80 });
-  WK.subs.add(draw); wins.get(id).onclose = () => WK.subs.delete(draw); draw(); inp.focus();
+      el('button', { title: 'Efface l’entrée et vide le tampon du WinKeyer', onclick: () => { inp.value = ''; WK.echo = ''; draw(); if (WK.ok) wkWrite([0x0a]); } }, '🧽'),
+      el('button', { title: 'Réglages de Winkeyer (port, mode de manip, pondération, PTT, tonalité…)', onclick: () => winKeyerOpts() }, '⚙'),
+      el('button', { title: 'Editeur de macros CW', onclick: () => winKeyerMacros(() => { closeWin(id); winKeyer(); }) }, '📝'), tune,
+      el('span', { class: 'wkl' }, 'Macros'), macros, el('button', { title: 'Envoie la macro choisie', onclick: () => { if (macros.value !== '') play(wkConf().macros[+macros.value]); } }, '▶'), bConn),
+    mBtns, el('div', { class: 'wkhead' }, 'Entrée CW'), inp, el('div', { class: 'wkhead' }, 'Echo CW Winkeyer'), echo, st), { w: 860, h: 440, x: 240, y: 80 });
+  WK.subs.add(draw); wins.get(id).onclose = () => { WK.subs.delete(draw); wkPlay = null; }; draw(); inp.focus();
 }
+// touches F1…F12 = macros (fenêtres WinKeyer et Ajout de QSO)
+addEventListener('keydown', (e) => {
+  if (!/^F([1-9]|1[0-2])$/.test(e.key) || e.ctrlKey || e.altKey || !wkPlay) return; const w = e.target.closest && e.target.closest('.win'); if (!w || !['winkeyer', 'add'].includes(w.dataset.id)) return;
+  const m = wkConf().macros.find((x) => x.key === e.key); if (m) { e.preventDefault(); e.stopPropagation(); wkPlay(m); }
+}, true);
+// Réglages de Winkeyer de K1EL (2e icône)
+function winKeyerOpts() {
+  const id = 'wkopts'; if (wins.has(id)) return makeWin(id);
+  const o = { ...wkConf().opt }, F = {};
+  const num = (k, l, mn, mx, st) => (F[k] = el('input', { type: 'number', value: o[k], min: mn, max: mx, step: st || 1, 'aria-label': l, style: 'width:80px' }));
+  const sel = (k, l, opts) => (F[k] = el('select', { 'aria-label': l }, ...opts.map(([v, t]) => el('option', { value: v, selected: String(o[k]) === String(v) }, t))));
+  const ck = (k, l) => el('label', { class: 'wkck' }, el('span', {}, l), (F[k] = el('input', { type: 'checkbox', checked: !!o[k], 'aria-label': l })));
+  const R = (l, e, e2) => el('div', { class: 'wkor' }, el('span', {}, l), e, e2 || '');
+  const col = (k, l) => el('div', { class: 'wkcol' }, el('div', { class: 'wkcolh', style: k === 'colWk' ? 'background:#1d4ed8;color:#fff' : k === 'colTx' ? 'color:#dc2626' : '' }, l), (F[k] = el('input', { type: 'color', value: o[k], 'aria-label': l })));
+  const port = el('span', { class: 'wkport' }, WK.ok ? `WinKeyer connecté${WK.ver ? ' (v' + WK.ver + ')' : ''}` : 'NONE');
+  const wpm = el('input', { type: 'number', value: wkConf().wpm, min: 5, max: 99, 'aria-label': 'Vitesse de manip', style: 'width:80px' }), farnsOff = el('input', { type: 'checkbox', checked: !!o.farnsOff, 'aria-label': 'Désactiver Farnsworth' });
+  makeWin(id, 'Réglages de Winkeyer de K1EL', el('div', { class: 'wkopt' }, el('div', { class: 'wkog' },
+    el('div', {}, R('Port COM :', port, el('button', { onclick: async () => { if (WK.ok) await wkDisconnect(); await wkConnect(); port.textContent = WK.ok ? 'WinKeyer connecté' : 'NONE'; } }, '🔌 Choisir…')),
+      R('Mode de manip :', sel('keyMode', 'Mode de manip', [[0, 'Iambic B'], [1, 'Iambic A'], [2, 'Ultimatic'], [3, 'Bug']])), R('Mode Ultimatic :', sel('ultimatic', 'Mode Ultimatic', [[0, 'Normal'], [1, 'Priorité trait'], [2, 'Priorité point']])),
+      R('Vitesse de manip (mpm) :', wpm), R('Point de commutation (%) :', num('switchpoint', 'Point de commutation', 10, 90)), R('Pondération (%) :', num('weight', 'Pondération', 10, 90)),
+      R('Vitesse minimale pot (mpm) :', num('potMin', 'Vitesse minimale pot', 5, 99), el('span', {}, ' max : ', num('potMax', 'Vitesse maximale pot', 5, 99))),
+      R('Délai ouverture PTT (ms) :', num('pttLead', 'Délai ouverture PTT', 0, 2550, 10)), R('Délai fermeture PTT (ms) :', num('pttTail', 'Délai fermeture PTT', 0, 2550, 10)),
+      R('Temps intercalaire :', sel('letterSpace', 'Temps intercalaire', ['1.0', '1.5', '2.0', '2.5', '3.0'].map((x) => [x, x]))), R('Farnsworth :', num('farns', 'Farnsworth', 10, 99), el('label', { class: 'chk' }, ' Désactiver ', farnsOff)),
+      R('Configuration des broches :', sel('pin5', 'Configuration des broches', [['sidetone', 'Pin 5 = Tonalité locale'], ['ptt', 'Pin 5 = PTT']]))),
+    el('div', {}, ck('autospace', 'Espacement automatique'), ck('contest', 'Espacement pour les contest'), ck('swap', 'Inverser les pédales de manip'), ck('paddleEcho', 'Echo du manip'), ck('watchdog', 'Supervision manip - watchdog'),
+      ck('serialEcho', 'Echo série en retour'), ck('potSpeed', 'Vitesse déterminée par le pot'), R('1ère extension (ms) :', num('firstExt', '1ère extension', 0, 250)), R('Compensation (ms) :', num('comp', 'Compensation', 0, 250)),
+      R('Rapport point/trait = 1 / ', num('ratio', 'Rapport point trait', 2, 4, 0.1)), R('Tonalité locale (Hz) :', num('sidetone', 'Tonalité locale', 300, 2000, 1)))),
+    el('fieldset', { class: 'wkfs' }, el('legend', {}, 'Apparence des caractères dans la fenêtre TX'), el('div', { class: 'wkcols' }, col('colWait', 'En attente de transmission'), col('colWk', 'En WinKeyer'), col('colTx', 'En cours de transmission'))),
+    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: async () => {
+      const n = { ...o, farnsOff: farnsOff.checked }; for (const [k, e] of Object.entries(F)) n[k] = e.type === 'checkbox' ? e.checked : e.type === 'number' ? +e.value : e.tagName === 'SELECT' && /^\d+$/.test(e.value) && k !== 'letterSpace' ? +e.value : e.value;
+      wkSave({ wpm: +wpm.value || 16, opt: n }); await wkApply(); closeWin(id); wkNotify(); } }, '✔ OK'), el('button', { onclick: () => closeWin(id) }, '✖ Annuler'))), { w: 780, x: 240, y: 40 });
+}
+// Editeur de macros CW (3e icône) : Nom de Macro, Raccourci, Répéter, Etiquette de bouton, Champs de variable, Texte de Macro
 function winKeyerMacros(done) {
   const id = 'wkmacros'; if (wins.has(id)) return makeWin(id);
-  const list = wkConf().macros.map((m) => ({ ...m })), box = el('div', { class: 'wkmlist' });
-  const drawL = () => box.replaceChildren(...list.map((m, i) => { const n = el('input', { value: m.n, 'aria-label': 'Nom de la macro ' + (i + 1), style: 'width:90px' }), t = el('input', { value: m.t, 'aria-label': 'Texte de la macro ' + (i + 1), style: 'flex:1' });
-    const bt = el('input', { type: 'checkbox', checked: m.btn !== false, title: 'Bouton sous la barre d\u2019outils', 'aria-label': 'Bouton ' + m.n }); bt.addEventListener('change', () => { m.btn = bt.checked; });
-    n.addEventListener('input', () => { m.n = n.value; }); t.addEventListener('input', () => { m.t = t.value; });
-    return el('div', { class: 'cbrow' }, bt, n, t, el('button', { 'aria-label': 'Supprime', onclick: () => { list.splice(i, 1); drawL(); } }, '✖')); }));
-  drawL();
-  makeWin(id, 'WinKeyer : macros', el('div', { class: 'cbedit' }, el('p', { class: 'hint' }, 'Variables : {MYCALL} votre indicatif, {CALL} indicatif de l’Ajout de QSO, {RST} RST envoyé (9 → N), {NAME} opérateur, {QTH}, {LOC} votre locator, {LOG} enregistre le QSO (Ajout de QSO) après l\u2019envoi. Case cochée = bouton sous la barre d\u2019outils.'), box,
-    el('div', { class: 'wbtns' }, el('button', { onclick: () => { list.push({ n: 'M' + (list.length + 1), t: '' }); drawL(); } }, '➕ Ajoute'),
-      el('button', { class: 'ok', onclick: () => { store.set('wk', { ...wkConf(), macros: list.filter((m) => m.n.trim()) }); closeWin(id); done && done(); } }, '✔ OK'), el('button', { onclick: () => closeWin(id) }, 'Annuler'))), { w: 640, x: 320, y: 90 });
+  const list = wkConf().macros.map((m) => ({ ...m })); let cur = list.length ? 0 : -1;
+  const F = { n: el('input', { 'aria-label': 'Nom de Macro' }), key: el('select', { 'aria-label': 'Raccourci' }, el('option', { value: '' }, '—'), ...Array.from({ length: 12 }, (_, i) => el('option', { value: 'F' + (i + 1) }, 'F' + (i + 1)))),
+    rep: el('input', { type: 'number', min: 1, max: 20, 'aria-label': 'Répéter', style: 'width:70px' }), btn: el('input', { 'aria-label': 'Etiquette de bouton' }), t: el('textarea', { rows: 3, 'aria-label': 'Texte de Macro', spellcheck: 'false' }) };
+  const varSel = el('select', { 'aria-label': 'Champs de variable' }, ...WK_VARS.map(([v, l]) => el('option', { value: v }, `${l} ${v}`)));
+  const tb = el('tbody');
+  const show = () => { const m = list[cur] || { n: '', key: '', rep: 1, btn: '', t: '' }; F.n.value = m.n; F.key.value = m.key || ''; F.rep.value = m.rep || 1; F.btn.value = m.btn || ''; F.t.value = m.t; };
+  const drawT = () => tb.replaceChildren(...list.map((m, i) => el('tr', { class: i === cur ? 'cur' : '', onclick: () => { cur = i; show(); drawT(); } }, el('td', {}, m.n), el('td', {}, m.key || ''), el('td', {}, m.btn || ''), el('td', { class: 'n' }, m.rep || 1), el('td', {}, m.t))));
+  for (const [k, e] of Object.entries(F)) e.addEventListener('input', () => { if (cur < 0) return; const m = list[cur]; m[k] = k === 'rep' ? +e.value || 1 : e.value; if (k === 'key' && e.value) list.forEach((x, j) => { if (j !== cur && x.key === e.value) x.key = ''; }); drawT(); });
+  F.key.addEventListener('change', () => F.key.dispatchEvent(new Event('input')));
+  const ins = () => { const v = varSel.value, a = F.t.selectionStart ?? F.t.value.length; F.t.value = F.t.value.slice(0, a) + v + F.t.value.slice(F.t.selectionEnd ?? a); F.t.focus(); F.t.selectionStart = F.t.selectionEnd = a + v.length; F.t.dispatchEvent(new Event('input')); };
+  const L = (t, e) => el('label', { class: 'agl' }, el('span', {}, t), e);
+  makeWin(id, 'Editeur de macros CW', el('div', { class: 'wkmed' },
+    el('div', { class: 'sttools' }, el('button', { onclick: () => { list.push({ n: 'Macro ' + (list.length + 1), key: '', rep: 1, btn: '', t: '' }); cur = list.length - 1; show(); drawT(); F.n.focus(); } }, '➕ Nouvelle'),
+      el('button', { onclick: () => { if (cur < 0) return; list.splice(cur, 1); cur = Math.min(cur, list.length - 1); show(); drawT(); } }, '➖ Supprime'),
+      el('button', { onclick: () => { if (cur > 0) { [list[cur - 1], list[cur]] = [list[cur], list[cur - 1]]; cur--; drawT(); } } }, '▲'), el('button', { onclick: () => { if (cur >= 0 && cur < list.length - 1) { [list[cur + 1], list[cur]] = [list[cur], list[cur + 1]]; cur++; drawT(); } } }, '▼'),
+      el('button', { onclick: () => { wkSave({ macros: WK_MACROS.map((x) => ({ ...x })) }); closeWin(id); done && done(); } }, '↺ Macros d’origine')),
+    el('div', { class: 'wkmg' }, el('div', {}, L('Nom de Macro :', F.n), L('Raccourci :', F.key), L('Répéter :', F.rep), L('Etiquette de bouton :', F.btn)),
+      el('div', {}, L('Champs de variable :', varSel), el('button', { onclick: ins }, 'Insérez le champ sélectionné'))),
+    el('div', { class: 'wkhead' }, 'Texte de Macro'), F.t,
+    el('div', { class: 'wkmtab swgrid' }, el('table', {}, el('thead', {}, el('tr', {}, ...['Nom de Macro', 'Raccourci', 'Etiquette bouton', 'Répéter', 'Texte de Macro'].map((h) => el('th', {}, h)))), tb)),
+    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: () => { wkSave({ macros: list.filter((m) => m.n.trim()) }); closeWin(id); done && done(); } }, '✔ OK'), el('button', { onclick: () => closeWin(id) }, 'Annuler'))), { w: 720, h: 560, x: 300, y: 50 });
+  show(); drawT();
 }
 // ---------------------------------------------------------------- Interface Transceiver (CAT) : le navigateur parle au TRX par le port USB série (Web Serial, Chrome / Edge)
 // transceiver 1 ; protocole Yaesu « nouvelle génération » (FTX-1, FTDX10, FT-710, FTDX101) : FA (VFO A), MD0 (mode), SM0 (S-mètre)
