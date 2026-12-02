@@ -1,7 +1,7 @@
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
 :root{--font:Inter,"Segoe UI",system-ui,sans-serif;--fs:13px;--deskbg:#f3f5f8}
-body{font-family:var(--font);font-weight:600;font-size:var(--fs);color:#111827;background:var(--deskbg);overflow:hidden}
+body{font-family:var(--font);font-weight:var(--fw,600);font-style:var(--fst,normal);text-decoration:var(--fdeco,none);font-size:var(--fs);color:var(--fcol,#111827);background:var(--deskbg);overflow:hidden}
 body.zero{font-variant-numeric:slashed-zero}
 body.fixedcols table.grid td{max-width:120px}
 button,input,select,textarea{font:inherit;font-weight:600;color:inherit}
@@ -703,3 +703,7 @@ body:not(.grpbar-on) #tb3{display:none!important}.grpx{padding:0 7px;font-weight
 body.carnetrsz-w,body.carnetrsz-w *{cursor:ew-resize!important;user-select:none!important}body.carnetrsz-h,body.carnetrsz-h *{cursor:ns-resize!important;user-select:none!important}
 .langwin{display:grid;grid-template-columns:1fr auto;gap:8px}.langlist{min-height:190px;background:#fff}.langb{display:flex;flex-direction:column;gap:8px}.langb button{min-width:90px}.langwin .hint{grid-column:1/-1;margin:0}
 .zrow{display:flex;justify-content:space-between;align-items:center;font-weight:700;gap:10px}
+/* boîte Police */
+.fdwin{display:flex;flex-direction:column;gap:10px}.fdtop{display:grid;grid-template-columns:1.6fr 1.1fr .6fr auto;gap:8px}.fdcol{display:flex;flex-direction:column;gap:3px;font-weight:700;min-width:0}
+.fdl{height:120px;overflow:auto;background:#fff;border:1px solid #94a3b8;border-radius:6px}.fdi{padding:1px 6px;cursor:pointer;white-space:nowrap;font-size:14px}.fdi.on{background:#4f46e5;color:#fff}.fdi:hover{background:#e0e7ff}
+.fdbtn{display:flex;flex-direction:column;gap:6px;padding-top:18px}.fdbot{display:grid;grid-template-columns:1fr 1.3fr;gap:12px}.fdprev{min-height:60px;display:flex;align-items:center;justify-content:center;background:#fff;border-radius:6px}

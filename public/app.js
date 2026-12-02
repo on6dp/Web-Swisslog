@@ -32,6 +32,7 @@ const togglePref = (k) => setPref(k, !prefs[k]);
 function applyPrefs() {
   const r = document.documentElement.style;
   r.setProperty('--font', prefs.font); r.setProperty('--fs', prefs.fontSize + 'px'); r.setProperty('--deskbg', prefs.deskBg);
+  r.setProperty('--fw', prefs.fontWeight || 600); r.setProperty('--fst', prefs.fontItalic ? 'italic' : 'normal'); r.setProperty('--fcol', prefs.fontColor || '#111827'); r.setProperty('--fdeco', [prefs.fontUnder && 'underline', prefs.fontStrike && 'line-through'].filter(Boolean).join(' ') || 'none');
   document.body.classList.toggle('zero', !!prefs.zero);
   document.body.classList.toggle('fixedcols', !prefs.autoFit);
   document.body.classList.toggle('nosmeter', !prefs.smeter);
@@ -191,7 +192,7 @@ const MENUS = () => ({
     ['Options pour la fenêtre active', NA, { hdr: true }],
     ['Langue', () => winLang()],
     ['Imprime / Affichage le 0 barré...', () => winZero()],
-    ['Définir les polices de caractères pour toutes les fenêtres', () => winFonts()], SEP,
+    ['Définir les polices de caractères pour toutes les fenêtres', () => winFontDlg('all')], SEP,
     ['Callbook CD / Bases de donnés Internet', NA],
     ['Définitions QSL-Manager', NA],
     ['Interface Rotor', null, { sub: [['Configuration...', NA]] }],
@@ -207,9 +208,9 @@ const MENUS = () => ({
     ['Connexion au programme Packet', NA],
     ['Lance le programme packet externe', NA], SEP,
     ['Sauve les propriétés des fenêtres...', () => saveDesk(true)],
-    ["Couleur de fond d'écran", () => winFonts()],
+    ["Couleur de fond d'écran", () => winDeskBg()],
     ['Couleurs Windows', NA],
-    ['Police de caractère pour la fenêtre active', () => winFonts()],
+    ['Police de caractère pour la fenêtre active', () => winFontDlg('active')],
     ['Sauve le bureau en quittant', () => togglePref('saveOnQuit'), { chk: 'saveOnQuit' }],
     ['Sauve le bureau...', () => saveDesk(true)],
     ['Rappelle le bureau...', () => restoreDesk(true)],
@@ -1602,6 +1603,7 @@ function makeWin(id, title, body, opt = {}) {
       const up = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', up); document.body.classList.remove('winrsz-' + cls); saveDesk(); };
       addEventListener('mousemove', mv); addEventListener('mouseup', up); }); return g; };
   w.append(bar, el('div', { class: 'wbody' }, body), grip('gr', 1, 0), grip('gb', 0, 1), grip('gc', 1, 1));
+  applyWinFont(w);
   w.dataset.id = id; w.setTitle = (t) => { tt.textContent = t; w.setAttribute('aria-label', t); if (w.classList.contains('solo')) document.title = t; }; w.detach = det;
   if (WINONLY && !soloId) { soloId = id; w.classList.add('solo'); document.title = title; }
   desk.append(w); wins.set(id, w); front(w);
@@ -5174,6 +5176,65 @@ async function winCty(updateMode) {
 }
 
 // ---------------------------------------------------------------- Options : polices et couleurs
+// police propre à une fenêtre (Options › Police de caractère pour la fenêtre active)
+function applyWinFont(w) {
+  const f = (prefs.winFonts || {})[w.dataset.id], b = w.querySelector('.wbody'); if (!b) return;
+  if (!f) { b.style.fontFamily = b.style.fontSize = b.style.fontWeight = b.style.fontStyle = b.style.color = b.style.textDecoration = ''; return; }
+  b.style.fontFamily = f.family; b.style.fontSize = Math.round(f.size * 4 / 3) + 'px'; b.style.fontWeight = f.bold ? 800 : 400; b.style.fontStyle = f.italic ? 'italic' : 'normal'; b.style.color = f.color || '';
+  b.style.textDecoration = [f.under && 'underline', f.strike && 'line-through'].filter(Boolean).join(' ') || 'none';
+}
+// boîte « Police » comme Windows : Police, Style, Taille, Effets (Barré, Souligné, Couleur), Aperçu, Script
+const FONT_LIST = ['Arial', 'Arial Rounded MT Bold', 'Bahnschrift', 'Calibri', 'Cambria', 'Candara', 'Comic Sans MS', 'Consolas', 'Constantia', 'Corbel', 'Courier New', 'Georgia', 'Inter', 'Lucida Console',
+  'Lucida Sans Unicode', 'Microsoft Sans Serif', 'Palatino Linotype', 'Segoe UI', 'Tahoma', 'Times New Roman', 'Trebuchet MS', 'Verdana'];
+async function winFontDlg(scope) {
+  const id = 'fontdlg'; if (wins.has(id)) closeWin(id, true);
+  const target = scope === 'active' ? $('.win.front:not([data-id="fontdlg"])') || [...wins.values()].filter((w) => w.dataset.id !== id).pop() : null;
+  if (scope === 'active' && !target) return alertWin('Aucune fenêtre active : cliquez d’abord dans la fenêtre dont vous voulez changer la police.');
+  const famOf = (s) => String(s || '').split(',')[0].replace(/["']/g, '').trim();
+  const cur = scope === 'active' ? (prefs.winFonts || {})[target.dataset.id] || { family: famOf(prefs.font), size: Math.round(prefs.fontSize * 3 / 4), bold: (prefs.fontWeight || 600) >= 600, italic: !!prefs.fontItalic, color: prefs.fontColor || '#111827' }
+    : { family: famOf(prefs.font), size: Math.round(prefs.fontSize * 3 / 4), bold: (prefs.fontWeight || 600) >= 600, italic: !!prefs.fontItalic, under: !!prefs.fontUnder, strike: !!prefs.fontStrike, color: prefs.fontColor || '#111827' };
+  let fonts = [...new Set([...FONT_LIST, cur.family])].sort((x, y) => x.localeCompare(y));
+  const STY = [['Normal', 0, 0], ['Italique', 0, 1], ['Gras', 1, 0], ['Italique gras', 1, 1]], SIZES = [8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 26, 28, 36, 48, 72];
+  const fIn = el('input', { value: cur.family, 'aria-label': 'Police' }), sIn = el('input', { value: (STY.find((s) => s[1] === +!!cur.bold && s[2] === +!!cur.italic) || STY[0])[0], 'aria-label': 'Style', readOnly: true }), zIn = el('input', { value: cur.size, 'aria-label': 'Taille', type: 'number', min: 6, max: 72 });
+  const fL = el('div', { class: 'fdl', role: 'listbox', 'aria-label': 'Polices' }), sL = el('div', { class: 'fdl', role: 'listbox', 'aria-label': 'Styles' }), zL = el('div', { class: 'fdl', role: 'listbox', 'aria-label': 'Tailles' });
+  const strike = el('input', { type: 'checkbox', checked: !!cur.strike }), under = el('input', { type: 'checkbox', checked: !!cur.under }), col = el('input', { type: 'color', value: cur.color || '#111827', 'aria-label': 'Couleur' });
+  const prev = el('div', { class: 'fdprev' }, 'AaBbYyZz'), script = el('select', { 'aria-label': 'Script' }, ...['Occidental', 'Grec', 'Turc', 'Baltique', 'Europe centrale', 'Cyrillique'].map((t) => el('option', {}, t)));
+  const st = () => STY.find((s) => s[0] === sIn.value) || STY[0];
+  const upd = () => { const s = st(); Object.assign(prev.style, { fontFamily: `"${fIn.value}", sans-serif`, fontSize: Math.round((+zIn.value || 10) * 4 / 3) + 'px', fontWeight: s[1] ? 800 : 400, fontStyle: s[2] ? 'italic' : 'normal', color: col.value,
+    textDecoration: [under.checked && 'underline', strike.checked && 'line-through'].filter(Boolean).join(' ') || 'none' }); draw(); };
+  const item = (t, on, fn, style) => el('div', { class: 'fdi' + (on ? ' on' : ''), role: 'option', tabindex: 0, style: style || '', onclick: fn }, t);
+  function draw() {
+    fL.replaceChildren(...fonts.map((f) => item(f, f === fIn.value, () => { fIn.value = f; upd(); }, `font-family:"${f}",sans-serif`)));
+    sL.replaceChildren(...STY.map(([t, b, i]) => item(t, t === sIn.value, () => { sIn.value = t; upd(); }, `font-weight:${b ? 800 : 400};font-style:${i ? 'italic' : 'normal'}`)));
+    zL.replaceChildren(...SIZES.map((n) => item(String(n), n === +zIn.value, () => { zIn.value = n; upd(); })));
+    const on = fL.querySelector('.on'); if (on) on.scrollIntoView({ block: 'nearest' });
+  }
+  [fIn, zIn, strike, under, col].forEach((e) => e.addEventListener('input', upd));
+  const more = el('button', { title: 'Lire la liste des polices installées sur ce PC (Chrome / Edge demandent l’autorisation)', onclick: async () => {
+    if (!window.queryLocalFonts) return alertWin('Ce navigateur ne donne pas la liste des polices du PC : tapez le nom de la police.');
+    try { const l = await window.queryLocalFonts(); fonts = [...new Set([...fonts, ...l.map((f) => f.family)])].sort((x, y) => x.localeCompare(y)); draw(); } catch (e) { alertWin(e.message); } } }, '⟳ Polices du PC');
+  const ok = () => { const s = st(), size = Math.max(6, Math.min(72, +zIn.value || 10));
+    if (scope === 'active') { prefs.winFonts = { ...(prefs.winFonts || {}), [target.dataset.id]: { family: `"${fIn.value}", sans-serif`, size, bold: !!s[1], italic: !!s[2], under: under.checked, strike: strike.checked, color: col.value } }; store.set('prefs', prefs); applyWinFont(target); }
+    else { Object.assign(prefs, { font: `"${fIn.value}", "Segoe UI", sans-serif`, fontSize: Math.round(size * 4 / 3), fontWeight: s[1] ? 700 : 400, fontItalic: !!s[2], fontUnder: under.checked, fontStrike: strike.checked, fontColor: col.value }); store.set('prefs', prefs); applyPrefs(); }
+    closeWin(id); };
+  const reset = () => { if (scope === 'active') { const m = { ...(prefs.winFonts || {}) }; delete m[target.dataset.id]; prefs.winFonts = m; store.set('prefs', prefs); applyWinFont(target); }
+    else { for (const k of ['font', 'fontSize']) prefs[k] = PREFS_DEFAULT[k]; for (const k of ['fontWeight', 'fontItalic', 'fontUnder', 'fontStrike', 'fontColor']) delete prefs[k]; store.set('prefs', prefs); applyPrefs(); } closeWin(id); };
+  const col3 = (t, i, l) => el('div', { class: 'fdcol' }, el('span', {}, t), i, l);
+  makeWin(id, scope === 'active' ? 'Police — ' + (target.getAttribute('aria-label') || target.dataset.id) : 'Police', el('div', { class: 'fdwin' },
+    el('div', { class: 'fdtop' }, col3('Police :', fIn, fL), col3('Style :', sIn, sL), col3('Taille :', zIn, zL),
+      el('div', { class: 'fdbtn' }, el('button', { class: 'ok', onclick: ok }, 'OK'), el('button', { onclick: () => closeWin(id) }, 'Annuler'), el('button', { onclick: reset, title: 'Revenir à la police d’origine' }, 'Par défaut'), more)),
+    el('div', { class: 'fdbot' }, el('fieldset', { class: 'srfs' }, el('legend', {}, 'Effets'), el('label', { class: 'chk' }, strike, ' Barré'), el('label', { class: 'chk' }, under, ' Souligné'), el('label', { class: 'agl' }, el('span', {}, 'Couleur :'), col)),
+      el('div', { class: 'fdcol' }, el('fieldset', { class: 'srfs' }, el('legend', {}, 'Aperçu'), prev), el('span', {}, 'Script :'), script))), { w: 560, x: 300, y: 60 });
+  upd();
+}
+// Options › Couleur de fond d'écran
+function winDeskBg() {
+  const id = 'deskbg'; if (wins.has(id)) return makeWin(id);
+  const c = el('input', { type: 'color', value: prefs.deskBg, 'aria-label': 'Couleur de fond d’écran', style: 'width:120px;height:40px' });
+  c.addEventListener('input', () => setPref('deskBg', c.value));
+  makeWin(id, 'Couleur de fond d’écran', el('div', { class: 'cbedit' }, el('label', { class: 'agl' }, el('span', {}, 'Couleur :'), c),
+    el('div', { class: 'wbtns' }, el('button', { onclick: () => { c.value = PREFS_DEFAULT.deskBg; setPref('deskBg', c.value); } }, 'Par défaut'), el('button', { class: 'ok', onclick: () => closeWin(id) }, 'OK'))), { w: 360, x: 400, y: 140 });
+}
 function winFonts() {
   const fonts = [['Inter, "Segoe UI", system-ui, sans-serif', 'Segoe UI / Inter (par défaut)'], ['Arial, Helvetica, sans-serif', 'Arial'], ['Tahoma, Verdana, sans-serif', 'Tahoma'],
     ['Verdana, sans-serif', 'Verdana'], ['Consolas, "Courier New", monospace', 'Consolas'], ['"Courier New", monospace', 'Courier New']];
@@ -5518,6 +5579,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.91'),
+    el('ul', {}, ['Options › Définir les polices de caractères pour toutes les fenêtres : boîte « Police » comme Windows (Police, Style, Taille, Effets Barré / Souligné / Couleur, Aperçu, Script ; ⟳ Polices du PC) ; Options › Police de caractère pour la fenêtre active : même boîte pour la seule fenêtre active ; Options › Couleur de fond d\'écran : sa propre fenêtre'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.90'),
     el('ul', {}, ['Options › Imprime / Affichage le 0 barré : fenêtre « Caractère utilisé pour le zéro barré » (case à cocher, valeur décimale — 216 = Ø —, caractère sélectionné)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.89'),
