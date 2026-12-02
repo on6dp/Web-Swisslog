@@ -5617,8 +5617,10 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.95'),
+    el('ul', {}, ['Options › Interface Modes Numériques › HamScope (et MixW, TrueTTY, FLDIGI, MultiPSK) : fenêtre « HamScope Options »'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.94'),
-    el('ul', {}, ['Options › Interface Modes Numériques : HamScope, MixW, TrueTTY, FLDIGI, MultiPSK (le programme choisi est coché), Digital Master 780 / N1MM, JT65-HF HB9HQX Edition, WSJT-X / JTDX / MSHV / JS8Call Réglages UDP, SIM PSK'].map((t) => el('li', {}, t))),
+    el('ul', {}, ['Options › Interface Modes Numériques : HamScope, MixW, TrueTTY, FLDIGI, MultiPSK (le programme choisi est coché, fenêtre « HamScope Options »), Digital Master 780 / N1MM, JT65-HF HB9HQX Edition, WSJT-X / JTDX / MSHV / JS8Call Réglages UDP, SIM PSK'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.93'),
     el('ul', {}, ['Options › Interface Rotor › Rotor 1…4 : fenêtre « Interface contrôle Rotor » (interface, nom, départ automatique, port de communication, bandes gérées, Début / Arrêt)', 'Options › Interface Transceiver : 8 transceivers (FTX-1, GUOHETEC PMR-171, Transceiver 3…8), le transceiver actif est coché', 'Options › Interface CW : CWType, K1EL WinKeyer, CWGet, CW Skimmer, MRP40, SDC Skimmer, Aucun ; fenêtres CW Interface (CWType) et CW-GET Interface (CWGET) avec le fichier INI, Options CWSkimmer / MRP40 / SDC Skimmer (répertoire)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.92'),
@@ -6267,8 +6269,23 @@ function winTrx() {
 // Options › Interface CW : CWType, K1EL WinKeyer, CWGet, CW Skimmer, MRP40, SDC Skimmer, Aucun
 // Options › Interface Modes Numériques : programme choisi (coché) ; WSJT-X / JTDX / MSHV / JS8Call → réglages UDP
 function digIface(k, t) {
-  if (['hamscope', 'mixw', 'truetty', 'fldigi', 'multipsk'].includes(k)) store.set('digIface', k);
+  if (['hamscope', 'mixw', 'truetty', 'fldigi', 'multipsk'].includes(k)) { store.set('digIface', k); return winDigOpts(k, t); }
   alertWin(`${t} : programme choisi pour les modes numériques. C\u2019est un programme qui tourne sur le PC de la station ; le log web reçoit déjà les QSO de WSJT-X / JTDX / MSHV / JS8Call par UDP (Réglages UDP). Pour ${t}, envoyez-moi la capture de sa fenêtre d\u2019options dans Swisslog et je la reproduis.`);
+}
+// « HamScope Options » (même fenêtre pour MixW, TrueTTY, FLDIGI, MultiPSK) : options gardées dans ce navigateur
+function winDigOpts(k, t) {
+  const id = 'digopt' + k; if (wins.has(id)) return makeWin(id);
+  const c = { warn: false, time: false, txdata: true, setcall: true, setname: true, path: '', ...store.get('digopt_' + k, {}) };
+  const L = [['warn', 'Prévenir si un nouvel indicatif est entré sans enregistrer le QSO courant'], ['time', 'Enregistrer l\u2019heure du QSO au moment de son enregistrement'], ['txdata', 'Obtenir les données d\u2019émission du programme de Modes Numériques'],
+    ['setcall', `Définir l\u2019indicatif dans ${t} à partir de SWISSLOG quand l\u2019indicatif est modifié`], ['setname', `Définir le nom dans ${t} à partir de SWISSLOG quand l\u2019indicatif est modifié`]];
+  const F = Object.fromEntries(L.map(([x]) => [x, el('input', { type: 'checkbox', checked: !!c[x] })]));
+  const path = el('input', { value: c.path, 'aria-label': 'Emplacement du programme', placeholder: 'C:\\Program Files\\…\\programme.exe', style: 'flex:1' });
+  const pick = el('input', { type: 'file', accept: '.exe', style: 'display:none', onchange: () => { const f = pick.files[0]; if (f && !path.value.trim()) path.value = f.name; } });
+  makeWin(id, t + ' Options', el('div', { class: 'cwdw' }, el('div', { class: 'cwdh' }, `Sélectionnez les Options ${t}`),
+    el('div', { class: 'digp' }, ...L.map(([x, l]) => el('label', { class: 'chk' }, F[x], ' ' + l)),
+      el('div', { class: 'cwir', style: 'margin-top:14px' }, el('b', {}, 'Empl. du Programme :'), path, el('button', { title: 'Le navigateur ne donne que le nom du fichier : complétez le chemin', onclick: () => pick.click() }, 'recherche...'), pick)),
+    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: () => { store.set('digopt_' + k, { ...Object.fromEntries(L.map(([x]) => [x, F[x].checked])), path: path.value.trim() }); closeWin(id); } }, '✔ OK'), el('button', { onclick: () => closeWin(id) }, '✖ Annuler'))),
+    { w: 560, x: 280, y: 90 });
 }
 function cwIface(k, t) {
   store.set('cwIface', k);
