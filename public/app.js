@@ -1197,8 +1197,8 @@ async function winJtConf(done) {
     if (n1.enabled && used.includes(+n1.port)) return alertWin(`Le port ${n1.port} est déjà utilisé par l’interface Digital Master 780 / N1MM : choisissez un autre port.`);
     try { const x = await jpost('/api/wsjtx/conf', b, 'PUT'); if (x.error) { msg.textContent = 'Erreur : ' + x.error; return; } closeWin(id); if (done) done(); } catch (e) { msg.textContent = 'Erreur : ' + e.message; } };
   makeWin(id, 'WSJT-X / JTDX / MSHV / JS8Call Réglages UDP', el('div', { class: 'jtw' },
-    el('fieldset', { class: 'jtfs' }, el('legend', {}, 'Principale'), el('div', { class: 'jtr' }, cell('Actif', M.on), cell('Adresse IP :', M.ip), cell('Port :', M.port), cell('Redirection', M.red), cell('Adresse IP :', M.rip), cell('Port :', M.rport)), row2(M)),
-    el('fieldset', { class: 'jtfs' }, el('legend', {}, 'SEULEMENT les requêtes de mise en log de QSO'), ...S.map(slot)),
+    el('div', { class: 'jtt' }, 'Principale'), el('div', { class: 'jtfs' }, el('div', { class: 'jtr' }, cell('Actif', M.on), cell('Adresse IP :', M.ip), cell('Port :', M.port), cell('Redirection', M.red), cell('Adresse IP :', M.rip), cell('Port :', M.rport)), row2(M)),
+    el('div', { class: 'jtt' }, 'SEULEMENT les requêtes de mise en log de QSO'), el('div', { class: 'jtfs' }, ...S.map(slot)),
     el('div', { class: 'hint jthelp' }, el('b', {}, 'Dans WSJT-X / JTDX : '), `Réglages → Compte rendu → Serveur UDP : ${host}, port ${M.port.value}. Les QSO mis en log par le programme arrivent directement dans le carnet ; les emplacements « mise en log » servent aux autres programmes (2e instance, JS8Call, « Secondary UDP server » ADIF…). `,
       el('b', {}, 'Sur le VPS : '), 'ouvrez les ports, par ex. « sudo ufw allow 2237/udp ». Empl. du Programme et Départ automatique sont gardés, mais le serveur ne peut pas lancer un programme sur votre PC.'), msg,
     el('div', { class: 'wbtns', style: 'justify-content:center' }, el('button', { class: 'ok', onclick: ok }, '✔ OK'))), { w: 640, h: 800, x: 260, y: 8 });
@@ -5796,6 +5796,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.02'),
+    el('ul', {}, ['Réglages UDP WSJT-X / JTDX : les titres « Principale » et « SEULEMENT les requêtes… » sont au-dessus des cadres bleus'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.01'),
     el('ul', {}, ['Petite marge à gauche et à droite dans les fenêtres ; champs moins longs dans les fenêtres simples (ex. Interface Transceiver : configuration)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.00'),
