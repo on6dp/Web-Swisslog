@@ -772,7 +772,7 @@ async function load() {
 async function loadInfo() {
   S.info = await api('/api/info');
   document.title = `${S.info.myCall} Log v${S.info.version}`;
-  $('#tb-title').textContent = `ON6DP Log pour le Web ${S.info.version} licence à : ${S.info.defaultCall || S.info.myCall}`;
+  $('#tb-title').textContent = `ON6DP Log pour le Web ${S.info.version} licence à : ${store.get('regCall', '') || S.info.defaultCall || S.info.myCall}`;
   $('#tb-info').textContent = `[Affichage: Carnet de trafic, ${S.view ? '[' + S.view.path.replace(/^@queries\//, 'Queries/') + ']' : S.info.db} — ${S.source.label}]`;
   { const tt = $('#carnet-tt'); if (tt) tt.textContent = `Affichage: Carnet de trafic, [${S.view ? S.view.path.replace(/^@queries\//, 'Queries/') : S.info.db}]`; }
   $('#st-left').textContent = `Nombre de QSO's = ${S.info.qsos.toLocaleString('fr-BE')}, Nombre d'Indicatifs = ${S.info.calls.toLocaleString('fr-BE')}, BD = ${S.info.dbFile}` + (S.info.cty ? '' : ' · table des pays absente');
@@ -5552,13 +5552,30 @@ async function winStats() {
 }
 
 // ---------------------------------------------------------------- Aide
+// Aide › Information… : « A propos » comme Swisslog (onglets Version, Enregistrement, Crédits)
 function winAbout() {
-  makeWin('about', 'Information', el('div', { class: 'msg' },
-    el('p', {}, el('strong', {}, `ON6DP Log pour le Web ${S.info.version || ''}`), ' — logger web dont l’ergonomie (menus, fenêtres, carnet) reprend celle de Swisslog 5.'),
-    el('p', {}, `Carnet ouvert : ${S.info.db} (${S.info.qsos?.toLocaleString('fr-BE')} QSO) — ${S.info.dbFile}`),
-    el('p', {}, `Station : ${S.info.myCall} · ${S.info.myGrid}`),
-    el('p', {}, 'Table des pays : cty.dat de Jim Reisert AD1C (country-files.com).'),
-    el('p', {}, 'Swisslog est le logiciel de son auteur (swisslogforwindows.com) ; ce logger web est un projet indépendant.')), { w: 520, x: 260, y: 60 });
+  const id = 'about'; if (wins.has(id)) return makeWin(id);
+  const I = S.info || {}, reg = store.get('regCall', '') || I.defaultCall || I.myCall || 'ON6DP', row = (l, v) => el('div', { class: 'abr' }, el('span', {}, l), el('b', {}, v));
+  const link = el('a', { href: 'https://swisslogforwindows.com', target: '_blank', rel: 'noopener', class: 'ablink' }, 'www.swisslogforwindows.com');
+  const P = [
+    ['Version', el('div', { class: 'abp' }, el('div', { class: 'abl' }, row('Version :', I.version || ''), row('Date :', fmtDate(I.versionDate || '')), row('Enregistrement', reg)),
+      el('div', { class: 'abimg' }, el('img', { src: 'splash.png', alt: '' }), link))],
+    ['Enregistrement', (() => { const c = el('input', { class: 'abcall up', value: reg, 'aria-label': 'Indicatif' });
+      return el('div', { class: 'abp', style: 'flex-direction:column;justify-content:center;gap:24px' }, el('div', { class: 'olr' }, el('span', { style: 'min-width:100px' }, 'Indicatif :'), c),
+        el('button', { class: 'abreg', onclick: () => { const v = c.value.trim().toUpperCase(); if (!v) return; store.set('regCall', v); $('#tb-title').textContent = `ON6DP Log pour le Web ${I.version} licence à : ${v}`; alertWin(`Enregistrement : ${v}`); } }, 'Ajoute l’enregistrement')); })()],
+    ['Crédits', el('div', { class: 'abp abc' }, el('div', { class: 'abcr' },
+      el('h4', {}, 'Auteur original :'), el('div', {}, 'Walter Baur, HB9BJS'), el('h4', {}, 'Développeur actuel :'), el('div', {}, 'Jordi Quintero, EA3GCV'),
+      el('h4', {}, 'Traducteurs :'), el('div', { class: 'abtr' }, el('i', {}, 'Français :'), el('span', {}, 'Guy Falcoz, F6DKQ'), el('i', {}, 'Allemand :'), el('span', {}, 'Kuno Zierholz, DF1SD'), el('i', {}, ''), el('span', {}, 'Michael (Mike) Ahlgrimm, DJ9BX'), el('i', {}, 'Italien :'), el('span', {}, 'Gabriele Riva, IU2RON')),
+      el('h4', {}, 'Gestionnaire de la table des pays :'), el('div', {}, 'Erik Carling, EI4KF'),
+      el('h4', {}, 'Log web :'), el('div', {}, 'ON6DP — cty.dat de Jim Reisert AD1C, carte du monde D3.js et Natural Earth')))],
+  ];
+  const box = el('div', { class: 'abbox' }, P[0][1]);
+  const tabs = P.map(([t], i) => el('button', { class: 'tab' + (i ? '' : ' on'), onclick: () => { tabs.forEach((b, j) => b.classList.toggle('on', i === j)); box.replaceChildren(P[i][1]); } }, t));
+  makeWin(id, 'A propos de ON6DP Log pour le Web', el('div', { class: 'abw' }, el('div', { class: 'abh' }, el('div', { class: 'abt' }, 'ON6DP Log pour le Web'),
+      el('div', {}, 'D’après SWISSLOG pour Windows — © 1987-2026 Walter Baur, HB9BJS'), el('div', {}, 'Développeur actuel de Swisslog : Jordi Quintero, EA3GCV')),
+    el('div', { class: 'tabs' }, ...tabs), box,
+    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: () => closeWin(id) }, '✔ OK'), el('button', { onclick: () => closeWin(id) }, '✖ Annuler'), el('button', { onclick: () => { closeWin(id); winHelp(); } }, '❓ Aide'))),
+    { w: 580, x: 260, y: 50 });
 }
 // ---------------------------------------------------------------- Fichier › Importe / Exporte Statistiques
 // lecture d'un fichier de références (texte, CSV, Excel, dBase) -> { sheets: [{ name, rows }] }
@@ -5842,6 +5859,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.09'),
+    el('ul', {}, ['Aide › Information… : fenêtre « A propos » comme Swisslog (onglets Version, Enregistrement avec Ajoute l\'enregistrement, Crédits)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.08'),
     el('ul', {}, ['Aide › Home Page SWISSLOG ouvre https://swisslogforwindows.com et Forum SWISSLOG ouvre https://www.swisslogforwindows.com/forum/'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.06'),

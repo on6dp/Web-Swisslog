@@ -750,3 +750,9 @@ body.carnetrsz-w,body.carnetrsz-w *{cursor:ew-resize!important;user-select:none!
 /* Réduit tout : petites icônes en bas à gauche, carnet compris */
 .win.mini{min-width:0;min-height:0}.win.mini .wtitle{padding:4px 6px}.win.mini .wtitle strong{font-size:.85em}.win.mini .wtitle button{width:24px;height:22px}
 body.carnet-mini #carnet{display:none!important}body.carnet-mini #desk{background:var(--deskbg)}.cicon{position:absolute;z-index:50}
+/* Aide › Information… */
+.abw{display:flex;flex-direction:column;gap:6px}.abh{text-align:center;background:#a9c6ea;border-radius:10px;padding:8px;font-weight:700;color:#1e3a8a;font-size:.9em}.abt{font-size:1.8em;font-weight:800;color:#1e1b8a}
+.abbox{background:#a9c6ea;border-radius:10px;min-height:260px;display:flex}.abp{flex:1;display:flex;align-items:center;gap:10px;padding:14px 24px}.abl{flex:1;display:flex;flex-direction:column;gap:22px}
+.abr{display:flex;align-items:baseline;gap:14px}.abr span{min-width:110px}.abr b{font-size:1.35em;color:#1e1b8a}.abimg{display:flex;flex-direction:column;align-items:center;gap:10px}.abimg img{width:170px;height:170px;object-fit:contain}
+.ablink{font-weight:700;color:#1d4ed8}.abc{align-items:flex-start}.abc li{margin-bottom:8px;font-weight:600}
+.abcall{font-size:1.6em;font-weight:800;width:170px;color:#1e1b8a}.abreg{min-width:180px}.abcr{display:flex;flex-direction:column;gap:4px;margin-left:120px;max-height:330px;overflow:auto}.abcr h4{margin:8px 0 0}.abtr{display:grid;grid-template-columns:auto auto;gap:2px 8px;justify-content:start}
