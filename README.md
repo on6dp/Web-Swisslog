@@ -15,7 +15,7 @@ cd /home/on6dp/web-swisslog && git pull && bash install.sh
 puis Ctrl+F5 dans le navigateur. La version s'affiche dans la barre de titre.
 
 ## Langues
-Boutons de langue sur la page de connexion (Français, English, Deutsch, Español, Italiano, Português) et Options › Langue.
+Boutons de langue sur la page de connexion (Français, Nederlands, English, Deutsch, Español, Italiano, Português) et Options › Langue.
 Traductions dans `public/i18n.js` (clé = texte français) ; la page de connexion, les menus et la barre d'état sont traduits,
 les fenêtres suivent progressivement.
 

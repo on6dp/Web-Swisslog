@@ -5881,6 +5881,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.12'),
+    el('ul', {}, ['Langues : le néerlandais (Nederlands) est ajouté — page de connexion, menus, barre d\'état, Options › Langue', 'Guide de l\'utilisateur public : https://swisslog.on6dp.be/guide (lien sur la page de connexion, sans mot de passe)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.11'),
     el('ul', {}, ['Aide › Contenu : nouveau guide de l\'utilisateur complet avec sommaire (19 chapitres), imprimable dans un onglet', 'Langues : boutons de langue sur la page de connexion (Français, English, Deutsch, Español, Italiano, Português) ; la page de connexion, les menus et la barre d\'état s\'affichent dans la langue choisie (Options › Langue aussi) — les fenêtres suivront'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.10'),
@@ -6138,7 +6140,7 @@ function winZero() {
 // Options › Langue : « Sélectionne la langue » (le log web est en français ; le choix est gardé pour les traductions à venir)
 function winLang() {
   const id = 'lang'; if (wins.has(id)) return makeWin(id);
-  const L = ['Allemand', 'Anglais', 'Espagnol', 'Français', 'Italien', 'Portugais'], CODE = { Allemand: 'de', Anglais: 'en', Espagnol: 'es', Français: 'fr', Italien: 'it', Portugais: 'pt' };
+  const L = ['Allemand', 'Anglais', 'Espagnol', 'Français', 'Italien', 'Néerlandais', 'Portugais'], CODE = { Allemand: 'de', Anglais: 'en', Espagnol: 'es', Français: 'fr', Italien: 'it', Néerlandais: 'nl', Portugais: 'pt' };
   let cur = Object.keys(CODE).find((k) => CODE[k] === langCode()) || 'Français';
   const msg = el('p', { class: 'hint' }), list = el('div', { class: 'ctlist langlist', role: 'listbox', 'aria-label': 'Langue' });
   const draw = () => { list.replaceChildren(...L.map((l) => el('div', { class: 'cti' + (l === cur ? ' on' : ''), role: 'option', tabindex: 0, 'aria-selected': l === cur, onclick: () => { cur = l; draw(); }, ondblclick: ok }, l)));

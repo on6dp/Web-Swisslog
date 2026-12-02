@@ -32,7 +32,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '1.11'; // à augmenter à chaque mise à jour publiée
+const VERSION = '1.12'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-02'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -735,6 +735,7 @@ form{display:flex;flex-direction:column;gap:8px;width:300px;margin:0 auto;paddin
 label{font-weight:800;font-size:14px;display:flex;flex-direction:column;gap:3px}input[type=text],input[type=password]{font:700 15px Arial;padding:7px 10px;border:1px solid #6f93c7;border-radius:9px;background:#f4f9ff;color:#00007f}
 .k{flex-direction:row;align-items:center;gap:6px;font-size:13px}button{font:800 15px Arial;padding:8px;border-radius:10px;border:1px solid #00007f;background:#00007f;color:#fff;cursor:pointer}button:hover{background:#1e3a8a}
 .e{color:#c00;font-weight:800;font-size:13px;min-height:16px}
+.gd{margin-top:12px}.gd a{font:800 14px Arial;color:#00007f}
 .lg{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:0 auto 12px;max-width:560px}.lg a{font:800 13px Arial;color:#00007f;background:#cfe0f5;border:1px solid #6f93c7;border-radius:9px;padding:4px 9px;text-decoration:none}.lg a.on{background:#00007f;color:#fff}</style></head><body><div class="sp">
 <h1>${T('SWISSLOG pour le Web')}</h1><div class="v">${T('Version')} ${VERSION}</div>
 <div class="c">© Copyright 1987-${y} Walter Baur, HB9BJS</div><div class="c">${T('Développeur actuel')}: Jordi Quintero, EA3GCV</div><div class="c">${T('Version Web')} : ON6DP</div>
@@ -743,7 +744,8 @@ label{font-weight:800;font-size:14px;display:flex;flex-direction:column;gap:3px}
 <form id="f"><label>${T('Indicatif')}<input type="text" id="u" autocomplete="username" autocapitalize="characters" value="ON6DP" required></label>
 <label>${T('Mot de passe')}<input type="password" id="p" autocomplete="current-password" required autofocus></label>
 <label class="k"><input type="checkbox" id="k" checked> ${T('Rester connecté 30 jours sur cet appareil')}</label>
-<button type="submit">${T('Connexion')}</button><div class="e" id="e" role="alert"></div></form></div>
+<button type="submit">${T('Connexion')}</button><div class="e" id="e" role="alert"></div></form>
+<div class="gd"><a href="/guide" target="_blank" rel="noopener">📖 ${T('Guide de l’utilisateur')}</a></div></div>
 <script>document.querySelectorAll('.lg a').forEach((a)=>a.onclick=(ev)=>{ev.preventDefault();document.cookie='lang='+a.dataset.l+'; path=/; max-age=315360000; SameSite=Lax';location.reload();});
 document.getElementById('f').onsubmit=async(ev)=>{ev.preventDefault();const e=document.getElementById('e');e.textContent='';
 try{const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user:document.getElementById('u').value,password:document.getElementById('p').value,keep:document.getElementById('k').checked})});
@@ -753,6 +755,8 @@ const server = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
   const p = u.pathname;
   try {
+    // le guide de l'utilisateur est public : https://swisslog.on6dp.be/guide (lien sur la page de connexion)
+    if (p === '/guide' || p === '/guide.html') return send(res, 200, fs.readFileSync(path.join(__dirname, 'public', 'guide.html')), 'text/html; charset=utf-8');
     if (auth.enabled) {
       const ip = String(req.headers['x-real-ip'] || req.socket.remoteAddress || '');
       const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
