@@ -5516,6 +5516,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.86'),
+    el('ul', {}, ['La fenêtre « Affichage: Carnet de trafic » contient maintenant ses barres d\'outils (icônes du carnet et groupes de QSO), comme dans Swisslog : elles se déplacent avec le carnet réduit'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.85'),
     el('ul', {}, ['Affiche › Table de relations croisées (Ctrl+K) : reprend les définitions .PVT de Swisslog (📂) — champs des lignes (DXCC, Bande, Date, IOTA, Locator…), champ des colonnes (Bande, Mode, Continent…), valeur des cases (premier indicatif, nombre de QSL reçues…), colonnes de totaux, statistique DXCC / GRIDSQUARE / IOTA, liste de bandes ; 📝 Définition pour en créer ; impression et export CSV ; limite de 400 colonnes au lieu de l\'erreur « Too many crosstab column headers »', 'Affiche › Affichage rapide des statistiques (Ctrl+U) : Info statistique de l\'indicatif de la ligne sélectionnée', 'Carnet réduit (poignée ◢ ou Fenêtre › Carnet : moitié…) : il devient une fenêtre « Affichage: Carnet de trafic » que l\'on déplace par sa barre de titre ; ☐ ou double-clic = plein écran'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.84'),
