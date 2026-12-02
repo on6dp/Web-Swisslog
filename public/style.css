@@ -668,3 +668,8 @@ body.winrsz-gr *{cursor:ew-resize!important;user-select:none!important}body.winr
 .smeter{display:flex;flex-direction:column;justify-content:center;gap:1px;background:#000;border-radius:8px;padding:2px 8px;min-width:150px;height:30px;position:relative}.smscale{display:flex;justify-content:space-between;font:700 8px Arial;color:#fde047}.smscale span:nth-child(n+6){color:#f87171}
 .smbar{height:7px;background:#1f2937;border-radius:3px;overflow:hidden;margin-right:34px}.smbar i{display:block;height:100%;width:0;background:#22c55e;transition:width .15s}.smbar i.over{background:linear-gradient(90deg,#22c55e 0,#22c55e 50%,#ef4444 75%)}
 .smv{position:absolute;right:6px;bottom:3px;font:800 10px Consolas,monospace;color:#7dd3fc}body.nosmeter .smeter{display:none}
+/* K1EL WinKeyer */
+.wkwin{display:flex;flex-direction:column;gap:4px;height:100%;min-height:0}.wktools{display:flex;flex-wrap:wrap;gap:5px;align-items:center;font-weight:700}.wktools select{flex:1;min-width:120px}.wkbrk.on,.wktools button.on{background:linear-gradient(#7dd3fc,#0284c7);color:#fff}
+.wkmb{display:flex;gap:4px;flex-wrap:wrap}.wkmb button{font-weight:800;padding:2px 9px}.wkhead{background:#2563eb;color:#fff;text-align:center;font-weight:800;border-radius:6px 6px 0 0;padding:2px}
+.wkin{flex:1.3;min-height:60px;font:700 15px Consolas,"DejaVu Sans Mono",monospace;text-transform:uppercase;resize:none;margin-top:-4px}.wkecho{flex:1;min-height:50px;overflow:auto;background:#dbeafe;border:1px solid #94a3b8;border-radius:0 0 8px 8px;padding:4px 8px;font:700 15px Consolas,monospace;white-space:pre-wrap;margin-top:-4px}
+.wkmlist{display:flex;flex-direction:column;gap:4px;max-height:360px;overflow:auto}

@@ -183,7 +183,7 @@ const MENUS = () => ({
     ['Indicateur de direction (Azimut)', () => winCompass()],
     ['Interface Rotor', NA],
     ['Interface Transceiver', () => winTrx()],
-    ['K1EL WinKeyer', NA],
+    ['K1EL WinKeyer', () => winKeyer()],
     ['Carte du Monde', () => winWorldMap()],
     ['S-Meter', () => togglePref('smeter'), { chk: 'smeter' }],
   ],
@@ -5515,6 +5515,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.83'),
+    el('ul', {}, ['Affiche › K1EL WinKeyer : manipulateur CW par le port USB du PC (Chrome / Edge) — Break-in, vitesse (curseur et mpm), Tune, effacer, boutons CQ / Reply / QRZ / 73 et liste Macros (CQ, QRZ, Reply, TU + LOG QSO qui enregistre le QSO ; variables {MYCALL}, {CALL}, {RST}, {NAME}, {LOG}…), zones « Entrée CW » et « Echo CW Winkeyer » ; Échap vide le tampon'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.82'),
     el('ul', {}, ['Affiche › S-Meter (case à cocher) : petit S-mètre à côté de l\'afficheur de fréquence, lu sur le transceiver 1 par le CAT ; décoché, il ne s\'affiche pas'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.81'),
@@ -5832,6 +5834,83 @@ function winWmObjects() {
   makeWin(id, 'Objets couche', el('div', { class: 'wmobjwin' }, el('label', { class: 'agl' }, el('span', {}, 'Couche :'), lay), list, el('label', { class: 'agl' }, el('span', {}, 'Recherche :'), q),
     el('div', { class: 'wbtns' }, el('button', { onclick: () => { sortAZ = !sortAZ; drawL(); } }, 'Tri'), el('button', { onclick: () => closeWin(id) }, '✖ Fermer'))), { w: 380, h: 520, x: 60, y: 60 });
   drawL();
+}
+// ---------------------------------------------------------------- Affiche › K1EL WinKeyer : manipulateur CW branché en USB sur le PC (Web Serial, 1200 bauds 8N2)
+const WK = { port: null, writer: null, reader: null, ok: false, ver: 0, subs: new Set(), echo: '' };
+const WK_MACROS = [['CQ', 'CQ CQ DE {MYCALL} {MYCALL} K'], ['Reply', '{CALL} DE {MYCALL} UR {RST} {RST} BK'], ['QRZ', 'QRZ? DE {MYCALL} K'], ['73', '{CALL} TU 73 DE {MYCALL} SK'], ['TU + LOG QSO', '{CALL} TU 73 {LOG}']];
+const wkConf = () => ({ wpm: 16, breakin: true, macros: WK_MACROS.map(([n, t]) => ({ n, t, btn: n !== 'TU + LOG QSO' })), ...store.get('wk', {}) });
+const wkNotify = () => { for (const f of WK.subs) f(); };
+async function wkWrite(bytes) { if (WK.writer) await WK.writer.write(bytes instanceof Uint8Array ? bytes : Uint8Array.from(bytes)); }
+async function wkConnect() {
+  if (!('serial' in navigator)) return alertWin('Ce navigateur ne permet pas de piloter le WinKeyer : utilisez Chrome ou Edge (Web Serial).');
+  try {
+    WK.port = await navigator.serial.requestPort(); await WK.port.open({ baudRate: 1200, dataBits: 8, stopBits: 2, parity: 'none' });
+    WK.writer = WK.port.writable.getWriter(); WK.ok = true;
+    (async () => { const rd = WK.port.readable.getReader(); WK.reader = rd;
+      try { for (;;) { const { value, done } = await rd.read(); if (done) break;
+        for (const b of value) { if (!WK.ver && b >= 10 && b <= 40) { WK.ver = b; continue; } if ((b & 0xc0) === 0xc0 || (b & 0xc0) === 0x80) continue; WK.echo += String.fromCharCode(b); }
+        if (WK.echo.length > 5000) WK.echo = WK.echo.slice(-4000); wkNotify(); } } catch (_) {} finally { try { rd.releaseLock(); } catch (_) {} } })();
+    await wkWrite([0x00, 0x02]); // Admin : Host Open (le WinKeyer répond par sa version)
+    await new Promise((r) => setTimeout(r, 300)); await wkWrite([0x02, Math.max(5, Math.min(99, wkConf().wpm))]); // vitesse
+    wkNotify();
+  } catch (e) { if (e.name !== 'NotFoundError') alertWin('Connexion au WinKeyer impossible : ' + e.message); WK.ok = false; wkNotify(); }
+}
+async function wkDisconnect() {
+  try { await wkWrite([0x00, 0x03]); } catch (_) {} // Admin : Host Close
+  WK.ok = false; try { if (WK.reader) await WK.reader.cancel(); } catch (_) {} try { if (WK.writer) WK.writer.releaseLock(); } catch (_) {} try { if (WK.port) await WK.port.close(); } catch (_) {}
+  WK.port = WK.writer = WK.reader = null; WK.ver = 0; wkNotify();
+}
+// texte → caractères CW acceptés par le WinKeyer (majuscules ; les autres signes sont ignorés)
+const wkText = (t) => String(t).toUpperCase().replace(/[^A-Z0-9 .,?/=+\-:'()"@!&;_$]/g, '');
+async function wkSend(t) { const s = wkText(t); if (!s || !WK.ok) return false; await wkWrite(new TextEncoder().encode(s)); return true; }
+// variables des macros : {MYCALL} {CALL} {RST} {NAME} {QTH} {LOC}
+function wkExpand(t) {
+  const w = wins.get('add'), v = (l) => (w && w.querySelector(`[aria-label="${l}"]`) ? w.querySelector(`[aria-label="${l}"]`).value.trim() : '');
+  const rst = (v('RST envoyé') || v('RST envoyé').trim() || '599').replace(/9/g, 'N').replace(/^5/, '5');
+  return t.replace(/\{MYCALL\}/g, (S.info.myCall || 'ON6DP')).replace(/\{CALL\}/g, v('Indicatif') || '?').replace(/\{RST\}/g, rst.replace(/N/g, 'N')).replace(/\{NAME\}/g, v('Opérateur'))
+    .replace(/\{QTH\}/g, v('QTH')).replace(/\{LOC\}/g, (S.info.myGrid || '').slice(0, 4));
+}
+function winKeyer() {
+  const id = 'winkeyer'; if (wins.has(id)) return makeWin(id);
+  const c = wkConf();
+  const inp = el('textarea', { class: 'wkin', 'aria-label': 'Entrée CW', spellcheck: 'false' }), echo = el('div', { class: 'wkecho', 'aria-live': 'polite' });
+  const sp = el('input', { type: 'range', min: 5, max: 50, value: c.wpm, 'aria-label': 'Vitesse' }), spn = el('input', { type: 'number', min: 5, max: 99, value: c.wpm, 'aria-label': 'Vitesse (mpm)', style: 'width:56px' });
+  const setWpm = (n) => { n = Math.max(5, Math.min(99, +n || 16)); sp.value = n; spn.value = n; store.set('wk', { ...wkConf(), wpm: n }); if (WK.ok) wkWrite([0x02, n]); };
+  sp.addEventListener('input', () => setWpm(sp.value)); spn.addEventListener('change', () => setWpm(spn.value));
+  let breakin = c.breakin; const bBrk = el('button', { class: 'wkbrk' + (breakin ? ' on' : ''), title: 'Break-in : les caractères partent dès qu’on les tape (sinon : la ligne part avec Entrée)', onclick: () => { breakin = !breakin; bBrk.classList.toggle('on', breakin); store.set('wk', { ...wkConf(), breakin }); } }, 'Break-in');
+  // break-in : chaque caractère tapé part tout de suite ; sinon, Entrée envoie la ligne
+  inp.addEventListener('beforeinput', (e) => { if (!breakin || !WK.ok) return; if (e.inputType === 'insertText' && e.data) wkSend(e.data); });
+  inp.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); wkWrite([0x0a]); } // vide le tampon du WinKeyer
+    if (e.key === 'Enter' && !e.shiftKey) { if (!breakin) { e.preventDefault(); const lines = inp.value.split('\n'); wkSend(lines[lines.length - 1] + ' '); inp.value += '\n'; } else if (WK.ok) wkSend(' '); } });
+  const macros = el('select', { 'aria-label': 'Macros' }, el('option', { value: '' }, ''), ...c.macros.map((m, i) => [m, i]).sort((x, y) => x[0].n.localeCompare(y[0].n, 'fr', { numeric: true })).map(([m, i]) => el('option', { value: i, title: m.t }, m.n)));
+  // {LOG} : enregistre le QSO de la fenêtre Ajout de QSO après l'envoi (macro « TU + LOG QSO »)
+  const play = (t) => { const log = /\{LOG\}/.test(t), s = wkExpand(t.replace(/\{LOG\}/g, '')).trim(); if (!WK.ok) { st.textContent = 'WinKeyer non connecté'; return; } wkSend(s + ' ');
+    inp.value += (inp.value && !inp.value.endsWith('\n') ? '\n' : '') + s + '\n'; inp.scrollTop = inp.scrollHeight;
+    if (log) { const w = wins.get('add'), b = w && [...w.querySelectorAll('button')].find((x) => x.textContent === 'Sauve'); if (b) { b.click(); st.textContent = 'QSO enregistré'; } else st.textContent = 'Pas de fenêtre Ajout de QSO ouverte : QSO non enregistré'; } };
+  macros.addEventListener('change', () => { if (macros.value !== '') { play(wkConf().macros[+macros.value].t); macros.value = ''; } });
+  const tune = el('button', { title: 'Accord : porteuse (clé enfoncée) — cliquer encore pour arrêter', onclick: () => { const on = !tune.classList.contains('on'); tune.classList.toggle('on', on); if (WK.ok) wkWrite([0x0b, on ? 1 : 0]); } }, '⎍ Tune');
+  const st = el('span', { class: 'gmsg' }), bConn = el('button', { onclick: () => (WK.ok ? wkDisconnect() : wkConnect()) });
+  const mBtns = el('div', { class: 'wkmb' }, ...c.macros.filter((m) => m.btn !== false).slice(0, 12).map((m) => el('button', { title: m.t, onclick: () => play(m.t) }, m.n)));
+  const draw = () => { const w = wins.get(id); if (w) w.setTitle(`K1EL WinKeyer: ${WK.ok ? 'Connecté' + (WK.ver ? ' (v' + WK.ver + ')' : '') : 'Déconnecté'}`); bConn.textContent = WK.ok ? '⛔ Déconnecte' : '🔌 Connecte';
+    echo.textContent = WK.echo; echo.scrollTop = echo.scrollHeight; };
+  makeWin(id, 'K1EL WinKeyer: Déconnecté', el('div', { class: 'wkwin' },
+    el('div', { class: 'wktools' }, bBrk, el('span', { class: 'wkl' }, 'Vitesse'), sp, spn, el('span', {}, 'mpm'),
+      el('button', { title: 'Efface l’entrée et vide le tampon du WinKeyer', onclick: () => { inp.value = ''; WK.echo = ''; draw(); if (WK.ok) wkWrite([0x0a]); } }, '🧽'), tune,
+      el('button', { title: 'Édition des macros', onclick: () => winKeyerMacros(() => { closeWin(id); winKeyer(); }) }, '📝 Macros'), macros, el('button', { title: 'Envoie la macro choisie', onclick: () => { if (macros.value !== '') play(wkConf().macros[+macros.value].t); } }, '▶'), bConn),
+    mBtns, el('div', { class: 'wkhead' }, 'Entrée CW'), inp, el('div', { class: 'wkhead' }, 'Echo CW Winkeyer'), echo, st), { w: 820, h: 440, x: 260, y: 80 });
+  WK.subs.add(draw); wins.get(id).onclose = () => WK.subs.delete(draw); draw(); inp.focus();
+}
+function winKeyerMacros(done) {
+  const id = 'wkmacros'; if (wins.has(id)) return makeWin(id);
+  const list = wkConf().macros.map((m) => ({ ...m })), box = el('div', { class: 'wkmlist' });
+  const drawL = () => box.replaceChildren(...list.map((m, i) => { const n = el('input', { value: m.n, 'aria-label': 'Nom de la macro ' + (i + 1), style: 'width:90px' }), t = el('input', { value: m.t, 'aria-label': 'Texte de la macro ' + (i + 1), style: 'flex:1' });
+    const bt = el('input', { type: 'checkbox', checked: m.btn !== false, title: 'Bouton sous la barre d\u2019outils', 'aria-label': 'Bouton ' + m.n }); bt.addEventListener('change', () => { m.btn = bt.checked; });
+    n.addEventListener('input', () => { m.n = n.value; }); t.addEventListener('input', () => { m.t = t.value; });
+    return el('div', { class: 'cbrow' }, bt, n, t, el('button', { 'aria-label': 'Supprime', onclick: () => { list.splice(i, 1); drawL(); } }, '✖')); }));
+  drawL();
+  makeWin(id, 'WinKeyer : macros', el('div', { class: 'cbedit' }, el('p', { class: 'hint' }, 'Variables : {MYCALL} votre indicatif, {CALL} indicatif de l’Ajout de QSO, {RST} RST envoyé (9 → N), {NAME} opérateur, {QTH}, {LOC} votre locator, {LOG} enregistre le QSO (Ajout de QSO) après l\u2019envoi. Case cochée = bouton sous la barre d\u2019outils.'), box,
+    el('div', { class: 'wbtns' }, el('button', { onclick: () => { list.push({ n: 'M' + (list.length + 1), t: '' }); drawL(); } }, '➕ Ajoute'),
+      el('button', { class: 'ok', onclick: () => { store.set('wk', { ...wkConf(), macros: list.filter((m) => m.n.trim()) }); closeWin(id); done && done(); } }, '✔ OK'), el('button', { onclick: () => closeWin(id) }, 'Annuler'))), { w: 640, x: 320, y: 90 });
 }
 // ---------------------------------------------------------------- Interface Transceiver (CAT) : le navigateur parle au TRX par le port USB série (Web Serial, Chrome / Edge)
 // transceiver 1 ; protocole Yaesu « nouvelle génération » (FTX-1, FTDX10, FT-710, FTDX101) : FA (VFO A), MD0 (mode), SM0 (S-mètre)
