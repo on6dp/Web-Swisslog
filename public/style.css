@@ -697,3 +697,7 @@ body.winrsz-gr *{cursor:ew-resize!important;user-select:none!important}body.winr
 #carnet.sized #carnet-title{display:flex;align-items:center;gap:8px;background:linear-gradient(#4b74c9,#2b4fa8);color:#fff;font-weight:800;padding:4px 10px;border-radius:12px 12px 0 0;cursor:move;user-select:none}
 #carnet-title span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#carnet-title button{padding:0 8px;background:#e2e8f0}body.carnetmove,body.carnetmove *{cursor:move!important;user-select:none!important}
 body:not(.grpbar-on) #tb3{display:none!important}.grpx{padding:0 7px;font-weight:900}
+/* bords du carnet : largeur / hauteur */
+.carnet-edge{position:absolute;z-index:5}#carnet-rr{top:0;right:-3px;bottom:16px;width:8px;cursor:ew-resize}#carnet-rb{left:0;right:16px;bottom:-3px;height:8px;cursor:ns-resize}
+.carnet-edge:hover{background:rgba(59,130,246,.4)}#carnet-rsz{width:22px;height:22px;background-color:rgba(226,232,240,.9)}
+body.carnetrsz-w,body.carnetrsz-w *{cursor:ew-resize!important;user-select:none!important}body.carnetrsz-h,body.carnetrsz-h *{cursor:ns-resize!important;user-select:none!important}

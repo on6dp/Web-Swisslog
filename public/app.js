@@ -5518,6 +5518,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.88'),
+    el('ul', {}, ['Fenêtre du carnet : largeur et hauteur réglables aussi par le bord droit et le bord du bas (ils s\'éclairent en bleu au survol), en plus du coin ◢'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.87'),
     el('ul', {}, ['La ligne « Groupe cible » n\'est plus là d\'office : elle apparaît avec Fonctions › Créer un groupe de QSO\'s ou Affiche › Groupe de QSOs, et ✕ (à gauche de la ligne) la cache'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.86'),
@@ -6145,13 +6147,15 @@ function carnetSize(sz, keep) {
 }
 {
   const g = $('#carnet-rsz');
-  g.addEventListener('mousedown', (e) => {
-    e.preventDefault(); const c = $('#carnet'), d = $('#desk'), r0 = c.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY;
-    document.body.classList.add('carnetrsz');
-    const mv = (ev) => carnetSize({ w: Math.min(1, Math.max(0.2, (r0.width + ev.clientX - x0) / d.clientWidth)), h: Math.min(1, Math.max(0.25, (r0.height + ev.clientY - y0) / d.clientHeight)) });
-    const up = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', up); document.body.classList.remove('carnetrsz'); };
+  // poignée du coin, bord droit (largeur) et bord du bas (hauteur)
+  const grab = (el0, dx, dy, cls) => el0.addEventListener('mousedown', (e) => {
+    e.preventDefault(); e.stopPropagation(); const c = $('#carnet'), d = $('#desk'), r0 = c.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY;
+    document.body.classList.add(cls);
+    const mv = (ev) => carnetSize({ w: dx ? Math.min(1, Math.max(0.2, (r0.width + ev.clientX - x0) / d.clientWidth)) : r0.width / d.clientWidth, h: dy ? Math.min(1, Math.max(0.25, (r0.height + ev.clientY - y0) / d.clientHeight)) : r0.height / d.clientHeight });
+    const up = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', up); document.body.classList.remove(cls); };
     addEventListener('mousemove', mv); addEventListener('mouseup', up);
   });
+  grab(g, 1, 1, 'carnetrsz'); grab($('#carnet-rr'), 1, 0, 'carnetrsz-w'); grab($('#carnet-rb'), 0, 1, 'carnetrsz-h');
   g.addEventListener('dblclick', () => carnetSize(null));
   const t = $('#carnet-title');
   t.addEventListener('mousedown', (e) => {
