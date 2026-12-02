@@ -183,7 +183,7 @@ const MENUS = () => ({
     ['Carte de bande WSJTX / JTDX / MSHV', () => winJtMap()],
     ['Fenêtre de contrôle Telnet', () => winTelnet(), { k: 'Alt+T' }],
     ['Indicateur de direction (Azimut)', () => winCompass()],
-    ['Interface Rotor', NA],
+    ['Interface Rotor', () => winRotorCtl()],
     ['Interface Transceiver', () => winTrx()],
     ['K1EL WinKeyer', () => winKeyer()],
     ['Carte du Monde', () => winWorldMap()],
@@ -5829,6 +5829,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.05'),
+    el('ul', {}, ['Affiche › Interface Rotor : pupitre comme Swisslog (flèches, arrêt, AZ en afficheur rouge, azimut à atteindre + Entrée) ; commande des rotors Yaesu GS-232A/B branchés sur le PC (Options › Interface Rotor › Rotor 1 › Début)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.04'),
     el('ul', {}, ['Assistance › Imprime les Cartes QSL : assistant « Aide impression QSL », page Sélection de QSO\'s (dates, QSL reçue/envoyée, LOTW, eQSL, Mon QTH, Action QSL, Mode, Bande) puis liste des QSO sélectionnés'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.03'),
@@ -6562,6 +6564,25 @@ async function rotStart(n) {
   if (ROT[n] && ROT[n].port) return; const port = await navigator.serial.requestPort(); await port.open({ baudRate: +c.baud || 9600 }); ROT[n] = { port };
 }
 async function rotStop(n) { const r = ROT[n]; if (!r || !r.port) return; try { await r.port.close(); } catch (_) {} delete ROT[n]; }
+// Affiche › Interface Rotor : petit pupitre (flèches, arrêt, AZ en afficheur rouge, azimut à atteindre) — protocole Yaesu GS-232A/B sur le Rotor 1
+const rotGs = (c) => /GS-232/.test(c.iface);
+async function rotSend(n, cmd) { const r = ROT[n]; if (!r || !r.port || !r.port.writable) throw new Error('Rotor non connecté : Options › Interface Rotor › Rotor 1 › Début');
+  const w = r.port.writable.getWriter(); try { await w.write(new TextEncoder().encode(cmd + '\r')); } finally { w.releaseLock(); } }
+function rotRead(n, on) { const r = ROT[n]; if (!r || !r.port || r.reading) return; r.reading = true; (async () => { let buf = '';
+  while (ROT[n] && r.port.readable) { const rd = r.port.readable.getReader(); r.reader = rd; try { for (;;) { const { value, done } = await rd.read(); if (done) break; buf += new TextDecoder().decode(value);
+    let m; while ((m = buf.match(/(?:AZ=|\+0)(\d{3})/))) { on(+m[1]); buf = buf.slice(m.index + m[0].length); } if (buf.length > 200) buf = ''; } } catch (_) { break; } finally { rd.releaseLock(); } } r.reading = false; })(); }
+function winRotorCtl() {
+  const id = 'rotorctl'; if (wins.has(id)) return makeWin(id);
+  const n = 1, c = rotConf(n), az = el('div', { class: 'rotaz' }, '000'), to = el('input', { 'aria-label': 'Azimut à atteindre', class: 'rotto', maxlength: 3, inputmode: 'numeric' }), st = el('div', { class: 'rotst' });
+  const show = (v) => { az.textContent = String(Math.round(v) % 360).padStart(3, '0'); };
+  const cmd = async (k) => { if (!rotGs(rotConf(n))) { st.textContent = 'Commande : protocole GS-232 seulement pour l’instant'; return; } try { await rotSend(n, k); st.textContent = ''; } catch (e) { st.textContent = e.message; } };
+  to.addEventListener('keydown', (e) => { if (e.key !== 'Enter') return; const v = parseInt(to.value, 10); if (v >= 0 && v <= 360) cmd('M' + String(v).padStart(3, '0')); });
+  const B = (t, k, l) => el('button', { class: 'rotb ' + l, title: t, onclick: () => cmd(k) });
+  const pad = el('div', { class: 'rotpad' }, B('Haut (élévation +)', 'U', 'up'), B('Gauche (sens anti-horaire)', 'L', 'lf'), B('Arrêt', 'A', 'stp'), B('Droite (sens horaire)', 'R', 'rt'), B('Bas (élévation −)', 'D', 'dn'));
+  makeWin(id, 'Interface Rotor', el('div', { class: 'rotctl' }, pad, el('div', { class: 'rotr' }, el('b', {}, 'AZ'), az, to), st), { w: 230, x: Math.max(0, innerWidth - 300), y: 40 });
+  if (ROT[n] && ROT[n].port && rotGs(c)) { rotRead(n, show); const t = setInterval(() => { if (!wins.has(id) || !ROT[n]) return clearInterval(t); rotSend(n, /GS-232B/.test(c.iface) ? 'C2' : 'C').catch(() => {}); }, 1500); }
+  else st.textContent = c.iface === 'Aucun' ? 'Configurez le rotor : Options › Interface Rotor › Rotor 1' : '';
+}
 function winRotor(n) {
   const id = 'rotor' + n; if (wins.has(id)) return makeWin(id);
   const c = rotConf(n), F = { iface: el('select', { 'aria-label': 'Interface rotor utilisée' }, ...ROT_IF.map((x) => el('option', { selected: x === c.iface }, x))), name: el('input', { value: c.name, 'aria-label': 'Nom' }),

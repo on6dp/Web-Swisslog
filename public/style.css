@@ -741,3 +741,9 @@ body.carnetrsz-w,body.carnetrsz-w *{cursor:ew-resize!important;user-select:none!
 .qpg{display:grid;grid-template-columns:auto 150px auto auto auto auto;gap:6px 10px;align-items:center;padding:0 10px}.qpg>b{text-align:right}.qpyn{display:flex;gap:10px}
 .qpcols{flex:1;min-height:0;display:grid;grid-template-columns:1.3fr 1fr 1fr .8fr;gap:10px}.qpcols>div{display:flex;flex-direction:column;gap:3px;min-height:0}.qplist{flex:1;min-height:120px;overflow:auto;background:#f0f8ff;border:1px solid #94a3b8;border-radius:8px;padding:4px;display:flex;flex-direction:column;gap:2px}
 .qptw{flex:1;min-height:0;overflow:auto}.qptw td.call{font-weight:700}
+/* Affiche › Interface Rotor */
+.rotctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:6px;background:#a9c6ea;border-radius:10px}.rotpad{display:grid;grid-template-columns:repeat(3,24px);grid-template-rows:repeat(3,24px);gap:2px}
+.rotb{padding:0;min-width:0;border-radius:4px;background:#e5e7eb;border:1px solid #64748b}.rotb.up{grid-column:2;grid-row:1}.rotb.lf{grid-column:1;grid-row:2}.rotb.stp{grid-column:2;grid-row:2;background:#cbd5e1}.rotb.rt{grid-column:3;grid-row:2}.rotb.dn{grid-column:2;grid-row:3}
+.rotb.up::after{content:'▲'}.rotb.dn::after{content:'▼'}.rotb.lf::after{content:'◀'}.rotb.rt::after{content:'▶'}
+.rotr{display:flex;flex-direction:column;align-items:center;gap:3px}.rotaz{background:#111;color:#ef4444;font:700 26px/1 'Courier New',monospace;letter-spacing:3px;padding:3px 8px;border:2px solid #64748b;border-radius:4px;font-style:italic}
+.rotto{width:60px;text-align:center}.rotst{flex-basis:100%;font-size:.85em;color:#7f1d1d;font-weight:700}
