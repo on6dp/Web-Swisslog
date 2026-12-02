@@ -33,6 +33,7 @@ function applyPrefs() {
   const r = document.documentElement.style;
   r.setProperty('--font', prefs.font); r.setProperty('--fs', prefs.fontSize + 'px'); r.setProperty('--deskbg', prefs.deskBg);
   r.setProperty('--fw', prefs.fontWeight || 600); r.setProperty('--fst', prefs.fontItalic ? 'italic' : 'normal'); r.setProperty('--fcol', prefs.fontColor || '#111827'); r.setProperty('--fdeco', [prefs.fontUnder && 'underline', prefs.fontStrike && 'line-through'].filter(Boolean).join(' ') || 'none');
+  r.setProperty('--wtbg', prefs.winTitle || '#1d4ed8'); r.setProperty('--wtfg', contrastOn(prefs.winTitle || '#1d4ed8'));
   document.body.classList.toggle('zero', !!prefs.zero);
   document.body.classList.toggle('fixedcols', !prefs.autoFit);
   document.body.classList.toggle('nosmeter', !prefs.smeter);
@@ -207,13 +208,11 @@ const MENUS = () => ({
     ["Rechercher l'état américain dans la base de données FCC pour les fenêtres de message DX et de cartes de bande", () => togglePref('fcc'), { chk: 'fcc' }],
     ['Recherche des activateurs LLOTA', () => togglePref('llota'), { chk: 'llota' }],
     ['Recherche des activateurs POTA', () => togglePref('pota'), { chk: 'pota' }], SEP,
-    ['Carnets de trafic en ligne', NA],
-    ['Transférer les nouveaux QSO vers QSOMAP.COM', NA], SEP,
-    ['Connexion au programme Packet', NA],
-    ['Lance le programme packet externe', NA], SEP,
-    ['Sauve les propriétés des fenêtres...', () => saveDesk(true)],
+    ['Carnets de trafic en ligne', () => winOnlineLogs()],
+    ['Transférer les nouveaux QSO vers QSOMAP.COM', () => togglePref('qsomap'), { chk: 'qsomap' }], SEP,
+    ['Sauve les propriétés des fenêtres...', () => winSaveProps()],
     ["Couleur de fond d'écran", () => winDeskBg()],
-    ['Couleurs Windows', NA],
+    ['Couleurs Windows', () => winWinColor()],
     ['Police de caractère pour la fenêtre active', () => winFontDlg('active')],
     ['Sauve le bureau en quittant', () => togglePref('saveOnQuit'), { chk: 'saveOnQuit' }],
     ['Sauve le bureau...', () => saveDesk(true)],
@@ -1288,12 +1287,66 @@ let clusterES = null; const clusterSubs = new Set();
 function clusterStream() {
   if (clusterES) return clusterES;
   clusterES = new EventSource('/api/cluster/stream');
-  for (const ev of ['spot', 'line', 'state', 'wsjtx', 'wsjtxst', 'wsjtxclr', 'udplog']) clusterES.addEventListener(ev, (e) => { const d = JSON.parse(e.data); for (const f of clusterSubs) f(ev, d); });
+  for (const ev of ['spot', 'line', 'state', 'wsjtx', 'wsjtxst', 'wsjtxclr', 'udplog', 'olog']) clusterES.addEventListener(ev, (e) => { const d = JSON.parse(e.data); for (const f of clusterSubs) f(ev, d); });
   return clusterES;
 }
 // enregistrement en temps réel (WSJT-X, JTDX, MSHV, JS8Call, DM780 / N1MM) : le carnet se recharge quand un QSO arrive
-const udplogSub = (ev, d) => { if (ev !== 'udplog') return; clearTimeout(udplogSub.t); udplogSub.t = setTimeout(() => load(), 400); const s = document.getElementById('st-right'); if (s) s.textContent = `QSO enregistré en temps réel : ${d.call}`; };
+const udplogSub = (ev, d) => {
+  if (ev === 'olog') { const st = document.getElementById('st-right'), ok = d.results.filter((r) => r.ok).map((r) => r.svc);
+    if (st && ok.length) st.textContent = `${d.call} envoyé vers ${ok.join(', ')}`;
+    for (const r of d.results) if (!r.ok && !r.silent) alertWin(`${r.svc} : le QSO avec ${d.call} n\u2019a pas été envoyé.\n${r.msg}`, 'Avertissement');
+    return; }
+  if (ev !== 'udplog') return; clearTimeout(udplogSub.t); udplogSub.t = setTimeout(() => load(), 400); const s = document.getElementById('st-right'); if (s) s.textContent = `QSO enregistré en temps réel : ${d.call}`; };
 setTimeout(() => { clusterSubs.add(udplogSub); clusterStream(); }, 1500);
+// ---------------------------------------------------------------- Options › Carnets de trafic en ligne (CLUBLOG, eQSL, HAMLOG, HAMQTH, HRDLOG, QRZ, UDP)
+let OLOG = null; const ologInfo = async () => (OLOG = await api('/api/onlinelogs').catch(() => null));
+// HRDLOG « Statut sur l'air » : fréquence, mode et transceiver envoyés toutes les minutes quand le CAT est connecté
+setInterval(() => { if (OLOG && OLOG.hrdlog && OLOG.hrdlog.onair && typeof TRX !== 'undefined' && TRX.ok && TRX.freq) jpost('/api/onlinelogs/onair', { freq: TRX.freq * 1000, mode: TRX.mode, radio: trxConf().name }).catch(() => {}); }, 60000);
+setTimeout(ologInfo, 2000);
+async function winOnlineLogs() {
+  const id = 'onlinelogs'; if (wins.has(id)) return makeWin(id);
+  const c = await api('/api/onlinelogs'), out = {}; for (const k of Object.keys(c)) out[k] = {};
+  const ck = (k, f, l) => { const i = el('input', { type: 'checkbox', checked: !!c[k][f] }); out[k][f] = () => i.checked; return el('label', { class: 'chk' }, i, ' ' + l); };
+  const tx = (k, f, l, w) => { const i = el('input', { value: c[k][f] ?? '', 'aria-label': l, style: `width:${w || 220}px` }); out[k][f] = () => i.value; return el('div', { class: 'olr' }, el('b', {}, l), i); };
+  const sec = (k, f, l) => { const i = el('input', { type: 'password', autocomplete: 'new-password', 'aria-label': l, placeholder: c[k]['has_' + f] ? '●●●●●● (enregistré)' : '', style: 'width:220px' }); out[k][f] = () => i.value;
+    return el('div', { class: 'olr' }, el('b', {}, l), i, el('button', { title: 'Afficher / cacher ce que vous tapez (ce qui est enregistré n’est jamais renvoyé)', onclick: () => { i.type = i.type === 'password' ? 'text' : 'password'; } }, '👁')); };
+  const tmo = (k) => tx(k, 'timeout', 'Temporisation (secondes) :', 70);
+  const auto = (k) => ck(k, 'auto', 'Télécharger les QSO automatiquement lors de leur sauvegarde (journalisation en temps réel)'), silent = (k) => ck(k, 'silent', 'Désactiver les messages d’erreur/avertissements après l’enregistrement');
+  const table = (k, h2) => { const tb = el('tbody'), rows = []; let show = false;
+    const add = (r) => { const cl = el('input', { value: r.call || '', class: 'up', 'aria-label': 'Callsign' }), ky = el('input', { type: 'password', autocomplete: 'new-password', 'aria-label': h2, placeholder: r.has ? '●●●●●● (enregistré)' : '' });
+      const o = { cl, ky }; rows.push(o); cl.addEventListener('input', () => { if (rows[rows.length - 1] === o && cl.value) add({}); }); tb.append(el('tr', {}, el('td', {}, cl), el('td', {}, ky))); };
+    (c[k].rows || []).forEach(add); add({});
+    out[k].rows = () => rows.filter((r) => r.cl.value.trim()).map((r) => ({ call: r.cl.value.trim(), key: r.ky.value }));
+    return el('div', { class: 'oltw' }, el('table', { class: 'oltab' }, el('thead', {}, el('tr', {}, el('th', {}, 'Callsign'), el('th', {}, h2))), tb),
+      el('button', { title: 'Afficher / cacher ce que vous tapez', onclick: () => { show = !show; rows.forEach((r) => (r.ky.type = show ? 'text' : 'password')); } }, '👁')); };
+  const eq = { user: c.eqsl.user, nick: c.eqsl.nick, password: '' };
+  const eqslConf = () => { const wid = 'eqslconf'; if (wins.has(wid)) return makeWin(wid);
+    const u = el('input', { value: eq.user, 'aria-label': 'Utilisateur eQSL' }), p = el('input', { type: 'password', autocomplete: 'new-password', placeholder: c.eqsl.has_password ? '●●●●●● (enregistré)' : '', 'aria-label': 'Mot de passe eQSL' }), n = el('input', { value: eq.nick, 'aria-label': 'Surnom du QTH' });
+    makeWin(wid, 'Configuration eQSL', el('div', { class: 'cbedit' }, el('label', { class: 'agl' }, el('span', {}, 'Utilisateur (indicatif) :'), u), el('label', { class: 'agl' }, el('span', {}, 'Mot de passe :'), p),
+      el('label', { class: 'agl' }, el('span', {}, 'Surnom du QTH (QTH Nickname) :'), n), el('p', { class: 'hint' }, 'Le surnom du QTH est celui de votre profil eQSL (par ex. ON6DP_HomeQTH) ; laissez vide si vous n’en avez qu’un.'),
+      el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: () => { eq.user = u.value.trim(); eq.nick = n.value.trim(); if (p.value) eq.password = p.value; closeWin(wid); } }, '✔ OK'), el('button', { onclick: () => closeWin(wid) }, '✖ Annuler'))), { w: 460, x: 360, y: 140 }); };
+  out.eqsl.user = () => eq.user; out.eqsl.nick = () => eq.nick; out.eqsl.password = () => eq.password;
+  const P = [
+    ['CLUBLOG', el('div', { class: 'olp' }, auto('clublog'), ck('clublog', 'dxcc', 'Recherche et définition du DXCC à partir de Club Log'), silent('clublog'), el('div', { class: 'olf' }, tx('clublog', 'email', 'e-mail :'), sec('clublog', 'password', 'Mot de passe :'), sec('clublog', 'apikey', 'Clé API Club Log :'), tmo('clublog')),
+      el('p', { class: 'hint' }, 'Club Log exige une clé API par programme : demandez-la au support de Club Log (helpdesk) pour ce log web.'))],
+    ['eQSL', el('div', { class: 'olp' }, el('div', { class: 'olr', style: 'justify-content:space-between' }, el('div', { class: 'olp', style: 'padding:0;background:none' }, auto('eqsl'), silent('eqsl')), tmo('eqsl')),
+      el('button', { class: 'olbtn', onclick: eqslConf }, 'Configuration eQSL'))],
+    ['HAMLOG', el('div', { class: 'olp' }, auto('hamlog'), silent('hamlog'), el('div', { class: 'olr', style: 'justify-content:flex-end' }, tmo('hamlog')), table('hamlog', 'Mot de passe'), el('p', { class: 'hint' }, 'L’envoi vers HAMLOG n’est pas encore pris en charge (les réglages sont gardés).'))],
+    ['HAMQTH', el('div', { class: 'olp' }, auto('hamqth'), silent('hamqth'), el('div', { class: 'olf' }, tx('hamqth', 'call', 'Indicatif :'), sec('hamqth', 'password', 'Mot de passe :'), tmo('hamqth')))],
+    ['HRDLOG', el('div', { class: 'olp' }, auto('hrdlog'), silent('hrdlog'), ck('hrdlog', 'onair', 'Statut sur l’air : envoyer périodiquement la fréquence, le mode, l’indicatif, le transceiver et l’antenne utilisés'),
+      el('div', { class: 'olf' }, tx('hrdlog', 'user', 'Nom d’utilisateur :'), sec('hrdlog', 'code', 'Code d’Upload :'), tmo('hrdlog')))],
+    ['QRZ', el('div', { class: 'olp' }, auto('qrz'), silent('qrz'), el('div', { class: 'olr', style: 'justify-content:flex-end' }, tmo('qrz')), table('qrz', 'API Key'))],
+    ['UDP', el('div', { class: 'olp' }, auto('udp'), ck('udp', 'n1mm', 'Format N1MM XML'), ck('udp', 'adif', 'Format ADIF'), el('div', { class: 'olf' }, tx('udp', 'ip', 'Adresse IP :', 160), tx('udp', 'port', 'Port :', 80)),
+      el('p', { class: 'hint' }, 'Les paquets partent du serveur du log (le VPS) : 127.0.0.1 est le VPS lui-même.'))],
+  ];
+  const keys = ['clublog', 'eqsl', 'hamlog', 'hamqth', 'hrdlog', 'qrz', 'udp'], box = el('div', {}, P[0][1]);
+  const tabs = P.map(([t], i) => el('button', { class: 'tab' + (i ? '' : ' on'), onclick: () => { tabs.forEach((b, j) => b.classList.toggle('on', i === j)); box.replaceChildren(P[i][1]); } }, t));
+  const msg = el('span', { class: 'gmsg' });
+  makeWin(id, 'Configuration de carnets de trafic en ligne', el('div', { class: 'olw' }, el('div', { class: 'tabs' }, ...tabs), box, msg,
+    el('div', { class: 'wbtns', style: 'justify-content:center' }, el('button', { class: 'ok', onclick: async () => {
+      const b = Object.fromEntries(keys.map((k) => [k, Object.fromEntries(Object.entries(out[k]).map(([f, g]) => [f, g()]))]));
+      try { await jpost('/api/onlinelogs', b, 'PUT'); await ologInfo(); closeWin(id); } catch (e) { msg.textContent = 'Erreur : ' + e.message; } } }, '✔ OK'))), { w: 640, x: 240, y: 40 });
+}
 function clusterUnsub(f) { clusterSubs.delete(f); if (!clusterSubs.size && clusterES) { clusterES.close(); clusterES = null; } }
 async function winCluster() {
   const id = 'cluster';
@@ -1735,6 +1788,27 @@ function saveDesk(announce) {
   for (const id of Object.keys(d)) if (!wins.has(id)) d[id].open = false;
   store.set('desk', d);
   if (announce) alertWin('Bureau sauvegardé (fenêtres ouvertes, positions et tailles).');
+}
+// Options › Sauve les propriétés des fenêtres… : « Sauve les propriétés de la fenêtre: <fenêtre active> »
+// Défaut = position et taille reprises à l'ouverture ; d'autres jeux (Nouveau + Description) se rappellent par double-clic
+function winSaveProps() {
+  const tw = [...document.querySelectorAll('.win.front')].find((w) => !['winprops'].includes(w.dataset.id) && !/^(alert|confirm)/.test(w.dataset.id));
+  if (!tw) return alertWin('Cliquez d’abord sur la fenêtre dont vous voulez sauver les propriétés (position et taille), puis rappelez Options › Sauve les propriétés des fenêtres…');
+  const wid = tw.dataset.id, title = tw.getAttribute('aria-label') || wid, id = 'winprops'; if (wins.has(id)) closeWin(id, true);
+  const all = store.get('winprops', {}), list = all[wid] || [], geo = () => ({ x: tw.offsetLeft, y: tw.offsetTop, w: tw.offsetWidth, h: tw.offsetHeight });
+  let cur = 0; const desc = el('input', { value: title, 'aria-label': 'Description' }), box = el('div', { class: 'wpl', tabindex: 0 });
+  const apply = (g) => { if (!g) return; Object.assign(tw.style, { left: g.x + 'px', top: g.y + 'px', width: g.w + 'px', height: g.h + 'px' }); };
+  const draw = () => box.replaceChildren(...['Défaut', ...list.map((p) => p.desc)].map((t, i) => el('div', { class: 'wpi' + (i === cur ? ' on' : ''), onclick: () => { cur = i; desc.value = i ? list[i - 1].desc : title; draw(); },
+    ondblclick: () => { apply(i ? list[i - 1] : (store.get('desk', {})[wid])); } }, t)));
+  draw();
+  const save = () => { all[wid] = list; store.set('winprops', all); };
+  makeWin(id, 'Sauve les propriétés de la fenêtre: ' + title, el('div', { class: 'wpw' }, box, el('div', { class: 'olr wpd' }, el('b', {}, 'Description :'), desc),
+    el('p', { class: 'hint' }, 'OK sauve la position et la taille actuelles de la fenêtre dans le jeu choisi ; « Défaut » est repris à chaque ouverture. Double-clic sur un jeu : la fenêtre reprend ces propriétés.'),
+    el('div', { class: 'wbtns' }, el('button', { onclick: () => { const d = desc.value.trim() || `${title} ${list.length + 1}`; list.push({ desc: d, ...geo() }); cur = list.length; save(); draw(); } }, '➕ Nouveau'),
+      el('button', { onclick: () => { if (!cur) return alertWin('Le jeu « Défaut » ne peut pas être supprimé.'); list.splice(cur - 1, 1); cur = 0; desc.value = title; save(); draw(); } }, '➖ Supprime'), el('span', { style: 'flex:1' }),
+      el('button', { class: 'ok', onclick: () => { if (cur) { list[cur - 1] = { ...list[cur - 1], desc: desc.value.trim() || list[cur - 1].desc, ...geo() }; save(); }
+        else { const d = store.get('desk', {}); d[wid] = { ...(d[wid] || {}), ...geo(), open: true }; store.set('desk', d); } closeWin(id); } }, '✔ OK'), el('button', { onclick: () => closeWin(id) }, '✖ Annuler'))),
+    { w: 480, x: Math.min(innerWidth - 500, tw.offsetLeft + 40), y: Math.max(10, tw.offsetTop + 30) });
 }
 function restoreDesk(announce) {
   const d = store.get('desk', {});
@@ -5301,13 +5375,29 @@ async function winFontDlg(scope) {
   upd();
 }
 // Options › Couleur de fond d'écran
-function winDeskBg() {
-  const id = 'deskbg'; if (wins.has(id)) return makeWin(id);
-  const c = el('input', { type: 'color', value: prefs.deskBg, 'aria-label': 'Couleur de fond d’écran', style: 'width:120px;height:40px' });
-  c.addEventListener('input', () => setPref('deskBg', c.value));
-  makeWin(id, 'Couleur de fond d’écran', el('div', { class: 'cbedit' }, el('label', { class: 'agl' }, el('span', {}, 'Couleur :'), c),
-    el('div', { class: 'wbtns' }, el('button', { onclick: () => { c.value = PREFS_DEFAULT.deskBg; setPref('deskBg', c.value); } }, 'Par défaut'), el('button', { class: 'ok', onclick: () => closeWin(id) }, 'OK'))), { w: 360, x: 400, y: 140 });
+// Boîte « Couleurs » comme celle de Windows : 48 couleurs de base, 16 couleurs personnalisées (gardées), « Définir les couleurs personnalisées >> »
+const WIN_COLORS = ['#ff8080', '#ffff80', '#80ff80', '#00ff80', '#80ffff', '#0080ff', '#ff80c0', '#ff80ff', '#ff0000', '#ffff00', '#80ff00', '#00ff40', '#00ffff', '#0080c0', '#8080c0', '#ff00ff',
+  '#804040', '#ff8040', '#00ff00', '#008080', '#004080', '#8080ff', '#800040', '#ff0080', '#800000', '#ff8000', '#008000', '#008040', '#0000ff', '#0000a0', '#800080', '#8000ff',
+  '#400000', '#804000', '#004000', '#004040', '#000080', '#000040', '#400040', '#400080', '#000000', '#808000', '#808040', '#808080', '#408080', '#c0c0c0', '#400040', '#ffffff'];
+function colorDlg(value, onOk, onLive) {
+  const id = 'colordlg'; if (wins.has(id)) closeWin(id, true);
+  let cur = String(value || '#000000').toLowerCase(), slot = 0; const cust = store.get('custColors', Array(16).fill('#000000'));
+  const sw = (c, i, isCust) => el('button', { class: 'cdsw' + (c === cur ? ' on' : ''), style: `background:${c}`, title: c, 'aria-label': c, onclick: () => { cur = c; if (isCust) slot = i; pick.value = c; draw(); if (onLive) onLive(c); } });
+  const base = el('div', { class: 'cdg' }), cg = el('div', { class: 'cdg' }), pick = el('input', { type: 'color', value: cur, 'aria-label': 'Couleur personnalisée' }), more = el('div', { class: 'cdmore', hidden: true });
+  const prev = el('span', { class: 'cdprev' });
+  const draw = () => { base.replaceChildren(...WIN_COLORS.map((c, i) => sw(c, i))); cg.replaceChildren(...cust.map((c, i) => sw(c, i, true))); prev.style.background = cur; };
+  pick.addEventListener('input', () => { cur = pick.value; draw(); if (onLive) onLive(cur); });
+  more.append(el('div', { class: 'olr' }, el('b', {}, 'Couleur :'), pick, prev), el('button', { onclick: () => { cust[slot] = cur; slot = (slot + 1) % 16; store.set('custColors', cust); draw(); } }, 'Ajouter aux couleurs personnalisées'));
+  draw();
+  makeWin(id, 'Couleurs', el('div', { class: 'cdw' }, el('div', { class: 'cdl' }, 'Couleurs de base :'), base, el('div', { class: 'cdl' }, 'Couleurs personnalisées :'), cg,
+    el('button', { onclick: (ev) => { more.hidden = !more.hidden; ev.target.disabled = true; } }, 'Définir les couleurs personnalisées >>'), more,
+    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: () => { closeWin(id); onOk(cur); } }, 'OK'), el('button', { onclick: () => { closeWin(id); if (onLive) onLive(value); } }, 'Annuler'))), { w: 260, x: 420, y: 80 });
 }
+// Options › Couleurs Windows : couleur de la barre de titre de la fenêtre active (texte blanc ou noir selon la couleur)
+function contrastOn(h) { const n = parseInt(String(h).slice(1), 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 > 150 ? '#111827' : '#ffffff'; }
+function winWinColor() { const old = prefs.winTitle || '#1d4ed8'; colorDlg(old, (c) => setPref('winTitle', c), (c) => setPref('winTitle', c)); }
+// Options › Couleur de fond d'écran : boîte « Couleurs » (aperçu direct, Annuler remet l'ancienne)
+function winDeskBg() { colorDlg(prefs.deskBg, (c) => setPref('deskBg', c), (c) => setPref('deskBg', c)); }
 function winFonts() {
   const fonts = [['Inter, "Segoe UI", system-ui, sans-serif', 'Segoe UI / Inter (par défaut)'], ['Arial, Helvetica, sans-serif', 'Arial'], ['Tahoma, Verdana, sans-serif', 'Tahoma'],
     ['Verdana, sans-serif', 'Verdana'], ['Consolas, "Courier New", monospace', 'Consolas'], ['"Courier New", monospace', 'Courier New']];
@@ -5652,6 +5742,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.98'),
+    el('ul', {}, ['Options › Carnets de trafic en ligne comme Swisslog (CLUBLOG, eQSL, HAMLOG, HAMQTH, HRDLOG, QRZ, UDP) : chaque nouveau QSO est envoyé automatiquement ; mots de passe et clés restent sur le serveur ; HRDLOG « Statut sur l\'air » quand le CAT est connecté', 'Transférer les nouveaux QSO vers QSOMAP.COM : case à cocher ; lignes Packet supprimées', 'Options › Sauve les propriétés des fenêtres… : « Sauve les propriétés de la fenêtre » active (Défaut, Nouveau, Supprime, Description)', 'Options › Couleur de fond d\'écran et Couleurs Windows (barre de titre de la fenêtre active) : boîte « Couleurs » comme Windows (couleurs de base et personnalisées)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.97'),
     el('ul', {}, ['WSJT-X / JTDX / MSHV / JS8Call Réglages UDP comme Swisslog : Principale (Actif, adresse, port, Redirection vers un autre programme) et 5 emplacements « SEULEMENT les requêtes de mise en log de QSO » (UDP, TCP pour le 1er)', 'Enregistrement en temps réel : les QSO mis en log par WSJT-X / JTDX / MSHV / JS8Call arrivent directement dans le carnet (doublons ignorés)', 'Digital Master 780 / N1MM : réception des QSO en UDP (port 12060), avec l\'avertissement de Swisslog si le port est déjà pris', 'Activer la liaison vers DX Atlas, Recherche des activateurs LLOTA et POTA : cases à cocher ; SIM PSK retiré du menu'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.96'),

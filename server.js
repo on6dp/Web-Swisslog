@@ -18,6 +18,7 @@ const statMatrix = require('./lib/statmatrix');
 const { Cluster } = require('./lib/cluster');
 const { Wsjtx } = require('./lib/wsjtx');
 const { UdpLog } = require('./lib/udplog');
+const { OnlineLogs } = require('./lib/onlinelogs');
 const pivot = require('./lib/pivot');
 const { Auth } = require('./lib/auth');
 
@@ -26,7 +27,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '0.97'; // à augmenter à chaque mise à jour publiée
+const VERSION = '0.98'; // à augmenter à chaque mise à jour publiée
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -473,6 +474,9 @@ const wsjtxConf = () => { let c = {}; try { c = JSON.parse(fs.readFileSync(WSJTX
 const N1MM_FILE = path.join(DATA, 'n1mm.json');
 const n1mmConf = () => { try { return { enabled: false, port: 12060, ...JSON.parse(fs.readFileSync(N1MM_FILE, 'utf8')) }; } catch (_) { return { enabled: false, port: 12060 }; } };
 // ports utilisés par l'enregistrement en temps réel (5 emplacements « mise en log » + DM780 / N1MM)
+const olog = new OnlineLogs(path.join(DATA, 'onlinelogs.json'));
+// Carnets de trafic en ligne : chaque nouveau QSO est envoyé (Club Log, eQSL, HamQTH, HRDLOG, QRZ, UDP) ; résultat aux navigateurs
+function onlineUpload(id) { try { const q = db.prepare('SELECT * FROM qso WHERE id=?').get(id); if (!q) return; olog.upload(q, rowToAdif(q)).then((r) => { if (r.length) sse('olog', { id, call: q.call, results: r }); }).catch(() => {}); } catch (_) {} }
 const udplog = new UdpLog();
 const udplogApply = () => { const c = wsjtxConf(), n = n1mmConf(), l = c.slots.map((s, i) => ({ key: 'slot' + (i + 1), port: s.port, tcp: s.tcp, on: s.on })).filter((s) => s.on);
   if (n.enabled) l.push({ key: 'n1mm', port: n.port }); udplog.configure(l); };
@@ -483,7 +487,7 @@ function logRealtime(q, src) {
     const s = (t) => { t = String(t || '').replace(/:/g, '').padEnd(6, '0'); return +t.slice(0, 2) * 3600 + +t.slice(2, 4) * 60 + +t.slice(4, 6); };
     const dup = db.prepare("SELECT time_on FROM qso WHERE call=? AND qso_date=? AND IFNULL(band,'')=?").all(q.call, q.qso_date, q.band || '').some((r) => Math.abs(s(String(r.time_on || '').replace(/:/g, '')) - s(q.time_on)) <= 120);
     if (dup) return;
-    const r = insertStmt.run(bindRow(q)); sse('udplog', { id: Number(r.lastInsertRowid), call: q.call, src });
+    const r = insertStmt.run(bindRow(q)); sse('udplog', { id: Number(r.lastInsertRowid), call: q.call, src }); onlineUpload(Number(r.lastInsertRowid));
   } catch (e) { console.error('enregistrement temps réel :', e.message); }
 }
 udplog.on('adif', (t, k) => { for (const r of parseAdif(t)) logRealtime(adifToRow(r), k); });
@@ -770,7 +774,7 @@ const server = http.createServer(async (req, res) => {
       const q = enrich(JSON.parse((await readBody(req)).toString('utf8')));
       if (!q.call || !q.qso_date) return send(res, 400, { error: 'Indicatif et date obligatoires' });
       q.call = q.call.toUpperCase();
-      const r = insertStmt.run(bindRow(q));
+      const r = insertStmt.run(bindRow(q)); onlineUpload(Number(r.lastInsertRowid));
       return send(res, 200, { id: Number(r.lastInsertRowid) });
     }
     let m = p.match(/^\/api\/qso\/(\d+)$/);
@@ -1468,6 +1472,9 @@ const server = http.createServer(async (req, res) => {
       if (Array.isArray(b.slots)) c.slots = o.slots.map((d, i) => { const x = b.slots[i] || {}; return { on: !!x.on, ip: s(x.ip), port: +x.port ? pt(x.port, 0) : 0, tcp: i === 0 && !!x.tcp, prog: s(x.prog), auto: !!x.auto }; });
       fs.writeFileSync(WSJTX_FILE, JSON.stringify(c)); wsjtx.configure(c); udplogApply(); await new Promise((ok) => setTimeout(ok, 250)); return send(res, 200, { conf: c, port: wsjtx.port, error: wsjtx.error, logState: udplog.state });
     }
+    if (p === '/api/onlinelogs' && req.method === 'GET') return send(res, 200, olog.info());
+    if (p === '/api/onlinelogs' && req.method === 'PUT') { olog.save(JSON.parse((await readBody(req)).toString('utf8'))); return send(res, 200, olog.info()); }
+    if (p === '/api/onlinelogs/onair' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')); try { return send(res, 200, await olog.onAir(b)); } catch (e) { return send(res, 200, { error: e.message }); } }
     if (p === '/api/n1mm' && req.method === 'PUT') {
       const b = JSON.parse((await readBody(req)).toString('utf8')), c = { enabled: !!b.enabled, port: Math.max(1024, Math.min(65535, +b.port || 12060)) };
       fs.writeFileSync(N1MM_FILE, JSON.stringify(c)); udplogApply(); await new Promise((ok) => setTimeout(ok, 250)); return send(res, 200, { conf: c, logState: udplog.state });

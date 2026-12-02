@@ -89,8 +89,8 @@ table.grid tbody tr.sel{background:#bfdbfe}
 .win{position:absolute;max-width:100%;background:#fff;border:1px solid #64748b;border-radius:14px;box-shadow:0 16px 40px rgba(15,23,42,.3);display:flex;flex-direction:column;overflow:hidden;resize:both;min-width:320px;min-height:44px}
 .win.mini{resize:none;height:auto!important}
 .win.mini .wbody{display:none}
-.wtitle{display:flex;align-items:center;gap:6px;padding:7px 10px;background:#1d4ed8;color:#fff;cursor:move;user-select:none;flex:0 0 auto}
-.win:not(.front) .wtitle{background:#475569}
+.wtitle{display:flex;align-items:center;gap:6px;padding:7px 10px;background:var(--wtbg,#1d4ed8);color:var(--wtfg,#fff);cursor:move;user-select:none;flex:0 0 auto}
+.win:not(.front) .wtitle{background:#475569;color:#fff}
 .wtitle strong{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wtitle button{border:0;border-radius:8px;width:28px;height:26px;padding:0;background:rgba(0,0,0,.25);color:#fff;font-weight:700}
 .wbody{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column}
@@ -722,3 +722,11 @@ body.carnetrsz-w,body.carnetrsz-w *{cursor:ew-resize!important;user-select:none!
 .jtw{display:flex;flex-direction:column;gap:6px}.jtfs{border:1px solid #64748b;border-radius:10px;padding:4px 8px 8px;background:#a9c6ea;display:flex;flex-direction:column;gap:4px}.jtfs legend{font-weight:800;padding:0 4px}
 .jtslot{border:1px solid #64748b;border-radius:8px;padding:4px 8px;display:flex;flex-direction:column;gap:3px}.jtr{display:flex;align-items:flex-end;gap:10px}.jtc{display:flex;flex-direction:column;align-items:center;gap:2px}.jtc .jth{font-weight:700;font-size:.92em}
 .jtpr{display:flex;gap:4px;width:100%}.jtst{font-size:.85em;color:#166534;font-weight:700;margin-left:auto}
+/* Configuration de carnets de trafic en ligne */
+.olw{display:flex;flex-direction:column;gap:6px}.olp{display:flex;flex-direction:column;gap:10px;padding:12px;background:#a9c6ea;border-radius:10px;min-height:250px}
+.olf{display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:20px}.olr{display:flex;align-items:center;gap:6px}.olf .olr b{width:190px;text-align:right}
+.olbtn{align-self:center;margin-top:40px;min-width:160px}.oltw{display:flex;gap:6px;align-self:center}.oltab{border-collapse:collapse;background:#fff;min-width:400px}.oltab th,.oltab td{border:1px solid #94a3b8;padding:2px 4px;text-align:left}.oltab input{width:100%;border:none;border-radius:0}
+.wpw{display:flex;flex-direction:column;gap:6px}.wpl{height:170px;overflow:auto;background:#f0f8ff;border:1px solid #94a3b8;border-radius:8px;padding:2px}.wpi{padding:2px 6px;cursor:pointer;font-weight:700}.wpi.on{background:#1d4ed8;color:#fff;border-radius:4px}.wpd input{flex:1}
+/* boîte Couleurs (comme Windows) */
+.cdw{display:flex;flex-direction:column;gap:6px}.cdl{font-weight:700}.cdg{display:grid;grid-template-columns:repeat(8,22px);gap:5px}.cdsw{width:22px;height:18px;padding:0;border:1px solid #475569;border-radius:3px;min-width:0}
+.cdsw.on{outline:2px solid #000;outline-offset:1px}.cdmore{display:flex;flex-direction:column;gap:6px}.cdprev{display:inline-block;width:40px;height:22px;border:1px solid #475569;border-radius:4px}
