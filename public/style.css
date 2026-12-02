@@ -735,3 +735,4 @@ body.carnetrsz-w,body.carnetrsz-w *{cursor:ew-resize!important;user-select:none!
 .wbody{padding:4px 12px 0}
 .cbedit .agl input:not([type=checkbox]):not([type=radio]){flex:0 1 260px;min-width:0}.cbedit .agl span{min-width:150px}
 .jtt{font-weight:800;margin:4px 0 -2px 4px}
+.cbedit .agl span{white-space:nowrap}

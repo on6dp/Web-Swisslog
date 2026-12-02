@@ -1321,9 +1321,9 @@ async function winOnlineLogs() {
       el('button', { title: 'Afficher / cacher ce que vous tapez', onclick: () => { show = !show; rows.forEach((r) => (r.ky.type = show ? 'text' : 'password')); } }, '👁')); };
   const eq = { user: c.eqsl.user, nick: c.eqsl.nick, password: '' };
   const eqslConf = () => { const wid = 'eqslconf'; if (wins.has(wid)) return makeWin(wid);
-    const u = el('input', { value: eq.user, 'aria-label': 'Utilisateur eQSL' }), p = el('input', { type: 'password', autocomplete: 'new-password', placeholder: c.eqsl.has_password ? '●●●●●● (enregistré)' : '', 'aria-label': 'Mot de passe eQSL' }), n = el('input', { value: eq.nick, 'aria-label': 'Surnom du QTH' });
+    const u = el('input', { value: eq.user, 'aria-label': 'Utilisateur eQSL' }), p = el('input', { type: 'password', autocomplete: 'new-password', placeholder: c.eqsl.has_password ? '●●●●●● (enregistré)' : '', 'aria-label': 'Mot de passe eQSL' }), n = el('input', { value: eq.nick, 'aria-label': 'Surnom du QTH', placeholder: 'QTH Nickname' });
     makeWin(wid, 'Configuration eQSL', el('div', { class: 'cbedit' }, el('label', { class: 'agl' }, el('span', {}, 'Utilisateur (indicatif) :'), u), el('label', { class: 'agl' }, el('span', {}, 'Mot de passe :'), p),
-      el('label', { class: 'agl' }, el('span', {}, 'Surnom du QTH (QTH Nickname) :'), n), el('p', { class: 'hint' }, 'Le surnom du QTH est celui de votre profil eQSL (par ex. ON6DP_HomeQTH) ; laissez vide si vous n’en avez qu’un.'),
+      el('label', { class: 'agl' }, el('span', {}, 'Surnom du QTH :'), n), el('p', { class: 'hint' }, 'Le surnom du QTH est celui de votre profil eQSL (par ex. ON6DP_HomeQTH) ; laissez vide si vous n’en avez qu’un.'),
       el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: () => { eq.user = u.value.trim(); eq.nick = n.value.trim(); if (p.value) eq.password = p.value; closeWin(wid); } }, '✔ OK'), el('button', { onclick: () => closeWin(wid) }, '✖ Annuler'))), { w: 460, x: 360, y: 140 }); };
   out.eqsl.user = () => eq.user; out.eqsl.nick = () => eq.nick; out.eqsl.password = () => eq.password;
   const P = [
@@ -5796,6 +5796,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.03'),
+    el('ul', {}, ['Configuration eQSL : champs alignés'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.02'),
     el('ul', {}, ['Réglages UDP WSJT-X / JTDX : les titres « Principale » et « SEULEMENT les requêtes… » sont au-dessus des cadres bleus'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.01'),
