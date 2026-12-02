@@ -747,3 +747,6 @@ body.carnetrsz-w,body.carnetrsz-w *{cursor:ew-resize!important;user-select:none!
 .rotb.up::after{content:'▲'}.rotb.dn::after{content:'▼'}.rotb.lf::after{content:'◀'}.rotb.rt::after{content:'▶'}
 .rotr{display:flex;flex-direction:column;align-items:center;gap:3px}.rotaz{background:#111;color:#ef4444;font:700 26px/1 'Courier New',monospace;letter-spacing:3px;padding:3px 8px;border:2px solid #64748b;border-radius:4px;font-style:italic}
 .rotto{width:60px;text-align:center}.rotst{flex-basis:100%;font-size:.85em;color:#7f1d1d;font-weight:700}
+/* Réduit tout : petites icônes en bas à gauche, carnet compris */
+.win.mini{min-width:0;min-height:0}.win.mini .wtitle{padding:4px 6px}.win.mini .wtitle strong{font-size:.85em}.win.mini .wtitle button{width:24px;height:22px}
+body.carnet-mini #carnet{display:none!important}body.carnet-mini #desk{background:var(--deskbg)}.cicon{position:absolute;z-index:50}

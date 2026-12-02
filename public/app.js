@@ -1774,10 +1774,23 @@ function tile() {
   list.forEach((w, i) => { w.classList.remove('mini'); w.style.left = (i % cols) * W + 'px'; w.style.top = Math.floor(i / cols) * H + 'px'; w.style.width = W - 6 + 'px'; w.style.height = H - 6 + 'px'; });
   saveDesk();
 }
-function minimizeAll() { for (const w of wins.values()) { w.classList.add('mini'); w.querySelector('.wtitle button').textContent = '□'; } arrangeIcons(); }
+function minimizeAll() { for (const w of wins.values()) { w.classList.add('mini'); w.querySelector('.wtitle button').textContent = '□'; } carnetMini(true); arrangeIcons(); }
+// Réduit tout : le carnet aussi devient une petite icône « Affichage: Carnet de trafic » en bas à gauche (comme Swisslog)
+let carnetIcon = null;
+function carnetMini(on) {
+  if (document.body.classList.contains('carnet-off') || document.body.classList.contains('detached')) return;
+  document.body.classList.toggle('carnet-mini', on);
+  if (!on) { if (carnetIcon) { carnetIcon.remove(); carnetIcon = null; } load(); return; }
+  if (carnetIcon) return;
+  const restore = () => carnetMini(false);
+  carnetIcon = el('div', { class: 'win mini cicon', 'aria-label': 'Affichage: Carnet de trafic' }, el('div', { class: 'wtitle', ondblclick: restore }, el('strong', { title: 'Affichage: Carnet de trafic' }, 'Affichage: Carnet de trafic'),
+    el('button', { title: 'Restaure', onclick: restore }, '□'), el('button', { title: 'Ferme', onclick: () => { carnetMini(false); closeCarnet(); } }, '✕')));
+  $('#desk').append(carnetIcon);
+}
 function arrangeIcons() {
-  const d = $('#desk'); let x = 4, y = d.clientHeight - 44;
-  for (const w of wins.values()) if (w.classList.contains('mini')) { w.style.width = '300px'; w.style.left = x + 'px'; w.style.top = y + 'px'; x += 306; if (x + 300 > d.clientWidth) { x = 4; y -= 46; } }
+  const d = $('#desk'); let x = 4, y = d.clientHeight - 40;
+  const icons = [...(carnetIcon ? [carnetIcon] : []), ...[...wins.values()].filter((w) => w.classList.contains('mini'))];
+  for (const w of icons) { w.style.width = '170px'; w.style.left = x + 'px'; w.style.top = y + 'px'; x += 176; if (x + 170 > d.clientWidth) { x = 4; y -= 42; } }
   saveDesk();
 }
 const PERSIST = ['add', 'stats', 'compass'];
@@ -5829,6 +5842,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.06'),
+    el('ul', {}, ['Fenêtre › Réduit tout : toutes les fenêtres et le carnet deviennent de petites icônes en bas à gauche, comme Swisslog (□ ou double-clic pour restaurer)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.05'),
     el('ul', {}, ['Affiche › Interface Rotor : pupitre comme Swisslog (flèches, arrêt, AZ en afficheur rouge, azimut à atteindre + Entrée) ; commande des rotors Yaesu GS-232A/B branchés sur le PC (Options › Interface Rotor › Rotor 1 › Début)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.04'),
