@@ -736,3 +736,8 @@ body.carnetrsz-w,body.carnetrsz-w *{cursor:ew-resize!important;user-select:none!
 .cbedit .agl input:not([type=checkbox]):not([type=radio]){flex:0 1 260px;min-width:0}.cbedit .agl span{min-width:150px}
 .jtt{font-weight:800;margin:4px 0 -2px 4px}
 .cbedit .agl span{white-space:nowrap}
+/* Assistance › Imprime les Cartes QSL */
+.qpw{display:flex;flex-direction:column;gap:6px;height:100%}.qpbox{flex:1;min-height:0;display:flex}.qpp{flex:1;display:flex;flex-direction:column;gap:8px;min-height:0}.qph{background:#a9c6ea;border-radius:10px;padding:8px;font-weight:700}
+.qpg{display:grid;grid-template-columns:auto 150px auto auto auto auto;gap:6px 10px;align-items:center;padding:0 10px}.qpg>b{text-align:right}.qpyn{display:flex;gap:10px}
+.qpcols{flex:1;min-height:0;display:grid;grid-template-columns:1.3fr 1fr 1fr .8fr;gap:10px}.qpcols>div{display:flex;flex-direction:column;gap:3px;min-height:0}.qplist{flex:1;min-height:120px;overflow:auto;background:#f0f8ff;border:1px solid #94a3b8;border-radius:8px;padding:4px;display:flex;flex-direction:column;gap:2px}
+.qptw{flex:1;min-height:0;overflow:auto}.qptw td.call{font-weight:700}

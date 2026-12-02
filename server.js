@@ -27,7 +27,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '1.03'; // à augmenter à chaque mise à jour publiée
+const VERSION = '1.04'; // à augmenter à chaque mise à jour publiée
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -770,6 +770,20 @@ const server = http.createServer(async (req, res) => {
       const lim = Math.min(1000, +(prm.limit || 400));
       const rows = db.prepare(`SELECT ${fld} v, COUNT(*) n FROM qso WHERE ${cond.filter(Boolean).join(' AND ')} GROUP BY ${fld} ORDER BY ${fld} ${fld === 'qso_date' ? 'DESC' : 'ASC'} LIMIT ${lim}`).all(args);
       return send(res, 200, { rows });
+    }
+    // Assistance › Imprime les Cartes QSL : sélection des QSO (dates, QSL reçue/envoyée, LoTW, eQSL, Mon QTH, Action QSL, modes, bandes)
+    if (p === '/api/qslprint/select' && req.method === 'POST') {
+      const b = JSON.parse((await readBody(req)).toString('utf8')), w = [], a = {}, X = (k) => `IFNULL(json_extract(CASE WHEN json_valid(extra) THEN extra END, '$.${k}'), '')`;
+      const d = (x) => String(x || '').replace(/[^\d-]/g, '').slice(0, 10);
+      if (d(b.from)) { w.push('qso_date >= :df'); a.df = d(b.from); } if (d(b.to)) { w.push('qso_date <= :dt'); a.dt = d(b.to); }
+      for (const [k, col] of [['qslr', 'qsl_rcvd'], ['qsls', 'qsl_sent'], ['lotwr', 'lotw_rcvd'], ['eqslr', 'eqsl_rcvd']]) { const o = b[k] || {}; if (o.oui && !o.non) w.push(`${col} = 'Y'`); else if (o.non && !o.oui) w.push(`IFNULL(${col}, '') <> 'Y'`); }
+      const inList = (expr, arr, pre) => { if (!Array.isArray(arr) || !arr.length) return; w.push(`${expr} IN (${arr.slice(0, 500).map((v, i) => { a[pre + i] = String(v); return ':' + pre + i; }).join(',')})`); };
+      if (Array.isArray(b.myqth) && b.myqth.length) { const l = b.myqth.map(String); if (b.myqthDef && l.includes(b.myqthDef)) l.push(''); inList(X('my_qth'), l, 'mq'); }
+      inList(X('app_swisslog_qsl_action'), b.action, 'ac'); inList("IFNULL(mode, '')", b.modes, 'mo'); inList("IFNULL(band, '')", b.bands, 'ba');
+      const W = w.length ? 'WHERE ' + w.join(' AND ') : '';
+      const n = db.prepare(`SELECT COUNT(*) n FROM qso ${W}`).get(a).n;
+      const rows = db.prepare(`SELECT id, call, qso_date, time_on, band, mode, freq, rst_sent, rst_rcvd, name, qsl_via, qsl_sent, qsl_rcvd, lotw_rcvd, eqsl_rcvd, prop_mode, sat_name, ${X('app_swisslog_qsl_action')} action, ${X('my_qth')} my_qth FROM qso ${W} ORDER BY call, qso_date, time_on LIMIT 5000`).all(a);
+      return send(res, 200, { n, rows });
     }
     if (p === '/api/qso' && req.method === 'POST') {
       const q = enrich(JSON.parse((await readBody(req)).toString('utf8')));
