@@ -284,7 +284,7 @@ function buildItems(items, drop) {
   for (const it of items) {
     if (it === SEP) { drop.append(el('hr')); continue; }
     const [lab, fn, o = {}] = it;
-    const label = typeof lab === 'function' ? lab() : lab;
+    const label = t(typeof lab === 'function' ? lab() : lab);
     const checked = o.chk ? !!prefs[o.chk] : o.chkFn ? o.chkFn() : false; const sub = o.subFn ? o.subFn() : o.sub;
     const b = el('button', { role: 'menuitem', class: (o.hdr ? 'hdr ' : '') + (sub ? 'hassub' : ''), disabled: !fn && !sub,
       title: !fn && !sub && !o.hdr ? 'Prévu dans une prochaine version' : null },
@@ -322,7 +322,7 @@ function buildMenus() {
     drop.addEventListener('scroll', () => drop.querySelectorAll('.subwrap.open').forEach((x) => x.classList.remove('open')));
     m.dataset.m = name;
     m.append(el('button', { 'aria-haspopup': 'true', onclick: (e) => { e.stopPropagation(); const was = m.classList.contains('open'); closeMenus(); if (!was) open(); },
-      onmouseenter: () => { if ($('.menu.open') && !m.classList.contains('open')) { closeMenus(); open(); } } }, name), drop);
+      onmouseenter: () => { if ($('.menu.open') && !m.classList.contains('open')) { closeMenus(); open(); } } }, t(name)), drop);
     bar.append(m);
   }
   document.addEventListener('click', closeMenus);
@@ -659,7 +659,7 @@ function renderSel() {
   const trs = [...document.querySelectorAll('#grid tbody tr:not(.grow)')];
   trs.forEach((tr, i) => { const q = S.rows[i]; if (!q) return; const on = S.selIds.has(q.id) || q.id === S.selId; tr.classList.toggle('sel', on);
     tr.firstChild.textContent = q.id === S.selId ? '▶' : ''; tr.querySelectorAll('td[data-k]').forEach((td) => td.classList.toggle('curcell', q.id === S.selId && td.dataset.k === S.selCol)); });
-  const n = S.selIds.size; $('#st-right').textContent = `Nbre d'enregistrements: ${S.total.toLocaleString('fr-BE')}` + (n > 1 ? ` · ${n} sélectionnés` : '');
+  const n = S.selIds.size; $('#st-right').textContent = `${t("Nbre d'enregistrements")}: ${S.total.toLocaleString('fr-BE')}` + (n > 1 ? ` · ${n} sélectionnés` : '');
 }
 // Fonctions › Edite › Modifie les QSO's sélectionnés / Modifier tous les QSOs : la colonne courante reçoit une même valeur
 const BATCH_FIELDS = new Set(['qso_date', 'time_on', 'time_off', 'call', 'band', 'freq', 'mode', 'rst_sent', 'rst_rcvd', 'name', 'qth', 'gridsquare', 'prop_mode', 'sat_name', 'cont', 'country', 'cqz', 'ituz', 'iota', 'wwff',
@@ -775,8 +775,8 @@ async function loadInfo() {
   $('#tb-title').textContent = `ON6DP Log pour le Web ${S.info.version} licence à : ${store.get('regCall', '') || S.info.defaultCall || S.info.myCall}`;
   $('#tb-info').textContent = `[Affichage: Carnet de trafic, ${S.view ? '[' + S.view.path.replace(/^@queries\//, 'Queries/') + ']' : S.info.db} — ${S.source.label}]`;
   { const tt = $('#carnet-tt'); if (tt) tt.textContent = `Affichage: Carnet de trafic, [${S.view ? S.view.path.replace(/^@queries\//, 'Queries/') : S.info.db}]`; }
-  $('#st-left').textContent = `Nombre de QSO's = ${S.info.qsos.toLocaleString('fr-BE')}, Nombre d'Indicatifs = ${S.info.calls.toLocaleString('fr-BE')}, BD = ${S.info.dbFile}` + (S.info.cty ? '' : ' · table des pays absente');
-  $('#st-right').textContent = `Nbre d'enregistrements: ${S.total.toLocaleString('fr-BE')}`;
+  $('#st-left').textContent = `${t("Nombre de QSO's")} = ${S.info.qsos.toLocaleString('fr-BE')}, ${t("Nombre d'Indicatifs")} = ${S.info.calls.toLocaleString('fr-BE')}, BD = ${S.info.dbFile}` + (S.info.cty ? '' : ' · table des pays absente');
+  $('#st-right').textContent = `${t("Nbre d'enregistrements")}: ${S.total.toLocaleString('fr-BE')}`;
 }
 const setPageSize = (n) => { S.pageSize = n; store.set('pageSize', n); S.page = 0; load(); };
 const showLast = () => { openCarnet(); endGroupView(); S.filters = {}; S.source = { label: 'Carnet de trafic' }; S.sort = 'id'; S.dir = 'desc'; S.group = null; S.page = 0; store.set('sort', 'id'); store.set('dir', 'desc'); load(); };
@@ -5848,14 +5848,13 @@ function winStatExport() {
   { w: 860, x: 140, y: 20 });
   api('/api/statdb').then((r) => { info = r; fill(); }).catch((e) => { out.textContent = 'Erreur : ' + e.message; });
 }
-function winHelp() {
-  makeWin('help', 'Contenu de l’aide', el('div', { class: 'msg helptext' },
-    el('h3', {}, 'Saisie'), el('p', {}, 'F2 ou Ctrl+A (hors d’un champ) : Ajout de QSOs. L’heure de début se met à la première lettre de l’indicatif, Entrée enregistre, Échap vide la fiche.'),
-    el('h3', {}, 'Carnet'), el('p', {}, 'Clic sur un titre de colonne : tri. Bouton ▾ : filtre. Glisser un titre vers la barre grise : groupement. Double-clic sur un QSO : édition.'),
-    el('p', {}, 'Barre du bas : 0… 9… (ou A… Z) saute au premier QSO commençant par ce caractère dans la colonne de tri ; 1, 10, 100… va au n-ième QSO de la liste ; les onglets choisissent la colonne de tri.'),
-    el('h3', {}, 'Raccourcis'), el('p', {}, 'Ctrl+L : dernier QSO en haut · Alt+W : sélection d’une période · Ctrl+S / Ctrl+U : statistiques · Ctrl+B : callbook. Ctrl+W et Ctrl+T sont réservés par le navigateur, d’où Alt+W et Alt+T.'),
-    el('h3', {}, 'Fenêtres'), el('p', {}, 'Barre bleue : déplacer · double-clic ou — : réduire · coin inférieur droit : redimensionner. Options › Sauve le bureau retient la disposition.'),
-    el('h3', {}, 'Carnets'), el('p', {}, 'Fichier › Ouvre / Crée : plusieurs carnets (ex. ON6DP, OP0P). Sauvegarde télécharge un fichier .db ; Restaure le remet en place.')), { w: 640, h: 560, x: 200, y: 20 });
+// Aide › Contenu : guide de l'utilisateur (public/guide.html), avec sommaire ; s'ouvre aussi dans un onglet pour l'imprimer
+function winHelp(anchor) {
+  const id = 'help'; if (wins.has(id)) { const f = wins.get(id).querySelector('iframe'); if (anchor && f) f.src = 'guide.html?v=' + S.info.version + '#' + anchor; return makeWin(id); }
+  const src = 'guide.html?v=' + (S.info.version || '') + (anchor ? '#' + anchor : '');
+  makeWin(id, 'Aide SWISSLOG pour le Web — Guide de l’utilisateur', el('div', { class: 'helpw' }, el('iframe', { src, title: 'Guide de l’utilisateur', class: 'helpf' }),
+    el('div', { class: 'wbtns' }, el('button', { onclick: () => window.open(src, '_blank', 'noopener') }, '🗗 Ouvrir dans un onglet (impression)'), el('span', { style: 'flex:1' }), el('button', { class: 'ok', onclick: () => closeWin(id) }, 'Fermer'))),
+    { w: 1000, h: 680, x: 120, y: 10 });
 }
 // Aide › Nouveautés dans Version 5.xxx : « Nouvelles et historique » de SWISSLOG pour Windows, lues chaque jour sur swisslogforwindows.com par le VPS.
 // Les versions plus récentes que celle reproduite (base) sont signalées « à ajouter au log web » ; « Marquer comme reproduite » avance la base.
@@ -5882,6 +5881,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.11'),
+    el('ul', {}, ['Aide › Contenu : nouveau guide de l\'utilisateur complet avec sommaire (19 chapitres), imprimable dans un onglet', 'Langues : boutons de langue sur la page de connexion (Français, English, Deutsch, Español, Italiano, Português) ; la page de connexion, les menus et la barre d\'état s\'affichent dans la langue choisie (Options › Langue aussi) — les fenêtres suivront'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.10'),
     el('ul', {}, ['Aide › Nouveautés dans Version 5.118 : « Nouvelles et historique » de SWISSLOG pour Windows, lues chaque jour sur swisslogforwindows.com par le VPS ; une nouvelle version de Swisslog est signalée au démarrage (à ajouter au log web)', 'Aide › Nouveautés du log web : cette liste'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.09'),
@@ -6137,11 +6138,12 @@ function winZero() {
 // Options › Langue : « Sélectionne la langue » (le log web est en français ; le choix est gardé pour les traductions à venir)
 function winLang() {
   const id = 'lang'; if (wins.has(id)) return makeWin(id);
-  const L = ['Allemand', 'Anglais', 'Espagnol', 'Français', 'Italien', 'Portugais']; let cur = store.get('lang', 'Français');
+  const L = ['Allemand', 'Anglais', 'Espagnol', 'Français', 'Italien', 'Portugais'], CODE = { Allemand: 'de', Anglais: 'en', Espagnol: 'es', Français: 'fr', Italien: 'it', Portugais: 'pt' };
+  let cur = Object.keys(CODE).find((k) => CODE[k] === langCode()) || 'Français';
   const msg = el('p', { class: 'hint' }), list = el('div', { class: 'ctlist langlist', role: 'listbox', 'aria-label': 'Langue' });
   const draw = () => { list.replaceChildren(...L.map((l) => el('div', { class: 'cti' + (l === cur ? ' on' : ''), role: 'option', tabindex: 0, 'aria-selected': l === cur, onclick: () => { cur = l; draw(); }, ondblclick: ok }, l)));
-    msg.textContent = cur === 'Français' ? '' : `Le log web n'existe pour l'instant qu'en français : la langue « ${cur} » sera utilisée quand sa traduction sera faite.`; };
-  function ok() { store.set('lang', cur); closeWin(id); }
+    msg.textContent = cur === 'Français' ? '' : `Traduction en cours : pour l'instant, la page de connexion, les menus et la barre d'état sont en « ${cur} » ; le reste suivra.`; };
+  function ok() { const c = CODE[cur]; closeWin(id); if (c !== langCode()) { setLang(c); if (pref('saveOnQuit')) saveDesk(); location.reload(); } }
   makeWin(id, 'Sélectionne la langue', el('div', { class: 'langwin' }, list, el('div', { class: 'langb' }, el('button', { class: 'ok', onclick: ok }, 'OK'), el('button', { onclick: () => closeWin(id) }, 'Annuler')), msg), { w: 380, x: 400, y: 120 });
   draw();
 }

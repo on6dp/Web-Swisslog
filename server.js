@@ -20,6 +20,10 @@ const { Wsjtx } = require('./lib/wsjtx');
 const { UdpLog } = require('./lib/udplog');
 const { OnlineLogs } = require('./lib/onlinelogs');
 const { SwUpdates } = require('./lib/swupdates');
+const { I18N, LANGS, LANG_IX } = require('./public/i18n.js');
+// langue choisie (cookie « lang ») : page de connexion et messages
+const reqLang = (req) => { const m = String(req.headers.cookie || '').match(/(?:^|;\s*)lang=([a-z]{2})/); return m && LANG_IX[m[1]] !== undefined ? m[1] : 'fr'; };
+const tr = (lang, s) => (lang === 'fr' ? s : ((I18N[s] || [])[LANG_IX[lang]] || s));
 const pivot = require('./lib/pivot');
 const { Auth } = require('./lib/auth');
 
@@ -28,7 +32,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '1.10'; // à augmenter à chaque mise à jour publiée
+const VERSION = '1.11'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-02'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -721,24 +725,27 @@ function listQso(u) {
 
 const auth = new Auth(DATA);
 // page de connexion : comme l'écran de démarrage de Swisslog, la connexion sous l'image (version du log web à jour)
-function loginPage() {
-  const y = new Date().getFullYear();
-  return `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SWISSLOG pour le Web — connexion</title><style>
+function loginPage(lang = 'fr') {
+  const y = new Date().getFullYear(), T = (s) => tr(lang, s).replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
+  return `<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${T('SWISSLOG pour le Web')}</title><style>
 html,body{margin:0;height:100%}body{background:#a4c4eb;font-family:Arial,Helvetica,sans-serif;color:#00007f;display:flex;align-items:center;justify-content:center}
 .sp{text-align:center;padding:16px}h1{font-size:34px;margin:0;font-weight:900;letter-spacing:.5px}.v{font-size:21px;font-weight:900;margin:2px 0 10px}.c{font-size:15px;font-weight:700;margin:2px 0}
 img{width:300px;max-width:70vw;margin:14px auto 10px;display:block}
 form{display:flex;flex-direction:column;gap:8px;width:300px;margin:0 auto;padding:14px 16px;background:#cfe0f5;border:1px solid #6f93c7;border-radius:14px;text-align:left;box-shadow:0 4px 14px rgba(0,0,60,.15)}
 label{font-weight:800;font-size:14px;display:flex;flex-direction:column;gap:3px}input[type=text],input[type=password]{font:700 15px Arial;padding:7px 10px;border:1px solid #6f93c7;border-radius:9px;background:#f4f9ff;color:#00007f}
 .k{flex-direction:row;align-items:center;gap:6px;font-size:13px}button{font:800 15px Arial;padding:8px;border-radius:10px;border:1px solid #00007f;background:#00007f;color:#fff;cursor:pointer}button:hover{background:#1e3a8a}
-.e{color:#c00;font-weight:800;font-size:13px;min-height:16px}</style></head><body><div class="sp">
-<h1>SWISSLOG pour le Web</h1><div class="v">Version ${VERSION}</div>
-<div class="c">© Copyright 1987-${y} Walter Baur, HB9BJS</div><div class="c">Développeur actuel: Jordi Quintero, EA3GCV</div><div class="c">Version Web : ON6DP</div>
+.e{color:#c00;font-weight:800;font-size:13px;min-height:16px}
+.lg{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:0 auto 12px;max-width:560px}.lg a{font:800 13px Arial;color:#00007f;background:#cfe0f5;border:1px solid #6f93c7;border-radius:9px;padding:4px 9px;text-decoration:none}.lg a.on{background:#00007f;color:#fff}</style></head><body><div class="sp">
+<h1>${T('SWISSLOG pour le Web')}</h1><div class="v">${T('Version')} ${VERSION}</div>
+<div class="c">© Copyright 1987-${y} Walter Baur, HB9BJS</div><div class="c">${T('Développeur actuel')}: Jordi Quintero, EA3GCV</div><div class="c">${T('Version Web')} : ON6DP</div>
 <img src="/splash.png" alt="">
-<form id="f"><label>Indicatif<input type="text" id="u" autocomplete="username" autocapitalize="characters" value="ON6DP" required></label>
-<label>Mot de passe<input type="password" id="p" autocomplete="current-password" required autofocus></label>
-<label class="k"><input type="checkbox" id="k" checked> Rester connecté 30 jours sur cet appareil</label>
-<button type="submit">Connexion</button><div class="e" id="e" role="alert"></div></form></div>
-<script>document.getElementById('f').onsubmit=async(ev)=>{ev.preventDefault();const e=document.getElementById('e');e.textContent='';
+<div class="lg" role="group" aria-label="${T('Langue :')}">${LANGS.map(([c, n]) => `<a href="#" data-l="${c}" class="${c === lang ? 'on' : ''}" lang="${c}">${n}</a>`).join('')}</div>
+<form id="f"><label>${T('Indicatif')}<input type="text" id="u" autocomplete="username" autocapitalize="characters" value="ON6DP" required></label>
+<label>${T('Mot de passe')}<input type="password" id="p" autocomplete="current-password" required autofocus></label>
+<label class="k"><input type="checkbox" id="k" checked> ${T('Rester connecté 30 jours sur cet appareil')}</label>
+<button type="submit">${T('Connexion')}</button><div class="e" id="e" role="alert"></div></form></div>
+<script>document.querySelectorAll('.lg a').forEach((a)=>a.onclick=(ev)=>{ev.preventDefault();document.cookie='lang='+a.dataset.l+'; path=/; max-age=315360000; SameSite=Lax';location.reload();});
+document.getElementById('f').onsubmit=async(ev)=>{ev.preventDefault();const e=document.getElementById('e');e.textContent='';
 try{const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user:document.getElementById('u').value,password:document.getElementById('p').value,keep:document.getElementById('k').checked})});
 const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||r.statusText);location.reload();}catch(x){e.textContent=x.message;document.getElementById('p').select();}};</script></body></html>`;
 }
@@ -751,14 +758,14 @@ const server = http.createServer(async (req, res) => {
       const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
       if (p === '/api/login' && req.method === 'POST') {
         const b = JSON.parse((await readBody(req, 10000)).toString('utf8') || '{}'), r = auth.login(b.user, b.password, ip, !!b.keep);
-        if (r.error) { await new Promise((ok) => setTimeout(ok, 800)); return send(res, 401, { error: r.error }); }
+        if (r.error) { await new Promise((ok) => setTimeout(ok, 800)); return send(res, 401, { error: tr(reqLang(req), r.error) }); }
         return send(res, 200, { ok: true }, undefined, { 'Set-Cookie': `sid=${r.tok}; Path=/; HttpOnly; SameSite=Strict${secure}${r.maxAge ? '; Max-Age=' + r.maxAge : ''}` });
       }
       if (p === '/api/logout') { auth.logout(req); return send(res, 200, { ok: true }, undefined, { 'Set-Cookie': `sid=; Path=/; HttpOnly; SameSite=Strict${secure}; Max-Age=0` }); }
       if (!auth.check(req)) {
         if (p === '/splash.png') return send(res, 200, fs.readFileSync(path.join(__dirname, 'public', 'splash.png')), 'image/png');
         if (p.startsWith('/api/')) return send(res, 401, { error: 'Connexion requise', login: true });
-        return send(res, 200, loginPage(), 'text/html; charset=utf-8');
+        return send(res, 200, loginPage(reqLang(req)), 'text/html; charset=utf-8');
       }
     }
     if (p === '/api/info' && req.method === 'GET') {
@@ -1772,7 +1779,7 @@ const server = http.createServer(async (req, res) => {
     if (!f.startsWith(path.join(__dirname, 'public'))) return send(res, 403, 'interdit', 'text/plain');
     if (fs.existsSync(f) && fs.statSync(f).isFile()) {
       // index.html : app.js, sheets.js et style.css sont appelés avec le n° de version (le navigateur recharge chaque nouvelle version)
-      if (f.endsWith('index.html')) return send(res, 200, fs.readFileSync(f, 'utf8').replace(/(href|src)="(style\.css|app\.js|sheets\.js)"/g, `$1="$2?v=${VERSION}"`), MIME['.html']);
+      if (f.endsWith('index.html')) return send(res, 200, fs.readFileSync(f, 'utf8').replace(/(href|src)="(style\.css|app\.js|sheets\.js|i18n\.js)"/g, `$1="$2?v=${VERSION}"`), MIME['.html']);
       return send(res, 200, fs.readFileSync(f), MIME[path.extname(f)] || 'application/octet-stream');
     }
     return send(res, 404, { error: 'introuvable' });

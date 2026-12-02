@@ -1,24 +1,35 @@
-# ON6DP Log v0.2 — installation sur le VPS VEX
+# SWISSLOG pour le Web (log web ON6DP) — installation sur le VPS
 
-Logger web inspiré de l'ergonomie de Swisslog : barre de menus, carnet de trafic en tableau, fenêtres flottantes.
-Serveur Node.js sans dépendance (base SQLite intégrée à Node 22+), derrière nginx avec mot de passe et HTTPS.
+Logger web qui reprend les menus, les fenêtres et l'ergonomie de SWISSLOG pour Windows 5 : carnet de trafic,
+Ajout de QSO, statistiques, DX-Cluster, cartes de bande, WSJT-X / JTDX en UDP, CAT, WinKeyer, rotor, carnets en ligne…
+Serveur Node.js sans dépendance (SQLite intégré à Node 22+), derrière nginx en HTTPS.
 
-## Mise à jour depuis la v0.1 (déjà installée)
+**Guide de l'utilisateur** : dans l'application, Aide › Contenu (fichier `public/guide.html`, imprimable).
+**Nouveautés** : Aide › Nouveautés du log web ; les nouvelles versions de Swisslog pour Windows sont suivies
+automatiquement (Aide › Nouveautés dans Version 5.xxx, lu chaque jour sur swisslogforwindows.com).
+
+## Mise à jour (habituelle)
 ```
-cd ~ && tar xzf on6dp-log-v0.2.tar.gz && cd on6dp-log
-bash install.sh
+cd /home/on6dp/web-swisslog && git pull && bash install.sh
 ```
-Le nom swisslog.on6dp.be, le mot de passe et le certificat sont conservés. Le carnet `log.db` est renommé automatiquement en `ON6DP.db`.
+puis Ctrl+F5 dans le navigateur. La version s'affiche dans la barre de titre.
 
-## Ce que fait la version
-- Carnet de trafic : tri en cliquant sur les en-têtes, filtres (Indicatif, Bande, Mode, Continent, Locator, Pays), pages de 100 / 200 / 1000 QSO.
-- Fenêtre « Ajout de QSOs » (F2) : heure de début mise automatiquement à la 1re lettre de l'indicatif, pays / zones / distance / azimut depuis JO20SM, QSO précédents, « nouveau pays sur cette bande / ce mode », Entrée = Sauve.
-- Double-clic sur une ligne = fenêtre d'édition du QSO.
-- Import ADIF (votre export Swisslog) avec détection des doublons, export ADIF complet.
-- Statistiques par bande et par mode, nombre de pays DXCC.
-- Fenêtres déplaçables, redimensionnables, réductibles ; positions retenues (Options › Sauve le bureau).
+## Langues
+Boutons de langue sur la page de connexion (Français, English, Deutsch, Español, Italiano, Português) et Options › Langue.
+Traductions dans `public/i18n.js` (clé = texte français) ; la page de connexion, les menus et la barre d'état sont traduits,
+les fenêtres suivent progressivement.
 
-Les entrées de menu grisées sont prévues pour les versions suivantes.
+## Ports réseau à ouvrir sur le VPS (selon les fonctions utilisées)
+```
+sudo ufw allow 2237/udp    # WSJT-X / JTDX / MSHV / JS8Call (Réglages UDP, Principale)
+sudo ufw allow 12060/udp   # Digital Master 780 / N1MM
+```
+plus les ports choisis pour les emplacements « SEULEMENT les requêtes de mise en log de QSO ».
+
+## Fichiers de données (`data/`)
+`*.db` carnets · `swlstat.db` statistiques · `swlctry.db` table des pays · `callbook.json`, `onlinelogs.json`
+(identifiants, mode 600, jamais renvoyés au navigateur) · `wsjtx.json`, `n1mm.json` (UDP) · `swisslog-releases.json`
+(suivi des versions Swisslog) · `access.htpasswd` (mot de passe de connexion).
 
 ## Installation (une seule fois)
 1. **DNS chez one.com** : créez un enregistrement A `swisslog.on6dp.be` → `57.131.159.97`.

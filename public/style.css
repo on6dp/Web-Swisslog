@@ -760,3 +760,4 @@ body.carnet-mini #carnet{display:none!important}body.carnet-mini #desk{backgroun
 .swnw{display:flex;flex-direction:column;gap:6px;height:100%}.swn{flex:1;min-height:0;overflow:auto;background:#f0ffff;border:1px solid #94a3b8;border-radius:8px;padding:8px 16px}.swni{font-weight:700}
 .swnh{background:#0b1f8f;color:#fff;font:700 1.35em/1.4 Consolas,'Courier New',monospace;padding:2px 10px;border:2px solid #000;margin-top:14px;display:flex;align-items:center;gap:12px}.swnh.new{background:#b91c1c}
 .swntag{font:700 .55em sans-serif;background:#fde047;color:#000;border-radius:6px;padding:2px 6px}.swn li{margin-bottom:4px}
+.helpw{display:flex;flex-direction:column;gap:6px;height:100%}.helpf{flex:1;min-height:0;width:100%;border:1px solid #94a3b8;border-radius:8px;background:#fff}
