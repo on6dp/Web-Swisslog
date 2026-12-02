@@ -5617,8 +5617,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
-    el('h3', {}, 'Version 0.95'),
-    el('ul', {}, ['Options › Interface Modes Numériques › HamScope (et MixW, TrueTTY, FLDIGI, MultiPSK) : fenêtre « HamScope Options »'].map((t) => el('li', {}, t))),
+    el('h3', {}, 'Version 0.96'),
+    el('ul', {}, ['Options › Interface Modes Numériques : HamScope Options (5 options) ; MixW, FLDIGI, TrueTTY, MultiPSK Options (2 options et emplacement du programme)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.94'),
     el('ul', {}, ['Options › Interface Modes Numériques : HamScope, MixW, TrueTTY, FLDIGI, MultiPSK (le programme choisi est coché, fenêtre « HamScope Options »), Digital Master 780 / N1MM, JT65-HF HB9HQX Edition, WSJT-X / JTDX / MSHV / JS8Call Réglages UDP, SIM PSK'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.93'),
@@ -6275,16 +6275,17 @@ function digIface(k, t) {
 // « HamScope Options » (même fenêtre pour MixW, TrueTTY, FLDIGI, MultiPSK) : options gardées dans ce navigateur
 function winDigOpts(k, t) {
   const id = 'digopt' + k; if (wins.has(id)) return makeWin(id);
-  const c = { warn: false, time: false, txdata: true, setcall: true, setname: true, path: '', ...store.get('digopt_' + k, {}) };
+  const c = { warn: k === 'fldigi', time: k === 'fldigi', txdata: true, setcall: true, setname: true, path: k === 'fldigi' ? 'C:\\Program Files\\Fldigi\\fldigi.exe' : '', ...store.get('digopt_' + k, {}) };
   const L = [['warn', 'Prévenir si un nouvel indicatif est entré sans enregistrer le QSO courant'], ['time', 'Enregistrer l\u2019heure du QSO au moment de son enregistrement'], ['txdata', 'Obtenir les données d\u2019émission du programme de Modes Numériques'],
     ['setcall', `Définir l\u2019indicatif dans ${t} à partir de SWISSLOG quand l\u2019indicatif est modifié`], ['setname', `Définir le nom dans ${t} à partir de SWISSLOG quand l\u2019indicatif est modifié`]];
+  if (k !== 'hamscope') L.splice(2); // MixW, FLDIGI… : seulement les 2 premières options (comme Swisslog)
   const F = Object.fromEntries(L.map(([x]) => [x, el('input', { type: 'checkbox', checked: !!c[x] })]));
   const path = el('input', { value: c.path, 'aria-label': 'Emplacement du programme', placeholder: 'C:\\Program Files\\…\\programme.exe', style: 'flex:1' });
   const pick = el('input', { type: 'file', accept: '.exe', style: 'display:none', onchange: () => { const f = pick.files[0]; if (f && !path.value.trim()) path.value = f.name; } });
-  makeWin(id, t + ' Options', el('div', { class: 'cwdw' }, el('div', { class: 'cwdh' }, `Sélectionnez les Options ${t}`),
+  makeWin(id, t + ' Options', el('div', { class: 'cwdw' }, el('div', { class: 'cwdh' }, 'Sélectionnez les Options HamScope'),
     el('div', { class: 'digp' }, ...L.map(([x, l]) => el('label', { class: 'chk' }, F[x], ' ' + l)),
-      el('div', { class: 'cwir', style: 'margin-top:14px' }, el('b', {}, 'Empl. du Programme :'), path, el('button', { title: 'Le navigateur ne donne que le nom du fichier : complétez le chemin', onclick: () => pick.click() }, 'recherche...'), pick)),
-    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: () => { store.set('digopt_' + k, { ...Object.fromEntries(L.map(([x]) => [x, F[x].checked])), path: path.value.trim() }); closeWin(id); } }, '✔ OK'), el('button', { onclick: () => closeWin(id) }, '✖ Annuler'))),
+      el('div', { class: 'cwir', style: `margin-top:${L.length < 5 ? 110 : 14}px` }, el('b', {}, 'Empl. du Programme :'), path, el('button', { title: 'Le navigateur ne donne que le nom du fichier : complétez le chemin', onclick: () => pick.click() }, 'recherche...'), pick)),
+    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: () => { store.set('digopt_' + k, { ...c, ...Object.fromEntries(L.map(([x]) => [x, F[x].checked])), path: path.value.trim() }); closeWin(id); } }, '✔ OK'), el('button', { onclick: () => closeWin(id) }, '✖ Annuler'))),
     { w: 560, x: 280, y: 90 });
 }
 function cwIface(k, t) {
