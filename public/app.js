@@ -201,12 +201,12 @@ const MENUS = () => ({
       ...[['CWGet', 'cwget'], ['CW Skimmer', 'cwskimmer'], ['MRP40', 'mrp40'], ['SDC Skimmer', 'sdc'], ['Aucun', 'none']].map(([t, k]) => [t, () => cwIface(k, t), { chkFn: () => store.get('cwIface', 'winkeyer') === k }])] }],
     ['Interface Modes Numériques', null, { subFn: () => { const it = ([t, k]) => [t, () => digIface(k, t), { chkFn: () => store.get('digIface', 'fldigi') === k }];
       return [...[['HamScope', 'hamscope'], ['MixW', 'mixw'], ['TrueTTY', 'truetty'], ['FLDIGI', 'fldigi'], ['MultiPSK', 'multipsk']].map(it), SEP,
-        ['Digital Master 780 / N1MM', () => digIface('dm780', 'Digital Master 780 / N1MM')], ['JT65-HF HB9HQX Edition', () => digIface('jt65hf', 'JT65-HF HB9HQX Edition')],
-        ['WSJT-X / JTDX / MSHV / JS8Call Réglages UDP', () => winJtConf()], ['SIM PSK', () => digIface('simpsk', 'SIM PSK')]]; } }], SEP,
-    ['Activer la liaison vers DX Atlas', NA], SEP,
+        ['Digital Master 780 / N1MM', () => winN1mm()], ['JT65-HF HB9HQX Edition', () => digIface('jt65hf', 'JT65-HF HB9HQX Edition')],
+        ['WSJT-X / JTDX / MSHV / JS8Call Réglages UDP', () => winJtConf()]]; } }], SEP,
+    ['Activer la liaison vers DX Atlas', () => togglePref('dxatlas'), { chk: 'dxatlas' }], SEP,
     ["Rechercher l'état américain dans la base de données FCC pour les fenêtres de message DX et de cartes de bande", () => togglePref('fcc'), { chk: 'fcc' }],
-    ['Recherche des activateurs LLOTA', NA],
-    ['Recherche des activateurs POTA', NA], SEP,
+    ['Recherche des activateurs LLOTA', () => togglePref('llota'), { chk: 'llota' }],
+    ['Recherche des activateurs POTA', () => togglePref('pota'), { chk: 'pota' }], SEP,
     ['Carnets de trafic en ligne', NA],
     ['Transférer les nouveaux QSO vers QSOMAP.COM', NA], SEP,
     ['Connexion au programme Packet', NA],
@@ -1175,16 +1175,48 @@ async function winJtMap() {
   wins.get(id).onclose = () => { clusterUnsub(sub); clearInterval(tick); };
   draw(true); clusterSubs.add(sub); clusterStream();
 }
+// Options › Interface Modes Numériques › WSJT-X / JTDX / MSHV / JS8Call Réglages UDP (comme Swisslog)
+//  Principale : décodages (Carte de bande WSJT) + mise en log ; Redirection : copie des paquets vers un autre programme (GridTracker…)
+//  SEULEMENT les requêtes de mise en log de QSO : 5 emplacements (UDP, ou TCP pour le 1er)
 async function winJtConf(done) {
   const id = 'jtconf'; if (wins.has(id)) return makeWin(id);
-  const r = await api('/api/wsjtx'), en = el('input', { type: 'checkbox', checked: !!r.conf.enabled }), port = el('input', { value: r.conf.port || 2237, 'aria-label': 'Port UDP', style: 'width:90px' }), msg = el('span', { class: 'gmsg' }, r.error ? 'Erreur : ' + r.error : r.port ? `Écoute sur le port UDP ${r.port}` : '');
-  const host = location.hostname;
-  makeWin(id, 'Réception UDP WSJT-X / JTDX / MSHV', el('div', { class: 'cbedit' },
-    el('label', { class: 'chk' }, en, ' Recevoir les décodages en UDP (le serveur du log écoute en permanence)'), el('label', { class: 'agl' }, el('span', {}, 'Port UDP :'), port),
-    el('div', { class: 'hint jthelp' }, el('b', {}, 'Dans WSJT-X / JTDX : '), `Réglages → Compte rendu → Serveur UDP : ${host}, port ${port.value} ; cochez « Accepter les requêtes UDP » si vous voulez. MSHV : Options → Paquets UDP → même adresse et port. `,
-      el('b', {}, 'Sur le VPS : '), `le port doit être ouvert, par ex. « sudo ufw allow ${port.value}/udp ».`), msg,
-    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: async () => { try { const x = await jpost('/api/wsjtx/conf', { enabled: en.checked, port: +port.value }, 'PUT'); msg.textContent = x.error ? 'Erreur : ' + x.error : x.port ? `Écoute sur le port UDP ${x.port}` : 'Réception arrêtée'; if (!x.error) { closeWin(id); done && done(); } } catch (e) { msg.textContent = e.message; } } }, '✔ OK'),
-      el('button', { onclick: () => closeWin(id) }, 'Annuler'))), { w: 560, x: 300, y: 80 });
+  const r = await api('/api/wsjtx'), c = r.conf, host = location.hostname;
+  const I = (v, l, w) => el('input', { value: v ?? '', 'aria-label': l, style: `width:${w}px` }), C = (v, l) => el('input', { type: 'checkbox', checked: !!v, 'aria-label': l });
+  const H = (t) => el('span', { class: 'jth' }, t), cell = (h, e) => el('div', { class: 'jtc' }, H(h), e);
+  const prog = (v, l) => { const i = el('input', { value: v || '', 'aria-label': l, style: 'flex:1' }), f = el('input', { type: 'file', accept: '.exe', style: 'display:none', onchange: () => { if (f.files[0] && !i.value.trim()) i.value = f.files[0].name; } });
+    return [i, el('button', { title: 'Le navigateur ne donne que le nom du fichier : complétez le chemin', onclick: () => f.click() }, '📂'), f]; };
+  const M = { on: C(c.enabled, 'Actif'), ip: I(c.ip || host, 'Adresse IP', 150), port: I(c.port, 'Port', 70), red: C(c.redirect, 'Redirection'), rip: I(c.rip, 'Adresse IP de redirection', 150), rport: I(c.rport, 'Port de redirection', 70), prog: prog(c.prog, 'Empl. du Programme'), auto: C(c.auto, 'Départ automatique') };
+  const S = c.slots.map((s, i) => ({ on: C(s.on, 'Actif'), ip: I(s.ip, 'Adresse IP', 150), port: I(s.port, 'Port', 70), tcp: i === 0 ? C(s.tcp, 'TCP') : null, prog: prog(s.prog, 'Empl. du Programme'), auto: C(s.auto, 'Départ automatique') }));
+  const st = (k) => (r.logState || {})[k] || '', msg = el('div', { class: 'gmsg' }, r.error ? 'Erreur : ' + r.error : r.port ? `Écoute des décodages sur le port UDP ${r.port}` : '');
+  const row2 = (p, a) => el('div', { class: 'jtr' }, el('div', { class: 'jtc', style: 'flex:1' }, H('Empl. du Programme :'), el('div', { class: 'jtpr' }, ...p.prog)), cell('Départ automatique', p.auto));
+  const slot = (p, i) => el('div', { class: 'jtslot' }, el('div', { class: 'jtr' }, cell('Actif', p.on), cell('Adresse IP :', p.ip), cell('Port :', p.port), p.tcp ? cell('TCP', p.tcp) : '', el('span', { class: 'jtst' }, st('slot' + (i + 1)))), row2(p));
+  const ok = async () => {
+    const b = { enabled: M.on.checked, ip: M.ip.value, port: +M.port.value, redirect: M.red.checked, rip: M.rip.value, rport: +M.rport.value, prog: M.prog[0].value, auto: M.auto.checked,
+      slots: S.map((p) => ({ on: p.on.checked, ip: p.ip.value, port: +p.port.value, tcp: !!(p.tcp && p.tcp.checked), prog: p.prog[0].value, auto: p.auto.checked })) };
+    const used = [b.enabled && b.port, ...b.slots.map((x) => x.on && x.port)].filter(Boolean), n1 = r.n1mm || {};
+    if (new Set(used).size < used.length) return alertWin('Deux fonctions actives utilisent le même port UDP : choisissez des ports différents.');
+    if (n1.enabled && used.includes(+n1.port)) return alertWin(`Le port ${n1.port} est déjà utilisé par l’interface Digital Master 780 / N1MM : choisissez un autre port.`);
+    try { const x = await jpost('/api/wsjtx/conf', b, 'PUT'); if (x.error) { msg.textContent = 'Erreur : ' + x.error; return; } closeWin(id); if (done) done(); } catch (e) { msg.textContent = 'Erreur : ' + e.message; } };
+  makeWin(id, 'WSJT-X / JTDX / MSHV / JS8Call Réglages UDP', el('div', { class: 'jtw' },
+    el('fieldset', { class: 'jtfs' }, el('legend', {}, 'Principale'), el('div', { class: 'jtr' }, cell('Actif', M.on), cell('Adresse IP :', M.ip), cell('Port :', M.port), cell('Redirection', M.red), cell('Adresse IP :', M.rip), cell('Port :', M.rport)), row2(M)),
+    el('fieldset', { class: 'jtfs' }, el('legend', {}, 'SEULEMENT les requêtes de mise en log de QSO'), ...S.map(slot)),
+    el('div', { class: 'hint jthelp' }, el('b', {}, 'Dans WSJT-X / JTDX : '), `Réglages → Compte rendu → Serveur UDP : ${host}, port ${M.port.value}. Les QSO mis en log par le programme arrivent directement dans le carnet ; les emplacements « mise en log » servent aux autres programmes (2e instance, JS8Call, « Secondary UDP server » ADIF…). `,
+      el('b', {}, 'Sur le VPS : '), 'ouvrez les ports, par ex. « sudo ufw allow 2237/udp ». Empl. du Programme et Départ automatique sont gardés, mais le serveur ne peut pas lancer un programme sur votre PC.'), msg,
+    el('div', { class: 'wbtns', style: 'justify-content:center' }, el('button', { class: 'ok', onclick: ok }, '✔ OK'))), { w: 640, h: 800, x: 260, y: 8 });
+}
+// Options › Interface Modes Numériques › Digital Master 780 / N1MM : QSO envoyés en UDP (XML <contactinfo>, port 12060)
+async function winN1mm() {
+  const r = await api('/api/wsjtx'), n = r.n1mm || { enabled: false, port: 12060 }, c = r.conf;
+  const busy = (p) => (c.enabled && +c.port === +p) || c.slots.some((s) => s.on && +s.port === +p);
+  if (!n.enabled && busy(n.port)) return alertWin(`Vous avez activé l’enregistrement en temps réel via UDP sur le port ${n.port}, ce qui entre en conflit avec cette fonction.\nAvant d’activer cette fonction, vous devrez changer le port UDP de la configuration de l’enregistrement en temps réel en un autre port.`, 'Avertissement');
+  const id = 'n1mm'; if (wins.has(id)) return makeWin(id);
+  const on = el('input', { type: 'checkbox', checked: !!n.enabled }), port = el('input', { value: n.port, 'aria-label': 'Port UDP', style: 'width:80px' }), msg = el('span', { class: 'gmsg' }, n.enabled ? (r.logState || {}).n1mm || '' : '');
+  makeWin(id, 'Digital Master 780 / N1MM', el('div', { class: 'cbedit' }, el('label', { class: 'chk' }, on, ' Actif : enregistrer les QSO envoyés par DM780 / N1MM Logger+ (UDP, XML « contactinfo »)'),
+    el('label', { class: 'agl' }, el('span', {}, 'Port UDP :'), port),
+    el('p', { class: 'hint' }, `Dans DM780 ou N1MM Logger+ (Config → Broadcast Data → Contacts) : adresse ${location.hostname}:${port.value}. Sur le VPS : « sudo ufw allow ${port.value}/udp ».`), msg,
+    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: async () => {
+      if (on.checked && busy(port.value)) return alertWin(`Vous avez activé l’enregistrement en temps réel via UDP sur le port ${port.value}, ce qui entre en conflit avec cette fonction.\nAvant d’activer cette fonction, vous devrez changer le port UDP de la configuration de l’enregistrement en temps réel en un autre port.`, 'Avertissement');
+      try { await jpost('/api/n1mm', { enabled: on.checked, port: +port.value }, 'PUT'); closeWin(id); } catch (e) { msg.textContent = 'Erreur : ' + e.message; } } }, '✔ OK'), el('button', { onclick: () => closeWin(id) }, '✖ Annuler'))), { w: 520, x: 320, y: 90 });
 }
 // Affiche › Carte de bande : spots du DX-Cluster sur l'échelle des fréquences de la bande (comme Swisslog)
 const BM_BTNS = [['1.8', '160m'], ['3.5', '80m'], ['5,3', '60m'], ['7', '40m'], ['10', '30m'], ['14', '20m'], ['18', '17m'], ['21', '15m'], ['24', '12m'], ['28', '10m'], ['50', '6m'], ['144', '2m'], ['432', '70cm']];
@@ -1256,9 +1288,12 @@ let clusterES = null; const clusterSubs = new Set();
 function clusterStream() {
   if (clusterES) return clusterES;
   clusterES = new EventSource('/api/cluster/stream');
-  for (const ev of ['spot', 'line', 'state', 'wsjtx', 'wsjtxst', 'wsjtxclr']) clusterES.addEventListener(ev, (e) => { const d = JSON.parse(e.data); for (const f of clusterSubs) f(ev, d); });
+  for (const ev of ['spot', 'line', 'state', 'wsjtx', 'wsjtxst', 'wsjtxclr', 'udplog']) clusterES.addEventListener(ev, (e) => { const d = JSON.parse(e.data); for (const f of clusterSubs) f(ev, d); });
   return clusterES;
 }
+// enregistrement en temps réel (WSJT-X, JTDX, MSHV, JS8Call, DM780 / N1MM) : le carnet se recharge quand un QSO arrive
+const udplogSub = (ev, d) => { if (ev !== 'udplog') return; clearTimeout(udplogSub.t); udplogSub.t = setTimeout(() => load(), 400); const s = document.getElementById('st-right'); if (s) s.textContent = `QSO enregistré en temps réel : ${d.call}`; };
+setTimeout(() => { clusterSubs.add(udplogSub); clusterStream(); }, 1500);
 function clusterUnsub(f) { clusterSubs.delete(f); if (!clusterSubs.size && clusterES) { clusterES.close(); clusterES = null; } }
 async function winCluster() {
   const id = 'cluster';
@@ -1708,9 +1743,9 @@ function restoreDesk(announce) {
   if (d.stats?.open) winStats(); if (d.compass?.open) winCompass();
   if (announce && !wins.size) alertWin('Aucun bureau sauvegardé.');
 }
-function alertWin(text) {
+function alertWin(text, title) {
   const id = 'alert' + Date.now() + Math.random();
-  const { win } = makeWin(id, 'Message', el('div', {}, el('div', { class: 'msg' }, text), el('div', { class: 'wbtns' }, el('button', { class: 'primary', onclick: () => closeWin(id) }, 'OK'))), { w: 420, x: 300, y: 120 });
+  const { win } = makeWin(id, title || 'Message', el('div', {}, el('div', { class: 'msg', style: 'white-space:pre-line' }, title === 'Avertissement' ? el('span', { style: 'font-size:28px;float:left;margin:0 12px 6px 0' }, '⚠️') : '', text), el('div', { class: 'wbtns' }, el('button', { class: 'primary', onclick: () => closeWin(id) }, 'OK'))), { w: 420, x: 300, y: 120 });
   win.querySelector('.wbtns button').focus();
 }
 const confirmAsk = (text, okLabel) => new Promise((done) => {
@@ -5617,6 +5652,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.97'),
+    el('ul', {}, ['WSJT-X / JTDX / MSHV / JS8Call Réglages UDP comme Swisslog : Principale (Actif, adresse, port, Redirection vers un autre programme) et 5 emplacements « SEULEMENT les requêtes de mise en log de QSO » (UDP, TCP pour le 1er)', 'Enregistrement en temps réel : les QSO mis en log par WSJT-X / JTDX / MSHV / JS8Call arrivent directement dans le carnet (doublons ignorés)', 'Digital Master 780 / N1MM : réception des QSO en UDP (port 12060), avec l\'avertissement de Swisslog si le port est déjà pris', 'Activer la liaison vers DX Atlas, Recherche des activateurs LLOTA et POTA : cases à cocher ; SIM PSK retiré du menu'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.96'),
     el('ul', {}, ['Options › Interface Modes Numériques : HamScope Options (5 options) ; MixW, FLDIGI, TrueTTY, MultiPSK Options (2 options et emplacement du programme)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.94'),

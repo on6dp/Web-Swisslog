@@ -718,3 +718,7 @@ body.carnetrsz-w,body.carnetrsz-w *{cursor:ew-resize!important;user-select:none!
 .rotb{display:grid;grid-template-columns:repeat(4,1fr);gap:4px 10px;padding:6px 8px;background:#f0f8ff;border:1px solid #64748b;border-radius:8px}
 .cwdw{display:flex;flex-direction:column;gap:6px}.cwdh{background:#a9c6ea;padding:6px 10px;border-radius:10px;font-weight:800;font-size:1.05em}.cwdp{display:flex;align-items:center;gap:8px;padding:24px 30px;background:#a9c6ea;border-radius:10px}
 .digp{display:flex;flex-direction:column;gap:10px;padding:12px 14px;background:#a9c6ea;border-radius:10px}
+/* WSJT-X / JTDX / MSHV / JS8Call Réglages UDP */
+.jtw{display:flex;flex-direction:column;gap:6px}.jtfs{border:1px solid #64748b;border-radius:10px;padding:4px 8px 8px;background:#a9c6ea;display:flex;flex-direction:column;gap:4px}.jtfs legend{font-weight:800;padding:0 4px}
+.jtslot{border:1px solid #64748b;border-radius:8px;padding:4px 8px;display:flex;flex-direction:column;gap:3px}.jtr{display:flex;align-items:flex-end;gap:10px}.jtc{display:flex;flex-direction:column;align-items:center;gap:2px}.jtc .jth{font-weight:700;font-size:.92em}
+.jtpr{display:flex;gap:4px;width:100%}.jtst{font-size:.85em;color:#166534;font-weight:700;margin-left:auto}

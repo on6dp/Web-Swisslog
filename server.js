@@ -17,6 +17,7 @@ const { Callbook } = require('./lib/qrz');
 const statMatrix = require('./lib/statmatrix');
 const { Cluster } = require('./lib/cluster');
 const { Wsjtx } = require('./lib/wsjtx');
+const { UdpLog } = require('./lib/udplog');
 const pivot = require('./lib/pivot');
 const { Auth } = require('./lib/auth');
 
@@ -25,7 +26,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '0.96'; // à augmenter à chaque mise à jour publiée
+const VERSION = '0.97'; // à augmenter à chaque mise à jour publiée
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -467,12 +468,33 @@ function enrichSpot(sp) {
 cluster.on('spot', (sp) => sse('spot', enrichSpot(sp)));
 // ---------------------------------------------------------------- WSJT-X / JTDX / MSHV (UDP) : Carte de bande WSJTX/JTDX/MSHV
 const WSJTX_FILE = path.join(DATA, 'wsjtx.json');
-const wsjtxConf = () => { try { return { enabled: false, port: 2237, ...JSON.parse(fs.readFileSync(WSJTX_FILE, 'utf8')) }; } catch (_) { return { enabled: false, port: 2237 }; } };
+const WSJTX_DEF = { enabled: false, ip: '', port: 2237, redirect: false, rip: '', rport: 2333, prog: '', auto: false, slots: Array.from({ length: 5 }, () => ({ on: false, ip: '', port: 0, tcp: false, prog: '', auto: false })) };
+const wsjtxConf = () => { let c = {}; try { c = JSON.parse(fs.readFileSync(WSJTX_FILE, 'utf8')); } catch (_) {} const o = { ...WSJTX_DEF, ...c }; o.slots = WSJTX_DEF.slots.map((d, i) => ({ ...d, ...((c.slots || [])[i] || {}) })); return o; };
+const N1MM_FILE = path.join(DATA, 'n1mm.json');
+const n1mmConf = () => { try { return { enabled: false, port: 12060, ...JSON.parse(fs.readFileSync(N1MM_FILE, 'utf8')) }; } catch (_) { return { enabled: false, port: 12060 }; } };
+// ports utilisés par l'enregistrement en temps réel (5 emplacements « mise en log » + DM780 / N1MM)
+const udplog = new UdpLog();
+const udplogApply = () => { const c = wsjtxConf(), n = n1mmConf(), l = c.slots.map((s, i) => ({ key: 'slot' + (i + 1), port: s.port, tcp: s.tcp, on: s.on })).filter((s) => s.on);
+  if (n.enabled) l.push({ key: 'n1mm', port: n.port }); udplog.configure(l); };
+// enregistrement en temps réel : doublon = même indicatif, date et bande à 2 minutes près
+function logRealtime(q, src) {
+  try {
+    if (!q || !q.call || !q.qso_date) return; q.call = String(q.call).toUpperCase(); if (q.freq) q.freq = Math.round(+q.freq * 1e4) / 1e4; enrich(q);
+    const s = (t) => { t = String(t || '').replace(/:/g, '').padEnd(6, '0'); return +t.slice(0, 2) * 3600 + +t.slice(2, 4) * 60 + +t.slice(4, 6); };
+    const dup = db.prepare("SELECT time_on FROM qso WHERE call=? AND qso_date=? AND IFNULL(band,'')=?").all(q.call, q.qso_date, q.band || '').some((r) => Math.abs(s(String(r.time_on || '').replace(/:/g, '')) - s(q.time_on)) <= 120);
+    if (dup) return;
+    const r = insertStmt.run(bindRow(q)); sse('udplog', { id: Number(r.lastInsertRowid), call: q.call, src });
+  } catch (e) { console.error('enregistrement temps réel :', e.message); }
+}
+udplog.on('adif', (t, k) => { for (const r of parseAdif(t)) logRealtime(adifToRow(r), k); });
+udplog.on('row', (q, k) => logRealtime(adifToRow(q), k));
 const wsjtx = new Wsjtx();
 const enrichDecode = (d) => { const o = enrichSpot({ call: d.call, qrg: (d.dial + d.df) / 1000, comment: d.mode, de: '', time: '', id: 0 }); return { ...d, st: o.st, bst: o.bst, lotw: o.lotw, eqsl: o.eqsl, country: o.country, dxcc: o.dxcc, band: o.band }; };
 wsjtx.on('decode', (d) => sse('wsjtx', enrichDecode(d)));
 wsjtx.on('status', () => sse('wsjtxst', wsjtx.list()));
 wsjtx.on('clear', (i) => sse('wsjtxclr', i.id));
+wsjtx.on('adif', (t) => { for (const r of parseAdif(t)) logRealtime(adifToRow(r), 'wsjtx'); });
+wsjtx.on('row', (q) => logRealtime(adifToRow(q), 'wsjtx'));
 wsjtx.on('state', () => sse('wsjtxst', wsjtx.list()));
 cluster.on('line', (l) => sse('line', l));
 cluster.on('state', (s) => sse('state', s));
@@ -1437,11 +1459,18 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/cluster/lines' && req.method === 'GET') return send(res, 200, { state: cluster.state, lines: cluster.lines.slice(-500) });
     if (p === '/api/wsjtx' && req.method === 'GET') {
       const since = Date.now() - 5 * 60e3;
-      return send(res, 200, { conf: wsjtxConf(), port: wsjtx.port, error: wsjtx.error, instances: wsjtx.list(), decodes: [...wsjtx.inst.values()].flatMap((i) => i.decodes.filter((d) => d.at > since)).map(enrichDecode) });
+      return send(res, 200, { conf: wsjtxConf(), port: wsjtx.port, error: wsjtx.error, logState: udplog.state, n1mm: n1mmConf(), instances: wsjtx.list(), decodes: [...wsjtx.inst.values()].flatMap((i) => i.decodes.filter((d) => d.at > since)).map(enrichDecode) });
     }
     if (p === '/api/wsjtx/conf' && req.method === 'PUT') {
-      const b = JSON.parse((await readBody(req)).toString('utf8')), c = { enabled: !!b.enabled, port: Math.max(1024, Math.min(65535, +b.port || 2237)) };
-      fs.writeFileSync(WSJTX_FILE, JSON.stringify(c)); wsjtx.configure(c); await new Promise((ok) => setTimeout(ok, 200)); return send(res, 200, { conf: c, port: wsjtx.port, error: wsjtx.error });
+      const b = JSON.parse((await readBody(req)).toString('utf8')), o = wsjtxConf(), pt = (x, d) => Math.max(1024, Math.min(65535, +x || d)), s = (x) => String(x ?? '').trim().slice(0, 200);
+      const c = { ...o, enabled: !!b.enabled, port: pt(b.port, 2237) };
+      for (const k of ['ip', 'rip', 'prog']) if (b[k] !== undefined) c[k] = s(b[k]); for (const k of ['redirect', 'auto']) if (b[k] !== undefined) c[k] = !!b[k]; if (b.rport !== undefined) c.rport = pt(b.rport, 2333);
+      if (Array.isArray(b.slots)) c.slots = o.slots.map((d, i) => { const x = b.slots[i] || {}; return { on: !!x.on, ip: s(x.ip), port: +x.port ? pt(x.port, 0) : 0, tcp: i === 0 && !!x.tcp, prog: s(x.prog), auto: !!x.auto }; });
+      fs.writeFileSync(WSJTX_FILE, JSON.stringify(c)); wsjtx.configure(c); udplogApply(); await new Promise((ok) => setTimeout(ok, 250)); return send(res, 200, { conf: c, port: wsjtx.port, error: wsjtx.error, logState: udplog.state });
+    }
+    if (p === '/api/n1mm' && req.method === 'PUT') {
+      const b = JSON.parse((await readBody(req)).toString('utf8')), c = { enabled: !!b.enabled, port: Math.max(1024, Math.min(65535, +b.port || 12060)) };
+      fs.writeFileSync(N1MM_FILE, JSON.stringify(c)); udplogApply(); await new Promise((ok) => setTimeout(ok, 250)); return send(res, 200, { conf: c, logState: udplog.state });
     }
     if (p === '/api/cluster/conf' && req.method === 'GET') return send(res, 200, clusterConf());
     if (p === '/api/cluster/conf' && req.method === 'PUT') {
@@ -1726,5 +1755,5 @@ const server = http.createServer(async (req, res) => {
 });
 refreshLists(false); setInterval(() => refreshLists(false), 6 * 3600e3);
 cluster.configure(clusterConf());
-wsjtx.configure(wsjtxConf());
+wsjtx.configure(wsjtxConf()); udplogApply();
 server.listen(PORT, HOST, () => console.log(`ON6DP Log v${VERSION} sur http://${HOST}:${PORT} (${MY_CALL} / ${MY_GRID})`));
