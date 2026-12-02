@@ -23,7 +23,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem('on6dplog.' + k); return v ? JSON.parse(v) : d; } catch (_) { return d; } },
   set(k, v) { try { localStorage.setItem('on6dplog.' + k, JSON.stringify(v)); } catch (_) {} },
 };
-const PREFS_DEFAULT = { autoFit: true, quickStats: true, autoRefresh: true, saveOnQuit: true, fcc: true, network: true, statsActive: false, zero: false,
+const PREFS_DEFAULT = { smeter: true, autoFit: true, quickStats: true, autoRefresh: true, saveOnQuit: true, fcc: true, network: true, statsActive: false, zero: false,
   font: 'Inter, "Segoe UI", system-ui, sans-serif', fontSize: 13, deskBg: '#f3f5f8' };
 const prefs = { ...PREFS_DEFAULT, ...store.get('prefs', {}) };
 const pref = (k) => prefs[k];
@@ -34,6 +34,7 @@ function applyPrefs() {
   r.setProperty('--font', prefs.font); r.setProperty('--fs', prefs.fontSize + 'px'); r.setProperty('--deskbg', prefs.deskBg);
   document.body.classList.toggle('zero', !!prefs.zero);
   document.body.classList.toggle('fixedcols', !prefs.autoFit);
+  document.body.classList.toggle('nosmeter', !prefs.smeter);
 }
 const utcNow = () => new Date().toISOString();
 const fmtDate = (d) => (d && d.length === 10 ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : d || '');
@@ -184,7 +185,7 @@ const MENUS = () => ({
     ['Interface Transceiver', () => winTrx()],
     ['K1EL WinKeyer', NA],
     ['Carte du Monde', () => winWorldMap()],
-    ['S-Meter', NA],
+    ['S-Meter', () => togglePref('smeter'), { chk: 'smeter' }],
   ],
   'Options': [
     ['Options pour la fenêtre active', NA, { hdr: true }],
@@ -399,7 +400,10 @@ function buildToolbars() {
   const t1 = $('#tb1'), t2 = $('#tb2');
   buildGroupBar();
   for (const [txt, tip, fn, cls] of TB1) t1.append(el('button', { class: 'tb ' + (cls || ''), title: tip, 'aria-label': tip, disabled: !fn, onclick: () => fn && fn() }, txt));
+  // Affiche › S-Meter : petit S-mètre à côté de l'afficheur de fréquence (transceiver 1 par le CAT)
+  const smScale = el('div', { class: 'smscale' }, ...['1', '3', '5', '7', '9', '+20', '+40', '+60'].map((t) => el('span', {}, t)));
   t1.append(el('div', { class: 'lcdbox', title: 'Fréquence / mode du dernier QSO saisi' }, el('span', { class: 'red' }, '1'), el('span', { id: 'lcd-f' }, ''), el('span', { id: 'lcd-m' }, '')),
+    el('div', { class: 'smeter', id: 'smeter', title: 'S-mètre du transceiver 1 (Affiche › S-Meter)' }, smScale, el('div', { class: 'smbar' }, el('i', { id: 'smeter-i' })), el('span', { id: 'smeter-v', class: 'smv' }, 'S-')),
     el('div', { class: 'lcdbox navy', title: 'Heure UTC' }, el('span', { id: 'utc' }, '--:--:--')));
   for (const [txt, tip, fn] of TB2) t2.append(el('button', { class: 'tb ico', title: tip, 'aria-label': tip, onclick: fn }, txt));
   t2.append(el('div', { class: 'spacer' }), el('span', { id: 'srcinfo', class: 'srcinfo' }),
@@ -5511,6 +5515,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.82'),
+    el('ul', {}, ['Affiche › S-Meter (case à cocher) : petit S-mètre à côté de l\'afficheur de fréquence, lu sur le transceiver 1 par le CAT ; décoché, il ne s\'affiche pas'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.81'),
     el('ul', {}, ['Affiche › Carte du Monde (« Mappemonde ») : projection sphérique (on la tourne à la souris), azimutale équidistante centrée sur le QTH, plate, Mercator ou naturelle ; frontières des pays, nuit et ligne grise en direct, méridiens ; DXCC\'s par bande (vert confirmé, jaune contacté, rouge pas contacté), carrés QTH Locator contactés, filtre Modes, spots du DX-Cluster ; clic = chemin (grand cercle) avec Azimut et Distance, échelle en km ; Objets (Pays, DXCC, Locators, Spots : clic = centrer)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.80'),
@@ -5835,7 +5841,13 @@ const TRX = { port: null, writer: null, reader: null, buf: '', freq: 0, mode: ''
 const trxConf = () => ({ name: 'FTX-1', baud: 38400, poll: 400, follow: true, ...store.get('trx1', {}) });
 const trxLogMode = (m) => (/^(USB|LSB)$/.test(m) ? 'SSB' : /^CW/.test(m) ? 'CW' : /^RTTY/.test(m) ? 'RTTY' : /^(AM|AM-N)$/.test(m) ? 'AM' : /^(FM|FM-N)$/.test(m) ? 'FM' : '');
 async function trxSend(cmd) { if (!TRX.writer) return; await TRX.writer.write(new TextEncoder().encode(cmd)); }
-function trxNotify() { for (const f of TRX.subs) f(); const b = document.querySelector('.lcdbox'); if (b) { b.title = TRX.ok ? `Transceiver 1 (${trxConf().name}) : fréquence et mode lus par le CAT` : 'Fréquence / mode du dernier QSO saisi'; b.classList.toggle('cat', TRX.ok); } }
+function trxNotify() { for (const f of TRX.subs) f(); smeterDraw(); const b = document.querySelector('.lcdbox'); if (b) { b.title = TRX.ok ? `Transceiver 1 (${trxConf().name}) : fréquence et mode lus par le CAT` : 'Fréquence / mode du dernier QSO saisi'; b.classList.toggle('cat', TRX.ok); } }
+// valeur Yaesu SM0 0…255 : 0 = S0, ~130 = S9, 255 = S9+60 dB
+function smeterDraw() {
+  const i = document.getElementById('smeter-i'), v = document.getElementById('smeter-v'); if (!i || !v) return;
+  const r = TRX.ok ? TRX.smeter : 0; i.style.width = Math.min(100, r / 2.55) + '%'; i.classList.toggle('over', r > 130);
+  v.textContent = !TRX.ok ? 'S-' : r <= 130 ? 'S' + Math.round(r / 130 * 9) : 'S9+' + Math.round((r - 130) / 125 * 60);
+}
 function trxParse(r) {
   let m;
   if ((m = /^FA(\d{8,11})$/.exec(r))) { const f = +m[1] / 1000; if (f !== TRX.freq) { TRX.freq = f; trxFollow(); } }
