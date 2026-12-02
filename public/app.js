@@ -193,9 +193,9 @@ const MENUS = () => ({
     ['Langue', () => winLang()],
     ['Imprime / Affichage le 0 barré...', () => winZero()],
     ['Définir les polices de caractères pour toutes les fenêtres', () => winFontDlg('all')], SEP,
-    ['Callbook CD / Bases de donnés Internet', NA],
-    ['Définitions QSL-Manager', NA],
-    ['Interface Rotor', null, { sub: [['Configuration...', NA]] }],
+    ['Callbook CD / Bases de donnés Internet', () => winCallbookOpts()],
+    ['Définitions QSL-Manager', () => winQslMgr()],
+    ['Interface Rotor', null, { sub: [1, 2, 3, 4].map((n) => [`Rotor ${n}`, NA]) }],
     ['Interface Transceiver', null, { sub: [['Configuration...', () => winTrxConf()]] }],
     ['Interface CW', null, { sub: [['Configuration...', NA]] }],
     ['Interface Modes Numériques', null, { sub: [['Configuration...', NA]] }], SEP,
@@ -1512,7 +1512,39 @@ async function winCallbookLookup(call0) {
   if (call.value) go();
 }
 // paramètres du CallBook QRZ.com (abonnement XML) : le mot de passe est gardé sur le serveur et n'est jamais réaffiché
-async function winCallbook(after) {
+// Options › Callbook CD / Bases de donnés Internet : onglets « Type de Callbook » et « Instruction de copie des champs »
+async function winCallbookOpts(after) {
+  const id = 'cbopts'; if (wins.has(id)) return makeWin(id);
+  const c = await api('/api/callbook').catch(() => ({ accounts: {}, copy: {} }));
+  const P = [['hamqth', 'HAMQTH (Gratuit)'], ['hamcall', 'HamCall (Abonnement requis)'], ['qrz', 'QRZ (Abonnement requis)'], ['qrzcq', 'QRZCQ (il faut être membre Premium)']];
+  const rad = (name, v, cur, t) => { const i = el('input', { type: 'radio', name, value: v, checked: v === cur }); return [i, el('label', { class: 'chk' }, i, ' ' + t)]; };
+  const cds = [['none', 'Pas de CD - Callbook'], ['racb', 'Radio Amateur Callbook (RACB)'], ['buckmaster', 'BUCKMASTER HamCall']].map(([v, t]) => rad('cbcd', v, c.cd || 'none', t));
+  const net = el('input', { type: 'checkbox', checked: c.internet !== false }), first = el('input', { type: 'checkbox', checked: c.first !== false });
+  const acc = {}; const provs = P.map(([p, t]) => { const [r, l] = rad('cbprov', p, c.provider || 'qrz', t); const a = (c.accounts || {})[p] || {};
+    const u = el('input', { value: a.user || '', 'aria-label': 'Nom d’utilisateur ' + t, autocomplete: 'off' }), pw = el('input', { type: 'password', 'aria-label': 'Mot de passe ' + t, autocomplete: 'new-password', placeholder: a.hasPassword ? '●●●●●● (enregistré)' : '' });
+    const eye = el('button', { title: 'Afficher / cacher ce que vous tapez (le mot de passe enregistré n’est jamais renvoyé)', onclick: () => { pw.type = pw.type === 'password' ? 'text' : 'password'; } }, '👁');
+    acc[p] = { r, u, pw }; return el('div', { class: 'cbprov' }, l, el('div', { class: 'cbpr' }, el('span', {}, 'Nom d’utilisateur :'), u, el('span', {}, 'Mot de passe :'), pw, eye)); });
+  const proxy = el('input', { value: c.proxy || '', 'aria-label': 'Proxy' }), port = el('input', { value: c.port || '', 'aria-label': 'Port Proxy', style: 'width:70px' }), tmo = el('input', { type: 'number', min: 1, max: 60, value: c.timeout || 5, 'aria-label': 'Temporisation', style: 'width:70px' });
+  const msg = el('span', { class: 'gmsg' });
+  const p1 = el('div', { class: 'cbopt' }, el('div', { class: 'cbcds' }, ...cds.map((x) => x[1])), el('div', { class: 'cbnet' }, el('label', { class: 'chk' }, net, ' Base de données Internet des indicatifs'), el('label', { class: 'chk', style: 'margin-left:22px' }, first, ' Chercher sur Internet avant le callbook local'),
+    el('div', { class: 'hint' }, 'Sélectionne la base de données internet'), ...provs, el('div', { class: 'cbpr' }, el('span', {}, 'Proxy :'), proxy, el('span', {}, 'Port Proxy :'), port), el('div', { class: 'cbpr' }, el('span', {}, 'Temporisation (secondes) :'), tmo)));
+  const CP = [['first', 'Prénom'], ['tz', 'Fuseau horaire'], ['middle', 'Second Prénom'], ['geo', 'Coordonnées géographiques'], ['last', 'Nom de famille'], ['dxcc', 'DXCC'], ['qth', 'Ville (QTH)'], ['iota', 'IOTA'], ['state', 'Etat (Région)'], ['qslmgr', 'QSL Manager'], ['county', 'Comté (Sous-Région)'], ['url', 'URL / e-mail']];
+  const cc = {}; const auto = el('input', { type: 'checkbox', checked: (c.copy || {}).auto !== false });
+  const p2 = el('div', { class: 'cbopt' }, el('div', { class: 'cbch' }, 'Champs à copier pour les nouveaux QSO’s'), el('label', { class: 'chk', style: 'margin-left:40px' }, auto, ' Copie automatique'),
+    el('div', { class: 'cbcp' }, ...CP.map(([k, t]) => el('label', { class: 'chk' }, (cc[k] = el('input', { type: 'checkbox', checked: (c.copy || {})[k] !== false && !(k === 'dxcc' && (c.copy || {}).dxcc !== true) })), ' ' + t))),
+    el('p', { class: 'hint' }, 'Copie automatique : dans l’Ajout de QSO, après avoir tapé l’indicatif, les champs cochés encore vides sont remplis depuis la base de données Internet.'));
+  const tabs = [el('button', { class: 'tab on', onclick: () => tab(0) }, 'Type de Callbook'), el('button', { class: 'tab', onclick: () => tab(1) }, 'Instruction de copie des champs')], box = el('div', {}, p1);
+  const tab = (i) => { tabs.forEach((b, j) => b.classList.toggle('on', i === j)); box.replaceChildren(i ? p2 : p1); };
+  const ok = async () => { const provider = (P.find(([p]) => acc[p].r.checked) || ['qrz'])[0];
+    const settings = { provider, internet: net.checked, first: first.checked, cd: (cds.find((x) => x[0].checked) || [{ value: 'none' }])[0].value, proxy: proxy.value, port: port.value, timeout: +tmo.value || 5,
+      copy: { auto: auto.checked, ...Object.fromEntries(Object.entries(cc).map(([k, e]) => [k, e.checked])) }, accounts: Object.fromEntries(P.map(([p]) => [p, { user: acc[p].u.value, password: acc[p].pw.value }])) };
+    try { await jpost('/api/callbook', { settings }, 'PUT'); CB_OPTS = null; closeWin(id); if (after) after(); } catch (e) { msg.textContent = 'Erreur : ' + e.message; } };
+  makeWin(id, 'Options Callbook Cd / Bases de donnés Internet', el('div', { class: 'cbowin' }, el('div', { class: 'tabs' }, ...tabs), box, msg,
+    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: ok }, '✔ OK'), el('button', { onclick: () => closeWin(id) }, '✖ Annuler'))), { w: 640, x: 260, y: 30 });
+}
+let CB_OPTS = null; const cbOpts = async () => (CB_OPTS ||= await api('/api/callbook').catch(() => ({ copy: {} })));
+async function winCallbook(after) { return winCallbookOpts(after); }
+async function winCallbookOld(after) {
   const id = 'callbook'; if (wins.has(id)) return makeWin(id);
   const info = await api('/api/callbook').catch(() => ({}));
   const user = el('input', { 'aria-label': 'Identifiant QRZ.com', value: info.user || '', autocomplete: 'username' });
@@ -1859,10 +1891,10 @@ function qsoForm(mode, data = {}) {
     try { const r = await api('/api/callbook/lookup?call=' + encodeURIComponent(c)); if (cbFor !== c) return; cbData = r.found ? r : null; cbShow(cbData); cbMsg.textContent = r.found ? 'Indicatif trouvé dans QRZ' : 'Indicatif: N’existe pas'; }
     catch (e) { if (cbFor === c) { cbData = null; cbShow(null); cbMsg.textContent = /configur|identifiant|username|password/i.test(e.message) ? 'QRZ.com non configuré : Options › Callbook / Paramètres QRZ.com' : e.message; cbFor = ''; } }
   }
-  // Copie : remplit seulement les champs vides du QSO ; Copie tout : remplace
-  const cbCopy = (all) => { const d = cbData; if (!d) return; const put = (fe, v) => { if (fe && v !== undefined && v !== null && String(v) !== '' && (all || !fe.value)) fe.value = String(v); };
-    put(f.name, d.nick || d.first); put(f.qth, d.qth); put(f.gridsquare, d.grid); put(f.iota, d.iota); put(f.cqz, d.cqz); put(f.ituz, d.ituz); put(f['x:state'], d.state); put(f['x:cnty'], d.county);
-    if (d.qslmgr && d.qslmgr.length <= 15 && /^[A-Z0-9/]+$/i.test(d.qslmgr)) put(f.qsl_via, d.qslmgr.toUpperCase());
+  // Copie : remplit seulement les champs vides du QSO ; Copie tout : remplace ; cp = champs choisis dans Options › Callbook (Instruction de copie des champs)
+  const cbCopy = (all, cp) => { const d = cbData; if (!d) return; const on = (k) => !cp || cp[k] !== false; const put = (fe, v) => { if (fe && v !== undefined && v !== null && String(v) !== '' && (all || !fe.value)) fe.value = String(v); };
+    if (on('first')) put(f.name, d.nick || d.first); if (on('qth')) put(f.qth, d.qth); if (on('geo')) put(f.gridsquare, d.grid); if (on('iota')) put(f.iota, d.iota); put(f.cqz, d.cqz); put(f.ituz, d.ituz); if (on('state')) put(f['x:state'], d.state); if (on('county')) put(f['x:cnty'], d.county);
+    if (on('qslmgr') && d.qslmgr && d.qslmgr.length <= 15 && /^[A-Z0-9/]+$/i.test(d.qslmgr)) put(f.qsl_via, d.qslmgr.toUpperCase());
     if (f.gridsquare.value) lookup(); cbMsg.textContent = all ? 'Toutes les données QRZ copiées dans le QSO' : 'Données QRZ copiées dans les champs vides du QSO'; };
   const bStop = el('button', { class: cbStop ? 'on' : '', onclick: () => { cbStop = !cbStop; store.set('cbStop', cbStop); bStop.classList.toggle('on', cbStop); bStop.textContent = cbStop ? '▶ Reprise' : '⏺ Arrêt'; cbMsg.textContent = cbStop ? 'Recherche automatique arrêtée' : ''; if (!cbStop) cbLookup(true); } }, cbStop ? '▶ Reprise' : '⏺ Arrêt');
   const LC = (t, e, cls) => el('label', { class: 'agl ' + (cls || '') }, el('span', {}, t), e);
@@ -1874,6 +1906,8 @@ function qsoForm(mode, data = {}) {
       LC('Pays DXCC:', cbi('country', 'Pays DXCC'), 'w2'), LC('Pays Postal:', cbi('land', 'Pays Postal'), 'w2'), LC('Date naissance :', cbi('born', 'Date naissance')), LC('Area-Code:', cbi('area', 'Area-Code')),
       LC('Classe Licence:', cbi('lclass', 'Classe Licence')), LC('Date expir. :', cbi('exp', 'Date expiration')), LC('e-mail:', cbi('email', 'e-mail'), 'w2'), LC('URL:', cbi('url', 'URL'), 'w2'), LC('QSL Info:', cbi('qsl', 'QSL Info'), 'wide')));
   cbClear();
+  // Copie automatique (nouveaux QSO) : après l'indicatif, la fiche Internet remplit les champs vides choisis
+  if (mode === 'add') f.call.addEventListener('change', async () => { const o = await cbOpts(); if (!o.copy || !o.copy.auto || !o.hasPassword || !o.internet || cbStop) return; await cbLookup(false); if (cbData) cbCopy(false, o.copy); });
   const newBox = el('div', {});
   const drawNew = async () => {
     const today = utcNow().slice(0, 10);
@@ -5579,6 +5613,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.92'),
+    el('ul', {}, ['Options › Callbook CD / Bases de donnés Internet comme Swisslog : type de Callbook, base de données Internet (HAMQTH gratuit, QRZ, QRZCQ ; HamCall pas encore), identifiants (les mots de passe restent sur le serveur), proxy, temporisation ; onglet « Instruction de copie des champs » avec Copie automatique dans l\'Ajout de QSO', 'Options › Définitions QSL-Manager ; Options › Interface Rotor › Rotor 1…4 (à venir)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.91'),
     el('ul', {}, ['Options › Définir les polices de caractères pour toutes les fenêtres : boîte « Police » comme Windows (Police, Style, Taille, Effets Barré / Souligné / Couleur, Aperçu, Script ; ⟳ Polices du PC) ; Options › Police de caractère pour la fenêtre active : même boîte pour la seule fenêtre active ; Options › Couleur de fond d\'écran : sa propre fenêtre'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.90'),

@@ -13,7 +13,7 @@ const { spawn } = require('node:child_process');
 const { mdbAvailable, convertMdb } = require('./lib/mdb');
 const statdb = require('./lib/statdb');
 const { SwlCtry } = require('./lib/swlctry');
-const { Qrz } = require('./lib/qrz');
+const { Callbook } = require('./lib/qrz');
 const statMatrix = require('./lib/statmatrix');
 const { Cluster } = require('./lib/cluster');
 const { Wsjtx } = require('./lib/wsjtx');
@@ -25,7 +25,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '0.91'; // à augmenter à chaque mise à jour publiée
+const VERSION = '0.92'; // à augmenter à chaque mise à jour publiée
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -477,7 +477,7 @@ wsjtx.on('state', () => sse('wsjtxst', wsjtx.list()));
 cluster.on('line', (l) => sse('line', l));
 cluster.on('state', (s) => sse('state', s));
 
-const qrz = new Qrz(path.join(DATA, 'callbook.json'));
+const qrz = new Callbook(path.join(DATA, 'callbook.json')); // QRZ, QRZCQ ou HAMQTH (Options › Callbook CD / Bases de données Internet)
 
 // ---------------------------------------------------------------- QSL-Manager : fichiers texte « INDICATIF MANAGER » (RACB, DF6EX…)
 let qslIdx = {};
@@ -1154,7 +1154,7 @@ const server = http.createServer(async (req, res) => {
     }
     // ---------- CallBook QRZ.com : identifiant (le mot de passe reste sur le serveur), test d'un indicatif
     if (p === '/api/callbook' && req.method === 'GET') return send(res, 200, qrz.info());
-    if (p === '/api/callbook' && req.method === 'PUT') { const b = JSON.parse((await readBody(req)).toString('utf8')); qrz.save(b.user, b.password); return send(res, 200, qrz.info()); }
+    if (p === '/api/callbook' && req.method === 'PUT') { const b = JSON.parse((await readBody(req)).toString('utf8')); if (b.settings) qrz.saveAll(b.settings); else qrz.save(b.user, b.password); return send(res, 200, qrz.info()); }
     if (p === '/api/callbook/lookup' && req.method === 'GET') { try { const r = await qrz.lookup(u.searchParams.get('call') || ''); return send(res, 200, r ? { found: true, ...r } : { found: false }); } catch (e) { return send(res, 400, { error: e.message }); } }
 
     // ---------- groupes de QSO (Fonctions › Créer un groupe de QSO's, Source des QSO's › Groupe) : tables GRPNAME / QSOGRP de Swisslog

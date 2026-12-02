@@ -707,3 +707,7 @@ body.carnetrsz-w,body.carnetrsz-w *{cursor:ew-resize!important;user-select:none!
 .fdwin{display:flex;flex-direction:column;gap:10px}.fdtop{display:grid;grid-template-columns:1.6fr 1.1fr .6fr auto;gap:8px}.fdcol{display:flex;flex-direction:column;gap:3px;font-weight:700;min-width:0}
 .fdl{height:120px;overflow:auto;background:#fff;border:1px solid #94a3b8;border-radius:6px}.fdi{padding:1px 6px;cursor:pointer;white-space:nowrap;font-size:14px}.fdi.on{background:#4f46e5;color:#fff}.fdi:hover{background:#e0e7ff}
 .fdbtn{display:flex;flex-direction:column;gap:6px;padding-top:18px}.fdbot{display:grid;grid-template-columns:1fr 1.3fr;gap:12px}.fdprev{min-height:60px;display:flex;align-items:center;justify-content:center;background:#fff;border-radius:6px}
+/* Options › Callbook CD / Bases de données Internet */
+.cbowin{display:flex;flex-direction:column;gap:6px}.cbopt{display:flex;flex-direction:column;gap:8px;padding:8px;background:#eef4fb;border-radius:10px}.cbcds{display:flex;flex-direction:column;gap:4px;padding-bottom:8px;border-bottom:1px solid #94a3b8}
+.cbnet{display:flex;flex-direction:column;gap:6px}.cbprov{display:flex;flex-direction:column;gap:3px}.cbpr{display:flex;align-items:center;gap:6px;margin-left:22px;font-weight:700}.cbpr input{flex:1;min-width:0}
+.cbch{text-align:center;font-weight:800}.cbcp{display:grid;grid-template-columns:1fr 1fr;gap:8px 20px;padding:12px 20px;border:1px solid #94a3b8;border-radius:10px;margin:0 30px}
