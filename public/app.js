@@ -268,6 +268,7 @@ const MENUS = () => ({
   ],
   'Aide': [
     ['Contenu', () => winHelp()],
+    ['Guide de l’utilisateur', () => window.open('/guide', '_blank', 'noopener')],
     [`Nouveautés dans Version ${(SWV.latest && SWV.latest.version) || SWV.base || '5.118'}`, () => winSwNews()], [`Nouveautés du log web (version ${S.info.version || ''})`, () => winNews()], SEP,
     ['Home Page SWISSLOG', () => window.open('https://swisslogforwindows.com', '_blank', 'noopener')],
     ['Forum SWISSLOG', () => window.open('https://www.swisslogforwindows.com/forum/', '_blank', 'noopener')], SEP,
@@ -5881,6 +5882,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.13'),
+    el('ul', {}, ['Aide › Guide de l\'utilisateur : ouvre le guide public (https://swisslog.on6dp.be/guide) dans un nouvel onglet'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.12'),
     el('ul', {}, ['Langues : le néerlandais (Nederlands) est ajouté — page de connexion, menus, barre d\'état, Options › Langue', 'Guide de l\'utilisateur public : https://swisslog.on6dp.be/guide (lien sur la page de connexion, sans mot de passe)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.11'),
