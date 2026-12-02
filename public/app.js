@@ -3029,6 +3029,8 @@ async function doCompact() {
   catch (e) { alertWin('Erreur : ' + e.message); }
 }
 async function reconnect() { try { await api('/api/reconnect', { method: 'POST' }); await load(); alertWin('Connexion à la base de données rafraîchie.'); } catch (e) { alertWin('Erreur : ' + e.message); } }
+// Sauve le bureau en quittant : aussi quand on ferme l'onglet ou le navigateur (pas seulement Fichier › Quitter)
+addEventListener('pagehide', () => { try { if (pref('saveOnQuit') && !WINONLY) saveDesk(); } catch (_) {} });
 function quit() {
   if (pref('saveOnQuit')) saveDesk();
   fetch('/api/logout', { method: 'POST' }).catch(() => {});
@@ -5742,6 +5744,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.99'),
+    el('ul', {}, ['Options › Sauve le bureau en quittant (case à cocher) : le bureau est aussi sauvé quand on ferme l\'onglet ou le navigateur'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.98'),
     el('ul', {}, ['Options › Carnets de trafic en ligne comme Swisslog (CLUBLOG, eQSL, HAMLOG, HAMQTH, HRDLOG, QRZ, UDP) : chaque nouveau QSO est envoyé automatiquement ; mots de passe et clés restent sur le serveur ; HRDLOG « Statut sur l\'air » quand le CAT est connecté', 'Transférer les nouveaux QSO vers QSOMAP.COM : case à cocher ; lignes Packet supprimées', 'Options › Sauve les propriétés des fenêtres… : « Sauve les propriétés de la fenêtre » active (Défaut, Nouveau, Supprime, Description)', 'Options › Couleur de fond d\'écran et Couleurs Windows (barre de titre de la fenêtre active) : boîte « Couleurs » comme Windows (couleurs de base et personnalisées)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.97'),
