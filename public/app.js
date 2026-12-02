@@ -269,8 +269,8 @@ const MENUS = () => ({
   'Aide': [
     ['Contenu', () => winHelp()],
     [`Nouveautés dans Version ${S.info.version || '0.2'}`, () => winNews()], SEP,
-    ['Home Page SWISSLOG', () => window.open('http://swisslogforwindows.com/', '_blank', 'noopener')],
-    ['Forum SWISSLOG', () => window.open('http://swisslogforwindows.com/forum/', '_blank', 'noopener')], SEP,
+    ['Home Page SWISSLOG', () => window.open('https://swisslogforwindows.com', '_blank', 'noopener')],
+    ['Forum SWISSLOG', () => window.open('https://swisslogforwindows.com/forum/', '_blank', 'noopener')], SEP,
     ['Information...', () => winAbout()],
   ],
 });
@@ -5842,6 +5842,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.07'),
+    el('ul', {}, ['Aide › Home Page SWISSLOG ouvre https://swisslogforwindows.com'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.06'),
     el('ul', {}, ['Fenêtre › Réduit tout : toutes les fenêtres et le carnet deviennent de petites icônes en bas à gauche, comme Swisslog (□ ou double-clic pour restaurer)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.05'),
