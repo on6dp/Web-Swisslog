@@ -268,7 +268,7 @@ const MENUS = () => ({
   ],
   'Aide': [
     ['Contenu', () => winHelp()],
-    [`Nouveautés dans Version ${S.info.version || '0.2'}`, () => winNews()], SEP,
+    [`Nouveautés dans Version ${(SWV.latest && SWV.latest.version) || SWV.base || '5.118'}`, () => winSwNews()], [`Nouveautés du log web (version ${S.info.version || ''})`, () => winNews()], SEP,
     ['Home Page SWISSLOG', () => window.open('https://swisslogforwindows.com', '_blank', 'noopener')],
     ['Forum SWISSLOG', () => window.open('https://www.swisslogforwindows.com/forum/', '_blank', 'noopener')], SEP,
     ['Information...', () => winAbout()],
@@ -5857,8 +5857,33 @@ function winHelp() {
     el('h3', {}, 'Fenêtres'), el('p', {}, 'Barre bleue : déplacer · double-clic ou — : réduire · coin inférieur droit : redimensionner. Options › Sauve le bureau retient la disposition.'),
     el('h3', {}, 'Carnets'), el('p', {}, 'Fichier › Ouvre / Crée : plusieurs carnets (ex. ON6DP, OP0P). Sauvegarde télécharge un fichier .db ; Restaure le remet en place.')), { w: 640, h: 560, x: 200, y: 20 });
 }
+// Aide › Nouveautés dans Version 5.xxx : « Nouvelles et historique » de SWISSLOG pour Windows, lues chaque jour sur swisslogforwindows.com par le VPS.
+// Les versions plus récentes que celle reproduite (base) sont signalées « à ajouter au log web » ; « Marquer comme reproduite » avance la base.
+let SWV = { base: '5.118' };
+const swvLoad = async (refresh) => { try { SWV = await api('/api/swisslog-releases' + (refresh ? '?refresh=1' : '')); } catch (_) {} return SWV; };
+setTimeout(async () => { const s = await swvLoad(); if (s.newer && s.newer.length && store.get('swvSeen', '') !== s.newer[0].version) { store.set('swvSeen', s.newer[0].version);
+  const st = $('#st-right'); if (st) st.textContent = `Nouvelle version de SWISSLOG : ${s.newer[0].version} (Aide › Nouveautés)`; alertWin(`SWISSLOG pour Windows ${s.newer[0].version} est publié (${s.newer[0].date}).\nVoir Aide › Nouveautés dans Version… pour la liste des nouveautés à ajouter au log web.`); } }, 4000);
+async function winSwNews() {
+  const id = 'swnews'; if (wins.has(id)) closeWin(id, true);
+  const s = await swvLoad(), box = el('div', { class: 'swn' }), msg = el('span', { class: 'gmsg' });
+  const item = (t) => { const m = t.match(/^([A-Za-zÀ-ÿ ]{2,20}):\s*(.*)$/); return el('li', {}, ...(m ? [el('b', {}, m[1] + ':'), ' ' + m[2]] : [t])); };
+  const draw = () => { const newer = new Set((SWV.newer || []).map((r) => r.version));
+    box.replaceChildren(el('p', { class: 'swni' }, 'Cette page renseigne brièvement sur les modifications et les nouvelles fonctions ajoutées dans les diverses versions de SWISSLOG pour Windows.'),
+      ...(SWV.recent || []).flatMap((r) => [el('div', { class: 'swnh' + (newer.has(r.version) ? ' new' : '') }, `Version  ${r.version}  ${r.date.replace(/\//g, '.')}`, newer.has(r.version) ? el('span', { class: 'swntag' }, 'à ajouter au log web') : ''),
+        el('p', {}, 'Cette version inclut les corrections/améliorations suivantes :'), el('ul', {}, ...r.items.map(item))]),
+      (SWV.recent || []).length ? '' : el('p', {}, SWV.error ? `Lecture impossible : ${SWV.error}` : 'Pas encore lu : cliquez sur « Vérifier maintenant ».'));
+    msg.textContent = `Version reproduite dans le log web : ${SWV.base}` + (SWV.checked ? ` — dernière vérification : ${new Date(SWV.checked).toLocaleString('fr-BE')}` : '') + (SWV.error ? ` — erreur : ${SWV.error}` : ''); };
+  draw();
+  makeWin(id, 'Aide Swisslog pour Windows version 5 — Nouvelles et historique', el('div', { class: 'swnw' }, box, msg,
+    el('div', { class: 'wbtns' }, el('button', { onclick: async () => { msg.textContent = 'Lecture de swisslogforwindows.com…'; await swvLoad(true); draw(); } }, '⟳ Vérifier maintenant'),
+      el('button', { onclick: () => window.open(SWV.url || 'https://swisslogforwindows.com/releasenotes.html', '_blank', 'noopener') }, '🌐 Page du site'),
+      el('button', { title: 'Quand les nouveautés d’une version ont été ajoutées au log web', onclick: async () => { const v = SWV.latest && SWV.latest.version; if (!v) return; SWV = await jpost('/api/swisslog-releases', { base: v }, 'PUT'); draw(); } }, '✔ Marquer la dernière version comme reproduite'),
+      el('span', { style: 'flex:1' }), el('button', { class: 'ok', onclick: () => closeWin(id) }, 'Fermer'))), { w: 900, h: 640, x: 160, y: 20 });
+}
 function winNews() {
-  makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+  makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.10'),
+    el('ul', {}, ['Aide › Nouveautés dans Version 5.118 : « Nouvelles et historique » de SWISSLOG pour Windows, lues chaque jour sur swisslogforwindows.com par le VPS ; une nouvelle version de Swisslog est signalée au démarrage (à ajouter au log web)', 'Aide › Nouveautés du log web : cette liste'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.09'),
     el('ul', {}, ['Aide › Information… : fenêtre « A propos » comme Swisslog (onglets Version, Enregistrement avec Ajoute l\'enregistrement, Crédits)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.08'),

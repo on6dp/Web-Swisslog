@@ -19,6 +19,7 @@ const { Cluster } = require('./lib/cluster');
 const { Wsjtx } = require('./lib/wsjtx');
 const { UdpLog } = require('./lib/udplog');
 const { OnlineLogs } = require('./lib/onlinelogs');
+const { SwUpdates } = require('./lib/swupdates');
 const pivot = require('./lib/pivot');
 const { Auth } = require('./lib/auth');
 
@@ -27,7 +28,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '1.09'; // à augmenter à chaque mise à jour publiée
+const VERSION = '1.10'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-02'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -476,6 +477,7 @@ const wsjtxConf = () => { let c = {}; try { c = JSON.parse(fs.readFileSync(WSJTX
 const N1MM_FILE = path.join(DATA, 'n1mm.json');
 const n1mmConf = () => { try { return { enabled: false, port: 12060, ...JSON.parse(fs.readFileSync(N1MM_FILE, 'utf8')) }; } catch (_) { return { enabled: false, port: 12060 }; } };
 // ports utilisés par l'enregistrement en temps réel (5 emplacements « mise en log » + DM780 / N1MM)
+const swup = new SwUpdates(path.join(DATA, 'swisslog-releases.json')); swup.start(); // nouvelles versions de Swisslog (Aide › Nouveautés)
 const olog = new OnlineLogs(path.join(DATA, 'onlinelogs.json'));
 // Carnets de trafic en ligne : chaque nouveau QSO est envoyé (Club Log, eQSL, HamQTH, HRDLOG, QRZ, UDP) ; résultat aux navigateurs
 function onlineUpload(id) { try { const q = db.prepare('SELECT * FROM qso WHERE id=?').get(id); if (!q) return; olog.upload(q, rowToAdif(q)).then((r) => { if (r.length) sse('olog', { id, call: q.call, results: r }); }).catch(() => {}); } catch (_) {} }
@@ -1489,6 +1491,8 @@ const server = http.createServer(async (req, res) => {
       if (Array.isArray(b.slots)) c.slots = o.slots.map((d, i) => { const x = b.slots[i] || {}; return { on: !!x.on, ip: s(x.ip), port: +x.port ? pt(x.port, 0) : 0, tcp: i === 0 && !!x.tcp, prog: s(x.prog), auto: !!x.auto }; });
       fs.writeFileSync(WSJTX_FILE, JSON.stringify(c)); wsjtx.configure(c); udplogApply(); await new Promise((ok) => setTimeout(ok, 250)); return send(res, 200, { conf: c, port: wsjtx.port, error: wsjtx.error, logState: udplog.state });
     }
+    if (p === '/api/swisslog-releases' && req.method === 'GET') return send(res, 200, u.searchParams.get('refresh') ? await swup.check() : swup.info());
+    if (p === '/api/swisslog-releases' && req.method === 'PUT') { const b = JSON.parse((await readBody(req)).toString('utf8')); return send(res, 200, swup.setBase(b.base)); }
     if (p === '/api/onlinelogs' && req.method === 'GET') return send(res, 200, olog.info());
     if (p === '/api/onlinelogs' && req.method === 'PUT') { olog.save(JSON.parse((await readBody(req)).toString('utf8'))); return send(res, 200, olog.info()); }
     if (p === '/api/onlinelogs/onair' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')); try { return send(res, 200, await olog.onAir(b)); } catch (e) { return send(res, 200, { error: e.message }); } }

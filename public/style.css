@@ -756,3 +756,7 @@ body.carnet-mini #carnet{display:none!important}body.carnet-mini #desk{backgroun
 .abr{display:flex;align-items:baseline;gap:14px}.abr span{min-width:110px}.abr b{font-size:1.35em;color:#1e1b8a}.abimg{display:flex;flex-direction:column;align-items:center;gap:10px}.abimg img{width:170px;height:170px;object-fit:contain}
 .ablink{font-weight:700;color:#1d4ed8}.abc{align-items:flex-start}.abc li{margin-bottom:8px;font-weight:600}
 .abcall{font-size:1.6em;font-weight:800;width:170px;color:#1e1b8a}.abreg{min-width:180px}.abcr{display:flex;flex-direction:column;gap:4px;margin-left:120px;max-height:330px;overflow:auto}.abcr h4{margin:8px 0 0}.abtr{display:grid;grid-template-columns:auto auto;gap:2px 8px;justify-content:start}
+/* Aide › Nouveautés dans Version 5.xxx (Swisslog) */
+.swnw{display:flex;flex-direction:column;gap:6px;height:100%}.swn{flex:1;min-height:0;overflow:auto;background:#f0ffff;border:1px solid #94a3b8;border-radius:8px;padding:8px 16px}.swni{font-weight:700}
+.swnh{background:#0b1f8f;color:#fff;font:700 1.35em/1.4 Consolas,'Courier New',monospace;padding:2px 10px;border:2px solid #000;margin-top:14px;display:flex;align-items:center;gap:12px}.swnh.new{background:#b91c1c}
+.swntag{font:700 .55em sans-serif;background:#fde047;color:#000;border-radius:6px;padding:2px 6px}.swn li{margin-bottom:4px}
