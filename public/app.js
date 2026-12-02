@@ -171,10 +171,10 @@ const MENUS = () => ({
     ['Statistique (nouveau)', () => winStatNew()],
     ['Couleur des statistiques', () => winStatColors(() => { const w = wins.get('statshow'); if (w) w.querySelector('.tabs .tab.on')?.click(); })], SEP,
     ['Statistique', () => winStatNew(true), { k: 'Ctrl+S' }],
-    ['Affichage rapide des statistiques', NA, { k: 'Ctrl+U' }],
+    ['Affichage rapide des statistiques', () => quickStatsSel(), { k: 'Ctrl+U' }],
     ['Infos statistique rapide', () => winQuickInfo(), { k: 'Ctrl+Alt+V' }],
     ['Prédiction de propagation', () => winProp()],
-    ['Table de relations croisées', NA, { k: 'Ctrl+K' }],
+    ['Table de relations croisées', () => winPivot(), { k: 'Ctrl+K' }],
     ['Vue du Callbook', () => winCbTable()], SEP,
     ['Messages DX-Cluster', () => winCluster(), { k: 'Ctrl+D' }],
     ['Carte de bande', () => winBandMap()],
@@ -332,7 +332,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'F2') { e.preventDefault(); return winAdd(); }
   if (e.key === 'Escape') closeMenus();
   if (e.ctrlKey && !e.altKey && !e.shiftKey) {
-    const map = { l: showLast, s: () => winStatNew(true), b: () => winCallbookLookup(), q: () => winReports({ show: true, src: 'win' }), r: () => winReports({ src: 'all' }), g: () => showGroupView(), m: () => winQslMgr(), d: () => winCluster(), p: () => winReports({ show: true, src: 'all' }) };
+    const map = { l: showLast, s: () => winStatNew(true), b: () => winCallbookLookup(), q: () => winReports({ show: true, src: 'win' }), r: () => winReports({ src: 'all' }), g: () => showGroupView(), m: () => winQslMgr(), d: () => winCluster(), u: () => quickStatsSel(), k: () => winPivot(), p: () => winReports({ show: true, src: 'all' }) };
     if (k === 'a' && !inField(e)) { e.preventDefault(); return winAdd(); }
     if (map[k]) { e.preventDefault(); return map[k](); }
   }
@@ -768,6 +768,7 @@ async function loadInfo() {
   document.title = `${S.info.myCall} Log v${S.info.version}`;
   $('#tb-title').textContent = `ON6DP Log pour le Web ${S.info.version} licence à : ${S.info.defaultCall || S.info.myCall}`;
   $('#tb-info').textContent = `[Affichage: Carnet de trafic, ${S.view ? '[' + S.view.path.replace(/^@queries\//, 'Queries/') + ']' : S.info.db} — ${S.source.label}]`;
+  { const tt = $('#carnet-tt'); if (tt) tt.textContent = `Affichage: Carnet de trafic, [${S.view ? S.view.path.replace(/^@queries\//, 'Queries/') : S.info.db}]`; }
   $('#st-left').textContent = `Nombre de QSO's = ${S.info.qsos.toLocaleString('fr-BE')}, Nombre d'Indicatifs = ${S.info.calls.toLocaleString('fr-BE')}, BD = ${S.info.dbFile}` + (S.info.cty ? '' : ' · table des pays absente');
   $('#st-right').textContent = `Nbre d'enregistrements: ${S.total.toLocaleString('fr-BE')}`;
 }
@@ -5515,6 +5516,8 @@ function winHelp() {
 }
 function winNews() {
   makeWin('news', `Nouveautés dans Version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 0.85'),
+    el('ul', {}, ['Affiche › Table de relations croisées (Ctrl+K) : reprend les définitions .PVT de Swisslog (📂) — champs des lignes (DXCC, Bande, Date, IOTA, Locator…), champ des colonnes (Bande, Mode, Continent…), valeur des cases (premier indicatif, nombre de QSL reçues…), colonnes de totaux, statistique DXCC / GRIDSQUARE / IOTA, liste de bandes ; 📝 Définition pour en créer ; impression et export CSV ; limite de 400 colonnes au lieu de l\'erreur « Too many crosstab column headers »', 'Affiche › Affichage rapide des statistiques (Ctrl+U) : Info statistique de l\'indicatif de la ligne sélectionnée', 'Carnet réduit (poignée ◢ ou Fenêtre › Carnet : moitié…) : il devient une fenêtre « Affichage: Carnet de trafic » que l\'on déplace par sa barre de titre ; ☐ ou double-clic = plein écran'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.84'),
     el('ul', {}, ['WinKeyer, 2e icône ⚙ « Réglages de Winkeyer de K1EL » : port, mode de manip (Iambic B / A, Ultimatic, Bug), mode Ultimatic, vitesse, point de commutation, pondération, pot min / max, délais PTT, temps intercalaire, Farnsworth, broche 5, espacements, inversion des pédales, échos, watchdog, vitesse par le pot, 1ère extension, compensation, rapport point/trait, tonalité locale, couleurs — envoyés au WinKeyer', 'WinKeyer, 3e icône 📝 « Editeur de macros CW » comme Swisslog : Nom de Macro, Raccourci (F1…F12), Répéter, Etiquette de bouton, Champs de variable (%CALL%, %MY_CALL%, %RSTS%, %MY_QTH%… et [L] = enregistre le QSO) ; macros CQ (F1), Reply (F2), QRZ (F3), TU + LOG QSO (F4, bouton 73)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.83'),
@@ -5704,6 +5707,67 @@ function winNews() {
     el('h3', {}, 'Version 0.1'), el('p', {}, 'Carnet de trafic, Ajout / Edition de QSO, import / export ADIF, statistiques par bande et par mode.')), { w: 620, h: 520, x: 220, y: 30 });
 }
 
+// Affiche › Affichage rapide des statistiques (Ctrl+U) : « Info statistique » de l'indicatif de la ligne sélectionnée du carnet
+function quickStatsSel() { const q = S.rows && S.rows.find((r) => r.id === S.selId); winQuickInfo(q ? q.call : selCall()); }
+// ---------------------------------------------------------------- Affiche › Table de relations croisées (Ctrl+K) : définitions .PVT de Swisslog
+async function winPivot() {
+  const id = 'pivot'; if (wins.has(id)) return makeWin(id);
+  let meta = await api('/api/pivots').catch(() => ({ list: [], funcs: [], fields: [], bands: [] }));
+  let def = { fields: ['DXCC'], pivot: 'BAND', calc: 'CALL', func: 1, sums: [['CALL', 0], ['QSLR', 3]], statistic: 'DXCC', statField: 'DXCC', bandList: [] }, name = store.get('pivotName', ''), res = null;
+  const sel = el('select', { 'aria-label': 'Définition' }), body = el('div', { class: 'pvbody swgrid' }), st = el('span', { class: 'gmsg' });
+  const fillSel = () => sel.replaceChildren(el('option', { value: '' }, '(nouvelle définition)'), ...meta.list.map((n) => el('option', { value: n, selected: n === name }, n.replace(/\.pvt$/i, ''))));
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const lab = (f) => (meta.fields.find((x) => x[0] === String(f).toUpperCase()) || [0, f])[1];
+  const fmt = (v, field) => { if (v === null || v === undefined) return ''; const k = String(field).toUpperCase(); if (/DATE/.test(k) && /^\d{4}-\d{2}-\d{2}/.test(v)) return fmtDate(String(v).slice(0, 10)); return String(v); };
+  function draw() {
+    if (!res) { body.innerHTML = ''; return; }
+    const desc = res.desc, f0 = String(def.fields[0]).toUpperCase();
+    let h = `<table class="pvt"><thead><tr>${def.fields.map((f) => `<th class="pvk">${esc(lab(f))}</th>`).join('')}${desc ? '<th class="pvk">Description</th>' : ''}${res.cols.map((c) => `<th>${esc(fmt(c, def.pivot))}</th>`).join('')}${res.sumHeads.map((s) => `<th class="pvs">${esc(s)}</th>`).join('')}</tr></thead><tbody>`;
+    for (const r of res.rows) h += `<tr>${r.keys.map((k, i) => `<td class="pvk">${esc(fmt(k, def.fields[i]))}</td>`).join('')}${desc ? `<td class="pvk pvd">${esc(desc[r.keys[0]] || '')}</td>` : ''}${r.cells.map((v) => `<td${v === null ? ' class="pve"' : ''}>${esc(fmt(v, def.calc))}</td>`).join('')}${r.sums.map((v) => `<td class="pvs">${esc(v ?? '')}</td>`).join('')}</tr>`;
+    body.innerHTML = h + '</tbody></table>';
+    st.textContent = `${res.rows.length.toLocaleString('fr-BE')} lignes × ${res.cols.length} colonnes — ${res.qsos.toLocaleString('fr-BE')} QSO`; void f0;
+  }
+  async function runIt() { st.textContent = 'Calcul en cours…'; body.innerHTML = ''; try { res = await jpost('/api/pivot/run', { def }); draw(); } catch (e) { res = null; st.textContent = 'Erreur : ' + e.message; } }
+  async function openDef(n) { name = n; store.set('pivotName', n); if (!n) { res = null; draw(); editDef(); return; } try { def = (await api('/api/pivot?name=' + encodeURIComponent(n))).def; runIt(); } catch (e) { st.textContent = e.message; } }
+  sel.addEventListener('change', () => openDef(sel.value));
+  // définition : champs des lignes, champ des colonnes, valeur des cases, totaux, statistique, bandes
+  function editDef() {
+    const wid = 'pivotdef'; if (wins.has(wid)) closeWin(wid, true);
+    const d = JSON.parse(JSON.stringify(def));
+    const fsel = (v, l, empty) => { const s = el('select', { 'aria-label': l }, ...(empty ? [el('option', { value: '' }, '—')] : []), ...meta.fields.map(([k, t]) => el('option', { value: k, selected: k === String(v).toUpperCase() }, t)));
+      if (v && !meta.fields.some(([k]) => k === String(v).toUpperCase())) s.prepend(el('option', { value: v, selected: true }, v)); return s; };
+    const fnsel = (v, l) => el('select', { 'aria-label': l }, ...meta.funcs.map((t, i) => el('option', { value: i, selected: i === +v }, t)));
+    const rowsS = [0, 1, 2].map((i) => fsel(d.fields[i] || '', 'Champ des lignes ' + (i + 1), i > 0)), pv = fsel(d.pivot, 'Champ des colonnes', true), calc = fsel(d.calc, 'Valeur des cases'), fn = fnsel(d.func, 'Fonction');
+    const sums = el('div', { class: 'pvsums' }); const sumRow = (f, s) => { const a = fsel(f, 'Total : champ'), b = fnsel(s, 'Total : fonction'); const r = el('div', { class: 'cbrow' }, a, b, el('button', { 'aria-label': 'Retire', onclick: () => r.remove() }, '✖')); r.get = () => [a.value, +b.value]; return r; };
+    d.sums.forEach(([f, s]) => sums.append(sumRow(f, s)));
+    const statS = el('select', { 'aria-label': 'Statistique' }, ...[['', 'Aucune'], ['DXCC', 'DXCC'], ['GRIDSQUARE', 'GRIDSQUARE (locator à 4 caractères)'], ['IOTA', 'IOTA']].map(([k, t]) => el('option', { value: k, selected: k === String(d.statistic).toUpperCase() }, t)));
+    const bands = meta.bands.filter((b) => b[3] !== undefined && b[3] !== null), bandBox = el('div', { class: 'pvbands' }, ...bands.map((b) => el('label', { class: 'chk' }, el('input', { type: 'checkbox', value: b[3], checked: d.bandList.includes(+b[3]) }), ' ' + b[0])));
+    const nm = el('input', { value: name.replace(/\.pvt$/i, ''), 'aria-label': 'Nom de la définition', placeholder: 'nom' });
+    const collect = () => ({ fields: rowsS.map((s) => s.value).filter(Boolean), pivot: pv.value, calc: calc.value, func: +fn.value, sums: [...sums.children].map((r) => r.get()), statistic: statS.value, statField: statS.value === 'GRIDSQUARE' ? 'QTHLOCATOR' : statS.value,
+      bandList: [...bandBox.querySelectorAll('input:checked')].map((x) => +x.value) });
+    const L = (t, e) => el('label', { class: 'agl' }, el('span', {}, t), e);
+    makeWin(wid, 'Définition de la table de relations croisées', el('div', { class: 'cbedit pvdef' },
+      L('Lignes :', el('div', { class: 'cbrow' }, ...rowsS)), L('Colonnes :', pv), L('Cases :', el('div', { class: 'cbrow' }, calc, fn)),
+      el('fieldset', { class: 'srfs' }, el('legend', {}, 'Totaux (colonnes à droite)'), sums, el('button', { onclick: () => sums.append(sumRow('CALL', 0)) }, '➕ Total')),
+      L('Statistique :', statS), el('fieldset', { class: 'srfs' }, el('legend', {}, 'Bandes (aucune cochée = toutes)'), bandBox), L('Nom :', nm),
+      el('div', { class: 'wbtns' }, el('button', { onclick: () => { def = collect(); closeWin(wid); runIt(); } }, '▶ Calcule'),
+        el('button', { class: 'ok', onclick: async () => { def = collect(); const n = nm.value.trim(); if (!n) { nm.focus(); return; } try { const r = await jpost('/api/pivot', { name: n, def }, 'PUT'); name = r.name; store.set('pivotName', name); meta = await api('/api/pivots'); fillSel(); closeWin(wid); runIt(); } catch (e) { alertWin(e.message); } } }, '💾 Enregistre'),
+        el('button', { onclick: () => closeWin(wid) }, 'Annuler'))), { w: 640, x: 280, y: 40 });
+  }
+  const up = el('input', { type: 'file', hidden: true, multiple: true, accept: '.pvt,.PVT', onchange: async () => { let n = 0; for (const f of up.files) { try { await jpost('/api/pivot', { name: f.name, text: await f.text() }, 'PUT'); n++; } catch (_) {} } up.value = '';
+    meta = await api('/api/pivots'); fillSel(); st.textContent = `${n} définition(s) .PVT reprise(s) de Swisslog`; } });
+  const exportCsv = () => { if (!res) return; const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const lines = [[...def.fields.map(lab), ...(res.desc ? ['Description'] : []), ...res.cols, ...res.sumHeads].map(q).join(';'), ...res.rows.map((r) => [...r.keys, ...(res.desc ? [res.desc[r.keys[0]] || ''] : []), ...r.cells, ...r.sums].map(q).join(';'))];
+    const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv' }); const a = el('a', { href: URL.createObjectURL(blob), download: (name || 'relations-croisees').replace(/\.pvt$/i, '') + '.csv' }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
+  const printIt = () => { if (!res) return; const w = window.open('', '_blank'); if (!w) return; w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(name)}</title><style>@page{size:landscape}body{font:10px Arial}table{border-collapse:collapse}th,td{border:1px solid #888;padding:1px 4px}th{background:#ddd}</style></head><body><h3>${esc(name.replace(/\.pvt$/i, ''))}</h3>${body.innerHTML}<script>setTimeout(()=>print(),300)<\/script></body></html>`); w.document.close(); };
+  fillSel();
+  makeWin(id, 'Table de relations croisées', el('div', { class: 'pvwin' }, el('div', { class: 'sttools' }, el('span', { class: 'wkl' }, 'Définition :'), sel,
+      el('button', { onclick: () => editDef() }, '📝 Définition'), el('button', { title: 'Reprendre des fichiers .PVT de Swisslog (dossier Reports)', onclick: () => up.click() }, '📂 .PVT de Swisslog'), up,
+      el('button', { title: 'Supprime la définition', onclick: () => { if (!name) return; confirmWin(`Supprimer la définition « ${name} » ?`, 'Supprimer', async () => { await fetch('/api/pivot?name=' + encodeURIComponent(name), { method: 'DELETE' }); meta = await api('/api/pivots'); name = ''; fillSel(); res = null; draw(); }); } }, '➖'),
+      el('button', { title: 'Recalcule', onclick: runIt }, '⟳'), el('button', { title: 'Imprime', onclick: printIt }, '🖶'), el('button', { title: 'Exporte en CSV (Excel)', onclick: exportCsv }, '⇩ CSV'), st), body),
+    { w: Math.min(1300, $('#desk').clientWidth - 20), h: Math.min(700, $('#desk').clientHeight - 20), x: 10, y: 4 });
+  if (name && meta.list.includes(name)) openDef(name); else st.textContent = meta.list.length ? 'Choisissez une définition' : 'Aucune définition : « 📂 .PVT de Swisslog » ou « 📝 Définition »';
+}
 // ---------------------------------------------------------------- Affiche › Carte du Monde (« Mappemonde ») : projection sphérique ou autre, jour / nuit, DXCC et locators contactés, spots, chemin
 let d3Loading = null, worldTopo = null;
 const loadD3 = () => (window.d3 ? Promise.resolve() : (d3Loading ||= new Promise((ok, ko) => { const s = el('script', { src: 'vendor/d3.min.js' }); s.onload = ok; s.onerror = () => ko(new Error('d3 introuvable')); document.head.append(s); })));
@@ -6068,8 +6132,10 @@ function winTrxConf() {
 // taille gardée en fraction du bureau (w, h entre 0.2 et 1) ; null = plein écran
 function carnetSize(sz, keep) {
   const c = $('#carnet'); if (!c) return;
-  if (!sz || (sz.w >= 0.995 && sz.h >= 0.995)) { c.classList.remove('sized'); c.style.width = c.style.height = ''; if (!keep) store.set('carnetSize', null); return; }
+  if (!sz || (sz.w >= 0.995 && sz.h >= 0.995)) { c.classList.remove('sized'); c.style.width = c.style.height = c.style.left = c.style.top = ''; if (!keep) { store.set('carnetSize', null); store.set('carnetPos', null); } return; }
   const d = $('#desk'); c.classList.add('sized'); c.style.width = Math.round(d.clientWidth * sz.w) + 'px'; c.style.height = Math.round(d.clientHeight * sz.h) + 'px'; if (!keep) store.set('carnetSize', sz);
+  // le carnet devient une fenêtre que l'on déplace par sa barre de titre (comme la fenêtre « Affichage: Carnet de trafic » de Swisslog)
+  const pos = store.get('carnetPos', null) || { x: 0, y: 0 }; c.style.left = Math.max(0, Math.min(d.clientWidth - 120, pos.x)) + 'px'; c.style.top = Math.max(0, Math.min(d.clientHeight - 60, pos.y)) + 'px';
 }
 {
   const g = $('#carnet-rsz');
@@ -6081,6 +6147,16 @@ function carnetSize(sz, keep) {
     addEventListener('mousemove', mv); addEventListener('mouseup', up);
   });
   g.addEventListener('dblclick', () => carnetSize(null));
+  const t = $('#carnet-title');
+  t.addEventListener('mousedown', (e) => {
+    if (e.target.closest('button') || !$('#carnet').classList.contains('sized')) return; e.preventDefault();
+    const c = $('#carnet'), d = $('#desk'), x0 = e.clientX, y0 = e.clientY, l0 = c.offsetLeft, t0 = c.offsetTop; document.body.classList.add('carnetmove');
+    const mv = (ev) => { const x = Math.max(-c.offsetWidth + 120, Math.min(d.clientWidth - 120, l0 + ev.clientX - x0)), y = Math.max(0, Math.min(d.clientHeight - 40, t0 + ev.clientY - y0)); c.style.left = x + 'px'; c.style.top = y + 'px'; };
+    const up = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', up); document.body.classList.remove('carnetmove'); store.set('carnetPos', { x: c.offsetLeft, y: c.offsetTop }); };
+    addEventListener('mousemove', mv); addEventListener('mouseup', up);
+  });
+  t.addEventListener('dblclick', (e) => { if (!e.target.closest('button')) carnetSize(null); });
+  $('#carnet-max').addEventListener('click', () => carnetSize(null));
   addEventListener('resize', () => { const s = store.get('carnetSize', null); if (s) carnetSize(s, true); });
   if (!WINONLY && !AUTONOME_EARLY()) carnetSize(store.get('carnetSize', null), true);
 }

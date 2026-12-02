@@ -17,6 +17,7 @@ const { Qrz } = require('./lib/qrz');
 const statMatrix = require('./lib/statmatrix');
 const { Cluster } = require('./lib/cluster');
 const { Wsjtx } = require('./lib/wsjtx');
+const pivot = require('./lib/pivot');
 const { Auth } = require('./lib/auth');
 
 const PORT = parseInt(process.env.PORT || '9100', 10);
@@ -24,7 +25,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '0.84'; // à augmenter à chaque mise à jour publiée
+const VERSION = '0.85'; // à augmenter à chaque mise à jour publiée
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -1475,6 +1476,31 @@ const server = http.createServer(async (req, res) => {
       const W = ["IFNULL(gridsquare, '') <> ''"], A = {}; if (band) { W.push('band = :b'); A.b = band; } if (mode) { W.push('mode = :m'); A.m = mode; }
       const grids = db.prepare(`SELECT upper(substr(gridsquare, 1, 4)) g, COUNT(*) n, MAX(qsl_rcvd = 'Y') c, MAX(lotw_rcvd = 'Y' OR eqsl_rcvd = 'Y') l FROM qso WHERE ${W.join(' AND ')} GROUP BY g`).all(A).filter((r) => /^[A-R]{2}\d{2}$/.test(r.g));
       return send(res, 200, { home: home(), myGrid: stationGrid(), ents, grids, bands, modes: cfg().modes.map((x) => x[0]) });
+    }
+    // ---------- Affiche › Table de relations croisées (définitions .PVT de Swisslog)
+    if (p === '/api/pivots' && req.method === 'GET') {
+      const dir = path.join(DATA, 'pivots'); fs.mkdirSync(dir, { recursive: true });
+      const list = fs.readdirSync(dir).filter((f) => /\.pvt$/i.test(f)).sort((a, b) => a.localeCompare(b, 'fr'));
+      return send(res, 200, { list, funcs: pivot.FUNCS, fields: pivot.FIELDS, bands: cfg().bands });
+    }
+    if (p === '/api/pivot' && req.method === 'GET') {
+      const n = path.basename(String(u.searchParams.get('name') || '')); const f = path.join(DATA, 'pivots', n);
+      if (!/\.pvt$/i.test(n) || !fs.existsSync(f)) return send(res, 404, { error: 'définition introuvable' });
+      return send(res, 200, { name: n, def: pivot.parsePvt(fs.readFileSync(f, 'latin1')) });
+    }
+    if (p === '/api/pivot' && (req.method === 'PUT' || req.method === 'DELETE')) {
+      const b = req.method === 'PUT' ? JSON.parse((await readBody(req)).toString('utf8')) : { name: u.searchParams.get('name') };
+      let n = path.basename(String(b.name || '').trim()).replace(/[^\w .()+\-]/g, '_'); if (!n) return send(res, 400, { error: 'nom manquant' }); if (!/\.pvt$/i.test(n)) n += '.PVT';
+      const dir = path.join(DATA, 'pivots'); fs.mkdirSync(dir, { recursive: true }); const f = path.join(dir, n);
+      if (req.method === 'DELETE') { try { fs.unlinkSync(f); } catch (_) {} return send(res, 200, { ok: true }); }
+      fs.writeFileSync(f, b.text !== undefined ? String(b.text).slice(0, 20000) : pivot.writePvt(b.def), 'latin1'); return send(res, 200, { name: n });
+    }
+    if (p === '/api/pivot/run' && req.method === 'POST') {
+      const b = JSON.parse((await readBody(req)).toString('utf8')), d = b.def || {};
+      if (!Array.isArray(d.fields) || !d.fields.length) return send(res, 400, { error: 'choisissez au moins un champ pour les lignes' });
+      try { return send(res, 200, pivot.run({ db, swlctry, lookupCty, cfg: cfg(), def: { fields: d.fields.slice(0, 4).map(String), pivot: String(d.pivot || ''), calc: String(d.calc || 'CALL'), func: +d.func || 0,
+        sums: (d.sums || []).slice(0, 8).map((s) => [String(s[0]), +s[1] || 0]), statistic: String(d.statistic || ''), statField: String(d.statField || ''), bandList: (d.bandList || []).map(Number) } })); }
+      catch (e) { return send(res, 400, { error: e.message }); }
     }
     if (p === '/api/quickinfo' && req.method === 'GET') {
       const call = String(u.searchParams.get('call') || '').toUpperCase().trim(); if (!call) return send(res, 400, { error: 'indicatif manquant' });
