@@ -153,7 +153,7 @@ const MENUS = () => ({
     ['Imprime le rapport', null, { sub: [['Imprime les QSOs sélectionnés', () => winReports({ show: true, src: 'win' }), { k: 'Ctrl+Q' }], ['Imprime tous les QSOs', () => winReports({ show: true, src: 'all' }), { k: 'Ctrl+P' }]] }],
     ['Imprime le tableau', () => printTable()], SEP,
     ['Edite', null, { sub: [['Edite le QSO sélectionné', () => editSel()], ["Modifie les QSO's sélectionnés", () => batchEdit(false)], ['Modifier tous les QSOs', () => batchEdit(true)]] }],
-    ['Supprime', null, { sub: [['Supprime les QSOs sélectionnés', () => delSel()], ['Supprime tous les QSOs', () => bulkDeleteShown()]] }], SEP,
+    ['Supprime', null, { sub: [['Supprime les QSOs sélectionnés', () => delSel(), { k: 'Suppr' }], ['Supprime tous les QSOs', () => bulkDeleteShown()]] }], SEP,
     ["Place l'indicateur QSL Envoyée", null, { sub: [
       ["Place l'indicateur QSL Envoyée dans les QSOs sélectionnés", () => qslSentWin(false)],
       ['Place l\'indicateur de QSL envoyée pour tous les QSOs', () => qslSentWin(true)]] }], SEP,
@@ -785,6 +785,9 @@ async function goPos(offset) {
   const q = S.rows[offset - S.page * S.pageSize];
   if (q) { S.selId = q.id; renderRows(); const tr = $('#grid tbody tr.sel'); if (tr) tr.scrollIntoView({ block: 'center' }); }
 }
+// touche Suppr dans le carnet : supprimer le ou les QSO sélectionnés (avec confirmation)
+addEventListener('keydown', (e) => { if (e.key !== 'Delete' || e.ctrlKey || e.altKey) return; const t = e.target; if (t && (t.closest('.win') || /INPUT|TEXTAREA|SELECT/.test(t.tagName))) return;
+  if (S.selId || S.selIds.size) { e.preventDefault(); delSel(); } });
 addEventListener('keydown', (e) => { if (!['PageDown', 'PageUp'].includes(e.key) || e.ctrlKey || e.altKey) return; const t = e.target; if (t && (t.closest('.win') || /INPUT|TEXTAREA|SELECT/.test(t.tagName))) return;
   e.preventDefault(); goPage(S.page + (e.key === 'PageDown' ? 1 : -1)); });
 const goPage = (p) => { const pages = Math.max(1, Math.ceil(S.total / S.pageSize)); const n = Math.min(pages - 1, Math.max(0, p)); if (n !== S.page) { S.page = n; load(); } };
@@ -6571,6 +6574,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.55'),
+    el('ul', {}, ['Carnet : touche Suppr = supprimer le ou les QSO sélectionnés (avec confirmation), comme Fonctions › Supprime › Supprime les QSOs sélectionnés'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.54'),
     el('ul', {}, ['Carnet : navigation par pages à côté de « Page x / y » — ⏮ première, ◄ précédente, numéro de page à taper (Entrée), ► suivante, ⏭ dernière ; touches Page préc. / Page suiv. du clavier'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.53'),
