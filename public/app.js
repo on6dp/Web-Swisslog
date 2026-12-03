@@ -244,8 +244,8 @@ const MENUS = () => ({
     ['Administration des diplômes', () => winAwards()],
     ['Créer / Modifier définitions de diplôme', () => winAwardDef()],
     ['Diplômes des Châteaux', null, { sub: [['Définir DCE,DCI,DCFP,DFCF,DMHP and BCA de WCA', () => winCastle(true)], ['Définir WCA de DCE,DCI,DCFP,DFCF,DMHP et BCA', () => winCastle(false)]] }],
-    ['Définir DME de DCE, DEE, DEFE, DMVE, DMVEA, DVGE et EA PUENTES', NA],
-    ['Définir TPEA et Région de DME', NA], SEP,
+    ['Définir DME de DCE, DEE, DEFE, DMVE, DMVEA, DVGE et EA PUENTES', () => spainRun('dme')],
+    ['Définir TPEA et Région de DME', () => spainRun('tpea')], SEP,
     ['Séquencer à nouveau les QSOs', () => confirmWin(`Renuméroter les ${(S.info.qsos || 0).toLocaleString('fr-BE')} QSO du carnet ${S.info.db} dans l’ordre chronologique : le plus ancien devient le n° 1, le plus récent le n° ${(S.info.qsos || 0).toLocaleString('fr-BE')}. Une sauvegarde du carnet est faite juste avant (Fichier › Restaure).`, 'Séquencer', async () => {
       $('#st-left').textContent = 'Sauvegarde puis renumérotation des QSO…';
       const r = await jpost('/api/resequence', {});
@@ -1110,6 +1110,17 @@ async function statUpdateOnline() {
     if (j.phase === 'terminé' || j.phase === 'erreur' || !wins.has(id)) { clearInterval(t); STATV = await api('/api/statdb/version').catch(() => STATV); memberDefs = null;
       if (j.phase === 'terminé') { closeWin(id); const iw = 'statupdok'; makeWin(iw, 'Information', el('div', {}, el('div', { class: 'msg' }, el('span', { style: 'font-size:26px;float:left;margin:0 12px 6px 0' }, 'ℹ️'), `${j.result || 'Base des statistiques mise à jour'}. Le log va se recharger à présent pour terminer la mise à jour.`),
         el('div', { class: 'wbtns', style: 'justify-content:center' }, el('button', { class: 'ok', onclick: () => { closeWin(iw); if (pref('saveOnQuit')) saveDesk(); location.reload(); } }, 'OK'))), { w: 560, x: 340, y: 180 }); } } }, 1000);
+}
+// Outils › Définir DME… / Définir TPEA et Région de DME : petite fenêtre de progression comme Swisslog
+async function spainRun(kind) {
+  const id = 'spain'; if (wins.has(id)) closeWin(id, true);
+  const bar = el('div', { class: 'qsbar sgbar' }, el('div')), pct = el('div', { class: 'uplpct' }, '0%'), txt = el('div', { class: 'gmsg', style: 'text-align:center' }), log = el('pre', { class: 'qslog', style: 'height:120px' });
+  makeWin(id, kind === 'dme' ? 'Définition du DME' : 'Définition du TPEA et Région de DME', el('div', { class: 'qsw statupd' }, txt, el('div', { class: 'uplbar' }, bar, pct), log,
+    el('div', { class: 'wbtns', style: 'justify-content:center' }, el('button', { onclick: () => closeWin(id) }, 'Fermer'))), { w: 560, x: 300, y: 120 });
+  try { const r = await jpost('/api/spain', { kind }); const t = setInterval(async () => { const j = await api('/api/qslsync/job/' + r.id).catch(() => null); if (!j) return;
+    const head = j.log.find((l) => /dans \d+ QSOs/.test(l)); if (head) wins.get(id) && (wins.get(id).querySelector('.wtitle strong').textContent = head.replace(/^\S+\s+/, ''));
+    bar.firstChild.style.width = j.pct + '%'; pct.textContent = j.pct + '%'; txt.textContent = j.log[j.log.length - 1] ? j.log[j.log.length - 1].replace(/^\S+\s+/, '') : ''; log.textContent = j.log.join('\n'); log.scrollTop = 1e9;
+    if (j.done || !wins.has(id)) { clearInterval(t); load(); } }, 700); } catch (e) { txt.textContent = e.message; }
 }
 // Outils › Diplômes des Châteaux : WCA → références nationales, ou l'inverse (table INF_WCA)
 function winCastle(toNat) {
@@ -6340,6 +6351,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.29'),
+    el('ul', {}, ['Outils › Définir DME de DCE, DEE, DEFE, DMVE, DMVEA, DVGE et EA PUENTES (colonne DME des tables INF_…) et Définir TPEA et Région de DME (INF_DME : TPEA → Région, PROVINCIA → Sous-région)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.28'),
     el('ul', {}, ['Outils › Créer / Modifier définitions de diplôme : « Créer / Modifier diplôme » (Nom, Descr, Stat., Modes, Bandes dont 5Band / Challenge, Mes QTH\'s, options d\'affichage ; Supprime, Nouveau, Sauve ; diplômes standard en lecture seule)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.27'),

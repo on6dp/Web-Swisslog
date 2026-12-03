@@ -33,7 +33,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '1.28'; // à augmenter à chaque mise à jour publiée
+const VERSION = '1.29'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-02'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -646,6 +646,38 @@ function awardData(repid, o = {}) {
   for (const r of rows) { r.desc = K.desc.get(r.key) || ''; r.needed = !keysDone.has(r.key); }
   rows.sort((a, b) => a.key.localeCompare(b.key, 'fr', { numeric: true }) || String(a.date).localeCompare(String(b.date)));
   return { award: { ...aw, stat }, bands, modes, rows, keys: [...K.desc].map(([k, dsc]) => ({ key: k, desc: dsc })) };
+}
+// Outils › Définir DME de DCE, DEE, DEFE, DMVE, DMVEA, DVGE et EA PUENTES / Définir TPEA et Région de DME (tables d'information espagnoles)
+function spainSync(kind) {
+  return qsync.run('spain', async (j) => {
+    const s = sdbOpen(), defs = []; for (const t of ['PRIV_STAT', 'STD_STAT']) { try { defs.push(...s.prepare(`SELECT NAME, FIELD, DESCTABLE, DESCKEY FROM ${t}`).all()); } catch (_) {} }
+    const byTab = (tab) => defs.find((d) => String(d.DESCTABLE || '').toUpperCase() === tab);
+    const xkey = (f) => { f = String(f || '').replace(/^.*\./, '').toUpperCase(); const m = f.match(/^P_DIPL_(\d+)$/); return m ? 'app_swisslog_p_dipl_' + m[1] : f === 'P_REGION' ? 'state' : f === 'P_SUB_REGION' ? 'cnty' : null; };
+    const cols = (t) => { try { return s.prepare(`PRAGMA table_info("${t}")`).all().map((c) => c.name); } catch (_) { return []; } };
+    const dmeDef = byTab('INF_DME'), dk = dmeDef && xkey(dmeDef.FIELD);
+    if (!dk) throw new Error('Statistique DME (table INF_DME) introuvable dans la base des statistiques');
+    const qs = db.prepare("SELECT id, call, extra FROM qso WHERE extra IS NOT NULL AND extra <> ''").all(), up = db.prepare('UPDATE qso SET extra=? WHERE id=?'); let n = 0, seen = 0;
+    if (kind === 'dme') {
+      const src = ['INF_DCE', 'INF_DEE', 'INF_DEFE', 'INF_DMVE', 'INF_DMVEA', 'INF_DVGE', 'INF_PUENTES'].map((t) => { const d = byTab(t), c = cols(t), k = d && xkey(d.FIELD); if (!d || !k || !c.includes('DME')) return null;
+        const kc = c.find((x) => x.toUpperCase() === String(d.DESCKEY || '').toUpperCase()) || c[0]; const m = new Map(s.prepare(`SELECT "${kc}" AS k, DME FROM "${t}"`).all().map((r) => [String(r.k || '').trim().toUpperCase(), String(r.DME || '').trim()]));
+        return { name: d.NAME, key: k, map: m }; }).filter(Boolean);
+      j.say('Listes utilisées : ' + src.map((x) => `${x.name} (${x.map.size})`).join(', '));
+      const todo = qs.map((q) => { let x; try { x = JSON.parse(q.extra) || {}; } catch (_) { return null; } return src.some((sr) => x[sr.key]) ? [q, x] : null; }).filter(Boolean);
+      j.say(`Définition du DME dans ${todo.length} QSOs`);
+      db.exec('BEGIN'); try { todo.forEach(([q, x], i) => { j.pct = Math.round(((i + 1) / todo.length) * 100); for (const sr of src) { const ref = String(x[sr.key] || '').trim().toUpperCase(), dme = ref && sr.map.get(ref); if (dme) { if (x[dk] !== dme) { x[dk] = dme; up.run(JSON.stringify(x), q.id); n++; j.say(`${q.call} : ${sr.name} ${ref} → DME ${dme}`); } break; } } }); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
+      seen = todo.length;
+    } else {
+      const c = cols('INF_DME'); if (!c.length) throw new Error('Table INF_DME absente');
+      const m = new Map(s.prepare('SELECT * FROM INF_DME').all().map((r) => [String(r.REFERENCIA || r[c[0]] || '').trim(), r]));
+      const todo = qs.map((q) => { let x; try { x = JSON.parse(q.extra) || {}; } catch (_) { return null; } return x[dk] ? [q, x] : null; }).filter(Boolean);
+      j.say(`Définition du TPEA et Région de DME dans ${todo.length} QSOs`);
+      db.exec('BEGIN'); try { todo.forEach(([q, x], i) => { j.pct = Math.round(((i + 1) / todo.length) * 100); const r = m.get(String(x[dk]).trim()); if (!r) return;
+        let ch = false; if (r.TPEA && x.state !== r.TPEA) { x.state = String(r.TPEA); ch = true; } if (r.PROVINCIA && x.cnty !== r.PROVINCIA) { x.cnty = String(r.PROVINCIA); ch = true; }
+        if (ch) { up.run(JSON.stringify(x), q.id); n++; j.say(`${q.call} : DME ${x[dk]} → TPEA ${r.TPEA || '-'}, ${r.PROVINCIA || ''}`); } }); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
+      seen = todo.length;
+    }
+    j.say(`Terminé : ${n} QSO mis à jour sur ${seen}.`);
+  });
 }
 // Outils › Club Log / HAMLOG / HAMQTH / HRDLOG / QRZ › Télécharger le log : QSO pas encore envoyés (fourchette de dates, indicatif)
 function bulkUpload(svc, o) {
@@ -1807,6 +1839,7 @@ const server = http.createServer(async (req, res) => {
       db.exec('BEGIN'); try { for (const id of ids) { if (b.action === 'delete') del.run(repid, id); else if (st) up.run(repid, id, st, st >= 11 ? b.date || today : null, st === 12 ? b.date || today : null); } db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
       return send(res, 200, { n: ids.length });
     }
+    if (p === '/api/spain' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')); try { return send(res, 200, { id: spainSync(b.kind === 'tpea' ? 'tpea' : 'dme').id }); } catch (e) { return send(res, 409, { error: e.message }); } }
     if (p === '/api/castle' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')); try { return send(res, 200, { id: castleSync(!!b.toNational).id }); } catch (e) { return send(res, 409, { error: e.message }); } }
     if (p === '/api/clublog-dxcc' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')); try { return send(res, 200, { id: clublogDxcc(b).id }); } catch (e) { return send(res, 409, { error: e.message }); } }
     if (p === '/api/upload-log' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')); try { return send(res, 200, { id: bulkUpload(String(b.svc || ''), b).id }); } catch (e) { return send(res, 409, { error: e.message }); } }
