@@ -2617,25 +2617,45 @@ function memberStats() {
   // Options › Statistiques actives : les statistiques désactivées ne sont pas contrôlées dans l'Ajout de QSO
   return memberDefs.then((l) => l.filter(([n]) => !(CONFIG.statoff || []).includes(n)));
 }
-// liste des références d'une statistique (POTA, SOTA, WCA, DME…) : suggestions en tapant, et liste complète avec recherche (bouton ▾)
+// liste des références d'une statistique (POTA, SOTA, WCA, DME…) : en tapant (dès 2 caractères) la liste s'ouvre sous la case
+// avec les références qui commencent par le texte tapé (ex. « BE- » → BE-0001…) ; ↓ ↑ puis Entrée, ou clic ; bouton ▾ : liste avec recherche
 function refPicker(inp, name, dxOf) {
-  const dl = el('datalist', { id: 'refdl-' + Math.random().toString(36).slice(2) }); inp.setAttribute('list', dl.id); inp.after(dl); let t = null;
-  inp.addEventListener('input', () => { clearTimeout(t); t = setTimeout(async () => { const q = inp.value.trim(); if (q.length < 2) return;
-    try { const r = await api('/api/statrefs?' + new URLSearchParams({ name, q, dx: dxOf() || '', limit: 50 })); dl.replaceChildren(...r.rows.map(([k, d]) => el('option', { value: k }, d))); } catch (_) {} }, 250); });
+  let t = null;
+  inp.addEventListener('input', (e) => { if (e.isTrusted === false) return; clearTimeout(t); const q = inp.value.trim();
+    if (q.length < 2) { if (inp._pop) inp._pop.close(); return; }
+    t = setTimeout(() => { if (inp._pop && inp._pop.follow) inp._pop.refresh(); else refPopup(inp, name, dxOf(), true); }, 250); });
+  inp.addEventListener('keydown', (e) => { const P = inp._pop; if (!P || !P.follow) return;
+    const stop = () => { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); }; // la fenêtre QSO ne doit pas recevoir ces touches (Entrée = Sauve)
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { stop(); P.move(e.key === 'ArrowDown' ? 1 : -1); }
+    else if (e.key === 'Enter') { if (P.pick()) stop(); } else if (e.key === 'Escape') { stop(); P.close(); } }, true);
+  inp.addEventListener('blur', () => setTimeout(() => { if (inp._pop && inp._pop.follow && !inp._pop.el.matches(':hover')) inp._pop.close(); }, 200));
 }
-function refPopup(inp, name, dx) {
-  document.querySelectorAll('.refpop').forEach((x) => x.remove());
+function refPopup(inp, name, dx, follow = false) {
+  document.querySelectorAll('.refpop').forEach((x) => x._close && x._close());
   const q = el('input', { placeholder: 'Rechercher (référence ou nom)…', 'aria-label': 'Rechercher une référence' }), list = el('div', { class: 'reflist' }), info = el('div', { class: 'hint' });
-  const pop = el('div', { class: 'fpop refpop', onclick: (e) => e.stopPropagation() }, el('div', { class: 'fpt' }, `Références ${name}`), q, info, list,
-    el('div', { class: 'wbtns' }, el('button', { onclick: () => { inp.value = ''; inp.dispatchEvent(new Event('input')); pop.remove(); } }, 'Vider'), el('span', { style: 'flex:1' }), el('button', { onclick: () => pop.remove() }, 'Fermer')));
+  const pop = el('div', { class: 'fpop refpop', onclick: (e) => e.stopPropagation(), onmousedown: (e) => { if (follow) e.preventDefault(); } }, el('div', { class: 'fpt' }, `Références ${name}`), follow ? '' : q, info, list,
+    el('div', { class: 'wbtns' }, el('button', { onclick: () => { inp.value = ''; inp.dispatchEvent(new Event('input')); P.close(); } }, 'Vider'), el('span', { style: 'flex:1' }), el('button', { onclick: () => P.close() }, 'Fermer')));
   const r0 = inp.getBoundingClientRect(); pop.style.left = Math.max(8, Math.min(innerWidth - 420, r0.right - 400)) + 'px'; pop.style.top = Math.max(8, Math.min(innerHeight - 430, r0.bottom + 4)) + 'px';
-  document.body.append(pop); setTimeout(() => addEventListener('click', function off(e) { if (!pop.contains(e.target)) { pop.remove(); removeEventListener('click', off); } }), 0);
-  let t = null; const fill = async () => { info.textContent = 'Recherche…';
-    try { const r = await api('/api/statrefs?' + new URLSearchParams({ name, q: q.value.trim(), dx: dx || '', limit: 300 }));
-      list.replaceChildren(...r.rows.map(([k, d]) => el('div', { class: 'refit' + (k.toUpperCase() === inp.value.trim().toUpperCase() ? ' on' : ''), title: d, onclick: () => { inp.value = k.toUpperCase(); inp.dispatchEvent(new Event('input')); pop.remove(); inp.focus(); } }, el('b', {}, k), d ? ' — ' + d : '')));
-      info.textContent = r.rows.length ? `${r.rows.length >= 300 ? '300 premières' : r.rows.length} référence(s)${r.byDx ? ` du pays ${dx}` : ''} — cliquez pour choisir` : (r.error ? 'Erreur : ' + r.error : 'Aucune référence (table d’information vide ? Outils › Mettre à jour information de diplômes)'); }
-    catch (e) { info.textContent = 'Erreur : ' + e.message; } };
-  q.addEventListener('input', () => { clearTimeout(t); t = setTimeout(fill, 250); }); q.value = inp.value.trim(); fill(); q.focus(); q.select();
+  let items = [], cur = -1;
+  const choose = (k) => { inp.value = k.toUpperCase(); P.close(); inp.focus(); };
+  const hl = () => items.forEach((x, i) => { x.classList.toggle('kb', i === cur); if (i === cur) x.scrollIntoView({ block: 'nearest' }); });
+  const off = (e) => { if (!pop.contains(e.target) && e.target !== inp) P.close(); };
+  const P = { el: pop, follow,
+    close: () => { pop.remove(); removeEventListener('click', off); if (inp._pop === P) inp._pop = null; },
+    move: (d) => { if (!items.length) return; cur = (cur + d + items.length) % items.length; hl(); },
+    pick: () => { if (cur < 0 || !items[cur]) return false; choose(items[cur].dataset.k); return true; },
+    refresh: async () => { const text = (follow ? inp.value : q.value).trim(); info.textContent = 'Recherche…';
+      try { const r = await api('/api/statrefs?' + new URLSearchParams({ name, q: text, dx: dx || '', limit: 300 })); if (!pop.isConnected) return;
+        items = r.rows.map(([k, d]) => el('div', { class: 'refit' + (k.toUpperCase() === inp.value.trim().toUpperCase() ? ' on' : ''), 'data-k': k, title: d, onclick: () => choose(k) }, el('b', {}, k), d ? ' — ' + d : '')); cur = follow && items.length ? 0 : -1;
+        list.replaceChildren(...items); hl();
+        info.textContent = r.rows.length ? `${r.rows.length >= 300 ? '300 premières' : r.rows.length} référence(s)${text ? ` pour « ${text} »` : ''}${r.byDx ? ` du pays ${dx}` : ''} — ${follow ? '↓ ↑ puis Entrée, ou clic' : 'cliquez pour choisir'}` : (r.error ? 'Erreur : ' + r.error : text ? `Aucune référence pour « ${text} »` : 'Aucune référence (table d’information vide ? Outils › Mettre à jour information de diplômes)'); }
+      catch (e) { info.textContent = 'Erreur : ' + e.message; } } };
+  pop._close = P.close; inp._pop = P;
+  document.body.append(pop); setTimeout(() => addEventListener('click', off), 0);
+  let t = null; q.addEventListener('input', () => { clearTimeout(t); t = setTimeout(P.refresh, 250); });
+  q.addEventListener('keydown', (e) => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); P.move(e.key === 'ArrowDown' ? 1 : -1); } else if (e.key === 'Enter') { e.preventDefault(); P.pick(); } else if (e.key === 'Escape') P.close(); });
+  if (!follow) { q.value = inp.value.trim(); q.focus(); q.select(); }
+  P.refresh();
 }
 function qsoForm(mode, data = {}) {
   const f = {}, out = {};
@@ -6595,8 +6615,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
-    el('h3', {}, 'Version 1.56'),
-    el('ul', {}, ['Ajout / Edition de QSO, onglet QTH : bouton ▾ à côté de chaque statistique (POTA, SOTA, WCA, ILLW, DME…) — liste des références de sa table d’information, d’abord celles du pays du QSO, avec recherche par référence ou par nom ; un clic la met dans le QSO. En tapant, des suggestions apparaissent aussi'].map((t) => el('li', {}, t))),
+    el('h3', {}, 'Version 1.57 / 1.56'),
+    el('ul', {}, ['Ajout / Edition de QSO, onglet QTH : bouton ▾ à côté de chaque statistique (POTA, SOTA, WCA, ILLW, DME…) — liste des références de sa table d’information, d’abord celles du pays du QSO, avec recherche par référence ou par nom ; un clic la met dans le QSO. En tapant 2 caractères ou plus dans la case (ex. « BE- » pour POTA), la liste des références qui commencent ainsi s’ouvre sous la case : ↓ ↑ puis Entrée, ou clic'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.55'),
     el('ul', {}, ['Carnet : touche Suppr = supprimer le ou les QSO sélectionnés (avec confirmation), comme Fonctions › Supprime › Supprime les QSOs sélectionnés'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.54'),

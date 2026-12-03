@@ -802,3 +802,4 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:#dbeafe}
 
 .refcell{display:flex;gap:3px;align-items:center}.refcell input{flex:1;min-width:0}.refbtn{padding:0 6px;min-height:22px;font-size:12px;border-radius:6px}
 .refpop{width:400px;max-height:420px}.reflist{overflow:auto;max-height:300px;border:1px solid #cbd5e1;border-radius:8px}.refit{padding:3px 8px;cursor:pointer;border-bottom:1px solid #eef2f7;font-size:13px}.refit:hover{background:#dbeafe}.refit.on{background:#1d4ed8;color:#fff}
+.refit.kb{background:#bfdbfe}
