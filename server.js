@@ -37,7 +37,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '1.47'; // à augmenter à chaque mise à jour publiée
+const VERSION = '1.48'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-02'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1091,14 +1091,14 @@ async function notifyAdmin(u, req) { const c = tenants.conf(); if (!c.adminEmail
     (u.status === 'admin' ? 'Le compte attend votre accord : connectez-vous avec ON6DP, puis Options › Comptes des utilisateurs (inscriptions) › Accepter.' : u.status === 'email' ? 'L’inscrit doit encore confirmer son adresse e-mail.' : 'Le compte est actif.')).catch((e) => console.error('e-mail admin :', e.message)); }
 // page « adresse confirmée » (lien de l'e-mail)
 function msgPage(title, text, lang) { const T = (s) => tr(lang, s).replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
-  return `<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SWISSLOG Web</title><style>body{background:#a4c4eb;font-family:Arial,Helvetica,sans-serif;color:#00007f;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0}
+  return `<!DOCTYPE html><html lang="${lang}" translate="no"><head><meta charset="utf-8"><meta name="google" content="notranslate"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SWISSLOG Web</title><style>body{background:#a4c4eb;font-family:Arial,Helvetica,sans-serif;color:#00007f;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0}
 .b{background:#cfe0f5;border:1px solid #6f93c7;border-radius:14px;padding:22px 26px;max-width:460px;text-align:center;box-shadow:0 4px 14px rgba(0,0,60,.15)}h1{font-size:24px;margin:0 0 10px}p{font-weight:700}a{font:800 15px Arial;color:#fff;background:#00007f;border-radius:10px;padding:8px 16px;text-decoration:none;display:inline-block;margin-top:8px}</style></head>
 <body><div class="b"><h1>${T(title)}</h1><p>${T(text)}</p><a href="/">${T('Page de connexion')}</a></div></body></html>`; }
 // page de connexion : comme l'écran de démarrage de Swisslog, la connexion sous l'image (version du log web à jour)
 function loginPage(lang = 'fr') {
   const reg = !!(tenants && auth.enabled && tenants.conf().open);
   const y = new Date().getFullYear(), T = (s) => tr(lang, s).replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
-  return `<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${T('SWISSLOG Web')}</title><style>
+  return `<!DOCTYPE html><html lang="${lang}" translate="no"><head><meta charset="utf-8"><meta name="google" content="notranslate"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${T('SWISSLOG Web')}</title><style>
 html,body{margin:0;min-height:100%}body{background:#a4c4eb;font-family:Arial,Helvetica,sans-serif;color:#00007f;display:flex;align-items:flex-start;justify-content:center;min-height:100vh}.sp{margin:auto}form[hidden]{display:none}
 .sp{text-align:center;padding:16px}h1{font-size:34px;margin:0;font-weight:900;letter-spacing:.5px}.v{font-size:21px;font-weight:900;margin:2px 0 10px}.c{font-size:15px;font-weight:700;margin:2px 0}
 img{width:300px;max-width:70vw;margin:14px auto 10px;display:block}

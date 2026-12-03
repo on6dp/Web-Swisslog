@@ -6528,6 +6528,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.48'),
+    el('ul', {}, ['Page de connexion et log : la traduction automatique du navigateur (Chrome / Edge) est désactivée — elle changeait « Connexion » en « Rapport » et « S’inscrire » en « Registre » ; le log a ses propres langues (boutons de langue)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.47'),
     el('ul', {}, ['Mise à jour automatique des données Swisslog chaque nuit vers 03:30 : quand swisslogforwindows.com publie une nouvelle table des pays ou une nouvelle base des statistiques (avec les listes de membres / références), elles sont rechargées et un e-mail est envoyé à l’administrateur ; réglage et bouton « Mettre à jour maintenant » dans Aide › Nouveautés de la version. Les logs des inscrits reçoivent ces données à leur ouverture (leurs statistiques privées sont gardées)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.46'),
