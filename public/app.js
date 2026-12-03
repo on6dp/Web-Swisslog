@@ -268,7 +268,7 @@ const MENUS = () => ({
     ['Rafraîchit la connexion de la base de données', () => reconnect()],
     ['Simulation Date / Heure', () => winSimDate(), { chkFn: () => !!(SIM && SIM.mode !== 'real') }], SEP,
     ['Pour experts seulement', null, { sub: [['Ouvrir Stat BD', () => openDbFile('stat')], ['Ouvre la table des pays', () => openDbFile('ctry')], ['Exécuter le script SQL', () => winSqlScript(true)],
-      ['Définir DXCC dans le Callbook', () => warnYesNo('Définir le DXCC (pays) de toutes les fiches du Callbook d\'après la table des pays ?', async () => { const r = await jpost('/api/cb-dxcc', {}); infoWin(`${r.n} fiche(s) Callbook mise(s) à jour sur ${r.total}.`); })],
+      ['Définir DXCC dans le Callbook', async () => { try { const r = await jpost('/api/cb-dxcc', {}); jobWin('Ajout du DXCC aux entrées du Callbook', r.id); } catch (e) { alertWin(e.message); } }],
       ['Ajouter les entrées QSL Manager', () => warnYesNo('Ajouter au Callbook, comme QSL-Manager, tous les indicatifs trouvés dans le champ « QSL via » des QSO ?', async () => { const r = await jpost('/api/cb-qslmgr', {}); infoWin(`${r.managers} QSL-Manager(s) trouvé(s) dans le carnet, ${r.n} entrée(s) ajoutée(s) ou marquée(s) « QSL-Manager » dans le Callbook.`); })]] }],
     ['Résoudre les conflits de champ de statistique', NA],
   ],
@@ -1168,6 +1168,14 @@ function winSqlScript(pick) {
   makeWin(id, 'Exécuter le script SQL', el('div', { class: 'qsw' }, ta, el('div', { class: 'wbtns', style: 'justify-content:flex-start' }, el('button', { onclick: () => fileIn.click() }, '📂 Ouvrir un script…'), fileIn, el('button', { class: 'ok', onclick: run }, '▶ Exécuter'), msg), out,
     el('p', { class: 'hint' }, 'Les scripts .sql de Swisslog sont écrits pour Access : certaines instructions peuvent devoir être adaptées à SQLite. Table des QSO : qso (call, qso_date, time_on, band, freq, mode, rst_sent, rst_rcvd, name, qth, gridsquare, qsl_sent, qsl_rcvd, lotw_sent, lotw_rcvd, eqsl_sent, eqsl_rcvd, qsl_via, comment, extra…) ; callbook ; award_ctrl.')), { w: 900, h: 600, x: 140, y: 30 });
   if (pick) fileIn.click();
+}
+// petite fenêtre de progression « n/total » comme Swisslog, pour une tâche du serveur ; à la fin : message Information
+function jobWin(title, jobId) {
+  const id = 'job' + jobId, bar = el('div', { class: 'qsbar sgbar' }, el('div')), pct = el('div', { class: 'uplpct' }, '0%'), cnt = el('div', { class: 'gmsg', style: 'text-align:center' });
+  makeWin(id, title, el('div', { class: 'qsw statupd' }, cnt, el('div', { class: 'uplbar' }, bar, pct)), { w: 560, x: 320, y: 140 });
+  const t = setInterval(async () => { const j = await api('/api/qslsync/job/' + jobId).catch(() => null); if (!j) return;
+    bar.firstChild.style.width = j.pct + '%'; pct.textContent = j.pct + '%'; cnt.textContent = j.total ? `${(j.cnt || 0).toLocaleString('fr-BE')}/${j.total.toLocaleString('fr-BE')}` : '';
+    if (j.done) { clearInterval(t); closeWin(id); if (j.errors && j.errors.length) alertWin('Erreur : ' + j.errors[0].msg); else infoWin(j.result || 'Terminé.'); } }, 700);
 }
 // message « Information » (ℹ️) comme Swisslog
 function infoWin(text) {
@@ -6419,6 +6427,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.38'),
+    el('ul', {}, ['Pour experts seulement › Définir DXCC dans le Callbook : fenêtre de progression « Ajout du DXCC aux entrées du Callbook » (n/total) comme Swisslog'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.37'),
     el('ul', {}, ['Outils › Pour experts seulement : Ouvrir Stat BD, Ouvre la table des pays, Exécuter le script SQL (choix du fichier .sql comme Swisslog), Définir DXCC dans le Callbook, Ajouter les entrées QSL Manager'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.35'),
