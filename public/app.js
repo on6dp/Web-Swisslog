@@ -236,8 +236,8 @@ const MENUS = () => ({
     ['Export de log vers WSJT-X/JTDX', () => winWsjtExport()], SEP,
     ['Compléter les QSO QO-100 (QRG ≥ 2 400 000 : SAT / QO-100)', () => fixQo100()], SEP,
     ['Définit les groupes de QSOs', () => winGroups('define')], SEP,
-    ["Mise à jour des QSO's basés sur la statistique du call", NA],
-    ['Table Information', null, { sub: [['Table des pays', () => winCty()]] }],
+    ["Mise à jour des QSO's basés sur la statistique du call", () => winMemberUpdate()],
+    ['Table Information', null, { sub: [['Création / Supprime', NA], ['Export / Import / Edition', NA], ['Attribue les tables d\'information', NA]] }],
     ['Mettre à jour information de diplômes (internet)', null, { sub: [['Tous les diplômes', NA]] }],
     ['Mise à jour de la base de données statistiques', NA],
     [() => `Mise à jour de la table des pays (Dernière version: ${S.info.ctyVersion ? fmtDate(S.info.ctyVersion.replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3')) : 'inconnue'})`, () => winCty(true)], SEP,
@@ -974,6 +974,23 @@ function winClublogDxcc() {
     el('div', { class: 'olr', style: 'justify-content:center' }, el('b', {}, 'QSOs depuis :'), from, el('b', {}, 'QSO jusqu’au :'), to),
     el('div', { class: 'wbtns', style: 'justify-content:center' }, go, saveB, el('button', { onclick: () => { if (job && timer) jpost('/api/qslsync/job/' + job, {}, 'DELETE'); if (timer) clearInterval(timer); closeWin(id); } }, '✖ Fermer / Annuler'))),
     { w: 620, h: 640, x: 300, y: 20 });
+}
+// Outils › Mise à jour des QSO's basés sur la statistique du call : membres (AGCW, DIG, HSC, SKCC, CWOPS…) repris des tables d'information INF_…
+async function winMemberUpdate() {
+  const id = 'memberupd'; if (wins.has(id)) return makeWin(id);
+  const defs = await api('/api/memberstats').catch(() => []), bar = el('div', { class: 'qsbar' }, el('div')), pct = el('div', { class: 'uplpct' }, '0%'), log = el('pre', { class: 'qslog', style: 'height:90px;flex:0 0 90px' });
+  const cbs = defs.map((d) => [d, el('input', { type: 'checkbox', checked: d.present, disabled: !d.present, 'aria-label': d.name })]);
+  const tb = el('tbody', {}, ...cbs.map(([d, c]) => el('tr', { class: d.present ? '' : 'muted', title: d.present ? '' : 'Table d’information absente : Fichier › Importe Statistiques' }, el('td', {}, c), el('td', {}, d.table), el('td', {}, d.name), el('td', {}, d.field), el('td', {}, d.key))));
+  let timer = null;
+  const go = el('button', { class: 'ok', onclick: async () => { const names = cbs.filter(([, c]) => c.checked).map(([d]) => d.name); if (!names.length) return alertWin('Cochez au moins une statistique.');
+    try { const r = await jpost('/api/memberstats', { names }); go.disabled = true; log.textContent = '';
+      timer = setInterval(async () => { const j = await api('/api/qslsync/job/' + r.id).catch(() => null); if (!j) return; log.textContent = j.log.join('\n'); log.scrollTop = 1e9; bar.firstChild.style.width = j.pct + '%'; pct.textContent = j.pct + '%';
+        if (j.done) { clearInterval(timer); go.disabled = false; load(); } }, 800); } catch (e) { alertWin(e.message); } } }, '➜ Mise à jour');
+  makeWin(id, 'Mise à jour des QSO’s basés sur la statistique du call', el('div', { class: 'qsw' },
+    el('div', { class: 'qph' }, 'Cette fonction vous permet de mettre à jour les QSOs pour la statistique contenant des informations sur le Call et tirée de la table d’information. Par exemple vous pouvez mettre à jour tous les QSO’s avec des stations membres p.ex. du DIG, AGCW, Ten-Ten, HSC, SKCC, CWOPS, etc…'),
+    el('div', { class: 'olr' }, el('b', { style: 'min-width:110px' }, 'Progression :'), el('div', { class: 'uplbar', style: 'flex:1' }, bar, pct)), el('b', {}, 'Sélection statistique :'),
+    el('div', { class: 'qptw' }, el('table', { class: 'mini-table' }, el('thead', {}, el('tr', {}, ...['', 'Table d’information', 'Nom de la statistique', 'Champ statistique', 'Curseur'].map((h) => el('th', {}, h)))), tb)), log,
+    el('div', { class: 'wbtns', style: 'justify-content:center' }, go, el('button', { onclick: () => { if (timer) clearInterval(timer); closeWin(id); } }, 'Fermer'))), { w: 780, h: 600, x: 240, y: 30 });
 }
 // Outils › Export de log vers WSJT-X/JTDX : indicatif, modes choisis → wsjtx_log.adi (enregistré dans le dossier choisi avec Chrome / Edge, sinon téléchargé)
 function winWsjtExport() {
@@ -6075,6 +6092,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.18'),
+    el('ul', {}, ['Outils › Mise à jour des QSO\'s basés sur la statistique du call : membres (AGCW, DIG, HSC, SKCC, CWOPS, FISTS…) repris des tables d\'information INF_… dans les QSO et les fiches Callbook'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.17'),
     el('ul', {}, ['Outils › Club Log › Définir le DXCC à partir de Club Log : avertissement puis « Définition du DXCC à partir de Club Log » (Tous / jamais traités / fourchette de date, liste des corrections, Sauver dans le fichier) — clé API Club Log requise'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.16'),

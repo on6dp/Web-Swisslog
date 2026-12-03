@@ -33,7 +33,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '1.17'; // à augmenter à chaque mise à jour publiée
+const VERSION = '1.18'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-02'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -518,6 +518,40 @@ function clublogDxcc(o) {
       j.pct = Math.round(((i + 1) / rows.length) * 100); await new Promise((ok) => setTimeout(ok, 250));
     }
     j.say(`Terminé : ${j.fixed.length} QSO corrigé(s).`);
+  });
+}
+// Outils › Mise à jour des QSO's basés sur la statistique du call : statistiques dont l'information vient d'une table INF_… (membres AGCW, DIG, HSC…)
+function memberDefsAll() {
+  const s = sdbOpen(), out = [], seen = new Set(), tabs = new Set(s.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map((r) => r.name.toUpperCase()));
+  for (const t of ['PRIV_STAT', 'STD_STAT']) { let rows = []; try { rows = s.prepare(`SELECT * FROM ${t}`).all(); } catch (_) {}
+    for (const r of rows) { const tab = String(r.DESCTABLE || '').trim(), f = String(r.FIELD || '').replace(/^.*\./, '').trim().toUpperCase();
+      if (!/^INF_/i.test(tab) || !r.DESCCALL || !/^(C_SP\d+|P_DIPL_\d+)$/.test(f) || seen.has(r.NAME)) continue; seen.add(r.NAME);
+      out.push({ name: r.NAME, table: tab, field: f, key: r.DESCKEY || '', call: r.DESCCALL || 'CALL', present: tabs.has(tab.toUpperCase()) }); } }
+  return out;
+}
+function memberUpdate(names) {
+  return qsync.run('member', async (j) => {
+    const defs = memberDefsAll().filter((d) => names.includes(d.name) && d.present), s = sdbOpen();
+    if (!defs.length) throw new Error('Aucune statistique choisie (ou table d\u2019information absente : Fichier › Importe Statistiques)');
+    const qs = db.prepare('SELECT id, call, extra FROM qso').all(), upQ = db.prepare('UPDATE qso SET extra=? WHERE id=?');
+    const cbGet = db.prepare('SELECT extra FROM callbook WHERE call=?'), cbUp = db.prepare('INSERT INTO callbook(call, extra) VALUES(?, ?) ON CONFLICT(call) DO UPDATE SET extra=excluded.extra');
+    const base = (c) => { const p = String(c).toUpperCase().split('/'); return p.length === 1 ? p[0] : p.reduce((a, b) => (b.length > a.length ? b : a), ''); };
+    for (let k = 0; k < defs.length && !j.stop; k++) {
+      const d = defs[k], map = new Map(); let rows = [];
+      try { rows = s.prepare(`SELECT "${d.call.replace(/"/g, '')}" AS c${d.key ? `, "${d.key.replace(/"/g, '')}" AS v` : ''} FROM "${d.table.replace(/"/g, '')}"`).all(); } catch (e) { j.say(`${d.name} : ${e.message}`); continue; }
+      for (const r of rows) { const c = String(r.c || '').trim().toUpperCase(); if (c) map.set(c, String(r.v ?? 'Y').trim() || 'Y'); }
+      const xk = d.field.startsWith('C_SP') ? 'app_swisslog_c_sp' + d.field.slice(4) : 'app_swisslog_p_dipl_' + d.field.slice(7), ck = 'c_sp' + d.field.slice(4);
+      let n = 0, cbn = 0; const cbDone = new Set();
+      db.exec('BEGIN');
+      try {
+        for (const q of qs) { const val = map.get(String(q.call).toUpperCase()) ?? map.get(base(q.call)); let x = {}; try { x = JSON.parse(q.extra || '{}') || {}; } catch (_) {}
+          if ((x[xk] || '') === (val || '')) continue; if (val) x[xk] = val; else delete x[xk]; q.extra = JSON.stringify(x); upQ.run(q.extra, q.id); n++;
+          if (d.field.startsWith('C_SP') && val && !cbDone.has(q.call)) { cbDone.add(q.call); let cx = {}; try { cx = JSON.parse((cbGet.get(q.call) || {}).extra || '{}') || {}; } catch (_) {} if (cx[ck] !== val) { cx[ck] = val; cbUp.run(q.call, JSON.stringify(cx)); cbn++; } } }
+        db.exec('COMMIT');
+      } catch (e) { db.exec('ROLLBACK'); throw e; }
+      j.pct = Math.round(((k + 1) / defs.length) * 100); j.say(`${d.name} (${d.table} → ${d.field}) : ${map.size} membres, ${n} QSO mis à jour${cbn ? `, ${cbn} fiche(s) Callbook` : ''}.`);
+    }
+    j.say('Terminé.');
   });
 }
 // Outils › Club Log / HAMLOG / HAMQTH / HRDLOG / QRZ › Télécharger le log : QSO pas encore envoyés (fourchette de dates, indicatif)
@@ -1602,6 +1636,8 @@ const server = http.createServer(async (req, res) => {
     m = p.match(/^\/api\/qslsync\/job\/(\w+)$/);
     if (m) { const j = qsync.job(m[1]); if (!j) return send(res, 404, { error: 'tâche inconnue' }); if (req.method === 'DELETE') { j.stop = true; return send(res, 200, { ok: true }); }
       return send(res, 200, { kind: j.kind, step: j.step, done: j.done, pct: j.pct, log: j.log, errors: j.errors.slice(0, 2000), fixed: (j.fixed || []).slice(-5000), qsl: j.qsl.slice(-2000), files: j.files, manual: !!j.manual, exported: (j.exported || []).map((e) => ({ name: e.name, station: e.station, n: e.ids.length, sent: !!e.sent })) }); }
+    if (p === '/api/memberstats' && req.method === 'GET') { try { return send(res, 200, memberDefsAll()); } catch (e) { return send(res, 200, []); } }
+    if (p === '/api/memberstats' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')); try { return send(res, 200, { id: memberUpdate((b.names || []).map(String)).id }); } catch (e) { return send(res, 409, { error: e.message }); } }
     if (p === '/api/clublog-dxcc' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')); try { return send(res, 200, { id: clublogDxcc(b).id }); } catch (e) { return send(res, 409, { error: e.message }); } }
     if (p === '/api/upload-log' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')); try { return send(res, 200, { id: bulkUpload(String(b.svc || ''), b).id }); } catch (e) { return send(res, 409, { error: e.message }); } }
     if (p === '/api/qslsync/files' && req.method === 'GET') { const d = qsync.dir(); return send(res, 200, fs.readdirSync(d).filter((f) => /\.adi$/i.test(f)).map((f) => { const st = fs.statSync(path.join(d, f)); return { name: f, size: st.size, date: st.mtime.toISOString() }; }).sort((x, y) => y.date.localeCompare(x.date))); }
