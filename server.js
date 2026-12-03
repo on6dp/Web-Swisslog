@@ -37,7 +37,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '1.50'; // à augmenter à chaque mise à jour publiée
+const VERSION = '1.51'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-02'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1205,7 +1205,7 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/users' && req.method === 'GET') return send(res, 200, { users: tenants.list(), conf: tenants.publicConf(), smtp: smtpOk() });
       if (p === '/api/users/conf' && req.method === 'PUT') { tenants.setConf(JSON.parse((await readBody(req)).toString('utf8'))); return send(res, 200, { conf: tenants.publicConf(), smtp: smtpOk() }); }
       if (p === '/api/users/testmail' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')), to = String(b.to || tenants.conf().adminEmail || '').trim();
-        try { await mailTo(to, 'SWISSLOG Web : e-mail d’essai', `Ceci est un e-mail d’essai envoyé par SWISSLOG Web (${baseUrl(req)}).\nLes e-mails d’inscription partiront avec ces réglages.\n73\n`); return send(res, 200, { ok: true, to }); }
+        try { const r = await mailTo(to, 'SWISSLOG Web : e-mail d’essai', `Ceci est un e-mail d’essai envoyé par SWISSLOG Web (${baseUrl(req)}) le ${new Date().toLocaleString('fr-BE', { timeZone: 'Europe/Brussels' })}.\nLes e-mails d’inscription partiront avec ces réglages.\n73\n`); return send(res, 200, { ok: true, to, reply: r }); }
         catch (e) { return send(res, 502, { error: e.message }); } }
       if (p === '/api/users/action' && req.method === 'POST') {
         const b = JSON.parse((await readBody(req)).toString('utf8')), call = String(b.call || '').toUpperCase(), uu = tenants.get(call); if (!uu) return send(res, 404, { error: 'compte inconnu' });
