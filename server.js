@@ -39,7 +39,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '1.58'; // à augmenter à chaque mise à jour publiée
+const VERSION = '1.59'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-02'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -182,6 +182,16 @@ function adifToRow(r) {
     station_callsign: (r.station_callsign || r.operator || stationCall()).toUpperCase(), my_grid: r.my_gridsquare || null,
     extra: Object.keys(extra).length ? JSON.stringify(extra) : null,
   };
+}
+function qslprintWhere(b) {
+  const w = [], a = {}, X = (k) => `IFNULL(json_extract(CASE WHEN json_valid(extra) THEN extra END, '$.${k}'), '')`;
+    const d = (x) => String(x || '').replace(/[^\d-]/g, '').slice(0, 10);
+    if (d(b.from)) { w.push('qso_date >= :df'); a.df = d(b.from); } if (d(b.to)) { w.push('qso_date <= :dt'); a.dt = d(b.to); }
+    for (const [k, col] of [['qslr', 'qsl_rcvd'], ['qsls', 'qsl_sent'], ['lotwr', 'lotw_rcvd'], ['eqslr', 'eqsl_rcvd']]) { const o = b[k] || {}; if (o.oui && !o.non) w.push(`${col} = 'Y'`); else if (o.non && !o.oui) w.push(`IFNULL(${col}, '') <> 'Y'`); }
+    const inList = (expr, arr, pre) => { if (!Array.isArray(arr) || !arr.length) return; w.push(`${expr} IN (${arr.slice(0, 500).map((v, i) => { a[pre + i] = String(v); return ':' + pre + i; }).join(',')})`); };
+    if (Array.isArray(b.myqth) && b.myqth.length) { const l = b.myqth.map(String); if (b.myqthDef && l.includes(b.myqthDef)) l.push(''); inList(X('my_qth'), l, 'mq'); }
+    inList(X('app_swisslog_qsl_action'), b.action, 'ac'); inList("IFNULL(mode, '')", b.modes, 'mo'); inList("IFNULL(band, '')", b.bands, 'ba');
+  return { W: w.length ? 'WHERE ' + w.join(' AND ') : '', a };
 }
 function rowToAdif(q) {
   const f = (k, v) => (v === null || v === undefined || v === '' ? '' : `<${k}:${String(v).length}>${v} `);
@@ -1341,6 +1351,18 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { n });
     }
     // Assistance › Imprime les Cartes QSL : sélection des QSO (dates, QSL reçue/envoyée, LoTW, eQSL, Mon QTH, Action QSL, modes, bandes)
+    // Aide impression QSL, page 2 : groupe interne « QSL Print intern » (-3, comme Swisslog) = QSO choisis en page 1 ; -4 = QSO sélectionnés à droite
+    if (p === '/api/qslprint/clear' && req.method === 'POST') { db.prepare('DELETE FROM qso_grp_qso WHERE grp IN (-3, -4)').run(); return send(res, 200, { ok: true }); }
+    if (p === '/api/qslprint/group' && req.method === 'POST') {
+      const b = JSON.parse((await readBody(req)).toString('utf8')), gid = b.ids ? -4 : -3, nm = gid === -3 ? 'QSL Print intern' : 'QSL Print intern (sélection)';
+      let W = '', a = {}; if (!b.ids) ({ W, a } = qslprintWhere(b));
+      db.exec('BEGIN');
+      try { db.prepare('DELETE FROM qso_grp_qso WHERE grp = ?').run(gid); db.prepare('INSERT OR REPLACE INTO qso_grp (id, name, description, created) VALUES (?, ?, ?, ?)').run(gid, nm, 'interne', new Date().toISOString().slice(0, 10));
+        if (b.ids) { const ins = db.prepare('INSERT OR IGNORE INTO qso_grp_qso (grp, qso) VALUES (?, ?)'); for (const x of (Array.isArray(b.ids) ? b.ids : []).slice(0, 100000)) ins.run(gid, +x); }
+        else db.prepare(`INSERT OR IGNORE INTO qso_grp_qso (grp, qso) SELECT ${gid}, id FROM qso ${W}`).run(a);
+        db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
+      return send(res, 200, { grp: gid, n: db.prepare('SELECT COUNT(*) n FROM qso_grp_qso WHERE grp = ?').get(gid).n });
+    }
     if (p === '/api/qslprint/select' && req.method === 'POST') {
       const b = JSON.parse((await readBody(req)).toString('utf8')), w = [], a = {}, X = (k) => `IFNULL(json_extract(CASE WHEN json_valid(extra) THEN extra END, '$.${k}'), '')`;
       const d = (x) => String(x || '').replace(/[^\d-]/g, '').slice(0, 10);

@@ -1537,8 +1537,8 @@ async function winAddOptions() {
   wins.get(id).style.height = ''; // hauteur selon le contenu (OK / Annuler toujours visibles)
   tbs[0].click(); fitWin(wins.get(id));
 }
-async function qslSentWin(all) {
-  const f = all ? currentFilters() : sel1();
+async function qslSentWin(all, fo, after) {
+  const f = fo || (all ? currentFilters() : sel1());
   if (!f) return alertWin('Sélectionnez d’abord des QSO dans le carnet.');
   const wid = 'qslaction';
   let vals = qslActions().slice();
@@ -1548,7 +1548,7 @@ async function qslSentWin(all) {
     ...vals.map((v) => el('div', { class: 'cti', role: 'option', tabindex: 0, onclick: () => { inp.value = v; }, ondblclick: () => { inp.value = v; ok(); } }, v)));
   const ok = async () => {
     const v = inp.value.trim(); store.set('qslAction', v); closeWin(wid);
-    const run = async () => { const r = await jpost('/api/bulk', { filters: f, all: all && !hasFilter(f), action: 'set', set: { qsl_sent: 'Y' }, extra: { app_swisslog_qsl_action: v } }); alertWin(`QSL envoyée${v ? ' (' + v + ')' : ''} : ${r.n.toLocaleString('fr-BE')} QSO mis à jour.`); load(); };
+    const run = async () => { const r = await jpost('/api/bulk', { filters: f, all: all && !hasFilter(f), action: 'set', set: { qsl_sent: 'Y' }, extra: { app_swisslog_qsl_action: v } }); if (after) after(); alertWin(`QSL envoyée${v ? ' (' + v + ')' : ''} : ${r.n.toLocaleString('fr-BE')} QSO mis à jour.`); load(); };
     const { n } = await jpost('/api/bulk', { filters: f, all: all && !hasFilter(f), action: 'count' });
     if (n > 1) confirmWin(`Marquer « QSL envoyée »${v ? ' avec l’action QSL « ' + v + ' »' : ''} sur ${n.toLocaleString('fr-BE')} QSO ?`, 'Oui', run); else run();
   };
@@ -2557,8 +2557,9 @@ const wpxOf = (call) => { const b = (call || '').split('/').sort((a, c) => c.len
 let memberDefs = null;
 // ---------------------------------------------------------------- Assistance › Imprime les Cartes QSL : « Aide impression QSL » (assistant)
 // Page 1 : Sélection de QSO's (critères) ; page 2 : QSO sélectionnés (en attendant les pages suivantes de Swisslog)
-function winQslPrint() {
+async function winQslPrint() {
   const id = 'qslprint'; if (wins.has(id)) return makeWin(id);
+  const kept = await api('/api/qso?grp=-3&limit=1').then((r) => r.total).catch(() => 0);
   const S = store.get('qslprintSel', {}), date = (k) => el('input', { type: 'date', value: S[k] || '', 'aria-label': k === 'from' ? 'Date début' : 'jusqu’au' });
   const yn = (k) => { const o = S[k] || {}, y = el('input', { type: 'checkbox', checked: !!o.oui }), n = el('input', { type: 'checkbox', checked: !!o.non }); return [{ y, n }, el('span', { class: 'qpyn' }, el('label', { class: 'chk' }, y, ' Oui'), el('label', { class: 'chk' }, n, ' Non'))]; };
   const F = { from: date('from'), to: date('to') }, YN = {};
@@ -2572,21 +2573,62 @@ function winQslPrint() {
   const p1 = el('div', { class: 'qpp' }, el('div', { class: 'qph' }, 'Précisez les critères de sélection des QSO’s pour lesquels des cartes QSL ou des étiquettes doivent être imprimées.'),
     el('div', { class: 'qpg' }, el('b', {}, 'Date début :'), F.from, ...ynRow('qslr', 'QSL reçue :'), ...ynRow('lotwr', 'LOTW reçue :'), el('b', {}, 'jusqu’au :'), F.to, ...ynRow('qsls', 'QSL envoyée :'), ...ynRow('eqslr', 'eQSL reçue :')),
     el('div', { class: 'qpcols' }, el('div', {}, el('b', {}, 'Mon QTH :'), lst('myqth', myq)), el('div', {}, el('b', {}, 'Action QSL :'), lst('action', acts)), el('div', {}, el('b', {}, 'Mode :'), lst('modes', modes)), el('div', {}, el('b', {}, 'Bande :'), lst('bands', bands))));
-  const p2 = el('div', { class: 'qpp' }); let page = 0, res = null;
-  const box = el('div', { class: 'qpbox' }, p1), back = el('button', { disabled: true, onclick: () => go(0) }, '⬅ Retour'), next = el('button', { onclick: () => go(page + 1) }, 'Continuer ➡');
+  // ---- page 2 : « Imprimer les cartes QSL » — à gauche la marche à suivre, à droite les QSO du groupe interne « QSL Print intern »
+  let page = 0, rows = [], selIds = new Set(), lastIdx = -1;
+  const reps = el('select', { 'aria-label': 'Rapport QSL', style: 'flex:1;min-width:0' });
+  api('/api/reports').then((r) => { const flat = []; const walk = (l) => { for (const n of l || []) { if (n.kids) walk(n.kids); else if (/\.(rpt|spq|rtm)$/i.test(n.path || n.name || '')) flat.push(n.path || n.name); } }; walk(r.tree);
+    reps.replaceChildren(el('option', { value: '' }, ''), ...flat.map((pth) => el('option', { value: pth, selected: pth === store.get('qslRep', '') }, pth))); }).catch(() => {});
+  reps.addEventListener('change', () => store.set('qslRep', reps.value));
+  const XV = (q, k) => { try { return (q.extra ? JSON.parse(q.extra) : {})[k] || ''; } catch (_) { return ''; } };
+  const ck = (v) => el('td', { class: 'c' }, el('span', { class: 'pqck' + (v === 'Y' ? ' on' : '') }));
+  const COLSQ = [['Indicatif', (q) => el('td', { class: 'call' }, q.call)], ['Date', (q) => el('td', {}, fmtDate(q.qso_date))], ['Heure', (q) => el('td', {}, String(q.time_on || '').slice(0, 5))],
+    ['Bande', (q) => el('td', {}, q.band || '')], ['Mode', (q) => el('td', {}, q.mode || '')], ['QSL Manager', (q) => el('td', {}, q.qsl_via || '')], ['QSL-S', (q) => ck(q.qsl_sent)], ['QSL-R', (q) => ck(q.qsl_rcvd)],
+    ['LOTW_envoi', (q) => ck(q.lotw_sent)], ['LOTW_reçu', (q) => ck(q.lotw_rcvd)], ['LOTW_Statut', (q) => el('td', {}, q.lotw_status || '')], ['eQSL-envoi', (q) => ck(q.eqsl_sent)], ['eQSL-Reçue', (q) => ck(q.eqsl_rcvd)],
+    ['eQSL-Statut', (q) => el('td', {}, q.eqsl_status || '')], ['RST envoyé', (q) => el('td', {}, q.rst_sent || '')], ['RST reçu', (q) => el('td', {}, q.rst_rcvd || '')], ['QTH', (q) => el('td', {}, q.qth || '')],
+    ['QTH-Locator', (q) => el('td', {}, q.gridsquare || '')], ['Commentaires', (q) => el('td', {}, q.comment || '')], ['Opérateur', (q) => el('td', {}, q.name || '')], ['Continent', (q) => el('td', {}, q.cont || '')],
+    ['Mon QTH', (q) => el('td', {}, XV(q, 'my_qth'))], ['Indicatif / QTH', (q) => el('td', {}, q.station_callsign || '')]];
+  const tb = el('tbody'), cnt = el('span', { class: 'gmsg' });
+  const drawRows = () => { tb.replaceChildren(...rows.map((q, i) => { const tr = el('tr', { class: 'clk' + (selIds.has(q.id) ? ' on' : '') }, el('td', { class: 'ind' }, selIds.has(q.id) ? '▶' : ''), ...COLSQ.map(([, f]) => f(q)));
+      tr.addEventListener('click', (ev) => { if (ev.shiftKey && lastIdx >= 0) { const [x, y] = [Math.min(lastIdx, i), Math.max(lastIdx, i)]; if (!ev.ctrlKey) selIds.clear(); for (let k = x; k <= y; k++) selIds.add(rows[k].id); }
+        else if (ev.ctrlKey || ev.metaKey) { selIds.has(q.id) ? selIds.delete(q.id) : selIds.add(q.id); lastIdx = i; } else { selIds = new Set([q.id]); lastIdx = i; } drawRows(); });
+      return tr; }));
+    cnt.textContent = `${rows.length.toLocaleString('fr-BE')} QSO dans le groupe « QSL Print intern »${selIds.size ? ` — ${selIds.size} sélectionné(s)` : ''}`; };
+  const loadRows = async () => { const r = await api('/api/qso?' + new URLSearchParams({ grp: -3, limit: 5000, sort: 'id', dir: 'desc' })); rows = r.rows; selIds = new Set(); lastIdx = -1; drawRows(); return r.total; };
+  // impression avec le rapport choisi : groupe interne entier, ou seulement les QSO sélectionnés à droite (groupe -4)
+  const print = async (sel) => { if (!reps.value) return alertWin('1) Choisissez d’abord le rapport QSL (cartes ou étiquettes).');
+    let src = 'grp:-3'; if (sel) { if (!selIds.size) return alertWin('Sélectionnez des QSO dans la liste de droite (clic, Ctrl+clic, Maj+clic).'); await jpost('/api/qslprint/group', { ids: [...selIds] }); src = 'grp:-4'; }
+    QSLWIZ = true; store.set('repCur', reps.value); closeWin('reports', true); winReports({ show: true, src }); };
+  const mark = (sel) => { if (sel && !selIds.size) return alertWin('Sélectionnez des QSO dans la liste de droite (clic, Ctrl+clic, Maj+clic).');
+    qslSentWin(!sel, sel ? { ids: [...selIds] } : { grp: -3 }, () => loadRows()); };
+  const p2 = el('div', { class: 'qpp2' },
+    el('div', { class: 'qpl' }, el('div', { class: 'qph', style: 'white-space:pre-line;flex:1;overflow:auto' }, 'Impression des Cartes QSL :\nLes QSO’s sélectionnés pour l’impression sont affichés dans la fenêtre sur le côté droit. Vous pouvez aussi sélectionner un ou plusieurs QSOs avec la souris. Pour sélectionner plusieurs QSOs maintenez la touche CTRL enfoncée et sélectionnez avec le bouton gauche de la souris.\n\nProcédez comme suit :\n1) Sélectionnez le rapport qui sera utilisé pour imprimer les Cartes QSL / Etiquettes\n2) Vérifiez si vous avez sélectionné le bon rapport et les bons QSO’s en cliquant sur le bouton « Prévisualiser » et imprimez les Cartes QSL / Etiquettes en cliquant sur le bouton « Imprimer »\n3) Si toutes les cartes QSL / Etiquettes sont imprimées correctement, placez l’indicateur de QSL envoyée et la valeur pour l’Action QSL en cliquant sur le bouton « Place QSL Env. »\n4) Si tout a été exécuté correctement cliquez sur « Continue »'),
+      el('div', { class: 'qpbx' }, el('div', { class: 'qpr' }, el('b', {}, '1) Rapport QSL'), reps, el('button', { title: 'Rapports (Fichier › Prévisualise…)', onclick: () => winReports() }, '📂')),
+        el('div', { class: 'qpg2' }, el('span'), el('b', {}, 'QSO’s sélectionnés'), el('b', {}, 'Tous les QSOs'),
+          el('b', {}, '2) Contrôler si OK et imprimer'), el('button', { onclick: () => print(true) }, '🖶 Imprimer'), el('button', { onclick: () => print(false) }, '🖶 Imprimer'),
+          el('b', {}, '3) Indicateur QSL envoyée'), el('button', { onclick: () => mark(true) }, '✎ Place QSL Env.'), el('button', { onclick: () => mark(false) }, '✎ Place QSL Env.')))),
+    el('div', { class: 'qpright' }, el('div', { class: 'qpgt' }, el('b', {}, 'Affichage : Groupe de QSOs QSL Print intern'), cnt),
+      el('div', { class: 'qptw' }, el('table', { class: 'mini-table qpgrid notr' }, el('thead', {}, el('tr', {}, el('th', {}, ''), ...COLSQ.map(([h]) => el('th', {}, h)))), tb))));
+  // ---- page 3 / début : « Il y a déjà des QSO's sélectionnés » (Conserver pour plus tard, ou Fin)
+  const p3 = el('div', { class: 'qpp' }), p3msg = el('div', { class: 'qph', style: 'white-space:pre-line;min-height:110px' });
+  p3.append(p3msg, el('div', { style: 'text-align:center;margin-top:30px' }, el('button', { onclick: () => keep() }, 'Conserver')));
+  const keep = () => { if (page === 'start') go(2); else closeWin(id); }; // Conserver : le groupe reste pour une prochaine impression
+  const finish = async () => { await jpost('/api/qslprint/group', { ids: [] }).catch(() => {}); await api('/api/qslprint/clear', { method: 'POST' }).catch(() => {}); if (page === 'start') go(0); else closeWin(id); };
+  const box = el('div', { class: 'qpbox' }, p1), back = el('button', { disabled: true, onclick: () => go(page === 3 ? 2 : 0) }, '⬅ Retour'), next = el('button', { onclick: () => go(page === 0 ? 1 : 3) }, 'Continuer ➡');
+  const fin = el('button', { hidden: true, onclick: () => finish() }, 'Fin ➡');
+  const setTitle = (t) => { const w = wins.get(id); if (w) { w.querySelector('.wtitle strong').textContent = t; w.setAttribute('aria-label', t); } };
+  const wide = (on) => { const w = wins.get(id); if (!w) return; if (on) { w.style.width = Math.min(innerWidth - 20, 1500) + 'px'; w.style.left = '10px'; w.style.height = Math.min(innerHeight - 90, 760) + 'px'; } else { w.style.width = '760px'; w.style.height = '520px'; } };
   const go = async (n) => {
-    if (n === 1) { const c = crit(); store.set('qslprintSel', c); try { res = await jpost('/api/qslprint/select', c); } catch (e) { return alertWin('Erreur : ' + e.message); }
-      if (!res.n) return alertWin('Aucun QSO ne correspond à ces critères.');
-      const tb = el('tbody', {}, ...res.rows.map((q) => el('tr', {}, el('td', {}, el('input', { type: 'checkbox', checked: true, 'data-id': q.id })), el('td', { class: 'call' }, q.call), el('td', {}, fmtDate(q.qso_date)), el('td', {}, String(q.time_on || '').slice(0, 5)),
-        el('td', {}, q.band || ''), el('td', {}, q.mode || ''), el('td', {}, q.rst_sent || ''), el('td', {}, q.qsl_via || ''), el('td', {}, q.action || ''))));
-      p2.replaceChildren(el('div', { class: 'qph' }, `${res.n} QSO sélectionné${res.n > 1 ? 's' : ''}${res.n > res.rows.length ? ` (les ${res.rows.length} premiers affichés)` : ''}. Décochez ceux qui ne doivent pas être imprimés.`),
-        el('div', { class: 'qptw' }, el('table', { class: 'mini-table' }, el('thead', {}, el('tr', {}, ...['', 'Indicatif', 'Date', 'Heure', 'Bande', 'Mode', 'RST', 'QSL via', 'Action QSL'].map((h) => el('th', {}, h)))), tb)),
-        el('p', { class: 'hint' }, 'Les pages suivantes de l’assistant (modèle de carte ou d’étiquette, impression) arriveront avec vos captures de Swisslog.'));
-      box.replaceChildren(p2); }
-    else box.replaceChildren(p1);
-    page = n; back.disabled = page === 0; next.disabled = page >= 1; };
-  makeWin(id, 'Aide impression QSL: Sélection de QSO’s', el('div', { class: 'qpw' }, box, el('div', { class: 'wbtns', style: 'justify-content:center' }, back, next, el('button', { onclick: () => closeWin(id) }, '✖ Annuler'),
-    el('button', { onclick: () => alertWin('Page 1 : cochez les critères. Rien de coché dans une liste = pas de filtre. Oui et Non cochés (ou aucun) = les deux.\nContinuer : liste des QSO sélectionnés.') }, '❓ Aide'))), { w: 760, h: 520, x: 200, y: 40 });
+    if (n === 1) { const c = crit(); store.set('qslprintSel', c); let r; try { r = await jpost('/api/qslprint/group', c); } catch (e) { return alertWin('Erreur : ' + e.message); }
+      if (!r.n) return alertWin('Aucun QSO ne correspond à ces critères.'); n = 2; }
+    if (n === 2) { try { await loadRows(); } catch (e) { return alertWin('Erreur : ' + e.message); } box.replaceChildren(p2); setTitle('Aide impression QSL: Imprimer les cartes QSL'); wide(true); }
+    else if (n === 3 || n === 'start') { const tot = n === 'start' ? kept : await api('/api/qso?grp=-3&limit=1').then((r) => r.total).catch(() => rows.length);
+      p3msg.textContent = `${tot.toLocaleString('fr-BE')} QSO’s sélectionnés pour l’impression\n\nSi tous les QSO’s sont imprimés correctement, cliquez sur « Fin »\n\nSi vous désirez imprimer ultérieurement, cliquez sur « Conserver » sinon sur « Fin »`;
+      box.replaceChildren(p3); setTitle('Aide impression QSL: Il y a déjà des QSO’s sélectionnés'); wide(false); }
+    else { box.replaceChildren(p1); setTitle('Aide impression QSL: Sélection de QSO’s'); wide(false); }
+    page = n; back.disabled = page === 0 || page === 'start'; next.hidden = page === 3 || page === 'start'; fin.hidden = !(page === 3 || page === 'start'); };
+  makeWin(id, 'Aide impression QSL: Sélection de QSO’s', el('div', { class: 'qpw' }, box, el('div', { class: 'wbtns', style: 'justify-content:center' }, back, next, fin, el('button', { onclick: () => closeWin(id) }, '✖ Annuler'),
+    el('button', { onclick: () => alertWin('Page 1 : critères de sélection (rien de coché dans une liste = pas de filtre ; Oui et Non cochés, ou aucun = les deux).\nPage 2 : choisissez le rapport QSL, imprimez (QSO sélectionnés à droite, ou tous), puis « Place QSL Env. ».\nPage 3 : « Fin » vide la sélection, « Conserver » la garde pour une prochaine impression.') }, '❓ Aide'))), { w: 760, h: 520, x: 200, y: 40 });
+  if (kept) go('start');
 }
 // Options › Activer le réseau : avertissement de Swisslog (Oui / Non) avant d'activer
 function netToggle() {
@@ -4209,6 +4251,7 @@ const REP_CSS = `.rpage{box-sizing:border-box;background:#fff;color:#000;positio
 .robj{position:absolute;margin:0;box-sizing:border-box}img.robj{object-fit:fill}.rlab{white-space:pre;overflow:hidden;line-height:1.15;padding:0 1px}`;
 
 // sources de données (Sélectionner la source des données)
+let QSLWIZ = false; // Aide impression QSL : groupes internes (-3 / -4) proposés comme sources des rapports
 function repSources() {
   const f = currentFilters(), nf = Object.keys(f).length;
   const carnetOn = !document.body.classList.contains('carnet-off');
@@ -4217,6 +4260,7 @@ function repSources() {
     { id: 'all', label: "TOUS LES QSO'S (Tout le carnet de trafic)", params: () => ({ sort: 'id', dir: 'asc' }) },
     // ensuite, comme Swisslog : les groupes de QSO (par leur nom) et la sélection des QSL, par ordre alphabétique
     ...[{ id: 'qsl', label: "QSO's sélectionnés pour imprimer les cartes QSL's (QSL envoyée = R)", params: () => ({ qsl_sent: 'R', sort: 'id', dir: 'asc' }) },
+      ...(QSLWIZ ? [{ id: 'grp:-3', label: 'Groupe de QSOs QSL Print intern', params: () => ({ grp: -3, sort: 'id', dir: 'asc' }) }, { id: 'grp:-4', label: 'QSL Print intern — QSO’s sélectionnés', params: () => ({ grp: -4, sort: 'id', dir: 'asc' }) }] : []),
       ...GROUPS.map((g) => ({ id: 'grp:' + g.id, label: g.name, title: `Groupe ${g.id} : ${g.n.toLocaleString('fr-BE')} QSO`, params: () => ({ grp: g.id, sort: 'id', dir: 'asc' }) }))]
       .sort((x, y) => x.label.localeCompare(y.label, 'fr', { sensitivity: 'base' })),
   ];
@@ -6619,6 +6663,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.59'),
+    el('ul', {}, ['Assistance › Imprime les Cartes QSL, page 2 « Imprimer les cartes QSL » comme Swisslog : à gauche la marche à suivre, 1) rapport QSL, 2) Imprimer (QSO sélectionnés ou tous), 3) Place QSL Env. ; à droite le groupe « QSL Print intern » (clic, Ctrl+clic, Maj+clic). Page 3 « Il y a déjà des QSO’s sélectionnés » : Fin ou Conserver (la sélection est reproposée à la prochaine ouverture)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.58'),
     el('ul', {}, ['Onglet Station : sous la liste des clubs, un message dit si les listes de membres ne sont pas encore chargées (et lesquelles), ou si l’indicatif n’est membre d’aucun club'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.57 / 1.56'),
