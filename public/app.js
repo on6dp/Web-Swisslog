@@ -242,7 +242,7 @@ const MENUS = () => ({
     [() => `Mise à jour de la base de données statistiques${STATV.date ? ` (Dernière version: ${new Date(STATV.date).toLocaleDateString('fr-BE', { day: 'numeric', month: 'short', year: 'numeric' })})` : ''}`, () => statUpdateOnline()],
     [() => `Mise à jour de la table des pays${CTRYV.date ? ` (Dernière version: ${new Date(CTRYV.date).toLocaleDateString('fr-BE', { day: 'numeric', month: 'short', year: 'numeric' })})` : ''}`, () => ctryUpdateOnline()], SEP,
     ['Administration des diplômes', () => winAwards()],
-    ['Créer / Modifier définitions de diplôme', NA],
+    ['Créer / Modifier définitions de diplôme', () => winAwardDef()],
     ['Diplômes des Châteaux', null, { sub: [['Définir DCE,DCI,DCFP,DFCF,DMHP and BCA de WCA', () => winCastle(true)], ['Définir WCA de DCE,DCI,DCFP,DFCF,DMHP et BCA', () => winCastle(false)]] }],
     ['Définir DME de DCE, DEE, DEFE, DMVE, DMVEA, DVGE et EA PUENTES', NA],
     ['Définir TPEA et Région de DME', NA], SEP,
@@ -1134,6 +1134,56 @@ async function winAwards() {
   makeWin(id, 'Sélectionner un diplôme', el('div', { class: 'qsw' }, el('div', { class: 'tabs' }, el('button', { class: 'tab on' }, 'Diplômes')), box,
     A.priv.length ? '' : el('p', { class: 'hint' }, 'Vos diplômes privés de Swisslog se reprennent sur le VPS : sudo node tools/import-awards.js /home/on6dp/on6dp.sqlite'),
     el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: ok }, '✔ OK'), el('button', { onclick: () => closeWin(id) }, '✖ Annuler'))), { w: 440, h: 560, x: 300, y: 30 });
+}
+// Outils › Créer / Modifier définitions de diplôme : « Créer / Modifier diplôme » (diplômes privés modifiables, standard en lecture)
+async function winAwardDef() {
+  const id = 'awdef'; if (wins.has(id)) return makeWin(id);
+  await loadConfig();
+  const A = await api('/api/awards').catch(() => ({ priv: [], std: [] }));
+  let stats = []; try { stats = (await api('/api/statdb')).stats || []; } catch (_) {}
+  if (!stats.some((s) => /^DXCC$/i.test(s.name))) stats.unshift({ statid: 1000027, name: 'DXCC' });
+  stats.sort((x, y) => x.name.localeCompare(y.name, 'fr', { numeric: true }));
+  let reps = JSON.parse(JSON.stringify(CONFIG.statreps || [])), cur = null, std = false, dirty = false;
+  const msg = el('div', { class: 'gmsg' });
+  const fName = el('input', { 'aria-label': 'Nom', oninput: () => (dirty = true) }), fDesc = el('input', { 'aria-label': 'Descr', oninput: () => (dirty = true) });
+  const fStat = el('select', { 'aria-label': 'Stat.', onchange: () => (dirty = true) }, ...stats.map((s) => el('option', { value: s.statid }, s.name)));
+  const MODES = [...new Set([...(CONFIG.modes || []).map((m) => m[0]), 'Mixed', 'Phone', 'DATA'])], BANDS = [...new Set([...(CONFIG.bands || []).map((b) => b[0]), '5Band', 'Challenge', 'ALLBands'])];
+  const checks = (list) => { const m = new Map(); return { m, box: el('div', { class: 'stchecks' }, ...list.map((n) => { const c = el('input', { type: 'checkbox', onchange: () => (dirty = true) }); m.set(n, c); return el('label', { class: 'chk' }, c, ' ' + n); })) }; };
+  const cM = checks(MODES), cB = checks(BANDS), cQ = checks((CONFIG.myqths || []).map((r) => r.abbr)), evBox = el('div', { class: 'stchecks' }, el('i', { class: 'hint' }, '(aucun événement)'));
+  const opt = (t) => { const c = el('input', { type: 'checkbox', onchange: () => (dirty = true) }); return [c, el('label', { class: 'chk' }, c, ' ' + t)]; };
+  const [oDet, lDet] = opt('Détail'), [oTot, lTot] = opt('Total'), [oDesc, lDesc] = opt('Description'), [oWant, lWant] = opt('Désiré'), [oDel, lDel] = opt('Supprimé'), [oWOnly, lWOnly] = opt('Désirés seulement');
+  const rBM = el('input', { type: 'radio', name: 'awdord' }), rMB = el('input', { type: 'radio', name: 'awdord' });
+  const eq = (l, n) => (l || []).some((x) => String(x).toUpperCase() === String(n).toUpperCase());
+  const fill = () => { const r = cur || {}; fName.value = r.name || ''; fDesc.value = r.desc || ''; fStat.value = String(r.statid || 1000027);
+    for (const [n, c] of cM.m) c.checked = eq(r.modes, n); for (const [n, c] of cB.m) c.checked = eq(r.bands, n); for (const [n, c] of cQ.m) c.checked = eq(r.myqths, n);
+    oDet.checked = r.detail !== false; oTot.checked = r.total !== false; oDesc.checked = r.description !== false; oWant.checked = !!r.wanted; oDel.checked = !!r.deleted; oWOnly.checked = !!r.wantedOnly; (r.order === 'mb' ? rMB : rBM).checked = true;
+    [fName, fDesc, fStat, ...[...cM.m.values(), ...cB.m.values(), ...cQ.m.values()]].forEach((e) => (e.disabled = std)); saveB.disabled = delB.disabled = std; dirty = false;
+    msg.textContent = std ? 'Diplôme standard (base des statistiques) : lecture seule. « Nouveau » en fait une copie privée modifiable.' : ''; };
+  const take = () => { if (!cur || std) return; Object.assign(cur, { name: fName.value.trim(), desc: fDesc.value.trim(), statid: +fStat.value, modes: MODES.filter((n) => cM.m.get(n).checked), bands: BANDS.filter((n) => cB.m.get(n).checked),
+    myqths: [...cQ.m].filter(([, c]) => c.checked).map(([n]) => n), detail: oDet.checked, total: oTot.checked, description: oDesc.checked, wanted: oWant.checked, deleted: oDel.checked, wantedOnly: oWOnly.checked, order: rMB.checked ? 'mb' : 'bm' }); };
+  const list = el('div', { class: 'awlist' });
+  const draw = () => { const it = (x, isStd) => el('div', { class: 'awi' + (x === cur ? ' on' : ''), onclick: async () => { if (dirty && !std) await save(); cur = x; std = isStd; fill(); draw(); } }, x.name);
+    list.replaceChildren(el('div', { class: 'awh' }, 'Sélection favoris/définition diplômes'), el('div', { class: 'awg' }, '− Privé'), ...reps.filter((r) => r.repid && r.statid).sort((x, y) => x.name.localeCompare(y.name)).map((r) => it(r, false)),
+      el('div', { class: 'awg' }, '− Standard'), ...A.std.map((r) => it({ ...r, desc: r.desc }, true))); };
+  const save = async () => { take(); if (!cur || std) return; if (!cur.name) return (msg.textContent = 'Donnez un nom au diplôme.'); if (!cur.bands.length || !cur.modes.length) return (msg.textContent = 'Cochez au moins une bande et un mode.');
+    try { await jpost('/api/config', { statreps: reps }, 'PUT'); dirty = false; msg.textContent = `Diplôme « ${cur.name} » sauvé.`; draw(); } catch (e) { msg.textContent = 'Erreur : ' + e.message; } };
+  const saveB = el('button', { onclick: save }, '💾 Sauve');
+  const delB = el('button', { onclick: () => { if (!cur || std) return; confirmWin(`Supprimer le diplôme « ${cur.name} » ?`, 'Supprime', async () => { reps = reps.filter((r) => r !== cur); await jpost('/api/config', { statreps: reps }, 'PUT'); cur = null; fill(); draw(); }); } }, '➖ Supprime');
+  const newB = el('button', { onclick: () => { take(); const base = cur ? JSON.parse(JSON.stringify(cur)) : { bands: ['5Band'], modes: ['Mixed'], statid: 1000027, detail: true, total: true, description: true };
+    const repid = Math.max(0, ...reps.map((r) => +r.repid || 0).filter((n) => n < 1000000)) + 1; cur = { ...base, type: undefined, repid, name: '', desc: base.desc || '' }; delete cur.type; reps.push(cur); std = false; fill(); dirty = true; draw(); fName.focus(); msg.textContent = 'Nouveau diplôme : nom, statistique, bandes et modes, puis Sauve.'; } }, '➕ Nouveau');
+  makeWin(id, 'Créer / Modifier diplôme', el('div', { class: 'stwin' },
+    el('div', { class: 'stleft' }, el('div', { class: 'tabs' }, el('button', { class: 'tab on' }, 'Diplômes')), list),
+    el('div', { class: 'stright' },
+      el('fieldset', { class: 'srfs' }, el('legend', {}, 'Définition de diplôme'), el('label', { class: 'agl' }, el('span', {}, 'Nom :'), fName), el('label', { class: 'agl' }, el('span', {}, 'Descr :'), fDesc), el('label', { class: 'agl' }, el('span', {}, 'Stat. :'), fStat)),
+      el('div', { class: 'st2' }, el('fieldset', { class: 'srfs' }, el('legend', {}, 'Modes'), cM.box), el('fieldset', { class: 'srfs' }, el('legend', {}, 'Bandes'), cB.box)),
+      el('div', { class: 'st2' }, el('fieldset', { class: 'srfs' }, el('legend', {}, 'Evénements :'), evBox), el('fieldset', { class: 'srfs' }, el('legend', {}, 'Mes QTH’s'), cQ.box)),
+      el('fieldset', { class: 'srfs' }, el('legend', {}, "Options d'affichage"), el('div', { class: 'st2' },
+        el('div', {}, el('div', { class: 'sth' }, 'Modifications'), el('label', { class: 'chk' }, rBM, ' Bande / Mode'), el('label', { class: 'chk' }, rMB, ' Mode / Bande')),
+        el('div', { class: 'stopts' }, el('div', { class: 'sth', style: 'grid-column:span 2' }, 'Affichage'), lDet, lWant, lTot, lDel, lDesc, lWOnly))),
+      el('div', { class: 'stbtns' }, delB, newB, saveB), msg,
+      el('div', { class: 'stbtns' }, el('button', { class: 'ok', onclick: async () => { if (dirty) await save(); closeWin(id); } }, '✔ OK'), el('button', { onclick: () => closeWin(id) }, '✖ Annuler')))),
+    { w: 900, h: 680, x: 150, y: 10 });
+  draw(); fill();
 }
 async function winAward(aw) {
   const id = 'aw' + aw.repid; if (wins.has(id)) closeWin(id, true);
@@ -6290,6 +6340,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.28'),
+    el('ul', {}, ['Outils › Créer / Modifier définitions de diplôme : « Créer / Modifier diplôme » (Nom, Descr, Stat., Modes, Bandes dont 5Band / Challenge, Mes QTH\'s, options d\'affichage ; Supprime, Nouveau, Sauve ; diplômes standard en lecture seule)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.27'),
     el('ul', {}, ['Outils › Administration des diplômes : « Sélectionner un diplôme » (Privé / Standard) et fenêtre d\'administration (Sélectionner QSOs pour diplôme, Organiser les QSOs avec Soumis / Crédité / Rejeté / Supprimer, Statistique Contacté / Attendu / Totaux, Rapports) ; reprise des diplômes de Swisslog : sudo node tools/import-awards.js /home/on6dp/on6dp.sqlite'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.26'),
