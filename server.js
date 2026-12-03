@@ -33,7 +33,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '1.29'; // à augmenter à chaque mise à jour publiée
+const VERSION = '1.30'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-02'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -2011,6 +2011,8 @@ const server = http.createServer(async (req, res) => {
           db.exec('UPDATE qso SET id = (SELECT nw FROM rs WHERE rs.old = -qso.id)');
           db.exec('CREATE TEMP TABLE gq AS SELECT g.grp, rs.nw qso FROM qso_grp_qso g JOIN rs ON rs.old = g.qso');
           db.exec('DELETE FROM qso_grp_qso'); db.exec('INSERT OR IGNORE INTO qso_grp_qso SELECT grp, qso FROM temp.gq'); db.exec('DROP TABLE temp.gq');
+          // diplômes (AWARD_CTRL) : mêmes QSO, nouveaux numéros
+          db.exec('CREATE TEMP TABLE aq AS SELECT a.repid, rs.nw qso, a.status, a.submit, a.credit FROM award_ctrl a JOIN rs ON rs.old = a.qso'); db.exec('DELETE FROM award_ctrl'); db.exec('INSERT OR IGNORE INTO award_ctrl SELECT * FROM temp.aq'); db.exec('DROP TABLE temp.aq');
           try { db.exec("UPDATE sqlite_sequence SET seq = (SELECT IFNULL(MAX(id), 0) FROM qso) WHERE name = 'qso'"); } catch (_) {}
         }
         db.exec('DROP TABLE temp.rs');
