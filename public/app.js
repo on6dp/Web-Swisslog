@@ -761,7 +761,10 @@ function renderPager() {
     ...keys.map((k) => { const flt = !numeric && IDX_FILTER.has(S.sort), on = flt && S.filters[S.sort] === k;
       return el('button', { class: on ? 'on' : '', title: flt ? (on ? `Afficher à nouveau tous les QSO` : `Seulement les QSO dont « ${col[1]} » commence par ${k}`) : `Aller au premier QSO dont « ${col[1]} » commence par ${k}`,
         onclick: () => { if (!flt) return seek(k); if (on) delete S.filters[S.sort]; else S.filters[S.sort] = k; S.page = 0; S.selId = null; load(); } }, numeric ? k + '...' : k); }),
-    el('span', { class: 'pinfo' }, `Page ${S.page + 1} / ${pages}`),
+    // pages : première, précédente, numéro à taper, suivante, dernière (aussi touches Page préc. / Page suiv.)
+    el('span', { class: 'pinfo pnav' }, el('button', { title: 'Première page', disabled: S.page === 0, onclick: () => goPage(0) }, '⏮'), el('button', { title: 'Page précédente (touche Page préc.)', disabled: S.page === 0, onclick: () => goPage(S.page - 1) }, '◄'),
+      ' Page ', el('input', { class: 'pgin', value: S.page + 1, 'aria-label': 'Numéro de page', title: 'Tapez un numéro de page puis Entrée', onkeydown: (e) => { if (e.key === 'Enter') goPage((parseInt(e.target.value, 10) || 1) - 1); } }), ` / ${pages} `,
+      el('button', { title: 'Page suivante (touche Page suiv.)', disabled: S.page >= pages - 1, onclick: () => goPage(S.page + 1) }, '►'), el('button', { title: 'Dernière page', disabled: S.page >= pages - 1, onclick: () => goPage(pages - 1) }, '⏭')),
     el('span', { class: 'mark', title: 'Aller au n-ième QSO de la liste' }, '▮'),
     ...[1, 10, 100, 1000, 10000, 100000, 1000000, 10000000].map((n) => el('button', { title: `Aller au QSO n° ${n.toLocaleString('fr-BE')} de la liste`, disabled: n > S.total && n !== 1, onclick: () => goPos(n - 1) }, String(n))));
   const r2 = $('#nav2'); r2.replaceChildren(
@@ -782,6 +785,8 @@ async function goPos(offset) {
   const q = S.rows[offset - S.page * S.pageSize];
   if (q) { S.selId = q.id; renderRows(); const tr = $('#grid tbody tr.sel'); if (tr) tr.scrollIntoView({ block: 'center' }); }
 }
+addEventListener('keydown', (e) => { if (!['PageDown', 'PageUp'].includes(e.key) || e.ctrlKey || e.altKey) return; const t = e.target; if (t && (t.closest('.win') || /INPUT|TEXTAREA|SELECT/.test(t.tagName))) return;
+  e.preventDefault(); goPage(S.page + (e.key === 'PageDown' ? 1 : -1)); });
 const goPage = (p) => { const pages = Math.max(1, Math.ceil(S.total / S.pageSize)); const n = Math.min(pages - 1, Math.max(0, p)); if (n !== S.page) { S.page = n; load(); } };
 async function load() {
   const p = new URLSearchParams({ limit: S.pageSize, offset: S.page * S.pageSize, sort: S.group || S.sort, dir: S.group ? 'asc' : S.dir });
@@ -6566,6 +6571,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.54'),
+    el('ul', {}, ['Carnet : navigation par pages à côté de « Page x / y » — ⏮ première, ◄ précédente, numéro de page à taper (Entrée), ► suivante, ⏭ dernière ; touches Page préc. / Page suiv. du clavier'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.53'),
     el('ul', {}, ['Carnet : les boutons A…Z / 0…9 n’affichent plus que les QSO dont la colonne de tri commence par ce caractère (ex. J : seulement les indicatifs en J) ; le bouton choisi est en rouge, un 2e clic réaffiche tout. Pour les colonnes numériques (N° record, date, fréquence), le bouton saute toujours au premier QSO'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.52'),

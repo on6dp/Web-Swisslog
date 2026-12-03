@@ -797,3 +797,5 @@ tr.aws12 td{background:#ecfdf5}tr.aws11 td{background:#eff6ff}tr.aws13 td{backgr
 tr.clk{cursor:pointer}tr.clk:hover td{background:#dbeafe}
 
 .acc-email{color:#92400e}.acc-admin{color:#b91c1c}.acc-active{color:#047857}.acc-refused,.acc-disabled{color:#6b7280}tr.clk.on td{background:#bfdbfe}
+
+.navrow .pnav{display:flex;align-items:center;gap:4px;font-weight:700}.navrow .pnav button{padding:1px 8px}.navrow .pgin{width:58px;text-align:center;font-weight:700;padding:2px 4px;border-radius:8px;border:1px solid #94a3b8}
