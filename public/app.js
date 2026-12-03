@@ -38,7 +38,12 @@ function applyPrefs() {
   document.body.classList.toggle('fixedcols', !prefs.autoFit);
   document.body.classList.toggle('nosmeter', !prefs.smeter);
 }
-const utcNow = () => new Date().toISOString();
+// Outils › Simulation Date / Heure : Temps réel, Manuel (date/heure fixes) ou Automatique (départ + « Pas » toutes les « Intervalle »)
+let SIM = null; try { SIM = JSON.parse(sessionStorage.getItem('on6dplog.sim') || 'null'); } catch (_) {}
+const hms = (t) => { const p = String(t || '0').split(':').map((x) => +x || 0); while (p.length < 3) p.unshift(0); return (p[0] * 3600 + p[1] * 60 + p[2]) * 1000; };
+const simDate = () => { if (!SIM || SIM.mode === 'real') return new Date(); const base = Date.parse(`${SIM.date}T00:00:00Z`) + hms(SIM.start); if (SIM.mode === 'manual') return new Date(base);
+  const iv = Math.max(1000, hms(SIM.interval)), n = Math.floor((Date.now() - SIM.t0) / iv); return new Date(base + n * hms(SIM.step)); };
+const utcNow = () => simDate().toISOString();
 const fmtDate = (d) => (d && d.length === 10 ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : d || '');
 const toIsoDate = (d) => { const m = (d || '').match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? `${m[3]}-${m[2]}-${m[1]}` : d; };
 const fmtFreq = (k) => (k ? (Math.round(k * 1000) / 1000).toString() : '');
@@ -261,7 +266,7 @@ const MENUS = () => ({
       warnYesNo(`Le compteur de la base de données donnerait au prochain QSO le N° ${next.toLocaleString('fr-BE')}, alors que le plus grand N° existant est ${c.max.toLocaleString('fr-BE')} (des QSO récents ont été supprimés).\nRemettre le compteur à zéro pour que le prochain QSO reçoive le N° ${(c.max + 1).toLocaleString('fr-BE')} ?`,
         async () => { const r = await jpost('/api/dbcounter', {}); infoWin(`Compteur remis à zéro : le prochain QSO recevra le N° ${(r.max + 1).toLocaleString('fr-BE')}.`); }); }],
     ['Rafraîchit la connexion de la base de données', () => reconnect()],
-    ['Simulation Date / Heure', NA], SEP,
+    ['Simulation Date / Heure', () => winSimDate(), { chkFn: () => !!(SIM && SIM.mode !== 'real') }], SEP,
     ['Pour experts seulement', null, { sub: [['Requête SQL...', NA]] }],
     ['Résoudre les conflits de champ de statistique', NA],
   ],
@@ -1117,6 +1122,23 @@ async function statUpdateOnline() {
     if (j.phase === 'terminé' || j.phase === 'erreur' || !wins.has(id)) { clearInterval(t); STATV = await api('/api/statdb/version').catch(() => STATV); memberDefs = null;
       if (j.phase === 'terminé') { closeWin(id); const iw = 'statupdok'; makeWin(iw, 'Information', el('div', {}, el('div', { class: 'msg' }, el('span', { style: 'font-size:26px;float:left;margin:0 12px 6px 0' }, 'ℹ️'), `${j.result || 'Base des statistiques mise à jour'}. Le log va se recharger à présent pour terminer la mise à jour.`),
         el('div', { class: 'wbtns', style: 'justify-content:center' }, el('button', { class: 'ok', onclick: () => { closeWin(iw); if (pref('saveOnQuit')) saveDesk(); location.reload(); } }, 'OK'))), { w: 560, x: 340, y: 180 }); } } }, 1000);
+}
+function simBadge() { let b = document.getElementById('simbadge'); if (!SIM || SIM.mode === 'real') { if (b) b.remove(); return; }
+  if (!b) { b = el('span', { id: 'simbadge', title: 'Outils › Simulation Date / Heure', onclick: () => winSimDate() }); $('#titlebar').append(b); } b.textContent = `⏱ SIMULATION ${simDate().toISOString().slice(0, 16).replace('T', ' ')} UTC`; }
+setInterval(simBadge, 1000);
+function winSimDate() {
+  const id = 'simdate'; if (wins.has(id)) return makeWin(id);
+  const S0 = SIM || { mode: 'real', date: new Date().toISOString().slice(0, 10), start: '00:00:00', interval: '0:0:10', step: '0:15:0' };
+  const d = el('input', { type: 'date', value: S0.date, 'aria-label': 'Simul. Date' }), st = el('input', { value: S0.start, 'aria-label': 'Heure début', style: 'width:90px' }), iv = el('input', { value: S0.interval, 'aria-label': 'Intervalle', style: 'width:90px' }), sp = el('input', { value: S0.step, 'aria-label': 'Pas', style: 'width:90px' });
+  const R = (v, t) => { const r = el('input', { type: 'radio', name: 'simmode', value: v, checked: S0.mode === v }); return [r, el('label', { class: 'chk' }, r, ' ' + t)]; }, M = [R('manual', 'Manuel'), R('auto', 'Automatique'), R('real', 'Temps réel')];
+  const title = el('span', { class: 'simt' }), apply = () => { const mode = M.find(([r]) => r.checked)[0].value; SIM = mode === 'real' ? null : { mode, date: d.value, start: st.value, interval: iv.value, step: sp.value, t0: Date.now() };
+    try { if (SIM) sessionStorage.setItem('on6dplog.sim', JSON.stringify(SIM)); else sessionStorage.removeItem('on6dplog.sim'); } catch (_) {} simBadge(); title.textContent = fmtDate(simDate().toISOString().slice(0, 10)) + (SIM ? ' ' + simDate().toISOString().slice(11, 19) : ''); };
+  [d, st, iv, sp, ...M.map(([r]) => r)].forEach((e) => e.addEventListener('change', apply)); apply();
+  makeWin(id, 'Simulation Date / &Heure', el('div', { class: 'qsw simw' }, el('div', { class: 'simh' }, el('b', {}, 'Simulation Date /Heure :'), title),
+    el('div', { class: 'simg' }, el('b', {}, 'Simul. Date :'), d, el('b', {}, 'Heure début :'), st, el('b', {}, 'Intervalle :'), iv, el('b', {}, 'Pas en HH:MM:SS :'), sp),
+    el('fieldset', { class: 'uplf' }, el('legend', {}, 'Mode'), el('div', { class: 'olr', style: 'justify-content:space-around' }, ...M.map((x) => x[1]))),
+    el('p', { class: 'hint' }, 'Manuel : l’heure des QSO reste à la date et l’heure de début. Automatique : elle part de là et avance du « Pas » toutes les « Intervalle » (secondes réelles). Temps réel : heure UTC normale. La simulation ne vaut que pour cet onglet.')),
+    { w: 470, x: 320, y: 100 });
 }
 // message « Information » (ℹ️) comme Swisslog
 function infoWin(text) {
@@ -6368,6 +6390,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.35'),
+    el('ul', {}, ['Outils › Simulation Date / Heure : Manuel, Automatique (Pas / Intervalle) ou Temps réel, pour saisir un log papier ; « ⏱ SIMULATION » en rouge dans la barre de titre tant qu\'elle est active'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.34'),
     el('ul', {}, ['Outils › Rafraîchit la connexion de la base de données : rouvre le carnet, relit la configuration, la base des statistiques et la table des pays (après une modification faite en dehors du log)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.33'),
