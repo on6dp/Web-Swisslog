@@ -1062,7 +1062,7 @@ async function winInfEdit() {
   const info = el('span', { class: 'gmsg' }), fileIn = el('input', { type: 'file', accept: '.csv,.txt,.tsv', style: 'display:none' }), from = el('input', { readOnly: true, 'aria-label': 'Importe de', style: 'width:260px' });
   let data = null, cur = -1, off = 0;
   const LIM = 500;
-  const draw = () => { if (!data) return; const t = el('table', { class: 'mini-table' }, el('thead', {}, el('tr', {}, el('th', {}, ''), ...data.columns.map((c) => el('th', {}, c)))),
+  const draw = () => { if (!data) return; const t = el('table', { class: 'mini-table notr' }, el('thead', {}, el('tr', {}, el('th', {}, ''), ...data.columns.map((c) => el('th', {}, c)))),
       el('tbody', {}, ...data.rows.map((r, i) => el('tr', { class: i === cur ? 'on' : '', onclick: () => { cur = i; draw(); } }, el('td', {}, i === cur ? '▶' : ''),
         ...r.slice(1).map((v, k) => el('td', { contenteditable: i === cur ? 'true' : 'false', 'data-k': k, oninput: () => (dirty = true) }, v == null ? '' : String(v)))))));
     body.replaceChildren(t); info.textContent = `${data.total.toLocaleString('fr-BE')} ligne(s)${data.total > LIM ? ` — ${off + 1} à ${Math.min(off + LIM, data.total)}` : ''}`; };
@@ -4547,7 +4547,7 @@ async function winWizard(pathRel, created, defName) {
   const panes = { Query: el('div', {}, tabsInfo, gridBox, dl), Layout: layoutBox, SQL: el('div', { class: 'wizpad' }, sqlBox), Preview: prevBox };
   const tabBtns = Object.keys(panes).map((t) => el('button', { class: 'tab' + (t === 'Query' ? ' on' : ''), onclick: () => showTab(t) }, t));
   function showTab(t) {
-    tabBtns.forEach((b) => b.classList.toggle('on', b.textContent === t));
+    tabBtns.forEach((b) => b.classList.toggle('on', (b.dataset.fr || b.textContent) === t));
     for (const [k, p] of Object.entries(panes)) p.hidden = k !== t;
     if (t === 'Query') { drawTables(); drawGrid(); } else if (t === 'Layout') drawLayout(); else if (t === 'SQL') drawSql(); else drawPreview();
   }
@@ -4841,7 +4841,7 @@ function winStatPage() {
       el('div', { class: 'hint' }, 'Champs : [Date] [Heure] [Titre]. Le n° de page est ajouté par le navigateur (option « En-têtes et pieds de page » de sa boîte d’impression).')),
     Echelle: el('div', { class: 'pgcol' }, el('label', { class: 'agl' }, el('span', {}, 'Ajuster à :'), el('input', { type: 'number', min: 20, max: 200, value: P.scale, style: 'width:80px', oninput: (e) => { P.scale = Math.max(20, Math.min(200, +e.target.value || 100)); } }), ' % de la taille normale')) };
   const tabs = Object.keys(panes).map((k) => el('button', { class: 'tab', onclick: () => show(k) }, k));
-  const show = (k) => { tabs.forEach((b) => b.classList.toggle('on', b.textContent === k)); for (const [n, p] of Object.entries(panes)) p.hidden = n !== k; };
+  const show = (k) => { tabs.forEach((b) => b.classList.toggle('on', (b.dataset.fr || b.textContent) === k)); for (const [n, p] of Object.entries(panes)) p.hidden = n !== k; };
   makeWin(id, 'Mise en page : Style standard', el('div', { class: 'pgwin' }, el('div', { class: 'tabs' }, ...tabs), ...Object.values(panes),
     el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: () => { store.set('statPage', P); closeWin(id); } }, '✔ OK'), el('button', { onclick: () => closeWin(id) }, 'Annuler'))), { w: 640, x: 320, y: 60 });
   drawP(); show('Page');
@@ -5936,7 +5936,7 @@ async function winSwlCtry() {
     let letter = '';
     const g = swGrid([{ label: 'Abrév. DXCC', ro: true, w: 90 }, { label: 'suppr.', ro: true, w: 50 }, { label: 'Nom DXCC', ro: true }], rows.slice(), { sort: 0 });
     const keys = ['Tout', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'];
-    const lb = keys.map((k) => el('button', { class: k === 'Tout' ? 'on' : '', onclick: () => { letter = k === 'Tout' ? '' : k; lb.forEach((b) => b.classList.toggle('on', b.textContent === k)); g.set(rows.filter((r) => !letter || String(r[0]).startsWith(letter))); } }, k));
+    const lb = keys.map((k) => el('button', { class: k === 'Tout' ? 'on' : '', onclick: () => { letter = k === 'Tout' ? '' : k; lb.forEach((b) => b.classList.toggle('on', (b.dataset.fr || b.textContent) === k)); g.set(rows.filter((r) => !letter || String(r[0]).startsWith(letter))); } }, k));
     const ok = () => { const r = g.current(); if (r) { closeWin(wid); loadDx(r.o.id); } };
     g.el.addEventListener('dblclick', ok);
     makeWin(wid, 'Sélection DXCC', el('div', { class: 'gwin' }, el('div', { class: 'gpane', style: 'min-height:260px' }, g.el), el('div', { class: 'tabs bottom ctletters' }, ...lb),
@@ -6444,6 +6444,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.42'),
+    el('ul', {}, ['Traduction des fenêtres dans les 7 langues de la page de connexion (anglais, allemand, espagnol, italien, portugais, néerlandais) : titres, libellés, boutons, messages et bulles d\'aide'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.41'),
     el('ul', {}, ['Outils › Résoudre les conflits de champ de statistique : statistiques privées sur un champ d\'une statistique standard, champ proposé, « Modifier champ » déplace les valeurs des QSO concernés — le menu Outils est complet'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.39'),
@@ -7021,7 +7023,7 @@ function winKeyer() {
   const play = (m) => { if (!m) return; const log = /\[L\]|\{LOG\}/.test(m.t), one = wkExpand(m.t.replace(/\[L\]|\{LOG\}/g, '')).trim(), s = Array(Math.max(1, +m.rep || 1)).fill(one).join(' ');
     if (!WK.ok) { st.textContent = 'WinKeyer non connecté'; return; } wkSend(s + ' ');
     inp.value += (inp.value && !inp.value.endsWith('\n') ? '\n' : '') + s + '\n'; inp.scrollTop = inp.scrollHeight;
-    if (log) { const w = wins.get('add'), b = w && [...w.querySelectorAll('button')].find((x) => x.textContent === 'Sauve'); if (b) { b.click(); st.textContent = 'QSO enregistré'; } else st.textContent = 'Pas de fenêtre Ajout de QSO ouverte : QSO non enregistré'; } };
+    if (log) { const w = wins.get('add'), b = w && [...w.querySelectorAll('button')].find((x) => (x.dataset.fr || x.textContent) === 'Sauve'); if (b) { b.click(); st.textContent = 'QSO enregistré'; } else st.textContent = 'Pas de fenêtre Ajout de QSO ouverte : QSO non enregistré'; } };
   wkPlay = play;
   const macros = el('select', { 'aria-label': 'Macros' }, el('option', { value: '' }, ''), ...c.macros.map((m, i) => [m, i]).sort((x, y) => x[0].n.localeCompare(y[0].n, 'fr', { numeric: true })).map(([m, i]) => el('option', { value: i, title: m.t }, m.n)));
   macros.addEventListener('change', () => { if (macros.value !== '') { play(wkConf().macros[+macros.value]); macros.value = ''; } });
