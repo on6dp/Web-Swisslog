@@ -39,7 +39,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '1.55'; // à augmenter à chaque mise à jour publiée
+const VERSION = '1.56'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-02'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -2351,8 +2351,24 @@ const server = http.createServer(async (req, res) => {
         for (const r of rows) { const name = String(r.NAME || '').trim(), m = String(r.FIELD || '').replace(/^.*\./, '').toUpperCase().match(/^P_DIPL_(\d+)$/); if (!name || !m || seen.has(name)) continue;
           const dxc = statMatrix.parseCheck(r.CHECKSQL).filter((c) => /(^|\.)P_DXCC$/i.test(c.field));
           if (dxc.length && !dxc.every((c) => (dx && c.vals.includes(String(dx).toUpperCase())) !== c.neg)) continue;
-          seen.set(name, { name, field: 'P_DIPL_' + m[1], key: 'app_swisslog_p_dipl_' + m[1], dxonly: dxc.length > 0 }); } }
+          seen.set(name, { name, field: 'P_DIPL_' + m[1], key: 'app_swisslog_p_dipl_' + m[1], dxonly: dxc.length > 0, refs: /^INF_/i.test(String(r.DESCTABLE || '').trim()) && !!r.DESCKEY }); } }
       return send(res, 200, { dx, stats: [...seen.values()].sort((a, b) => a.name.localeCompare(b.name, 'fr', { numeric: true })) });
+    }
+    // Ajout / Edition de QSO, onglet QTH : liste des références d'une statistique (table d'information), filtrée par le texte tapé et le pays du QSO
+    if (p === '/api/statrefs' && req.method === 'GET') {
+      let s; try { s = sdbOpen(); } catch (_) { return send(res, 200, { rows: [] }); }
+      const name = String(u.searchParams.get('name') || ''), q = String(u.searchParams.get('q') || '').trim().slice(0, 60), dx = String(u.searchParams.get('dx') || '').trim().toUpperCase(), lim = Math.min(500, +(u.searchParams.get('limit') || 200));
+      let d = null; for (const t of ['PRIV_STAT', 'STD_STAT']) { try { d = s.prepare(`SELECT * FROM ${t} WHERE NAME = ?`).get(name); } catch (_) {} if (d) break; }
+      const tab = d && String(d.DESCTABLE || '').trim(); if (!d || !/^INF_[A-Za-z0-9_]+$/.test(tab) || !d.DESCKEY) return send(res, 200, { rows: [] });
+      const qi = (x) => '"' + String(x).replace(/"/g, '""') + '"';
+      let cols; try { cols = s.prepare(`PRAGMA table_info(${qi(tab)})`).all().map((c) => c.name); } catch (_) { return send(res, 200, { rows: [] }); } if (!cols.length) return send(res, 200, { rows: [] });
+      const key = cols.find((c) => c.toUpperCase() === String(d.DESCKEY).toUpperCase()) || cols[0], desc = cols.find((c) => c.toUpperCase() === String(d.DESCFIELD || '').toUpperCase() && c !== key) || cols.find((c) => /NAME|DESC|NOM|BEZ/i.test(c) && c !== key) || null;
+      const dxc = dx ? cols.find((c) => /^(PREFIX|PFX|DXCC|P_DXCC|DXCC_PFX|DXCC_PREFIX|COUNTRY_PFX)$/i.test(c)) : null;
+      const where = [], args = []; if (q) { where.push(`(${qi(key)} LIKE ?${desc ? ` OR ${qi(desc)} LIKE ?` : ''})`); args.push(q + '%'); if (desc) args.push('%' + q + '%'); }
+      const run = (useDx) => { const w = [...where], a = [...args]; if (useDx) { w.push(`UPPER(TRIM(${qi(dxc)})) = ?`); a.push(dx); }
+        return s.prepare(`SELECT ${qi(key)} AS k${desc ? `, ${qi(desc)} AS d` : ''} FROM ${qi(tab)}${w.length ? ' WHERE ' + w.join(' AND ') : ''} ORDER BY ${qi(key)} LIMIT ${lim}`).all(...a); };
+      let rows = []; try { rows = dxc ? run(true) : []; if (!rows.length) rows = run(false); } catch (e) { return send(res, 200, { rows: [], error: e.message }); }
+      return send(res, 200, { rows: rows.map((r) => [String(r.k ?? ''), r.d == null ? '' : String(r.d)]), byDx: !!(dxc && rows.length) });
     }
     // Ajout / Edition de QSO, onglet Station : numéros de membre (AGCW, EPC, FT8DMC, NDG…) trouvés dans les tables d'information des statistiques C_SPn
     if (p === '/api/members' && req.method === 'GET') {

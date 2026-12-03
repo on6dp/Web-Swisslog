@@ -2617,6 +2617,26 @@ function memberStats() {
   // Options › Statistiques actives : les statistiques désactivées ne sont pas contrôlées dans l'Ajout de QSO
   return memberDefs.then((l) => l.filter(([n]) => !(CONFIG.statoff || []).includes(n)));
 }
+// liste des références d'une statistique (POTA, SOTA, WCA, DME…) : suggestions en tapant, et liste complète avec recherche (bouton ▾)
+function refPicker(inp, name, dxOf) {
+  const dl = el('datalist', { id: 'refdl-' + Math.random().toString(36).slice(2) }); inp.setAttribute('list', dl.id); inp.after(dl); let t = null;
+  inp.addEventListener('input', () => { clearTimeout(t); t = setTimeout(async () => { const q = inp.value.trim(); if (q.length < 2) return;
+    try { const r = await api('/api/statrefs?' + new URLSearchParams({ name, q, dx: dxOf() || '', limit: 50 })); dl.replaceChildren(...r.rows.map(([k, d]) => el('option', { value: k }, d))); } catch (_) {} }, 250); });
+}
+function refPopup(inp, name, dx) {
+  document.querySelectorAll('.refpop').forEach((x) => x.remove());
+  const q = el('input', { placeholder: 'Rechercher (référence ou nom)…', 'aria-label': 'Rechercher une référence' }), list = el('div', { class: 'reflist' }), info = el('div', { class: 'hint' });
+  const pop = el('div', { class: 'fpop refpop', onclick: (e) => e.stopPropagation() }, el('div', { class: 'fpt' }, `Références ${name}`), q, info, list,
+    el('div', { class: 'wbtns' }, el('button', { onclick: () => { inp.value = ''; inp.dispatchEvent(new Event('input')); pop.remove(); } }, 'Vider'), el('span', { style: 'flex:1' }), el('button', { onclick: () => pop.remove() }, 'Fermer')));
+  const r0 = inp.getBoundingClientRect(); pop.style.left = Math.max(8, Math.min(innerWidth - 420, r0.right - 400)) + 'px'; pop.style.top = Math.max(8, Math.min(innerHeight - 430, r0.bottom + 4)) + 'px';
+  document.body.append(pop); setTimeout(() => addEventListener('click', function off(e) { if (!pop.contains(e.target)) { pop.remove(); removeEventListener('click', off); } }), 0);
+  let t = null; const fill = async () => { info.textContent = 'Recherche…';
+    try { const r = await api('/api/statrefs?' + new URLSearchParams({ name, q: q.value.trim(), dx: dx || '', limit: 300 }));
+      list.replaceChildren(...r.rows.map(([k, d]) => el('div', { class: 'refit' + (k.toUpperCase() === inp.value.trim().toUpperCase() ? ' on' : ''), title: d, onclick: () => { inp.value = k.toUpperCase(); inp.dispatchEvent(new Event('input')); pop.remove(); inp.focus(); } }, el('b', {}, k), d ? ' — ' + d : '')));
+      info.textContent = r.rows.length ? `${r.rows.length >= 300 ? '300 premières' : r.rows.length} référence(s)${r.byDx ? ` du pays ${dx}` : ''} — cliquez pour choisir` : (r.error ? 'Erreur : ' + r.error : 'Aucune référence (table d’information vide ? Outils › Mettre à jour information de diplômes)'); }
+    catch (e) { info.textContent = 'Erreur : ' + e.message; } };
+  q.addEventListener('input', () => { clearTimeout(t); t = setTimeout(fill, 250); }); q.value = inp.value.trim(); fill(); q.focus(); q.select();
+}
 function qsoForm(mode, data = {}) {
   const f = {}, out = {};
   let extra = {}; try { extra = data.extra ? JSON.parse(data.extra) : {}; } catch (_) {}
@@ -2677,7 +2697,8 @@ function qsoForm(mode, data = {}) {
     for (const k of statKeys) if (!defs.some((d) => d.key === k)) { const i = f['x:' + k]; if (i && i.value.trim()) { const lab = i.getAttribute('aria-label'); defs.push({ name: lab, key: k }); } else delete f['x:' + k]; }
     defs.sort((x, y) => x.name.localeCompare(y.name, 'fr', { numeric: true })); statKeys = defs.map((d) => d.key);
     statBody.replaceChildren(...defs.map((d) => { let i = f['x:' + d.key]; if (!i) { i = xin(d.key, { 'aria-label': d.name, class: 'cell up' }); const o = OLDK[d.name]; if (!i.value && o && o !== d.key && extra[o]) i.value = extra[o]; }
-      return el('tr', {}, el('td', {}, d.name + ':'), el('td', {}, i)); }));
+      if (d.refs && !i._refs) { i._refs = true; refPicker(i, d.name, () => out.dxcc.value); }
+      return el('tr', {}, el('td', {}, d.name + ':'), el('td', { class: 'refcell' }, i, d.refs ? el('button', { class: 'refbtn', type: 'button', title: `Liste des références ${d.name}`, 'aria-label': `Liste des références ${d.name}`, onclick: (e) => { e.stopPropagation(); refPopup(i, d.name, out.dxcc.value); } }, '▾') : '')); }));
   };
   drawStats(data.call || '');
   const qthPane = el('div', { class: 'qthpane' }, qthL, el('div', { class: 'statbox' },
@@ -6574,6 +6595,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.56'),
+    el('ul', {}, ['Ajout / Edition de QSO, onglet QTH : bouton ▾ à côté de chaque statistique (POTA, SOTA, WCA, ILLW, DME…) — liste des références de sa table d’information, d’abord celles du pays du QSO, avec recherche par référence ou par nom ; un clic la met dans le QSO. En tapant, des suggestions apparaissent aussi'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.55'),
     el('ul', {}, ['Carnet : touche Suppr = supprimer le ou les QSO sélectionnés (avec confirmation), comme Fonctions › Supprime › Supprime les QSOs sélectionnés'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.54'),

@@ -799,3 +799,6 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:#dbeafe}
 .acc-email{color:#92400e}.acc-admin{color:#b91c1c}.acc-active{color:#047857}.acc-refused,.acc-disabled{color:#6b7280}tr.clk.on td{background:#bfdbfe}
 
 .navrow .pnav{display:flex;align-items:center;gap:4px;font-weight:700}.navrow .pnav button{padding:1px 8px}.navrow .pgin{width:58px;text-align:center;font-weight:700;padding:2px 4px;border-radius:8px;border:1px solid #94a3b8}
+
+.refcell{display:flex;gap:3px;align-items:center}.refcell input{flex:1;min-width:0}.refbtn{padding:0 6px;min-height:22px;font-size:12px;border-radius:6px}
+.refpop{width:400px;max-height:420px}.reflist{overflow:auto;max-height:300px;border:1px solid #cbd5e1;border-radius:8px}.refit{padding:3px 8px;cursor:pointer;border-bottom:1px solid #eef2f7;font-size:13px}.refit:hover{background:#dbeafe}.refit.on{background:#1d4ed8;color:#fff}
