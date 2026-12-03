@@ -228,7 +228,7 @@ const MENUS = () => ({
     ['Enregistre les cartes QSL', () => qslRec(!QR.on), { chkFn: () => QR.on }],
     ['Synchronisation LOTW', () => winQslSync('lotw')],
     ['Synchronisation eQSL', () => winQslSync('eqsl')], SEP,
-    ['Club Log', null, { sub: [['Définir le DXCC à partir de Club Log', NA], ['Télécharger le log', () => winUploadLog('clublog')], ['Traiter le fichier ADIF OQRS', NA]] }], SEP,
+    ['Club Log', null, { sub: [['Définir le DXCC à partir de Club Log', () => clublogDxccAsk()], ['Télécharger le log', () => winUploadLog('clublog')], ['Traiter le fichier ADIF OQRS', NA]] }], SEP,
     ['HAMLOG', null, { sub: [['Télécharger le log', () => winUploadLog('hamlog')]] }], SEP,
     ['HAMQTH', null, { sub: [['Télécharger le log', () => winUploadLog('hamqth')]] }], SEP,
     ['HRDLOG', null, { sub: [['Télécharger le log', () => winUploadLog('hrdlog')]] }], SEP,
@@ -946,6 +946,34 @@ async function winUploadLog(svc) {
       timer = setInterval(async () => { const j = await api('/api/qslsync/job/' + r.id).catch(() => null); if (!j) return; log.textContent = j.log.join('\n'); log.scrollTop = 1e9; bar.firstChild.style.width = j.pct + '%'; pct.textContent = j.pct + '%';
         if (j.done) { clearInterval(timer); go.disabled = false; load(); } }, 1000); } catch (e) { alertWin(e.message); } } }, '✔ TÉLÉCHARGER');
   makeWin(id, 'Télécharger vers ' + NAME, el('div', { class: 'qsw' }, el('div', { class: 'tabs' }, ...tabs), box, el('div', { class: 'wbtns', style: 'justify-content:center' }, go)), { w: 600, h: 520, x: 300, y: 40 });
+}
+// Outils › Club Log › Définir le DXCC à partir de Club Log : avertissement (Oui / Non) puis « Définition du DXCC à partir de Club Log »
+function clublogDxccAsk() {
+  const id = 'cldxccwarn'; if (wins.has(id)) return makeWin(id);
+  makeWin(id, 'Avertissement', el('div', {}, el('div', { class: 'msg' }, el('span', { style: 'font-size:28px;float:left;margin:0 12px 6px 0' }, '⚠️'),
+    'Attention ! Cette opération prendra beaucoup de temps ! (50-200 QSO / minute). Elle tourne sur le serveur : vous pouvez continuer à utiliser le log pendant ce temps. Il est fortement recommandé de faire une copie de sauvegarde de votre base de données (Fichier › Sauvegarde…) avant d’exécuter cette fonction. Êtes-vous vraiment sûr que vous voulez exécuter cette fonction maintenant ?'),
+    el('div', { class: 'wbtns', style: 'justify-content:center' }, el('button', { class: 'primary', onclick: () => { closeWin(id); winClublogDxcc(); } }, 'Oui'), el('button', { onclick: () => closeWin(id) }, 'Non'))), { w: 680, x: 240, y: 140 });
+}
+function winClublogDxcc() {
+  const id = 'cldxcc'; if (wins.has(id)) return makeWin(id);
+  const bar = el('div', { class: 'qsbar' }, el('div')), pct = el('div', { class: 'uplpct' }, '0%'), list = el('pre', { class: 'qslog', style: 'flex:1;height:auto;background:#fff;color:#0f172a' });
+  const md = (v, t, c) => { const r = el('input', { type: 'radio', name: 'cldm', value: v, checked: !!c }); return [r, el('label', { class: 'chk' }, r, ' ' + t)]; };
+  const M = [md('all', 'Tous les QSOs'), md('never', 'QSOs jamais traités', true), md('range', 'Sélectionnez une fourchette de date')];
+  const from = el('input', { type: 'date', 'aria-label': 'QSOs depuis' }), to = el('input', { type: 'date', 'aria-label': 'QSO jusqu’au' });
+  const dis = () => { from.disabled = to.disabled = !M[2][0].checked; }; M.forEach(([r]) => r.addEventListener('change', dis)); dis();
+  let timer = null, job = null, fixed = [];
+  const go = el('button', { class: 'ok', onclick: async () => {
+    const mode = M.find(([r]) => r.checked)[0].value;
+    try { const r = await jpost('/api/clublog-dxcc', { mode, from: from.value, to: to.value }); job = r.id; go.disabled = true; list.textContent = '';
+      timer = setInterval(async () => { const j = await api('/api/qslsync/job/' + job).catch(() => null); if (!j) return; fixed = j.fixed || []; list.textContent = fixed.join('\n') || j.log.slice(-3).join('\n'); list.scrollTop = 1e9;
+        bar.firstChild.style.width = j.pct + '%'; pct.textContent = j.pct + '%'; if (j.done) { clearInterval(timer); timer = null; go.disabled = false; saveB.disabled = !fixed.length; if (!fixed.length) list.textContent = j.log.join('\n'); load(); } }, 1000); }
+    catch (e) { alertWin(e.message); } } }, 'Début');
+  const saveB = el('button', { disabled: true, onclick: () => { const u = URL.createObjectURL(new Blob([fixed.join('\r\n')], { type: 'text/plain' })); el('a', { href: u, download: 'clublog-dxcc-corriges.txt' }).click(); setTimeout(() => URL.revokeObjectURL(u), 3000); } }, '💾 Sauver dans le fichier…');
+  makeWin(id, 'Définition du DXCC à partir de Club Log', el('div', { class: 'qsw' }, el('div', { class: 'uplbar' }, bar, pct), el('b', { style: 'text-align:center' }, 'Corrigé :'), list,
+    el('fieldset', { class: 'uplf', style: 'align-self:center' }, el('legend', {}, 'Mode'), el('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:4px 20px' }, M[0][1], M[2][1], M[1][1])),
+    el('div', { class: 'olr', style: 'justify-content:center' }, el('b', {}, 'QSOs depuis :'), from, el('b', {}, 'QSO jusqu’au :'), to),
+    el('div', { class: 'wbtns', style: 'justify-content:center' }, go, saveB, el('button', { onclick: () => { if (job && timer) jpost('/api/qslsync/job/' + job, {}, 'DELETE'); if (timer) clearInterval(timer); closeWin(id); } }, '✖ Fermer / Annuler'))),
+    { w: 620, h: 640, x: 300, y: 20 });
 }
 // Outils › Export de log vers WSJT-X/JTDX : indicatif, modes choisis → wsjtx_log.adi (enregistré dans le dossier choisi avec Chrome / Edge, sinon téléchargé)
 function winWsjtExport() {
@@ -6047,6 +6075,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.17'),
+    el('ul', {}, ['Outils › Club Log › Définir le DXCC à partir de Club Log : avertissement puis « Définition du DXCC à partir de Club Log » (Tous / jamais traités / fourchette de date, liste des corrections, Sauver dans le fichier) — clé API Club Log requise'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.16'),
     el('ul', {}, ['Outils › Club Log, HAMLOG, HAMQTH, HRDLOG, QRZ › Télécharger le log : fenêtres « Télécharger vers … » (Détails, Traitement) ; seuls les QSO pas encore envoyés partent et sont marqués envoyés (comme les envois en temps réel)', 'Outils › Export de log vers WSJT-X/JTDX : indicatif, sélection des modes, enregistrement de wsjtx_log.adi dans le répertoire choisi', 'Outils › Définit les groupes de QSOs : fenêtre « Sélection d\'un groupe de QSOs »'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.15'),

@@ -33,7 +33,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '1.16'; // à augmenter à chaque mise à jour publiée
+const VERSION = '1.17'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-02'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -496,6 +496,30 @@ function markUploaded(id, results) {
   db.prepare('UPDATE qso SET extra=? WHERE id=?').run(JSON.stringify(x), id);
 }
 function onlineUpload(id) { try { const q = db.prepare('SELECT * FROM qso WHERE id=?').get(id); if (!q) return; olog.upload(q, rowToAdif(q)).then((r) => { markUploaded(id, r); if (r.length) sse('olog', { id, call: q.call, results: r }); }).catch(() => {}); } catch (_) {} }
+// Outils › Club Log › Définir le DXCC à partir de Club Log : DXCC, pays, continent, zone CQ de chaque QSO selon Club Log (API dxcc, clé API requise)
+function clublogDxcc(o) {
+  return qsync.run('cldxcc', async (j) => {
+    const c = olog.conf().clublog; if (!c.apikey) throw new Error('Club Log demande une clé API d\u2019application (Options › Carnets de trafic en ligne › CLUBLOG)');
+    const w = [], a = {}; if (o.mode === 'never') w.push("IFNULL(json_extract(CASE WHEN json_valid(extra) THEN extra END, '$.app_on6dplog_clublog_dxcc'), '') = ''");
+    if (o.mode === 'range') { if (o.from) { w.push('qso_date >= :f'); a.f = o.from; } if (o.to) { w.push('qso_date <= :t'); a.t = o.to; } }
+    const rows = db.prepare(`SELECT id, call, qso_date, time_on, dxcc, country, cont, cqz, extra FROM qso ${w.length ? 'WHERE ' + w.join(' AND ') : ''} ORDER BY qso_date, time_on`).all(a);
+    j.say(`${rows.length} QSO à vérifier auprès de Club Log…`); j.fixed = []; let fails = 0;
+    const up = db.prepare('UPDATE qso SET dxcc=?, country=?, cont=?, cqz=?, extra=? WHERE id=?'), mark = db.prepare('UPDATE qso SET extra=? WHERE id=?');
+    for (let i = 0; i < rows.length && !j.stop; i++) {
+      const q = rows[i], dt = `${q.qso_date}T${String(q.time_on || '00:00:00').padEnd(8, ':00').slice(0, 8)}Z`;
+      try {
+        const r = await fetch('https://clublog.org/dxcc?' + new URLSearchParams({ call: q.call, date: dt, api: c.apikey, full: '1' }), { signal: AbortSignal.timeout((+c.timeout || 15) * 1000) });
+        if (!r.ok) throw new Error('HTTP ' + r.status); const d = await r.json(); fails = 0;
+        let x = {}; try { x = JSON.parse(q.extra || '{}') || {}; } catch (_) {} x.app_on6dplog_clublog_dxcc = 'Y';
+        if (d && +d.DXCC && +d.DXCC !== +q.dxcc) { up.run(+d.DXCC, d.Name || q.country, d.Continent || q.cont, +d.CQZ || q.cqz, JSON.stringify(x), q.id);
+          const t = `${q.call}  ${q.qso_date}  ${q.country || '?'} (${q.dxcc || '-'})  →  ${d.Name} (${d.DXCC})`; j.fixed.push(t); j.qsl.push({ id: q.id, call: q.call, date: q.qso_date, band: '', mode: '', qsl: '' }); j.say('Corrigé : ' + t); }
+        else mark.run(JSON.stringify(x), q.id);
+      } catch (e) { j.errors.push({ call: q.call, date: q.qso_date, msg: e.message }); if (++fails >= 5) { j.say('Arrêt : Club Log ne répond pas (' + e.message + ').'); break; } }
+      j.pct = Math.round(((i + 1) / rows.length) * 100); await new Promise((ok) => setTimeout(ok, 250));
+    }
+    j.say(`Terminé : ${j.fixed.length} QSO corrigé(s).`);
+  });
+}
 // Outils › Club Log / HAMLOG / HAMQTH / HRDLOG / QRZ › Télécharger le log : QSO pas encore envoyés (fourchette de dates, indicatif)
 function bulkUpload(svc, o) {
   const key = { clublog: 'clublog', hamlog: 'hamlogeu', hamqth: 'hamqth', hrdlog: 'hrdlog', qrz: 'qrzcom' }[svc]; if (!key) throw new Error('service inconnu');
@@ -1577,7 +1601,8 @@ const server = http.createServer(async (req, res) => {
       try { const j = qsync.start(kind, steps.length ? steps : ok, b.opts || {}); return send(res, 200, { id: j.id }); } catch (e) { return send(res, 409, { error: e.message }); } }
     m = p.match(/^\/api\/qslsync\/job\/(\w+)$/);
     if (m) { const j = qsync.job(m[1]); if (!j) return send(res, 404, { error: 'tâche inconnue' }); if (req.method === 'DELETE') { j.stop = true; return send(res, 200, { ok: true }); }
-      return send(res, 200, { kind: j.kind, step: j.step, done: j.done, pct: j.pct, log: j.log, errors: j.errors.slice(0, 2000), qsl: j.qsl.slice(-2000), files: j.files, manual: !!j.manual, exported: (j.exported || []).map((e) => ({ name: e.name, station: e.station, n: e.ids.length, sent: !!e.sent })) }); }
+      return send(res, 200, { kind: j.kind, step: j.step, done: j.done, pct: j.pct, log: j.log, errors: j.errors.slice(0, 2000), fixed: (j.fixed || []).slice(-5000), qsl: j.qsl.slice(-2000), files: j.files, manual: !!j.manual, exported: (j.exported || []).map((e) => ({ name: e.name, station: e.station, n: e.ids.length, sent: !!e.sent })) }); }
+    if (p === '/api/clublog-dxcc' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')); try { return send(res, 200, { id: clublogDxcc(b).id }); } catch (e) { return send(res, 409, { error: e.message }); } }
     if (p === '/api/upload-log' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')); try { return send(res, 200, { id: bulkUpload(String(b.svc || ''), b).id }); } catch (e) { return send(res, 409, { error: e.message }); } }
     if (p === '/api/qslsync/files' && req.method === 'GET') { const d = qsync.dir(); return send(res, 200, fs.readdirSync(d).filter((f) => /\.adi$/i.test(f)).map((f) => { const st = fs.statSync(path.join(d, f)); return { name: f, size: st.size, date: st.mtime.toISOString() }; }).sort((x, y) => y.date.localeCompare(x.date))); }
     m = p.match(/^\/api\/qslsync\/file\/([\w.-]+\.adi)$/i);
