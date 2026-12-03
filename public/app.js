@@ -237,7 +237,7 @@ const MENUS = () => ({
     ['Compléter les QSO QO-100 (QRG ≥ 2 400 000 : SAT / QO-100)', () => fixQo100()], SEP,
     ['Définit les groupes de QSOs', () => winGroups('define')], SEP,
     ["Mise à jour des QSO's basés sur la statistique du call", () => winMemberUpdate()],
-    ['Table Information', null, { sub: [['Création / Supprime', () => winInfCreate()], ['Export / Import / Edition', NA], ['Attribue les tables d\'information', NA]] }],
+    ['Table Information', null, { sub: [['Création / Supprime', () => winInfCreate()], ['Export / Import / Edition', () => winInfEdit()], ['Attribue les tables d\'information', NA]] }],
     ['Mettre à jour information de diplômes (internet)', null, { sub: [['Tous les diplômes', NA]] }],
     ['Mise à jour de la base de données statistiques', NA],
     [() => `Mise à jour de la table des pays (Dernière version: ${S.info.ctyVersion ? fmtDate(S.info.ctyVersion.replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3')) : 'inconnue'})`, () => winCty(true)], SEP,
@@ -1038,6 +1038,41 @@ async function winInfCreate() {
       el('div', { class: 'olr' }, el('b', { style: 'min-width:110px' }, 'Nom de la table :'), name, dl), el('div', { class: 'olr' }, el('b', { style: 'min-width:110px' }, 'Clé du champ :'), key, el('b', {}, 'Délimiteur :'), delim)),
     box, msg, el('div', { class: 'wbtns' }, el('button', { onclick: efface }, '🗑 Efface'), el('button', { onclick: develop }, '⇉ Développe'), el('button', { class: 'ok', onclick: create }, '✚ Création'), el('button', { onclick: test }, '✓ Test en cours'))),
     { w: 900, h: 620, x: 160, y: 20 });
+}
+// Outils › Table Information › Export / Import / Edition : grille éditable d'une table INF_… + navigateur, Exporter (CSV) et Importe
+async function winInfEdit() {
+  const id = 'infedit'; if (wins.has(id)) return makeWin(id);
+  const tables = ((await api('/api/statdef?type=S').catch(() => ({}))).tables || []).filter((t) => /^INF_/i.test(t));
+  const sel = el('select', { 'aria-label': 'Sélectionner la table d’informations' }, el('option', { value: '' }, ''), ...tables.map((t) => el('option', {}, t)));
+  const find = el('input', { 'aria-label': 'Recherche', placeholder: '🔍 recherche', style: 'width:160px' }), body = el('div', { class: 'qptw infedit' }, el('p', { class: 'hint', style: 'text-align:center;margin-top:120px' }, '<No data to display>'));
+  const info = el('span', { class: 'gmsg' }), fileIn = el('input', { type: 'file', accept: '.csv,.txt,.tsv', style: 'display:none' }), from = el('input', { readOnly: true, 'aria-label': 'Importe de', style: 'width:260px' });
+  let data = null, cur = -1, off = 0;
+  const LIM = 500;
+  const draw = () => { if (!data) return; const t = el('table', { class: 'mini-table' }, el('thead', {}, el('tr', {}, el('th', {}, ''), ...data.columns.map((c) => el('th', {}, c)))),
+      el('tbody', {}, ...data.rows.map((r, i) => el('tr', { class: i === cur ? 'on' : '', onclick: () => { cur = i; draw(); } }, el('td', {}, i === cur ? '▶' : ''),
+        ...r.slice(1).map((v, k) => el('td', { contenteditable: i === cur ? 'true' : 'false', 'data-k': k, oninput: () => (dirty = true) }, v == null ? '' : String(v)))))));
+    body.replaceChildren(t); info.textContent = `${data.total.toLocaleString('fr-BE')} ligne(s)${data.total > LIM ? ` — ${off + 1} à ${Math.min(off + LIM, data.total)}` : ''}`; };
+  let dirty = false;
+  const reload = async () => { const n = sel.value; if (!n) { data = null; body.replaceChildren(el('p', { class: 'hint', style: 'text-align:center;margin-top:120px' }, '<No data to display>')); info.textContent = ''; return; }
+    data = await api(`/api/inftable/rows?name=${encodeURIComponent(n)}&limit=${LIM}&offset=${off}&q=${encodeURIComponent(find.value)}`).catch((e) => { alertWin(e.message); return null; }); cur = data && data.rows.length ? Math.min(Math.max(cur, 0), data.rows.length - 1) : -1; dirty = false; draw(); };
+  const rowVals = () => { const tr = body.querySelectorAll('tbody tr')[cur]; return Object.fromEntries(data.columns.map((c, k) => [c, tr.querySelector(`td[data-k="${k}"]`).textContent.trim()])); };
+  const post = async () => { if (!data || cur < 0 || !dirty) return; const r = data.rows[cur], v = rowVals();
+    try { if (r[0] == null) { const x = await jpost(`/api/inftable/row?name=${encodeURIComponent(sel.value)}`, v); r[0] = x.rowid; } else await jpost(`/api/inftable/row?name=${encodeURIComponent(sel.value)}&rowid=${r[0]}`, v, 'PUT');
+      data.columns.forEach((c, k) => (r[k + 1] = v[c])); dirty = false; info.textContent = 'Ligne enregistrée.'; } catch (e) { alertWin(e.message); } };
+  const nav = async (i) => { await post(); if (!data) return; if (i === 'first') { if (off) { off = 0; await reload(); } cur = 0; } else if (i === 'last') { const lo = Math.max(0, Math.floor((data.total - 1) / LIM) * LIM); if (lo !== off) { off = lo; await reload(); } cur = data.rows.length - 1; }
+    else if (i === 'prev') { if (cur > 0) cur--; else if (off) { off -= LIM; await reload(); cur = data.rows.length - 1; } } else if (i === 'next') { if (cur < data.rows.length - 1) cur++; else if (off + LIM < data.total) { off += LIM; await reload(); cur = 0; } } draw(); };
+  const B = (t, ic, fn) => el('button', { class: 'nvb', title: t, 'aria-label': t, onclick: fn }, ic);
+  const navBar = el('div', { class: 'nvbar' }, B('Premier', '⏮', () => nav('first')), B('Précédent', '◀', () => nav('prev')), B('Suivant', '▶', () => nav('next')), B('Dernier', '⏭', () => nav('last')),
+    B('Insérer', '+', async () => { await post(); if (!data) return; data.rows.splice(cur + 1, 0, [null, ...data.columns.map(() => '')]); cur++; dirty = true; draw(); }),
+    B('Supprimer', '−', () => { if (!data || cur < 0) return; const r = data.rows[cur]; confirmWin('Supprimer cette ligne ?', 'Supprimer', async () => { if (r[0] != null) await jpost(`/api/inftable/row?name=${encodeURIComponent(sel.value)}&rowid=${r[0]}`, {}, 'DELETE'); data.rows.splice(cur, 1); data.total--; cur = Math.min(cur, data.rows.length - 1); draw(); }); }),
+    B('Modifier', '✎', () => { const td = body.querySelector('tbody tr.on td[data-k="0"]'); if (td) td.focus(); }), B('Enregistrer', '✔', post), B('Annuler', '✖', () => { dirty = false; reload(); }), B('Rafraîchir', '⟳', reload));
+  sel.addEventListener('change', () => { off = 0; cur = 0; reload(); }); let ft = null; find.addEventListener('input', () => { clearTimeout(ft); ft = setTimeout(() => { off = 0; reload(); }, 400); });
+  fileIn.addEventListener('change', async () => { const f = fileIn.files[0]; if (!f || !sel.value) return; from.value = f.name; const text = await f.text();
+    confirmWin(`Remplacer le contenu de ${sel.value} par ${f.name} ?`, 'Importe', async () => { try { const r = await jpost(`/api/inftable/import?name=${encodeURIComponent(sel.value)}`, { text }); info.textContent = `${r.n} ligne(s) importée(s)${r.header ? '' : ' (sans ligne d’en-tête : colonnes dans l’ordre)'}.`; off = 0; reload(); } catch (e) { alertWin(e.message); } }); fileIn.value = ''; });
+  makeWin(id, 'Table d’information : Export / Import / Edition', el('div', { class: 'qsw' }, el('div', { class: 'olr infbar' }, el('b', {}, 'Sélectionner la table d’informations :'), sel, navBar, find), body, info,
+    el('div', { class: 'infio' }, el('div', { class: 'olr' }, el('button', { onclick: () => { if (!sel.value) return alertWin('Choisissez d’abord la table.'); location.href = '/api/inftable/export?name=' + encodeURIComponent(sel.value); } }, '📤 Exporter'), el('span', {}, 'dans un fichier CSV (séparateur « ; »), téléchargé')),
+      el('div', { class: 'olr' }, el('button', { onclick: () => { if (!sel.value) return alertWin('Choisissez d’abord la table.'); fileIn.click(); } }, '📥 Importe'), el('span', {}, 'De'), from, fileIn), el('span', { style: 'flex:1' }),
+      el('button', { onclick: async () => { await post(); closeWin(id); } }, '✖ Fermer'))), { w: 1100, h: 640, x: 80, y: 20 });
 }
 // Outils › Export de log vers WSJT-X/JTDX : indicatif, modes choisis → wsjtx_log.adi (enregistré dans le dossier choisi avec Chrome / Edge, sinon téléchargé)
 function winWsjtExport() {
@@ -6139,6 +6174,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.21'),
+    el('ul', {}, ['Outils › Table Information › Export / Import / Edition : choix de la table INF_…, grille éditable avec navigateur (premier, précédent, suivant, dernier, insérer, supprimer, enregistrer, annuler, rafraîchir), recherche, Exporter (CSV) et Importe'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.20'),
     el('ul', {}, ['Mise à jour des QSO\'s basés sur la statistique du call : comme Swisslog, seules les statistiques dont la table d\'information existe sont listées'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.19'),

@@ -33,7 +33,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '1.20'; // à augmenter à chaque mise à jour publiée
+const VERSION = '1.21'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-02'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1642,6 +1642,40 @@ const server = http.createServer(async (req, res) => {
       const real = (s.prepare("SELECT name FROM sqlite_master WHERE type='table' AND UPPER(name)=UPPER(?)").get(name) || {}).name;
       if (req.method === 'GET') { if (!real) return send(res, 200, { exists: false, columns: [] }); return send(res, 200, { exists: true, name: real, columns: s.prepare(`PRAGMA table_info("${real}")`).all().map((c) => ({ name: c.name, type: c.type })), count: s.prepare(`SELECT COUNT(*) n FROM "${real}"`).get().n }); }
       if (req.method === 'DELETE') { if (!real) return send(res, 404, { error: 'table introuvable' }); s.exec(`DROP TABLE "${real}"`); return send(res, 200, { ok: true }); }
+    }
+    // Outils › Table Information › Export / Import / Edition : lignes d'une table INF_… (édition, export CSV, import)
+    if (p.startsWith('/api/inftable/') && p !== '/api/inftable/create') {
+      const s = sdbOpen(), name = String(u.searchParams.get('name') || ''), real = (s.prepare("SELECT name FROM sqlite_master WHERE type='table' AND UPPER(name)=UPPER(?) AND name LIKE 'INF\\_%' ESCAPE '\\'").get(name) || {}).name;
+      if (!real) return send(res, 404, { error: 'table d’information introuvable' });
+      const cols = s.prepare(`PRAGMA table_info("${real}")`).all().map((c) => c.name), Q = (c) => '"' + c.replace(/"/g, '') + '"';
+      if (p === '/api/inftable/rows' && req.method === 'GET') {
+        const lim = Math.min(5000, +u.searchParams.get('limit') || 1000), off = Math.max(0, +u.searchParams.get('offset') || 0), f = String(u.searchParams.get('q') || '').trim();
+        const w = f ? `WHERE ${cols.map((c) => `CAST(${Q(c)} AS TEXT) LIKE :f`).join(' OR ')}` : '', a = f ? { f: '%' + f + '%' } : {};
+        return send(res, 200, { name: real, columns: cols, total: s.prepare(`SELECT COUNT(*) n FROM ${Q(real)} ${w}`).get(a).n, rows: s.prepare(`SELECT rowid AS _rid, * FROM ${Q(real)} ${w} LIMIT ${lim} OFFSET ${off}`).all(a).map((r) => [r._rid, ...cols.map((c) => r[c])]) });
+      }
+      if (p === '/api/inftable/row') {
+        const b = req.method === 'DELETE' ? {} : JSON.parse((await readBody(req)).toString('utf8')), rid = +u.searchParams.get('rowid');
+        if (req.method === 'DELETE') { s.prepare(`DELETE FROM ${Q(real)} WHERE rowid=?`).run(rid); return send(res, 200, { ok: true }); }
+        const vals = cols.map((c) => (b[c] === '' || b[c] === undefined ? null : b[c]));
+        if (req.method === 'PUT') { s.prepare(`UPDATE ${Q(real)} SET ${cols.map((c) => Q(c) + '=?').join(',')} WHERE rowid=?`).run(...vals, rid); return send(res, 200, { ok: true }); }
+        if (req.method === 'POST') { const r = s.prepare(`INSERT INTO ${Q(real)} (${cols.map(Q).join(',')}) VALUES (${cols.map(() => '?').join(',')})`).run(...vals); return send(res, 200, { rowid: Number(r.lastInsertRowid) }); }
+      }
+      if (p === '/api/inftable/export' && req.method === 'GET') {
+        const esc = (x) => { x = x == null ? '' : String(x); return /[;"\r\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
+        const body = [cols.join(';'), ...s.prepare(`SELECT * FROM ${Q(real)}`).all().map((r) => cols.map((c) => esc(r[c])).join(';'))].join('\r\n') + '\r\n';
+        return send(res, 200, Buffer.from('﻿' + body, 'utf8'), 'text/csv; charset=utf-8', { 'Content-Disposition': `attachment; filename="${real}.csv"` });
+      }
+      if (p === '/api/inftable/import' && req.method === 'POST') {
+        const b = JSON.parse((await readBody(req, 60e6)).toString('utf8')), lines = String(b.text || '').replace(/^﻿/, '').split(/\r?\n/).filter((l) => l.trim());
+        const d = lines[0] && lines[0].includes('\t') ? '\t' : lines[0] && lines[0].split(';').length >= lines[0].split(',').length ? ';' : ',';
+        const split = (l) => { const o = []; let c = '', q = false; for (let i = 0; i < l.length; i++) { const ch = l[i]; if (ch === '"') { if (q && l[i + 1] === '"') { c += '"'; i++; } else q = !q; } else if (ch === d && !q) { o.push(c); c = ''; } else c += ch; } o.push(c); return o.map((x) => x.trim()); };
+        const head = lines.length ? split(lines[0]).map((x) => x.toUpperCase()) : [], hasHead = cols.every((c) => head.includes(c.toUpperCase()));
+        const idx = hasHead ? cols.map((c) => head.indexOf(c.toUpperCase())) : cols.map((_, i) => i);
+        const ins = s.prepare(`INSERT INTO ${Q(real)} (${cols.map(Q).join(',')}) VALUES (${cols.map(() => '?').join(',')})`); let n = 0;
+        s.exec('BEGIN'); try { if (b.replace !== false) s.exec(`DELETE FROM ${Q(real)}`); for (const l of lines.slice(hasHead ? 1 : 0)) { const c = split(l); ins.run(...idx.map((k) => (c[k] === undefined || c[k] === '' ? null : c[k]))); n++; } s.exec('COMMIT'); }
+        catch (e) { s.exec('ROLLBACK'); return send(res, 400, { error: e.message }); }
+        return send(res, 200, { n, header: hasHead });
+      }
     }
     if (p === '/api/inftable/create' && req.method === 'POST') {
       const b = JSON.parse((await readBody(req, 60e6)).toString('utf8')), s = sdbOpen(), name = String(b.name || '').trim().toUpperCase();
