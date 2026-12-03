@@ -978,7 +978,7 @@ function winClublogDxcc() {
 // Outils › Mise à jour des QSO's basés sur la statistique du call : membres (AGCW, DIG, HSC, SKCC, CWOPS…) repris des tables d'information INF_…
 async function winMemberUpdate() {
   const id = 'memberupd'; if (wins.has(id)) return makeWin(id);
-  const defs = await api('/api/memberstats').catch(() => []), bar = el('div', { class: 'qsbar' }, el('div')), pct = el('div', { class: 'uplpct' }, '0%'), log = el('pre', { class: 'qslog', style: 'height:90px;flex:0 0 90px' });
+  const defs = (await api('/api/memberstats').catch(() => [])).filter((d) => d.present), bar = el('div', { class: 'qsbar' }, el('div')), pct = el('div', { class: 'uplpct' }, '0%'), log = el('pre', { class: 'qslog', style: 'height:90px;flex:0 0 90px' });
   const cbs = defs.map((d) => [d, el('input', { type: 'checkbox', checked: d.present, disabled: !d.present, 'aria-label': d.name })]);
   const tb = el('tbody', {}, ...cbs.map(([d, c]) => el('tr', { class: d.present ? '' : 'muted', title: d.present ? '' : 'Table d’information absente : Fichier › Importe Statistiques' }, el('td', {}, c), el('td', {}, d.table), el('td', {}, d.name), el('td', {}, d.field), el('td', {}, d.key))));
   let timer = null;
@@ -6139,6 +6139,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.20'),
+    el('ul', {}, ['Mise à jour des QSO\'s basés sur la statistique du call : comme Swisslog, seules les statistiques dont la table d\'information existe sont listées'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.19'),
     el('ul', {}, ['Outils › Table Information › Création / Supprime : « Création d\'une table d\'Information » (source délimitée, Développe, Test en cours, Création, Efface ; onglets Définitions, SQL, Erreur)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.18'),
