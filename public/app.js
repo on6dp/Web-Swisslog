@@ -249,7 +249,7 @@ const MENUS = () => ({
     ['Séquencer à nouveau les QSOs', () => warnYesNo('Vous êtes sur le point de modifier l\'ordre physique de la Table du Carnet de Trafic !\nCeci est nécessaire pour être certain que la première et la dernière fonction ainsi que la table Pivot donnent des résultats corrects.\n\nSauvegarde la base de données !! (une copie de sécurité est faite automatiquement avant)', async () => {
       $('#st-left').textContent = 'Sauvegarde puis renumérotation des QSO…';
       const r = await jpost('/api/resequence', {});
-      alertWin(r.changed ? `${r.changed.toLocaleString('fr-BE')} QSO renumérotés : n° 1 = le QSO le plus ancien. Sauvegarde faite avant : ${r.backup}.` : `Les QSO étaient déjà dans l’ordre chronologique (sauvegarde ${r.backup}).`);
+      infoWin(`La table du Carnet de trafic a été triée avec succès !${r.changed ? `\n${r.changed.toLocaleString('fr-BE')} QSO renumérotés (n° 1 = le plus ancien). Copie de sécurité : ${r.backup}.` : ''}`);
       S.page = 0; load();
     })],
     ['Mise à zéro du compteur de BD', NA],
@@ -1110,6 +1110,11 @@ async function statUpdateOnline() {
     if (j.phase === 'terminé' || j.phase === 'erreur' || !wins.has(id)) { clearInterval(t); STATV = await api('/api/statdb/version').catch(() => STATV); memberDefs = null;
       if (j.phase === 'terminé') { closeWin(id); const iw = 'statupdok'; makeWin(iw, 'Information', el('div', {}, el('div', { class: 'msg' }, el('span', { style: 'font-size:26px;float:left;margin:0 12px 6px 0' }, 'ℹ️'), `${j.result || 'Base des statistiques mise à jour'}. Le log va se recharger à présent pour terminer la mise à jour.`),
         el('div', { class: 'wbtns', style: 'justify-content:center' }, el('button', { class: 'ok', onclick: () => { closeWin(iw); if (pref('saveOnQuit')) saveDesk(); location.reload(); } }, 'OK'))), { w: 560, x: 340, y: 180 }); } } }, 1000);
+}
+// message « Information » (ℹ️) comme Swisslog
+function infoWin(text) {
+  const id = 'info' + Date.now(); makeWin(id, 'Information', el('div', {}, el('div', { class: 'msg', style: 'white-space:pre-line' }, el('span', { style: 'font-size:26px;float:left;margin:0 12px 6px 0' }, 'ℹ️'), text),
+    el('div', { class: 'wbtns', style: 'justify-content:center' }, el('button', { class: 'ok', onclick: () => closeWin(id) }, 'OK'))), { w: 520, x: 340, y: 160 });
 }
 // avertissement Oui / Non comme Swisslog (⚠️)
 function warnYesNo(text, yes) {
@@ -6356,8 +6361,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
-    el('h3', {}, 'Version 1.30'),
-    el('ul', {}, ['Outils › Séquencer à nouveau les QSOs : avertissement Oui / Non de Swisslog ; les QSO des diplômes (Administration des diplômes) suivent la renumérotation'].map((t) => el('li', {}, t))),
+    el('h3', {}, 'Version 1.31'),
+    el('ul', {}, ['Outils › Séquencer à nouveau les QSOs : avertissement Oui / Non puis « La table du Carnet de trafic a été triée avec succès ! » comme Swisslog ; les QSO des diplômes (Administration des diplômes) suivent la renumérotation'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.29'),
     el('ul', {}, ['Outils › Définir DME de DCE, DEE, DEFE, DMVE, DMVEA, DVGE et EA PUENTES (colonne DME des tables INF_…) et Définir TPEA et Région de DME (INF_DME : TPEA → Région, PROVINCIA → Sous-région)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.28'),
