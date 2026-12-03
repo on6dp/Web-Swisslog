@@ -33,7 +33,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '1.21'; // à augmenter à chaque mise à jour publiée
+const VERSION = '1.22'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-02'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -86,7 +86,7 @@ function cfg() {
   if (cfgCache && cfgCache.db === dbName) return cfgCache.v;
   const j = (k) => { try { const v = getMeta('cfg_' + k); return v ? JSON.parse(v) : null; } catch (_) { return null; } };
   const v = { bands: j('bands') || config.bands, modes: j('modes') || config.modes, bandplan: j('bandplan') || config.bandplan, repbands: j('repbands') || config.repbands || DEFAULT_REPBANDS, repmodes: j('repmodes') || config.repmodes || DEFAULT_REPMODES, sortrules: j('sortrules') || config.sortrules || DEFAULT_SORTRULES, qsltext: j('qsltext') || config.qsltext || DEFAULT_QSLTEXT, nets: j('nets') || [], agenda: j('agenda') || [], statreps: j('statreps') || DEFAULT_STATREPS, addopts: j('addopts') || {}, myqths: j('myqths') || [], myqth: j('myqth') || '', qslactions: j('qslactions') || ['Buro', 'Direct', 'eQSL', 'EURAO', 'LOTW', 'LOTW+eQSL', 'Non', 'OQRSBureau', 'Via'] };
-  v.statoff = j('statoff') || []; // Options › Statistiques actives : statistiques désactivées
+  v.statoff = j('statoff') || []; v.infmap = j('infmap') || {}; // Table Information › Attribue les tables d'information (champ → INF_…) // Options › Statistiques actives : statistiques désactivées
   cfgCache = { db: dbName, v }; return v;
 }
 const bandOf = (khz) => { for (const [b, lo, hi] of cfg().bands) if (khz >= lo && khz <= hi) return b; return ''; };
@@ -1439,6 +1439,7 @@ const server = http.createServer(async (req, res) => {
         setMeta(db, 'cfg_myqths', JSON.stringify(next.myqths)); }
       if (typeof b.myqth === 'string') { next.myqth = b.myqth.slice(0, 40); setMeta(db, 'cfg_myqth', JSON.stringify(next.myqth)); }
       if (Array.isArray(b.qslactions)) { next.qslactions = [...new Set(b.qslactions.map((x) => String(x || '').trim().slice(0, 30)).filter(Boolean))].slice(0, 100); setMeta(db, 'cfg_qslactions', JSON.stringify(next.qslactions)); }
+      if (b.infmap && typeof b.infmap === 'object') { next.infmap = Object.fromEntries(Object.entries(b.infmap).filter(([k, t]) => /^(C_SP\d{1,2}|L_SPEZ|P_DIPL_\d{1,2})$/.test(k) && /^INF_[A-Za-z0-9_]{1,60}$/.test(String(t || '')))); setMeta(db, 'cfg_infmap', JSON.stringify(next.infmap)); }
       if (Array.isArray(b.statoff)) { next.statoff = [...new Set(b.statoff.map((x) => String(x || '').trim().slice(0, 60)).filter(Boolean))].slice(0, 2000); setMeta(db, 'cfg_statoff', JSON.stringify(next.statoff)); }
       if (Array.isArray(b.statreps)) {
         next.statreps = b.statreps.filter((r) => r && String(r.name || '').trim()).slice(0, 200).map((r) => ({ name: String(r.name).trim().slice(0, 60), desc: String(r.desc || '').slice(0, 200),

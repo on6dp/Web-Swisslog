@@ -237,7 +237,7 @@ const MENUS = () => ({
     ['Compléter les QSO QO-100 (QRG ≥ 2 400 000 : SAT / QO-100)', () => fixQo100()], SEP,
     ['Définit les groupes de QSOs', () => winGroups('define')], SEP,
     ["Mise à jour des QSO's basés sur la statistique du call", () => winMemberUpdate()],
-    ['Table Information', null, { sub: [['Création / Supprime', () => winInfCreate()], ['Export / Import / Edition', () => winInfEdit()], ['Attribue les tables d\'information', NA]] }],
+    ['Table Information', null, { sub: [['Création / Supprime', () => winInfCreate()], ['Export / Import / Edition', () => winInfEdit()], ['Attribue les tables d\'information', () => winInfAssign()]] }],
     ['Mettre à jour information de diplômes (internet)', null, { sub: [['Tous les diplômes', NA]] }],
     ['Mise à jour de la base de données statistiques', NA],
     [() => `Mise à jour de la table des pays (Dernière version: ${S.info.ctyVersion ? fmtDate(S.info.ctyVersion.replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3')) : 'inconnue'})`, () => winCty(true)], SEP,
@@ -1073,6 +1073,17 @@ async function winInfEdit() {
     el('div', { class: 'infio' }, el('div', { class: 'olr' }, el('button', { onclick: () => { if (!sel.value) return alertWin('Choisissez d’abord la table.'); location.href = '/api/inftable/export?name=' + encodeURIComponent(sel.value); } }, '📤 Exporter'), el('span', {}, 'dans un fichier CSV (séparateur « ; »), téléchargé')),
       el('div', { class: 'olr' }, el('button', { onclick: () => { if (!sel.value) return alertWin('Choisissez d’abord la table.'); fileIn.click(); } }, '📥 Importe'), el('span', {}, 'De'), from, fileIn), el('span', { style: 'flex:1' }),
       el('button', { onclick: async () => { await post(); closeWin(id); } }, '✖ Fermer'))), { w: 1100, h: 640, x: 80, y: 20 });
+}
+// Outils › Table Information › Attribue les tables d'information : « Table Information pour champs » (C_SP1…20, L_SPEZ, P_DIPL_1…30 → INF_…)
+async function winInfAssign() {
+  const id = 'infassign'; if (wins.has(id)) return makeWin(id);
+  const tables = ((await api('/api/statdef?type=S').catch(() => ({}))).tables || []).filter((t) => /^INF_/i.test(t)), cur = { ...(CONFIG.infmap || {}) };
+  const F = [...Array.from({ length: 20 }, (_, i) => 'C_SP' + (i + 1)), 'L_SPEZ', ...Array.from({ length: 30 }, (_, i) => 'P_DIPL_' + (i + 1))];
+  const sels = F.map((f) => [f, el('select', { 'aria-label': 'Table Info ' + f }, el('option', { value: '' }, ''), ...tables.map((t) => el('option', { selected: cur[f] === t }, t)))]);
+  makeWin(id, 'Table Information pour champs', el('div', { class: 'qsw' }, el('div', { class: 'qptw', style: 'flex:1' }, el('table', { class: 'mini-table infas' }, el('thead', {}, el('tr', {}, el('th', {}, 'Champ'), el('th', {}, 'Table Info'))),
+      el('tbody', {}, ...sels.map(([f, s]) => el('tr', {}, el('td', {}, f), el('td', {}, s)))))),
+    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: async () => { const m = Object.fromEntries(sels.filter(([, s]) => s.value).map(([f, s]) => [f, s.value]));
+      try { await jpost('/api/config', { infmap: m }, 'PUT'); CONFIG.infmap = m; closeWin(id); } catch (e) { alertWin(e.message); } } }, '✔ OK'))), { w: 460, h: 680, x: 300, y: 10 });
 }
 // Outils › Export de log vers WSJT-X/JTDX : indicatif, modes choisis → wsjtx_log.adi (enregistré dans le dossier choisi avec Chrome / Edge, sinon téléchargé)
 function winWsjtExport() {
@@ -6174,6 +6185,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.22'),
+    el('ul', {}, ['Outils › Table Information › Attribue les tables d\'information : « Table Information pour champs » (C_SP1…20, L_SPEZ, P_DIPL_1…30 → table INF_…), gardé par carnet'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.21'),
     el('ul', {}, ['Outils › Table Information › Export / Import / Edition : choix de la table INF_…, grille éditable avec navigateur (premier, précédent, suivant, dernier, insérer, supprimer, enregistrer, annuler, rafraîchir), recherche, Exporter (CSV) et Importe'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.20'),
