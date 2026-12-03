@@ -33,7 +33,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '1.39'; // à augmenter à chaque mise à jour publiée
+const VERSION = '1.40'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-02'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -2027,6 +2027,32 @@ const server = http.createServer(async (req, res) => {
           job.pct = Math.round((job.cnt / Math.max(1, mg.length)) * 100); await new Promise((ok) => setImmediate(ok)); }
         job.result = `${mg.length.toLocaleString('fr-BE')} QSL-Manager(s) trouvé(s) dans le carnet, ${n.toLocaleString('fr-BE')} entrée(s) ajoutée(s) ou marquée(s) « QSL-Manager » dans le Callbook.`;
       }); return send(res, 200, { id: j.id }); } catch (e) { return send(res, 409, { error: e.message }); }
+    }
+    // Outils › Résoudre les conflits de champ de statistique : statistiques privées qui utilisent le même champ (P_DIPL_n, C_SPn) qu'une statistique standard
+    if (p === '/api/statconflicts' && req.method === 'GET') {
+      const s = sdbOpen(), F = (f) => String(f || '').replace(/^.*\./, '').toUpperCase(), rd = (t) => { try { return s.prepare(`SELECT NAME, FIELD, CHECKSQL FROM ${t} ORDER BY NAME`).all(); } catch (_) { return []; } };
+      const std = rd('STD_STAT'), priv = rd('PRIV_STAT'), usedStd = new Set(std.map((r) => F(r.FIELD))), usedAll = new Set([...usedStd, ...priv.map((r) => F(r.FIELD))]);
+      const free = (pre, n) => { for (let i = 1; i <= n; i++) if (!usedAll.has(pre + i)) return pre + i; return ''; };
+      const pv = priv.filter((r) => /^(P_DIPL_\d+|C_SP\d+)$/.test(F(r.FIELD))).map((r) => { const f = F(r.FIELD), conflict = usedStd.has(f);
+        return { name: r.NAME, field: f, check: r.CHECKSQL || '', conflict, proposed: conflict ? free(f.startsWith('C_SP') ? 'C_SP' : 'P_DIPL_', f.startsWith('C_SP') ? 20 : 30) : '' }; });
+      const sv = std.filter((r) => /^(P_DIPL_\d+|C_SP\d+)$/.test(F(r.FIELD))).map((r) => ({ name: r.NAME, field: F(r.FIELD), check: r.CHECKSQL || '' })); // comme Swisslog : toutes les statistiques standard sur ces champs
+      const freeList = [...Array.from({ length: 30 }, (_, i) => 'P_DIPL_' + (i + 1)), ...Array.from({ length: 20 }, (_, i) => 'C_SP' + (i + 1))].filter((f) => !usedAll.has(f));
+      return send(res, 200, { priv: pv.filter((x) => x.conflict), std: sv, free: freeList });
+    }
+    if (p === '/api/statconflicts' && req.method === 'POST') {
+      const b = JSON.parse((await readBody(req)).toString('utf8')), s = sdbOpen(), nf = String(b.field || '').toUpperCase();
+      if (!/^(P_DIPL_\d{1,2}|C_SP\d{1,2})$/.test(nf)) return send(res, 400, { error: 'Nouveau champ invalide' });
+      const def = s.prepare('SELECT * FROM PRIV_STAT WHERE NAME = ?').get(String(b.name || '')); if (!def) return send(res, 404, { error: 'statistique privée introuvable' });
+      const of = String(def.FIELD || '').replace(/^.*\./, '').toUpperCase(), xk = (f) => (f.startsWith('C_SP') ? 'app_swisslog_c_sp' + f.slice(4) : 'app_swisslog_p_dipl_' + f.slice(7));
+      const checks = statMatrix.parseCheck(def.CHECKSQL), dxKey = statMatrix.makeDxKey(swlctry, lookupCty), ok = xk(of), nk = xk(nf); let n = 0;
+      const up = db.prepare('UPDATE qso SET extra=? WHERE id=?');
+      db.exec('BEGIN');
+      try { for (const q of db.prepare("SELECT id, call, qso_date, dxcc, cont, cqz, ituz, iota, gridsquare, wwff, extra FROM qso WHERE extra LIKE ?").iterate('%' + ok + '%')) { let x; try { x = JSON.parse(q.extra) || {}; } catch (_) { continue; }
+          if (!x[ok]) continue; if (checks.length && !checks.every((c) => { const val = String(statMatrix.swlValue(q, x, c.field, dxKey) ?? '').toUpperCase(); return c.neg ? !c.vals.includes(val) : c.vals.includes(val); })) continue;
+          x[nk] = x[ok]; delete x[ok]; up.run(JSON.stringify(x), q.id); n++; }
+        db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
+      s.prepare('UPDATE PRIV_STAT SET FIELD = ? WHERE NAME = ?').run(nf, def.NAME);
+      return send(res, 200, { name: def.NAME, from: of, to: nf, n });
     }
     // Outils › Mise à zéro du compteur de BD : le prochain QSO reprend le numéro qui suit le plus grand N° existant
     if (p === '/api/dbcounter') {

@@ -794,3 +794,4 @@ tr.aws12 td{background:#ecfdf5}tr.aws11 td{background:#eff6ff}tr.aws13 td{backgr
 /* Outils › Simulation Date / Heure */
 .simw{padding:4px}.simh{display:flex;gap:30px;font-size:1.15em}.simt{color:#dc2626;font-weight:800}.simg{display:grid;grid-template-columns:auto auto auto auto;gap:8px 10px;align-items:center}
 #simbadge{background:#dc2626;color:#fff;font-weight:800;border-radius:8px;padding:2px 10px;cursor:pointer;margin-left:auto}
+tr.clk{cursor:pointer}tr.clk:hover td{background:#dbeafe}

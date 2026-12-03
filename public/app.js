@@ -270,7 +270,7 @@ const MENUS = () => ({
     ['Pour experts seulement', null, { sub: [['Ouvrir Stat BD', () => openDbFile('stat')], ['Ouvre la table des pays', () => openDbFile('ctry')], ['Exécuter le script SQL', () => winSqlScript(true)],
       ['Définir DXCC dans le Callbook', async () => { try { const r = await jpost('/api/cb-dxcc', {}); jobWin('Ajout du DXCC aux entrées du Callbook', r.id); } catch (e) { alertWin(e.message); } }],
       ['Ajouter les entrées QSL Manager', async () => { try { const r = await jpost('/api/cb-qslmgr', {}); jobWin('Ajout des entrées du callbook pour les QSL-Managers', r.id); } catch (e) { alertWin(e.message); } }]] }],
-    ['Résoudre les conflits de champ de statistique', NA],
+    ['Résoudre les conflits de champ de statistique', () => winStatConflicts()],
   ],
   'Fenêtre': [
     ['Cascade', () => cascade()],
@@ -1176,6 +1176,23 @@ function jobWin(title, jobId) {
   const t = setInterval(async () => { const j = await api('/api/qslsync/job/' + jobId).catch(() => null); if (!j) return;
     bar.firstChild.style.width = j.pct + '%'; pct.textContent = j.pct + '%'; cnt.textContent = j.total ? `${(j.cnt || 0).toLocaleString('fr-BE')}/${j.total.toLocaleString('fr-BE')}` : '';
     if (j.done) { clearInterval(t); closeWin(id); if (j.errors && j.errors.length) alertWin('Erreur : ' + j.errors[0].msg); else infoWin(j.result || 'Terminé.'); } }, 700);
+}
+// Outils › Résoudre les conflits de champ de statistique
+async function winStatConflicts() {
+  const id = 'statconf'; if (wins.has(id)) closeWin(id, true);
+  const D = await api('/api/statconflicts').catch((e) => ({ error: e.message, priv: [], std: [], free: [] }));
+  const fS = el('input', { readOnly: true, 'aria-label': 'Statistique' }), fC = el('input', { readOnly: true, 'aria-label': 'Champs actuel' }), fN = el('select', { 'aria-label': 'Nouveau champ' }, el('option', { value: '' }, ''), ...D.free.map((f) => el('option', {}, f)));
+  const pick = (r) => { fS.value = r.name; fC.value = r.field; fN.value = r.proposed || ''; };
+  const row = (r, isP) => el('tr', { class: isP ? 'clk' : '', onclick: isP ? () => pick(r) : null }, el('td', {}, r.name), el('td', {}, r.field), el('td', {}, r.proposed || ''), el('td', { style: 'white-space:pre-wrap;font-family:monospace;font-size:.85em' }, r.check || ''));
+  const tb = el('tbody', {}, el('tr', { class: 'awg' }, el('td', { colspan: 4 }, '− Statistiques privées')), ...(D.priv.length ? D.priv.map((r) => row(r, true)) : [el('tr', {}, el('td', { colspan: 4 }, el('i', {}, 'Aucun conflit : vos statistiques privées n’utilisent aucun champ d’une statistique standard.')))]),
+    el('tr', { class: 'awg' }, el('td', { colspan: 4 }, '− Statistique standard')), ...D.std.map((r) => row(r, false)));
+  makeWin(id, 'Résoudre les conflits de champ de statistique', el('div', { class: 'qsw' },
+    el('div', { class: 'qph', style: 'font-weight:600' }, 'Résolution des conflits de statistique. Vous avez des statistiques privées qui entrent en conflit avec les statistiques standards ou les conventions d’utilisation des champs. Vous pouvez résoudre ces conflits ainsi : 1.) Si une statistique standard existe pour votre statistique privée, déplacez les valeurs de votre champ privé vers le champ utilisé par la statistique standard, vous pouvez effacer votre statistique privée. 2.) Sinon, choisissez un champ libre (Nouveau champ) : « Modifier champ » y déplace les valeurs des QSO concernés (selon le Contrôler SQL) et met la statistique à jour.'),
+    el('div', { class: 'qptw', style: 'flex:1' }, el('table', { class: 'mini-table' }, el('thead', {}, el('tr', {}, ...['Statistique', 'Champ act.', 'Champ prop. :', 'Contrôler SQL'].map((h) => el('th', {}, h)))), tb)),
+    el('div', { class: 'olr awbar' }, el('b', {}, 'Statistique'), fS, el('b', {}, 'Champs actuel'), fC, el('b', {}, 'Nouveau champ'), fN),
+    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: () => { if (!fS.value || !fN.value) return alertWin('Cliquez sur une statistique privée et choisissez le nouveau champ.');
+      warnYesNo(`Déplacer les valeurs de la statistique ${fS.value} du champ ${fC.value} vers ${fN.value} ? (faites d’abord une sauvegarde)`, async () => { try { const r = await jpost('/api/statconflicts', { name: fS.value, field: fN.value }); memberDefs = null; infoWin(`${r.name} : ${r.n} QSO déplacé(s) de ${r.from} vers ${r.to}.`); winStatConflicts(); } catch (e) { alertWin(e.message); } }); } }, 'Modifier champ'),
+      el('span', { style: 'flex:1' }), el('button', { onclick: () => closeWin(id) }, 'Fermer'), el('button', { onclick: () => winHelp() }, '❓ Aide'))), { w: 760, h: 560, x: 240, y: 30 });
 }
 // message « Information » (ℹ️) comme Swisslog
 function infoWin(text) {
@@ -6427,6 +6444,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.40'),
+    el('ul', {}, ['Outils › Résoudre les conflits de champ de statistique : statistiques privées sur un champ d\'une statistique standard, champ proposé, « Modifier champ » déplace les valeurs des QSO concernés — le menu Outils est complet'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.39'),
     el('ul', {}, ['Pour experts seulement › Définir DXCC dans le Callbook et Ajouter les entrées QSL Manager : fenêtres de progression comme Swisslog'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.37'),
