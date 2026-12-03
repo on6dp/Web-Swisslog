@@ -33,7 +33,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '1.40'; // à augmenter à chaque mise à jour publiée
+const VERSION = '1.41'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-02'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -2035,7 +2035,7 @@ const server = http.createServer(async (req, res) => {
       const free = (pre, n) => { for (let i = 1; i <= n; i++) if (!usedAll.has(pre + i)) return pre + i; return ''; };
       const pv = priv.filter((r) => /^(P_DIPL_\d+|C_SP\d+)$/.test(F(r.FIELD))).map((r) => { const f = F(r.FIELD), conflict = usedStd.has(f);
         return { name: r.NAME, field: f, check: r.CHECKSQL || '', conflict, proposed: conflict ? free(f.startsWith('C_SP') ? 'C_SP' : 'P_DIPL_', f.startsWith('C_SP') ? 20 : 30) : '' }; });
-      const sv = std.filter((r) => /^(P_DIPL_\d+|C_SP\d+)$/.test(F(r.FIELD))).map((r) => ({ name: r.NAME, field: F(r.FIELD), check: r.CHECKSQL || '' })); // comme Swisslog : toutes les statistiques standard sur ces champs
+      const sv = std.map((r) => ({ name: r.NAME, field: F(r.FIELD), check: r.CHECKSQL || '' })); // comme Swisslog : toutes les statistiques standard
       const freeList = [...Array.from({ length: 30 }, (_, i) => 'P_DIPL_' + (i + 1)), ...Array.from({ length: 20 }, (_, i) => 'C_SP' + (i + 1))].filter((f) => !usedAll.has(f));
       return send(res, 200, { priv: pv.filter((x) => x.conflict), std: sv, free: freeList });
     }

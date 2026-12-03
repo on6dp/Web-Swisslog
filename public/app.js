@@ -6444,7 +6444,7 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
-    el('h3', {}, 'Version 1.40'),
+    el('h3', {}, 'Version 1.41'),
     el('ul', {}, ['Outils › Résoudre les conflits de champ de statistique : statistiques privées sur un champ d\'une statistique standard, champ proposé, « Modifier champ » déplace les valeurs des QSO concernés — le menu Outils est complet'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.39'),
     el('ul', {}, ['Pour experts seulement › Définir DXCC dans le Callbook et Ajouter les entrées QSL Manager : fenêtres de progression comme Swisslog'].map((t) => el('li', {}, t))),
