@@ -1231,16 +1231,16 @@ async function winAccounts(tab = 'Comptes') {
   // réglages : inscriptions, e-mail de l'administrateur, serveur d'envoi (SMTP)
   const C = D.conf, S2 = C.smtp || {}, inp = (v, a = {}) => el('input', { value: v || '', ...a });
   const R = { open: el('input', { type: 'checkbox', checked: C.open }), approval: el('input', { type: 'checkbox', checked: C.approval }), adminEmail: inp(C.adminEmail, { type: 'email', 'aria-label': 'E-mail de l’administrateur', style: 'width:260px' }), idleDays: inp(String(C.idleDays ?? 30), { type: 'number', min: 0, 'aria-label': 'Suspendre après (jours sans activité)', style: 'width:80px' }),
-    host: inp(S2.host, { 'aria-label': 'Serveur SMTP', placeholder: 'send.one.com', style: 'width:260px' }), port: inp(S2.port || '465', { 'aria-label': 'Port', style: 'width:80px' }),
+    host: inp(S2.host || 'send.one.com', { 'aria-label': 'Serveur SMTP', placeholder: 'ex. send.one.com', style: 'width:260px' }), port: inp(S2.port || '465', { 'aria-label': 'Port', style: 'width:80px' }),
     secure: el('select', { 'aria-label': 'Sécurité' }, ...[['ssl', 'SSL/TLS (port 465)'], ['starttls', 'STARTTLS (port 587)'], ['none', 'Aucune (port 25)']].map(([v, t]) => el('option', { value: v, selected: (S2.secure || 'ssl') === v }, t))),
     user: inp(S2.user, { 'aria-label': 'Utilisateur SMTP', autocomplete: 'off', style: 'width:260px' }), password: el('input', { type: 'password', 'aria-label': 'Mot de passe SMTP', autocomplete: 'new-password', placeholder: S2.hasPassword ? '●●●●●●●● (enregistré)' : '', style: 'width:260px' }),
-    from: inp(S2.from, { type: 'email', 'aria-label': 'Adresse de l’expéditeur', placeholder: 'noreply@on6dp.be', style: 'width:260px' }), fromName: inp(S2.fromName || 'SWISSLOG Web', { 'aria-label': 'Nom de l’expéditeur', style: 'width:260px' }) };
+    from: inp(S2.from, { type: 'email', 'aria-label': 'Adresse de l’expéditeur', placeholder: 'ex. on6dp@on6dp.be', style: 'width:260px' }), fromName: inp(S2.fromName || 'SWISSLOG Web', { 'aria-label': 'Nom de l’expéditeur', style: 'width:260px' }) };
   const st = el('span', { class: 'gmsg' }, D.smtp ? 'Serveur d’envoi configuré.' : 'Serveur d’envoi pas encore configuré : sans lui, pas d’e-mail de confirmation (les comptes passent directement en « À accepter »).');
   const row = (l, e, hint) => el('div', { class: 'olr' }, el('b', {}, l), e, hint ? el('span', { class: 'hint' }, hint) : '');
   const save = async () => { try { const r = await jpost('/api/users/conf', { open: R.open.checked, approval: R.approval.checked, adminEmail: R.adminEmail.value, idleDays: R.idleDays.value,
       smtp: { host: R.host.value, port: R.port.value, secure: R.secure.value, user: R.user.value, password: R.password.value, from: R.from.value, fromName: R.fromName.value } }, 'PUT');
     D.conf = r.conf; D.smtp = r.smtp; R.password.value = ''; R.password.placeholder = r.conf.smtp.hasPassword ? '●●●●●●●● (enregistré)' : ''; st.textContent = r.smtp ? 'Enregistré. Serveur d’envoi configuré.' : 'Enregistré (serveur d’envoi incomplet).'; } catch (e) { alertWin(e.message); } };
-  const pConf = el('div', { class: 'qsw olf', style: 'align-items:stretch;gap:8px;margin-top:6px' },
+  const pConf = el('div', { class: 'qsw olf', style: 'align-items:stretch;gap:8px;margin-top:6px;overflow:auto;flex:1;min-height:0;padding-bottom:8px' },
     el('label', { class: 'chk' }, R.open, ' Inscriptions ouvertes (bouton « S’inscrire » sur la page de connexion)'),
     el('label', { class: 'chk' }, R.approval, ' Mon accord est nécessaire avant qu’un compte soit actif (après la confirmation de l’e-mail)'),
     row('E-mail de l’administrateur :', R.adminEmail, 'reçoit un e-mail à chaque inscription à accepter'),
@@ -6528,6 +6528,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.49'),
+    el('ul', {}, ['Comptes des utilisateurs › Réglages : le champ Serveur est prérempli avec send.one.com (avant, le texte gris n\'était qu\'un exemple, le champ restait vide) ; la page défile au lieu de cacher les boutons'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.48'),
     el('ul', {}, ['Page de connexion et log : la traduction automatique du navigateur (Chrome / Edge) est désactivée — elle changeait « Connexion » en « Rapport » et « S’inscrire » en « Registre » ; le log a ses propres langues (boutons de langue)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.47'),
