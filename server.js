@@ -33,7 +33,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '1.42'; // à augmenter à chaque mise à jour publiée
+const VERSION = '1.43'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-02'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -2027,6 +2027,28 @@ const server = http.createServer(async (req, res) => {
           job.pct = Math.round((job.cnt / Math.max(1, mg.length)) * 100); await new Promise((ok) => setImmediate(ok)); }
         job.result = `${mg.length.toLocaleString('fr-BE')} QSL-Manager(s) trouvé(s) dans le carnet, ${n.toLocaleString('fr-BE')} entrée(s) ajoutée(s) ou marquée(s) « QSL-Manager » dans le Callbook.`;
       }); return send(res, 200, { id: j.id }); } catch (e) { return send(res, 409, { error: e.message }); }
+    }
+    // Ajout / Edition de QSO, onglet QTH : statistiques de références (champ P_DIPL_n) qui s'appliquent au pays du QSO, comme Swisslog
+    // (ARLHS, ILLW, POTA, SOTA, WCA, WLOTA… partout ; JCG, JIIA, WAKU pour le Japon, DME pour l'Espagne… d'après le « P_DXCC IN (…) » du Contrôle SQL)
+    if (p === '/api/qsostats' && req.method === 'GET') {
+      let s; try { s = sdbOpen(); } catch (_) { return send(res, 200, { dx: null, stats: [] }); }
+      const call = String(u.searchParams.get('call') || '').toUpperCase().trim(), date = String(u.searchParams.get('date') || '').replace(/-/g, '');
+      const dx = call.length >= 3 ? statMatrix.makeDxKey(swlctry, lookupCty)({ call, qso_date: date }) : null, seen = new Map();
+      for (const t of ['PRIV_STAT', 'STD_STAT']) { let rows = []; try { rows = s.prepare(`SELECT * FROM ${t}`).all(); } catch (_) {}
+        for (const r of rows) { const name = String(r.NAME || '').trim(), m = String(r.FIELD || '').replace(/^.*\./, '').toUpperCase().match(/^P_DIPL_(\d+)$/); if (!name || !m || seen.has(name)) continue;
+          const dxc = statMatrix.parseCheck(r.CHECKSQL).filter((c) => /(^|\.)P_DXCC$/i.test(c.field));
+          if (dxc.length && !dxc.every((c) => (dx && c.vals.includes(String(dx).toUpperCase())) !== c.neg)) continue;
+          seen.set(name, { name, field: 'P_DIPL_' + m[1], key: 'app_swisslog_p_dipl_' + m[1], dxonly: dxc.length > 0 }); } }
+      return send(res, 200, { dx, stats: [...seen.values()].sort((a, b) => a.name.localeCompare(b.name, 'fr', { numeric: true })) });
+    }
+    // Ajout / Edition de QSO, onglet Station : numéros de membre (AGCW, EPC, FT8DMC, NDG…) trouvés dans les tables d'information des statistiques C_SPn
+    if (p === '/api/members' && req.method === 'GET') {
+      const call = String(u.searchParams.get('call') || '').toUpperCase().trim(), out = {}; if (call.length < 3) return send(res, 200, out);
+      const parts = call.split('/'), base = parts.length === 1 ? call : parts.reduce((a, b) => (b.length > a.length ? b : a), '');
+      let s, defs = []; try { s = sdbOpen(); defs = memberDefsAll().filter((d) => d.present && d.field.startsWith('C_SP')); } catch (_) { return send(res, 200, out); }
+      for (const d of defs) { try { const cc = d.call.replace(/"/g, ''), r = s.prepare(`SELECT ${d.key ? `"${d.key.replace(/"/g, '')}"` : "'Y'"} AS v FROM "${d.table.replace(/"/g, '')}" WHERE UPPER(TRIM("${cc}")) IN (?, ?) LIMIT 1`).get(call, base);
+        if (r) out['c_sp' + d.field.slice(4)] = String(r.v ?? 'Y').trim() || 'Y'; } catch (_) {} }
+      return send(res, 200, out);
     }
     // Outils › Résoudre les conflits de champ de statistique : statistiques privées qui utilisent le même champ (P_DIPL_n, C_SPn) qu'une statistique standard
     if (p === '/api/statconflicts' && req.method === 'GET') {

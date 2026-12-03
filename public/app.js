@@ -2560,10 +2560,22 @@ function qsoForm(mode, data = {}) {
     L('ITU:'), el('div', { class: 'pair' }, inp('ituz', { class: 'num', 'aria-label': 'Zone ITU' }), L('WAZ:'), inp('cqz', { class: 'num', 'aria-label': 'Zone WAZ' })),
     L('WAE:'), el('div', { class: 'pair' }, ro('wae', { 'aria-label': 'WAE' }), L('WPX:'), ro('wpx', { 'aria-label': 'WPX' }), L('Incomplet'), inc),
     L('QSL-Manager:'), inp('qsl_via', { class: 'up', 'aria-label': 'QSL-Manager' }));
-  const statBody = el('tbody', {}, STAT_REFS.map(([lab, k]) => el('tr', {}, el('td', {}, lab + ':'), el('td', {}, xin(k, { 'aria-label': lab, class: 'cell up' })))));
+  // statistiques de références selon le pays du QSO (comme Swisslog) : liste donnée par la base des statistiques (champs P_DIPL_n), sinon liste fixe
+  const statBody = el('tbody'), OLDK = Object.fromEntries(STAT_REFS); let statKeys = [], statDx;
+  const drawStats = async (call) => {
+    let r = null; try { r = await api('/api/qsostats?' + new URLSearchParams({ call: call || '', date: toIsoDate(f.qso_date.value || '') || '' })); } catch (_) {}
+    if (r && statDx !== undefined && r.dx === statDx) return; statDx = r ? r.dx : null;
+    let defs = r && r.stats.length ? r.stats.filter((d) => !(CONFIG.statoff || []).includes(d.name)) : STAT_REFS.map(([name, key]) => ({ name, key }));
+    // on garde aussi les statistiques déjà remplies pour ce QSO
+    for (const k of statKeys) if (!defs.some((d) => d.key === k)) { const i = f['x:' + k]; if (i && i.value.trim()) { const lab = i.getAttribute('aria-label'); defs.push({ name: lab, key: k }); } else delete f['x:' + k]; }
+    defs.sort((x, y) => x.name.localeCompare(y.name, 'fr', { numeric: true })); statKeys = defs.map((d) => d.key);
+    statBody.replaceChildren(...defs.map((d) => { let i = f['x:' + d.key]; if (!i) { i = xin(d.key, { 'aria-label': d.name, class: 'cell up' }); const o = OLDK[d.name]; if (!i.value && o && o !== d.key && extra[o]) i.value = extra[o]; }
+      return el('tr', {}, el('td', {}, d.name + ':'), el('td', {}, i)); }));
+  };
+  drawStats(data.call || '');
   const qthPane = el('div', { class: 'qthpane' }, qthL, el('div', { class: 'statbox' },
     el('div', { class: 'statscroll' }, el('table', { class: 'mini-table stat' }, el('thead', {}, el('tr', {}, el('th', {}, 'Statistique'), el('th', {}, 'Valeur'))), statBody)),
-    el('button', { onclick: () => STAT_REFS.forEach(([, k]) => { f['x:' + k].value = ''; }) }, 'Efface')));
+    el('button', { onclick: () => statKeys.forEach((k) => { if (f['x:' + k]) f['x:' + k].value = ''; }) }, 'Efface')));
   // --- autres onglets
   // --- onglet Mon QTH (comme Swisslog) : QTH courant de votre station — Abréviation QTH, Indicatif, Nom opérateur, Indicatif de l'opérateur, QTH, Locator, Longitude, Latitude, Diff. heure UTC, Station LOTW, eQSL Nick
   const myDefs = () => { const l = (CONFIG && Array.isArray(CONFIG.myqths) ? CONFIG.myqths : []).slice(); if (!l.length) l.push({ abbr: `${S.info.myCall || 'ON6DP'} Home`, call: S.info.myCall || 'ON6DP', grid: S.info.myGrid || '', utc: '1' }); return l; };
@@ -2712,6 +2724,8 @@ function qsoForm(mode, data = {}) {
   async function loadStation(call) {
     cbCall = call; cbRow = null; cbX = {}; lists = {};
     if (call.length >= 3) try { const r = await api('/api/cbtable/' + encodeURIComponent(call)); if (r.call !== cbCall) return; cbRow = r.row; lists = r; try { cbX = cbRow && cbRow.extra ? JSON.parse(cbRow.extra) : {}; } catch (_) { cbX = {}; } } catch (_) {}
+    // numéros de membre : fiche Callbook, sinon tables d'information des statistiques (INF_AGCW, INF_EPC…)
+    if (call.length >= 3) try { const m = await api('/api/members?call=' + encodeURIComponent(call)); if (call !== cbCall) return; for (const [k, v] of Object.entries(m)) if (!cbX[k]) cbX[k] = v; } catch (_) {}
     fillStation();
   }
   async function saveStation(call) {
@@ -2762,7 +2776,7 @@ function qsoForm(mode, data = {}) {
       if (mode === 'add') { for (const k of ['name', 'qth', 'gridsquare']) if (!f[k].value && r.last[k]) f[k].value = r.last[k]; }
       try { const cq = await api('/api/callqth?' + new URLSearchParams({ call, exclude: data.id || 0 })); qths = cq.rows; qthList.replaceChildren(...qths.map((x) => el('option', { value: x.name }, [x.qth, x.grid].filter(Boolean).join(' — '))));
         if ((!f['x:qth_name'].value || qthAuto) && qths.length) { f['x:qth_name'].value = cq.last || qths[0].name; qthAuto = true; } else if (qthAuto && !qths.length) { f['x:qth_name'].value = ''; qthAuto = false; } } catch (_) {}
-      drawQslInfo(r.qslInfo); if (call !== cbCall) loadStation(call); if (curTab === 'Callbook') cbLookup(false);
+      drawQslInfo(r.qslInfo); drawStats(call); if (call !== cbCall) loadStation(call); if (curTab === 'Callbook') cbLookup(false);
       lastPrev = r.prev.filter((p) => p.id !== data.id);
       { const o = AO(), dup = o.dupe && lastPrev.some((p) => p.band === f.band.value && (!o.dupeMode || p.mode === f.mode.value) && (mode === 'add' ? p.qso_date === toIsoDate(f.qso_date.value || fmtDate(utcNow().slice(0, 10))) : true));
         f.call.classList.toggle('dupe', !!(dup && o.dupeHow === 'color'));
@@ -6444,6 +6458,9 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.43'),
+    el('ul', {}, ['Ajout / Edition de QSO, onglet QTH : la liste des statistiques (diplômes) dépend du pays du QSO, comme Swisslog — par ex. JCG, JIIA, WAKU pour une station japonaise — d\'après la base des statistiques (champs P_DIPL)',
+      'Onglet Station : numéro de membre des clubs (AGCW, EPC, FT8DMC, NDG…) repris des tables d\'information quand la fiche Callbook ne l\'a pas'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.42'),
     el('ul', {}, ['Traduction des fenêtres dans les 7 langues de la page de connexion (anglais, allemand, espagnol, italien, portugais, néerlandais) : titres, libellés, boutons, messages et bulles d\'aide'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.41'),
