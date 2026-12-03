@@ -237,7 +237,7 @@ const MENUS = () => ({
     ['Compléter les QSO QO-100 (QRG ≥ 2 400 000 : SAT / QO-100)', () => fixQo100()], SEP,
     ['Définit les groupes de QSOs', () => winGroups('define')], SEP,
     ["Mise à jour des QSO's basés sur la statistique du call", () => winMemberUpdate()],
-    ['Table Information', null, { sub: [['Création / Supprime', NA], ['Export / Import / Edition', NA], ['Attribue les tables d\'information', NA]] }],
+    ['Table Information', null, { sub: [['Création / Supprime', () => winInfCreate()], ['Export / Import / Edition', NA], ['Attribue les tables d\'information', NA]] }],
     ['Mettre à jour information de diplômes (internet)', null, { sub: [['Tous les diplômes', NA]] }],
     ['Mise à jour de la base de données statistiques', NA],
     [() => `Mise à jour de la table des pays (Dernière version: ${S.info.ctyVersion ? fmtDate(S.info.ctyVersion.replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3')) : 'inconnue'})`, () => winCty(true)], SEP,
@@ -991,6 +991,53 @@ async function winMemberUpdate() {
     el('div', { class: 'olr' }, el('b', { style: 'min-width:110px' }, 'Progression :'), el('div', { class: 'uplbar', style: 'flex:1' }, bar, pct)), el('b', {}, 'Sélection statistique :'),
     el('div', { class: 'qptw' }, el('table', { class: 'mini-table' }, el('thead', {}, el('tr', {}, ...['', 'Table d’information', 'Nom de la statistique', 'Champ statistique', 'Curseur'].map((h) => el('th', {}, h)))), tb)), log,
     el('div', { class: 'wbtns', style: 'justify-content:center' }, go, el('button', { onclick: () => { if (timer) clearInterval(timer); closeWin(id); } }, 'Fermer'))), { w: 780, h: 600, x: 240, y: 30 });
+}
+// Outils › Table Information › Création / Supprime : « Création d'une table d'Information » (source délimitée, champs, SQL, erreurs)
+async function winInfCreate() {
+  const id = 'infcreate'; if (wins.has(id)) return makeWin(id);
+  const tables = (await api('/api/statdef?type=S').catch(() => ({}))).tables || [];
+  const TYPES = ['Texte', 'Entier', 'Décimal', 'Date', 'Logique'];
+  let text = '', errs = [];
+  const src = el('input', { readOnly: true, 'aria-label': 'Source', style: 'flex:1' }), fileIn = el('input', { type: 'file', accept: '.txt,.csv,.tsv', style: 'display:none' });
+  const name = el('input', { 'aria-label': 'Nom de la table', list: 'inftabs', class: 'up', style: 'width:290px' }), dl = el('datalist', { id: 'inftabs' }, ...tables.filter((t) => /^INF_/i.test(t)).map((t) => el('option', { value: t })));
+  const key = el('input', { 'aria-label': 'Clé du champ', style: 'width:140px' }), delim = el('select', { 'aria-label': 'Délimiteur' }, ...[[';', ';'], [',', ','], ['tab', 'Tab'], ['|', '|']].map(([v, t]) => el('option', { value: v }, t)));
+  const ROWS = 40, rows = Array.from({ length: ROWS }, () => ({ n: el('input', { 'aria-label': 'Nom de champ' }), t: el('select', { 'aria-label': 'Type de données' }, ...TYPES.map((x) => el('option', {}, x))), l: el('input', { 'aria-label': 'Longueur', style: 'width:60px' }), d: el('input', { 'aria-label': 'Position décimale', style: 'width:60px' }) }));
+  const grid = el('table', { class: 'mini-table infg' }, el('thead', {}, el('tr', {}, ...['N°', 'Nom de champ', 'Type de données', 'Long. champ', 'Position Décimale'].map((h) => el('th', {}, h)))),
+    el('tbody', {}, ...rows.map((r, i) => el('tr', {}, el('td', {}, String(i + 1)), el('td', {}, r.n), el('td', {}, r.t), el('td', {}, r.l), el('td', {}, r.d)))));
+  const fields = () => rows.filter((r) => r.n.value.trim()).map((r) => ({ name: r.n.value.trim(), type: r.t.value, len: +r.l.value || 0, dec: +r.d.value || 0 }));
+  const setFields = (l) => rows.forEach((r, i) => { const f = l[i]; r.n.value = f ? f.name : ''; r.t.value = f ? f.type : 'Texte'; r.l.value = f && f.len ? f.len : ''; r.d.value = f && f.dec ? f.dec : ''; });
+  const D = () => (delim.value === 'tab' ? '\t' : delim.value), split = (l) => { const o = []; let c = '', q = false; for (const ch of l) { if (ch === '"') q = !q; else if (ch === D() && !q) { o.push(c); c = ''; } else c += ch; } o.push(c); return o.map((x) => x.trim()); };
+  const sqlBox = el('pre', { class: 'qslog', style: 'flex:1;height:auto;background:#fff;color:#0f172a' }), errBox = el('pre', { class: 'qslog', style: 'flex:1;height:auto;background:#fff;color:#7f1d1d' }), msg = el('span', { class: 'gmsg' });
+  const sql = () => `CREATE TABLE ${name.value.trim().toUpperCase() || 'INF_…'} (\n${fields().map((f) => `  ${f.name} ${{ Texte: `VARCHAR(${f.len || 255})`, Entier: 'INTEGER', Décimal: `DECIMAL(${f.len || 10},${f.dec || 2})`, Date: 'DATE', Logique: 'BIT' }[f.type]}`).join(',\n')}\n)${key.value ? `;\nCREATE INDEX I_${name.value.trim().toUpperCase()}_KEY ON ${name.value.trim().toUpperCase()} (${key.value})` : ''}`;
+  fileIn.addEventListener('change', async () => { const f = fileIn.files[0]; if (!f) return; text = await f.text(); src.value = f.name; const first = text.split(/\r?\n/)[0] || '';
+    if (first.includes('\t')) delim.value = 'tab'; else if (first.split(';').length >= first.split(',').length) delim.value = ';'; else delim.value = ',';
+    if (!name.value) name.value = 'INF_' + f.name.replace(/\.[^.]+$/, '').toUpperCase().replace(/[^A-Z0-9_]/g, '_'); msg.textContent = `${text.split(/\r?\n/).filter((l) => l.trim()).length} ligne(s) lue(s). Cliquez sur « Développe ».`; });
+  name.addEventListener('change', async () => { const n = name.value.trim(); if (!/^INF_/i.test(n)) return; const r = await api('/api/inftable?name=' + encodeURIComponent(n)).catch(() => null);
+    if (r && r.exists) { setFields(r.columns.map((c) => ({ name: c.name, type: /INT/i.test(c.type) ? 'Entier' : /REAL|DEC|NUM/i.test(c.type) ? 'Décimal' : 'Texte' }))); msg.textContent = `Table ${r.name} existante : ${r.count} ligne(s).`; } });
+  const develop = () => { if (!text) return alertWin('Choisissez d’abord la source (Recherche…).'); const ls = text.split(/\r?\n/).filter((l) => l.trim()), h = split(ls[0]), body = ls.slice(1, 500).map(split);
+    const isHead = h.every((x) => /^[A-Za-z_][\w ]*$/.test(x));
+    setFields(h.map((x, i) => { const vals = (isHead ? body : [h, ...body]).map((r) => r[i] || ''), nonEmpty = vals.filter(Boolean), num = nonEmpty.length && nonEmpty.every((v) => /^-?\d+$/.test(v));
+      return { name: isHead ? x.replace(/\W+/g, '_').toUpperCase() : 'CHAMP' + (i + 1), type: num ? 'Entier' : 'Texte', len: num ? 0 : Math.max(10, ...vals.map((v) => v.length)) }; }));
+    if (!key.value) key.value = rows[0].n.value; msg.textContent = 'Champs proposés depuis la source : vérifiez-les puis « Test en cours » et « Création ».'; };
+  const test = () => { const fs = fields(); if (!fs.length) return alertWin('Aucun champ défini.'); errs = []; const ls = text.split(/\r?\n/).filter((l) => l.trim());
+    ls.forEach((l, i) => { const c = split(l); if (c.length !== fs.length) errs.push(`Ligne ${i + 1} : ${c.length} valeur(s) au lieu de ${fs.length}`); fs.forEach((f, k) => { const v = c[k] || '';
+      if (f.type === 'Entier' && v && !/^-?\d+$/.test(v) && i > 0) errs.push(`Ligne ${i + 1}, ${f.name} : « ${v} » n’est pas un nombre entier`); if (f.type === 'Texte' && f.len && v.length > f.len) errs.push(`Ligne ${i + 1}, ${f.name} : texte trop long (${v.length} > ${f.len})`); }); });
+    errBox.textContent = errs.slice(0, 1000).join('\n') || 'Aucune erreur.'; msg.textContent = errs.length ? `${errs.length} erreur(s) : voir Erreur.` : 'Test réussi : aucune erreur.'; if (errs.length) tab(2); };
+  const create = async () => { const n = name.value.trim().toUpperCase(); if (!text) return alertWin('Choisissez d’abord la source (Recherche…).');
+    const go = async (replace) => { try { const r = await jpost('/api/inftable/create', { name: n, key: key.value.trim(), fields: fields(), delimiter: delim.value, text, replace });
+        msg.textContent = `Table ${r.name} créée : ${r.n} ligne(s).`; if (r.errors.length) { errBox.textContent = r.errors.map((e) => `Ligne ${e.line} : ${e.msg}`).join('\n'); } if (!dl.querySelector(`option[value="${r.name}"]`)) dl.append(el('option', { value: r.name })); }
+      catch (e) { if (/existe déjà/.test(e.message)) confirmWin(`La table ${n} existe déjà. La remplacer par la source ?`, 'Remplacer', () => go(true)); else alertWin(e.message); } };
+    go(false); };
+  const efface = () => { const n = name.value.trim().toUpperCase(); if (!/^INF_/.test(n)) return alertWin('Choisissez la table à effacer.');
+    confirmWin(`Effacer la table d’information ${n} et toutes ses données ?`, 'Effacer', async () => { try { await jpost('/api/inftable?name=' + encodeURIComponent(n), {}, 'DELETE'); msg.textContent = `Table ${n} effacée.`; setFields([]); const o = dl.querySelector(`option[value="${n}"]`); if (o) o.remove(); } catch (e) { alertWin(e.message); } }); };
+  const P = [el('div', { class: 'qptw' }, grid), el('div', { class: 'qsw' }, sqlBox), el('div', { class: 'qsw' }, errBox)], box = el('div', { class: 'qsbox' }, P[0]);
+  const tabs = ['📋 Définitions', '🗄 SQL', '❓ Erreur'].map((t, i) => el('button', { class: 'tab' + (i ? '' : ' on'), onclick: () => tab(i) }, t));
+  const tab = (i) => { tabs.forEach((b, k) => b.classList.toggle('on', i === k)); if (i === 1) sqlBox.textContent = sql(); box.replaceChildren(P[i]); };
+  makeWin(id, 'Création d’une table d’Information', el('div', { class: 'qsw' }, el('div', { class: 'tabs' }, ...tabs),
+    el('div', { class: 'infh' }, el('div', { class: 'olr' }, el('b', {}, 'Source :'), src, el('button', { onclick: () => fileIn.click() }, 'Recherche…'), fileIn),
+      el('div', { class: 'olr' }, el('b', { style: 'min-width:110px' }, 'Nom de la table :'), name, dl), el('div', { class: 'olr' }, el('b', { style: 'min-width:110px' }, 'Clé du champ :'), key, el('b', {}, 'Délimiteur :'), delim)),
+    box, msg, el('div', { class: 'wbtns' }, el('button', { onclick: efface }, '🗑 Efface'), el('button', { onclick: develop }, '⇉ Développe'), el('button', { class: 'ok', onclick: create }, '✚ Création'), el('button', { onclick: test }, '✓ Test en cours'))),
+    { w: 900, h: 620, x: 160, y: 20 });
 }
 // Outils › Export de log vers WSJT-X/JTDX : indicatif, modes choisis → wsjtx_log.adi (enregistré dans le dossier choisi avec Chrome / Edge, sinon téléchargé)
 function winWsjtExport() {
@@ -6092,6 +6139,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.19'),
+    el('ul', {}, ['Outils › Table Information › Création / Supprime : « Création d\'une table d\'Information » (source délimitée, Développe, Test en cours, Création, Efface ; onglets Définitions, SQL, Erreur)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.18'),
     el('ul', {}, ['Outils › Mise à jour des QSO\'s basés sur la statistique du call : membres (AGCW, DIG, HSC, SKCC, CWOPS, FISTS…) repris des tables d\'information INF_… dans les QSO et les fiches Callbook'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.17'),

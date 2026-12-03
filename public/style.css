@@ -781,3 +781,4 @@ body.carnet-mini #carnet{display:none!important}body.carnet-mini #desk{backgroun
 .uplt{display:flex;flex-direction:column;gap:6px;flex:1;min-height:0}.uplbar{position:relative}.uplbar .qsbar{height:22px}.uplpct{position:absolute;inset:0;text-align:center;font-weight:800;line-height:22px}
 .wjcols{display:grid;grid-template-columns:1fr 1fr;gap:10px}.wjres{min-height:150px}
 tr.muted td{color:#94a3b8}
+.infh{background:#a9c6ea;border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px}.infg input,.infg select{width:100%;border-radius:4px}

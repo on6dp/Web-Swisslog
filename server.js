@@ -33,7 +33,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '1.18'; // à augmenter à chaque mise à jour publiée
+const VERSION = '1.19'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-02'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1636,6 +1636,37 @@ const server = http.createServer(async (req, res) => {
     m = p.match(/^\/api\/qslsync\/job\/(\w+)$/);
     if (m) { const j = qsync.job(m[1]); if (!j) return send(res, 404, { error: 'tâche inconnue' }); if (req.method === 'DELETE') { j.stop = true; return send(res, 200, { ok: true }); }
       return send(res, 200, { kind: j.kind, step: j.step, done: j.done, pct: j.pct, log: j.log, errors: j.errors.slice(0, 2000), fixed: (j.fixed || []).slice(-5000), qsl: j.qsl.slice(-2000), files: j.files, manual: !!j.manual, exported: (j.exported || []).map((e) => ({ name: e.name, station: e.station, n: e.ids.length, sent: !!e.sent })) }); }
+    // Outils › Table Information › Création / Supprime : tables INF_… de la base des statistiques
+    if (p === '/api/inftable') {
+      const s = sdbOpen(), name = String(u.searchParams.get('name') || '').trim(); if (!/^INF_[A-Za-z0-9_]{1,60}$/.test(name)) return send(res, 400, { error: 'Nom de table invalide (INF_…)' });
+      const real = (s.prepare("SELECT name FROM sqlite_master WHERE type='table' AND UPPER(name)=UPPER(?)").get(name) || {}).name;
+      if (req.method === 'GET') { if (!real) return send(res, 200, { exists: false, columns: [] }); return send(res, 200, { exists: true, name: real, columns: s.prepare(`PRAGMA table_info("${real}")`).all().map((c) => ({ name: c.name, type: c.type })), count: s.prepare(`SELECT COUNT(*) n FROM "${real}"`).get().n }); }
+      if (req.method === 'DELETE') { if (!real) return send(res, 404, { error: 'table introuvable' }); s.exec(`DROP TABLE "${real}"`); return send(res, 200, { ok: true }); }
+    }
+    if (p === '/api/inftable/create' && req.method === 'POST') {
+      const b = JSON.parse((await readBody(req, 60e6)).toString('utf8')), s = sdbOpen(), name = String(b.name || '').trim().toUpperCase();
+      if (!/^INF_[A-Z0-9_]{1,60}$/.test(name)) return send(res, 400, { error: 'Nom de table invalide : il doit commencer par INF_' });
+      const fields = (b.fields || []).filter((f) => f && /^[A-Za-z_][A-Za-z0-9_]{0,60}$/.test(String(f.name || '').trim())).slice(0, 200);
+      if (!fields.length) return send(res, 400, { error: 'Aucun champ défini (Développe propose les champs de la source)' });
+      const T = { Texte: 'TEXT', Entier: 'INTEGER', Décimal: 'REAL', Date: 'TEXT', Logique: 'INTEGER' };
+      const real = (s.prepare("SELECT name FROM sqlite_master WHERE type='table' AND UPPER(name)=UPPER(?)").get(name) || {}).name;
+      if (real && !b.replace) return send(res, 409, { error: `La table ${real} existe déjà`, exists: true });
+      const delim = b.delimiter === 'tab' ? '\t' : String(b.delimiter || ';').slice(0, 1), lines = String(b.text || '').split(/\r?\n/).filter((l) => l.trim());
+      const split = (l) => { const out = []; let cur = '', qq = false; for (const ch of l) { if (ch === '"') qq = !qq; else if (ch === delim && !qq) { out.push(cur); cur = ''; } else cur += ch; } out.push(cur); return out.map((x) => x.trim()); };
+      const head = lines.length ? split(lines[0]).map((x) => x.toUpperCase()) : [], skip = fields.every((f, i) => head[i] === String(f.name).toUpperCase()) ? 1 : 0;
+      const errors = []; let n = 0;
+      s.exec('BEGIN');
+      try {
+        if (real) s.exec(`DROP TABLE "${real}"`);
+        s.exec(`CREATE TABLE "${name}" (${fields.map((f) => `"${f.name}" ${T[f.type] || 'TEXT'}`).join(', ')})`);
+        if (b.key && fields.some((f) => f.name.toUpperCase() === String(b.key).toUpperCase())) s.exec(`CREATE INDEX "I_${name}_KEY" ON "${name}"("${b.key}")`);
+        const ins = s.prepare(`INSERT INTO "${name}" VALUES (${fields.map(() => '?').join(',')})`);
+        lines.slice(skip).forEach((l, i) => { const c = split(l); if (c.length < fields.length && errors.length < 500) errors.push({ line: i + 1 + skip, msg: `${c.length} valeur(s) au lieu de ${fields.length}` });
+          ins.run(...fields.map((f, k) => { const x = c[k] ?? ''; if (x === '') return null; if (f.type === 'Entier' || f.type === 'Logique') return Number.isFinite(+x) ? Math.trunc(+x) : null; if (f.type === 'Décimal') return Number.isFinite(+x.replace(',', '.')) ? +x.replace(',', '.') : null; return f.len ? x.slice(0, +f.len) : x; })); n++; });
+        s.exec('COMMIT');
+      } catch (e) { s.exec('ROLLBACK'); return send(res, 400, { error: e.message }); }
+      return send(res, 200, { name, n, errors });
+    }
     if (p === '/api/memberstats' && req.method === 'GET') { try { return send(res, 200, memberDefsAll()); } catch (e) { return send(res, 200, []); } }
     if (p === '/api/memberstats' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')); try { return send(res, 200, { id: memberUpdate((b.names || []).map(String)).id }); } catch (e) { return send(res, 409, { error: e.message }); } }
     if (p === '/api/clublog-dxcc' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')); try { return send(res, 200, { id: clublogDxcc(b).id }); } catch (e) { return send(res, 409, { error: e.message }); } }
