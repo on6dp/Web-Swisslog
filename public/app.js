@@ -6511,7 +6511,16 @@ async function winSwNews() {
       (SWV.recent || []).length ? '' : el('p', {}, SWV.error ? `Lecture impossible : ${SWV.error}` : 'Pas encore lu : cliquez sur « Vérifier maintenant ».'));
     msg.textContent = `Version reproduite dans le log web : ${SWV.base}` + (SWV.checked ? ` — dernière vérification : ${new Date(SWV.checked).toLocaleString('fr-BE')}` : '') + (SWV.error ? ` — erreur : ${SWV.error}` : ''); };
   draw();
-  makeWin(id, 'Aide Swisslog pour Windows version 5 — Nouvelles et historique', el('div', { class: 'swnw' }, box, msg,
+  // mise à jour automatique des données Swisslog (table des pays, statistiques, listes de membres) chaque nuit
+  const auto = el('div', { class: 'olr awbar', style: 'flex-wrap:wrap' });
+  const drawAuto = async (A) => { if (S.info.tenant) return auto.remove(); try { A = A || await api('/api/autoupdate'); } catch (_) { return auto.remove(); }
+    const cb = el('input', { type: 'checkbox', checked: A.enabled, onchange: async () => drawAuto(await jpost('/api/autoupdate', { enabled: cb.checked }, 'PUT')) });
+    const last = A.last ? `Dernière vérification : ${new Date(A.last).toLocaleString('fr-BE')} — ${A.done && A.done.length ? 'mis à jour : ' + A.done.join(', ') : 'rien de nouveau'}${A.errors && A.errors.length ? ' — erreur : ' + A.errors.join(' ; ') : ''}` : 'Pas encore vérifié.';
+    auto.replaceChildren(el('label', { class: 'chk' }, cb, el('b', {}, ' Mise à jour automatique des données Swisslog chaque nuit (table des pays, base des statistiques, listes de membres / références)')),
+      el('span', { class: 'hint', style: 'flex-basis:100%' }, A.running ? 'Mise à jour en cours…' : last),
+      el('button', { disabled: A.running, onclick: async () => { drawAuto(await jpost('/api/autoupdate', {})); const t = setInterval(async () => { const B = await api('/api/autoupdate').catch(() => null); if (B && !B.running) { clearInterval(t); drawAuto(B); } }, 3000); } }, '⟳ Mettre à jour les données maintenant')); };
+  drawAuto();
+  makeWin(id, 'Aide Swisslog pour Windows version 5 — Nouvelles et historique', el('div', { class: 'swnw' }, box, auto, msg,
     el('div', { class: 'wbtns' }, el('button', { onclick: async () => { msg.textContent = 'Lecture de swisslogforwindows.com…'; await swvLoad(true); draw(); } }, '⟳ Vérifier maintenant'),
       el('button', { onclick: () => window.open(SWV.url || 'https://swisslogforwindows.com/releasenotes.html', '_blank', 'noopener') }, '🌐 Page du site'),
       el('button', { title: 'Quand les nouveautés d’une version ont été ajoutées au log web', onclick: async () => { const v = SWV.latest && SWV.latest.version; if (!v) return; SWV = await jpost('/api/swisslog-releases', { base: v }, 'PUT'); draw(); } }, '✔ Marquer la dernière version comme reproduite'),
@@ -6519,6 +6528,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.47'),
+    el('ul', {}, ['Mise à jour automatique des données Swisslog chaque nuit vers 03:30 : quand swisslogforwindows.com publie une nouvelle table des pays ou une nouvelle base des statistiques (avec les listes de membres / références), elles sont rechargées et un e-mail est envoyé à l’administrateur ; réglage et bouton « Mettre à jour maintenant » dans Aide › Nouveautés de la version. Les logs des inscrits reçoivent ces données à leur ouverture (leurs statistiques privées sont gardées)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.46'),
     el('ul', {}, ['Comptes des utilisateurs : e-mail à l’administrateur (on6dp@on6dp.be par défaut) quand une inscription attend son accord ; un compte sans aucune activité depuis 30 jours (réglable) est suspendu, l’inscrit et l’administrateur reçoivent un e-mail ; « Réactiver » le remet en service'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.45'),

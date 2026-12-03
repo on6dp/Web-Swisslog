@@ -36,7 +36,8 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '1.46'; // à augmenter à chaque mise à jour publiée
+const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
+const VERSION = '1.47'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-02'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -369,6 +370,7 @@ const dbSize = (n) => fileSize(dbFile(n)) + fileSize(dbFile(n) + '-wal');
 
 // ---------------------------------------------------------------- base des statistiques (Swlstat) : DATA/swlstat.db
 const STATDB = path.join(DATA, 'swlstat.db');
+const STAT_OFFICIAL = path.join(DATA, '.swlstat-official.sqlite');
 let sdb = null, statJob = null;
 const sdbOpen = () => (sdb || (sdb = statdb.open(STATDB)));
 const sdbClose = () => { if (sdb) { try { sdb.close(); } catch (_) {} sdb = null; } };
@@ -386,7 +388,8 @@ function loadStatSource(dir, raw, kind, name, after) {
           sdbClose();
           const old = fs.existsSync(STATDB) ? STATDB + '.avant-' + new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19) : null;
           if (old) fs.renameSync(STATDB, old);
-          try { const r = statdb.buildFrom(src, tmp, old); fs.renameSync(tmp, STATDB); job.result = `Base des statistiques chargée : ${r.tables} tables` + (r.priv ? `, ${r.priv} statistiques privées gardées` : ''); }
+          try { const r = statdb.buildFrom(src, tmp, old); fs.renameSync(tmp, STATDB); job.result = `Base des statistiques chargée : ${r.tables} tables` + (r.priv ? `, ${r.priv} statistiques privées gardées` : '');
+            if (name === 'Swlstat.zip') try { fs.copyFileSync(src, STAT_OFFICIAL); } catch (_) {} } // copie officielle : sert à mettre à jour les logs des inscrits
           catch (e) { if (old) fs.renameSync(old, STATDB); throw e; }
         } else if (hasPriv) {
           const r = statdb.mergePrivate(sdbOpen(), src); job.result = `${r.stats} statistiques privées reprises` + (r.tables ? ` (${r.tables} tables d’information)` : '');
@@ -413,6 +416,57 @@ async function statUpdateOnline() {
 function statInfo() {
   const d = sdbOpen(); const l = statdb.list(d);
   return { version: statVersion(), file: STATDB, std: l.filter((x) => x.type === 'S').length, priv: l.filter((x) => x.type === 'P').length, stats: l, job: statJob, mdbtools: mdbAvailable() };
+}
+
+// ---------------------------------------------------------------- mise à jour automatique des données Swisslog (chaque nuit)
+// table des pays (Swlctry.zip) et base des statistiques avec les listes de membres / références (Swlstat.zip) : rechargées quand
+// swisslogforwindows.com en publie une nouvelle (date « Last-Modified »), puis e-mail à l'administrateur. Logs des inscrits : à leur ouverture.
+const AUTOUPD_FILE = path.join(DATA, 'autoupdate.json');
+const autoConf = () => { try { return { enabled: true, ...JSON.parse(fs.readFileSync(AUTOUPD_FILE, 'utf8')) }; } catch (_) { return { enabled: true }; } };
+const autoSave = (c) => fs.writeFileSync(AUTOUPD_FILE, JSON.stringify(c, null, 1));
+const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (_) { return {}; } };
+async function remoteDate(url) { const r = await fetch(url, { method: 'HEAD', signal: AbortSignal.timeout(60000) }); if (!r.ok) throw new Error(`${url.split('/').pop()} : HTTP ${r.status}`); const lm = r.headers.get('last-modified'); return lm ? new Date(lm) : null; }
+let autoRunning = null;
+function autoUpdate(why = 'nuit') {
+  if (autoRunning) return autoRunning;
+  autoRunning = (async () => {
+    const done = [], errors = [], c = autoConf();
+    if (!mdbAvailable()) errors.push('mdbtools absent du serveur');
+    else {
+      try { const d = await remoteDate('https://www.swisslogforwindows.com/Download/Swlctry.zip'), cur = readJson(CTRYV_FILE).date;
+        if (d && (!cur || d > new Date(cur)) && !(ctryJob && !ctryJob.done)) { await ctryUpdateOnline().promise; done.push(`table des pays (${d.toISOString().slice(0, 10)})`); } }
+      catch (e) { errors.push('table des pays : ' + e.message); }
+      try { const d = await remoteDate('https://www.swisslogforwindows.com/Download/Swlstat.zip'), cur = statVersion().date;
+        if (d && (!cur || d > new Date(cur))) {
+          await statUpdateOnline(); for (let i = 0; i < 1800 && !['terminé', 'erreur'].includes(statJob.phase); i++) await new Promise((r) => setTimeout(r, 1000));
+          if (statJob.phase !== 'terminé') throw new Error(statJob.error || 'délai dépassé');
+          const dates = readJson(AWINFO_FILE); for (const x of awinfoList()) if (x.present) dates[x.table] = new Date().toISOString(); fs.writeFileSync(AWINFO_FILE, JSON.stringify(dates));
+          done.push(`base des statistiques et listes de membres / références (${d.toISOString().slice(0, 10)})`); } }
+      catch (e) { errors.push('base des statistiques : ' + e.message); }
+    }
+    Object.assign(c, { last: new Date().toISOString(), why, done, errors }); autoSave(c);
+    if ((done.length || errors.length) && tenants && smtpOk() && tenants.conf().adminEmail)
+      mailTo(tenants.conf().adminEmail, `SWISSLOG Web : mise à jour automatique des données${errors.length ? ' (erreur)' : ''}`,
+        `Mise à jour automatique des données Swisslog (${baseUrlConf() || 'SWISSLOG Web'}) :\n\n` + (done.length ? 'Mis à jour :\n- ' + done.join('\n- ') + '\n\n' : 'Rien de nouveau.\n\n') + (errors.length ? 'Erreurs :\n- ' + errors.join('\n- ') + '\n\n' : '') +
+        'Les logs des inscrits reçoivent ces données à leur prochaine ouverture.\n73\n').catch(() => {});
+    return c;
+  })().finally(() => { autoRunning = null; });
+  return autoRunning;
+}
+const baseUrlConf = () => readJson(AUTOUPD_FILE).url || '';
+// chaque nuit vers 03:30 (heure de Bruxelles), une fois par jour ; seulement dans le log du propriétaire
+if (!TENANT) setInterval(() => { const c = autoConf(); if (!c.enabled) return;
+  const now = new Date(), be = new Date(now.toLocaleString('en-US', { timeZone: 'Europe/Brussels' })), day = be.toISOString().slice(0, 10);
+  if (be.getHours() === 3 && be.getMinutes() >= 30 && (c.last ? new Date(new Date(c.last).toLocaleString('en-US', { timeZone: 'Europe/Brussels' })).toISOString().slice(0, 10) : '') !== day) autoUpdate('nuit').catch(() => {}); }, 5 * 60e3).unref();
+// logs des inscrits : à l'ouverture, reprise des données plus récentes du log principal (les statistiques privées de l'inscrit sont gardées)
+function tenantSync(dir) {
+  try { const mine = readJson(CTRYV_FILE), theirs = readJson(path.join(dir, 'swlctry-version.json'));
+    if (fs.existsSync(CTRYDB) && mine.date && (!theirs.date || new Date(mine.date) > new Date(theirs.date))) { fs.copyFileSync(CTRYDB, path.join(dir, 'swlctry.db')); fs.writeFileSync(path.join(dir, 'swlctry-version.json'), JSON.stringify(mine)); } } catch (e) { console.error('tenantSync pays :', e.message); }
+  try { const mine = statVersion(), tf = path.join(dir, 'swlstat-version.json'), theirs = readJson(tf), tdb = path.join(dir, 'swlstat.db');
+    if (fs.existsSync(STAT_OFFICIAL) && mine.date && fs.existsSync(tdb) && theirs.date && new Date(mine.date) > new Date(theirs.date)) {
+      const tmp = tdb + '.nouveau'; statdb.buildFrom(STAT_OFFICIAL, tmp, tdb); fs.renameSync(tdb, tdb + '.avant'); fs.renameSync(tmp, tdb); fs.rmSync(tdb + '.avant', { force: true });
+      fs.writeFileSync(tf, JSON.stringify(mine)); try { fs.copyFileSync(AWINFO_FILE, path.join(dir, 'awinfo.json')); } catch (_) {} } } catch (e) { console.error('tenantSync statistiques :', e.message); }
+  try { const a = path.join(DATA, 'cty.dat'), b = path.join(dir, 'cty.dat'); if (fs.existsSync(a) && (!fs.existsSync(b) || fs.statSync(a).mtimeMs > fs.statSync(b).mtimeMs)) fs.copyFileSync(a, b); } catch (_) {}
 }
 
 // ---------------------------------------------------------------- rapports (Fichier › Prévisualise) : DATA/reports
@@ -450,6 +504,26 @@ const decodeAnsi = (b) => { const u = b.toString('utf8'); return u.includes('�
 // ---------------------------------------------------------------- table des pays de Swisslog (Swlctry) : DATA/swlctry.db
 const CTRYDB = path.join(DATA, 'swlctry.db');
 const CTRYV_FILE = path.join(DATA, 'swlctry-version.json'); let ctryJob = null, rsJob = null;
+// Outils › Mise à jour de la table des pays : Swlctry.zip du site de Swisslog ; renvoie une promesse (fin de la mise à jour)
+function ctryUpdateOnline() {
+  const job = ctryJob = { pct: 5, text: 'Téléchargement de Swlctry.zip…', done: false };
+  job.promise = (async () => {
+    const r = await fetch('https://www.swisslogforwindows.com/Download/Swlctry.zip', { signal: AbortSignal.timeout(600000) }); if (!r.ok) throw new Error('swisslogforwindows.com : HTTP ' + r.status);
+    const lm = r.headers.get('last-modified'), z = unzipFirst(Buffer.from(await r.arrayBuffer()), /\.mdb$/i); if (!/\.mdb$/i.test(z.name || '')) throw new Error('Swlctry.mdb absent de Swlctry.zip');
+    job.pct = 25; job.text = 'Conversion de Swlctry.mdb…';
+    const dir = path.join(DATA, '.ctry-' + Date.now().toString(36)); fs.mkdirSync(dir, { recursive: true });
+    try {
+      const raw = path.join(dir, 'source'), src = path.join(dir, 'c.sqlite'); fs.writeFileSync(raw, z.data);
+      await convertMdb(raw, src, null, (t, i, n) => { job.pct = 25 + Math.round((i / n) * 65); job.text = `Conversion de la table ${t} (${i}/${n})…`; });
+      const { DatabaseSync } = require('node:sqlite'); const t = new DatabaseSync(src); const ok = statdb.tableExists(t, 'DXCC_TAB') && statdb.tableExists(t, 'DXCC_PREFIX_TAB'); t.close(); if (!ok) throw new Error('DXCC_TAB absente : ce n’est pas Swlctry.mdb');
+      swlctry.close(); if (fs.existsSync(CTRYDB)) fs.renameSync(CTRYDB, CTRYDB + '.avant-' + new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19));
+      fs.copyFileSync(src, CTRYDB); fs.writeFileSync(CTRYV_FILE, JSON.stringify({ date: lm ? new Date(lm).toISOString() : new Date().toISOString(), loaded: new Date().toISOString() }));
+      Object.assign(job, { pct: 100, text: 'Table des pays mise à jour', done: true });
+    } finally { fs.rm(dir, { recursive: true, force: true }, () => {}); }
+  })().catch((e) => { Object.assign(job, { done: true, error: e.message }); throw e; });
+  job.promise.catch(() => {});
+  return job;
+}
 const swlctry = new SwlCtry(CTRYDB);
 
 // ---------------------------------------------------------------- DX-Cluster (Affiche › Messages DX-Cluster)
@@ -998,8 +1072,8 @@ function listQso(u) {
 const auth = new Auth(DATA);
 // ---------------------------------------------------------------- comptes inscrits (SWISSLOG Web) : un log séparé par inscrit
 // le processus d'un inscrit reçoit SWL_TENANT=<indicatif> : pas de gestion des comptes chez lui
-const TENANT = process.env.SWL_TENANT || '';
 const tenants = TENANT ? null : new Tenants({ dataDir: DATA, serverFile: __filename,
+  sync: (dir) => tenantSync(dir),
   shared: ['cty.dat', 'swlctry.db', 'swlctry-version.json', 'swlstat.db', 'swlstat-version.json', 'dxcc-swisslog.json', 'swisslog-releases.json', 'awinfo.json'],
   // compte suspendu pour inactivité : sessions fermées, e-mail à l'inscrit et à l'administrateur
   onSuspend: (u, days) => { auth.dropUser(u.call); if (!smtpOk()) return; const c = tenants.conf();
@@ -1974,6 +2048,13 @@ const server = http.createServer(async (req, res) => {
       } catch (e) { s.exec('ROLLBACK'); return send(res, 400, { error: e.message }); }
       return send(res, 200, { name, n, errors });
     }
+    // Aide › Nouveautés de la version : mise à jour automatique des données Swisslog
+    if (p === '/api/autoupdate') {
+      if (TENANT) return send(res, 403, { error: 'réservé à l’administrateur' });
+      if (req.method === 'PUT') { const b = JSON.parse((await readBody(req)).toString('utf8')), c = autoConf(); c.enabled = !!b.enabled; autoSave(c); return send(res, 200, { ...c, running: !!autoRunning }); }
+      if (req.method === 'POST') { const c = autoConf(); c.url = baseUrl(req); autoSave(c); autoUpdate('manuel').catch(() => {}); return send(res, 200, { ...c, running: true }); }
+      return send(res, 200, { ...autoConf(), running: !!autoRunning });
+    }
     if (p === '/api/awinfo' && req.method === 'GET') { try { return send(res, 200, awinfoList()); } catch (e) { return send(res, 200, []); } }
     if (p === '/api/awinfo' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')); try { const l = b.all ? awinfoList().map((x) => x.table) : (b.tables || []); return send(res, 200, { id: awinfoUpdate(l).id }); } catch (e) { return send(res, 409, { error: e.message }); } }
     if (p === '/api/memberstats' && req.method === 'GET') { try { return send(res, 200, memberDefsAll()); } catch (e) { return send(res, 200, []); } }
@@ -2303,21 +2384,7 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'GET') return send(res, 200, { job: ctryJob, version: (() => { try { return JSON.parse(fs.readFileSync(CTRYV_FILE, 'utf8')); } catch (_) { return {}; } })() });
       if (ctryJob && !ctryJob.done) return send(res, 409, { error: 'Une mise à jour est déjà en cours' });
       if (!mdbAvailable()) return send(res, 409, { error: 'mdbtools absent du serveur : sudo apt install -y mdbtools sqlite3' });
-      const job = ctryJob = { pct: 5, text: 'Téléchargement de Swlctry.zip…', done: false };
-      (async () => {
-        const r = await fetch('https://www.swisslogforwindows.com/Download/Swlctry.zip', { signal: AbortSignal.timeout(600000) }); if (!r.ok) throw new Error('swisslogforwindows.com : HTTP ' + r.status);
-        const lm = r.headers.get('last-modified'), z = unzipFirst(Buffer.from(await r.arrayBuffer()), /\.mdb$/i); if (!/\.mdb$/i.test(z.name || '')) throw new Error('Swlctry.mdb absent de Swlctry.zip');
-        job.pct = 25; job.text = 'Conversion de Swlctry.mdb…';
-        const dir = path.join(DATA, '.ctry-' + Date.now().toString(36)); fs.mkdirSync(dir, { recursive: true });
-        try {
-          const raw = path.join(dir, 'source'), src = path.join(dir, 'c.sqlite'); fs.writeFileSync(raw, z.data);
-          await convertMdb(raw, src, null, (t, i, n) => { job.pct = 25 + Math.round((i / n) * 65); job.text = `Conversion de la table ${t} (${i}/${n})…`; });
-          const t = new DatabaseSync(src); const ok = statdb.tableExists(t, 'DXCC_TAB') && statdb.tableExists(t, 'DXCC_PREFIX_TAB'); t.close(); if (!ok) throw new Error('DXCC_TAB absente : ce n’est pas Swlctry.mdb');
-          swlctry.close(); if (fs.existsSync(CTRYDB)) fs.renameSync(CTRYDB, CTRYDB + '.avant-' + new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19));
-          fs.copyFileSync(src, CTRYDB); fs.writeFileSync(CTRYV_FILE, JSON.stringify({ date: lm ? new Date(lm).toISOString() : new Date().toISOString(), loaded: new Date().toISOString() }));
-          Object.assign(job, { pct: 100, text: 'Table des pays mise à jour', done: true });
-        } finally { fs.rm(dir, { recursive: true, force: true }, () => {}); }
-      })().catch((e) => Object.assign(job, { done: true, error: e.message }));
+      ctryUpdateOnline();
       return send(res, 200, { ok: true });
     }
     if (p.startsWith('/api/ctry/') || p === '/api/ctry-swl') {
