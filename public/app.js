@@ -1240,20 +1240,21 @@ async function winAccounts(tab = 'Comptes') {
   const save = async () => { try { const r = await jpost('/api/users/conf', { open: R.open.checked, approval: R.approval.checked, adminEmail: R.adminEmail.value, idleDays: R.idleDays.value,
       smtp: { host: R.host.value, port: R.port.value, secure: R.secure.value, user: R.user.value, password: R.password.value, from: R.from.value, fromName: R.fromName.value } }, 'PUT');
     D.conf = r.conf; D.smtp = r.smtp; R.password.value = ''; R.password.placeholder = r.conf.smtp.hasPassword ? '●●●●●●●● (enregistré)' : ''; st.textContent = r.smtp ? 'Enregistré. Serveur d’envoi configuré.' : 'Enregistré (serveur d’envoi incomplet).'; } catch (e) { alertWin(e.message); } };
-  const pConf = el('div', { class: 'qsw olf', style: 'align-items:stretch;gap:8px;margin-top:6px;overflow:auto;flex:1;min-height:0;padding-bottom:8px' },
+  const pConf = el('div', { class: 'qsw olf', style: 'align-items:stretch;gap:8px;margin-top:6px;padding-bottom:8px' },
     el('label', { class: 'chk' }, R.open, ' Inscriptions ouvertes (bouton « S’inscrire » sur la page de connexion)'),
     el('label', { class: 'chk' }, R.approval, ' Mon accord est nécessaire avant qu’un compte soit actif (après la confirmation de l’e-mail)'),
     row('E-mail de l’administrateur :', R.adminEmail, 'reçoit un e-mail à chaque inscription à accepter'),
     row('Suspendre un compte après :', R.idleDays, 'jours sans aucune activité (0 = jamais) ; Réactiver dans l’onglet Comptes'),
     el('h4', { style: 'margin:8px 0 0' }, 'Serveur d’envoi des e-mails (SMTP)'),
     row('Serveur :', R.host, 'one.com : send.one.com'), row('Port :', R.port), row('Sécurité :', R.secure), row('Utilisateur :', R.user, 'en général l’adresse e-mail complète'),
-    row('Mot de passe :', R.password, 'gardé sur le serveur, jamais réaffiché'), row('Expéditeur :', R.from), row('Nom de l’expéditeur :', R.fromName),
-    el('div', { class: 'olr' }, el('button', { class: 'ok', onclick: save }, '💾 Enregistrer'),
-      el('button', { onclick: async () => { await save(); try { const r = await jpost('/api/users/testmail', {}); st.textContent = `E-mail d’essai envoyé à ${r.to}.`; } catch (e) { st.textContent = 'Échec : ' + e.message; } } }, '✉ Envoyer un e-mail d’essai')), st);
-  const panes = { 'Comptes': pAcc, 'Réglages': pConf }, box = el('div', { style: 'flex:1;min-height:0;display:flex;flex-direction:column' });
-  const tabs = el('div', { class: 'tabs' }), show = (k) => { box.replaceChildren(panes[k]); tabs.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.t === k)); };
+    row('Mot de passe :', R.password, 'gardé sur le serveur, jamais réaffiché'), row('Expéditeur :', R.from), row('Nom de l’expéditeur :', R.fromName), st);
+  // boutons de l'onglet Réglages : dans la barre du bas de la fenêtre (toujours visibles)
+  const confBtns = el('span', { style: 'display:flex;gap:8px' }, el('button', { class: 'ok', onclick: save }, '💾 Enregistrer'),
+    el('button', { onclick: async () => { await save(); st.textContent = 'Envoi de l’e-mail d’essai…'; try { const r = await jpost('/api/users/testmail', {}); st.textContent = `E-mail d’essai envoyé à ${r.to}.`; } catch (e) { st.textContent = 'Échec : ' + e.message; } } }, '✉ Envoyer un e-mail d’essai'));
+  const panes = { 'Comptes': pAcc, 'Réglages': pConf }, box = el('div', { style: 'flex:1;min-height:0;display:flex;flex-direction:column;overflow:auto' }), slot = el('span');
+  const tabs = el('div', { class: 'tabs' }), show = (k) => { box.replaceChildren(panes[k]); slot.replaceChildren(k === 'Réglages' ? confBtns : ''); tabs.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.t === k)); };
   for (const k of Object.keys(panes)) tabs.append(el('button', { class: 'tab', 'data-t': k, onclick: () => show(k) }, k));
-  makeWin(id, 'Comptes des utilisateurs (inscriptions)', el('div', { class: 'qsw', style: 'height:100%' }, tabs, box, el('div', { class: 'wbtns' }, el('span', { style: 'flex:1' }), el('button', { onclick: () => closeWin(id) }, 'Fermer'))), { w: 900, h: 560, x: 160, y: 30 });
+  makeWin(id, 'Comptes des utilisateurs (inscriptions)', el('div', { class: 'qsw', style: 'height:100%' }, tabs, box, el('div', { class: 'wbtns' }, slot, el('span', { style: 'flex:1' }), el('button', { onclick: () => closeWin(id) }, 'Fermer'))), { w: 900, h: 600, x: 160, y: 30 });
   show(tab);
 }
 function infoWin(text) {
@@ -6528,8 +6529,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
-    el('h3', {}, 'Version 1.49'),
-    el('ul', {}, ['Comptes des utilisateurs › Réglages : le champ Serveur est prérempli avec send.one.com (avant, le texte gris n\'était qu\'un exemple, le champ restait vide) ; la page défile au lieu de cacher les boutons'].map((t) => el('li', {}, t))),
+    el('h3', {}, 'Version 1.50 / 1.49'),
+    el('ul', {}, ['Comptes des utilisateurs › Réglages : le champ Serveur est prérempli avec send.one.com (avant, le texte gris n\'était qu\'un exemple, le champ restait vide) ; boutons Enregistrer et E-mail d\'essai dans la barre du bas (plus coupés par la ligne)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.48'),
     el('ul', {}, ['Page de connexion et log : la traduction automatique du navigateur (Chrome / Edge) est désactivée — elle changeait « Connexion » en « Rapport » et « S’inscrire » en « Registre » ; le log a ses propres langues (boutons de langue)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.47'),
