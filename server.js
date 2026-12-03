@@ -33,7 +33,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '1.38'; // à augmenter à chaque mise à jour publiée
+const VERSION = '1.39'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-02'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -2020,10 +2020,13 @@ const server = http.createServer(async (req, res) => {
       }); return send(res, 200, { id: j.id }); } catch (e) { return send(res, 409, { error: e.message }); }
     }
     if (p === '/api/cb-qslmgr' && req.method === 'POST') {
-      const mg = db.prepare("SELECT DISTINCT UPPER(TRIM(qsl_via)) v FROM qso WHERE IFNULL(TRIM(qsl_via), '') <> ''").all().map((r) => r.v).filter((v) => /^[A-Z0-9]{1,4}\d[A-Z0-9]{0,4}[A-Z](\/[A-Z0-9]+)?$/.test(v));
-      const ins = db.prepare('INSERT INTO callbook(call, qslmgr) VALUES(?, 1) ON CONFLICT(call) DO UPDATE SET qslmgr = 1 WHERE IFNULL(qslmgr, 0) = 0'); let n = 0;
-      db.exec('BEGIN'); try { for (const v of mg) n += Number(ins.run(v).changes); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
-      return send(res, 200, { n, managers: mg.length });
+      try { const j = qsync.run('cbqslmgr', async (job) => {
+        const mg = db.prepare("SELECT DISTINCT UPPER(TRIM(qsl_via)) v FROM qso WHERE IFNULL(TRIM(qsl_via), '') <> ''").all().map((r) => r.v).filter((x) => /^[A-Z0-9]{1,4}\d[A-Z0-9]{0,4}[A-Z](\/[A-Z0-9]+)?$/.test(x));
+        const ins = db.prepare('INSERT INTO callbook(call, qslmgr) VALUES(?, 1) ON CONFLICT(call) DO UPDATE SET qslmgr = 1 WHERE IFNULL(qslmgr, 0) = 0'); let n = 0; job.total = mg.length; job.cnt = 0;
+        for (let i = 0; i < mg.length; i += 200) { db.exec('BEGIN'); try { for (const x of mg.slice(i, i + 200)) { n += Number(ins.run(x).changes); job.cnt++; } db.exec('COMMIT'); } catch (er) { db.exec('ROLLBACK'); throw er; }
+          job.pct = Math.round((job.cnt / Math.max(1, mg.length)) * 100); await new Promise((ok) => setImmediate(ok)); }
+        job.result = `${mg.length.toLocaleString('fr-BE')} QSL-Manager(s) trouvé(s) dans le carnet, ${n.toLocaleString('fr-BE')} entrée(s) ajoutée(s) ou marquée(s) « QSL-Manager » dans le Callbook.`;
+      }); return send(res, 200, { id: j.id }); } catch (e) { return send(res, 409, { error: e.message }); }
     }
     // Outils › Mise à zéro du compteur de BD : le prochain QSO reprend le numéro qui suit le plus grand N° existant
     if (p === '/api/dbcounter') {

@@ -269,7 +269,7 @@ const MENUS = () => ({
     ['Simulation Date / Heure', () => winSimDate(), { chkFn: () => !!(SIM && SIM.mode !== 'real') }], SEP,
     ['Pour experts seulement', null, { sub: [['Ouvrir Stat BD', () => openDbFile('stat')], ['Ouvre la table des pays', () => openDbFile('ctry')], ['Exécuter le script SQL', () => winSqlScript(true)],
       ['Définir DXCC dans le Callbook', async () => { try { const r = await jpost('/api/cb-dxcc', {}); jobWin('Ajout du DXCC aux entrées du Callbook', r.id); } catch (e) { alertWin(e.message); } }],
-      ['Ajouter les entrées QSL Manager', () => warnYesNo('Ajouter au Callbook, comme QSL-Manager, tous les indicatifs trouvés dans le champ « QSL via » des QSO ?', async () => { const r = await jpost('/api/cb-qslmgr', {}); infoWin(`${r.managers} QSL-Manager(s) trouvé(s) dans le carnet, ${r.n} entrée(s) ajoutée(s) ou marquée(s) « QSL-Manager » dans le Callbook.`); })]] }],
+      ['Ajouter les entrées QSL Manager', async () => { try { const r = await jpost('/api/cb-qslmgr', {}); jobWin('Ajout des entrées du callbook pour les QSL-Managers', r.id); } catch (e) { alertWin(e.message); } }]] }],
     ['Résoudre les conflits de champ de statistique', NA],
   ],
   'Fenêtre': [
@@ -6427,8 +6427,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
-    el('h3', {}, 'Version 1.38'),
-    el('ul', {}, ['Pour experts seulement › Définir DXCC dans le Callbook : fenêtre de progression « Ajout du DXCC aux entrées du Callbook » (n/total) comme Swisslog'].map((t) => el('li', {}, t))),
+    el('h3', {}, 'Version 1.39'),
+    el('ul', {}, ['Pour experts seulement › Définir DXCC dans le Callbook et Ajouter les entrées QSL Manager : fenêtres de progression comme Swisslog'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.37'),
     el('ul', {}, ['Outils › Pour experts seulement : Ouvrir Stat BD, Ouvre la table des pays, Exécuter le script SQL (choix du fichier .sql comme Swisslog), Définir DXCC dans le Callbook, Ajouter les entrées QSL Manager'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.35'),
