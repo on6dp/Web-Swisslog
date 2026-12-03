@@ -228,14 +228,14 @@ const MENUS = () => ({
     ['Enregistre les cartes QSL', () => qslRec(!QR.on), { chkFn: () => QR.on }],
     ['Synchronisation LOTW', () => winQslSync('lotw')],
     ['Synchronisation eQSL', () => winQslSync('eqsl')], SEP,
-    ['Club Log', null, { sub: [['Envoi des QSO...', NA], ['Configuration...', NA]] }], SEP,
-    ['HAMLOG', null, { sub: [['Envoi des QSO...', NA]] }], SEP,
-    ['HAMQTH', null, { sub: [['Envoi des QSO...', NA], ['Recherche de l’indicatif sélectionné', () => callbook('hamqth')]] }], SEP,
-    ['HRDLOG', null, { sub: [['Envoi des QSO...', NA]] }], SEP,
-    ['QRZ', null, { sub: [['Envoi des QSO...', NA], ['Recherche de l’indicatif sélectionné', () => callbook('qrz')]] }], SEP,
-    ['Export de log vers WSJT-X/JTDX', () => doExport({}, 'adif', 'wsjtx_log.adi')], SEP,
+    ['Club Log', null, { sub: [['Définir le DXCC à partir de Club Log', NA], ['Télécharger le log', () => winUploadLog('clublog')], ['Traiter le fichier ADIF OQRS', NA]] }], SEP,
+    ['HAMLOG', null, { sub: [['Télécharger le log', () => winUploadLog('hamlog')]] }], SEP,
+    ['HAMQTH', null, { sub: [['Télécharger le log', () => winUploadLog('hamqth')]] }], SEP,
+    ['HRDLOG', null, { sub: [['Télécharger le log', () => winUploadLog('hrdlog')]] }], SEP,
+    ['QRZ', null, { sub: [['Télécharger le log', () => winUploadLog('qrz')]] }], SEP,
+    ['Export de log vers WSJT-X/JTDX', () => winWsjtExport()], SEP,
     ['Compléter les QSO QO-100 (QRG ≥ 2 400 000 : SAT / QO-100)', () => fixQo100()], SEP,
-    ['Définit les groupes de QSOs', NA], SEP,
+    ['Définit les groupes de QSOs', () => winGroups('define')], SEP,
     ["Mise à jour des QSO's basés sur la statistique du call", NA],
     ['Table Information', null, { sub: [['Table des pays', () => winCty()]] }],
     ['Mettre à jour information de diplômes (internet)', null, { sub: [['Tous les diplômes', NA]] }],
@@ -921,6 +921,56 @@ async function winQslSync(kind) {
   makeWin(id, L ? 'Opérations LOTW' : 'Opérations eQSL', el('div', { class: 'qsw' }, el('div', { class: 'tabs' }, ...tabs),
     el('div', { class: 'wbtns', style: 'justify-content:flex-start' }, runB, stopB, el('button', { onclick: () => window.open(L ? 'https://lotw.arrl.org/lotwuser/default' : 'https://www.eqsl.cc/qslcard/Index.cfm', '_blank', 'noopener') }, L ? 'Ouvrir la page Web LOTW' : 'Ouvrir la page Web eQSL')),
     box, el('div', { class: 'wbtns' }, stepB, el('span', { style: 'flex:1' }), el('button', { onclick: () => { if (timer) clearInterval(timer); closeWin(id); } }, 'Fermer'))), { w: 1000, h: 640, x: 120, y: 20 });
+}
+// ---------------------------------------------------------------- Outils › Club Log / HAMLOG / HAMQTH / HRDLOG / QRZ › Télécharger le log (« Télécharger vers … »)
+// onglets Détails (indicatif, fourchette de dates, temporisation) et Traitement (progression + journal) ; seuls les QSO pas encore envoyés partent
+async function winUploadLog(svc) {
+  const id = 'upl' + svc; if (wins.has(id)) return makeWin(id);
+  const NAME = { clublog: 'Club Log', hamlog: 'HAMLOG.EU', hamqth: 'HAMQTH', hrdlog: 'HRDLOG', qrz: 'QRZ' }[svc], c = await api('/api/onlinelogs'), cs = c[svc] || {};
+  const calls = [...new Set([...(cs.rows || []).map((r) => r.call), ...(svc === 'hamqth' && cs.call ? [cs.call] : []), ...(svc === 'hrdlog' && cs.user ? [cs.user] : []), ...(CONFIG.myCalls || []), S.info.myCall].filter(Boolean))];
+  const O = store.get('upl_' + svc, {}), call = el('select', { 'aria-label': 'Indicatif à télécharger' }, el('option', { value: '' }, ''), ...calls.map((x) => el('option', { selected: O.call === x }, x)));
+  const rng = el('input', { type: 'checkbox', checked: !!O.range }), from = el('input', { type: 'date', value: O.from || '' }), to = el('input', { type: 'date', value: O.to || '' }), tmo = el('input', { value: cs.timeout || 15, style: 'width:60px', 'aria-label': 'Temporisation' });
+  const dis = () => { from.disabled = to.disabled = !rng.checked; }; rng.addEventListener('change', dis); dis();
+  const bar = el('div', { class: 'qsbar' }, el('div')), pct = el('div', { class: 'uplpct' }, '0%'), log = el('pre', { class: 'qslog', style: 'flex:1;height:auto' });
+  const det = el('div', { class: 'upld' }, svc === 'hrdlog' ? '' : el('div', { class: 'olr' }, el('b', {}, 'Sélectionnez l\u2019indicatif à télécharger :'), call),
+    el('fieldset', { class: 'uplf' }, el('label', { class: 'chk' }, rng, ' Sélectionnez une fourchette de dates :'), el('div', { class: 'olr' }, el('b', {}, 'QSOs depuis :'), from), el('div', { class: 'olr' }, el('b', {}, 'QSO jusqu\u2019au :'), to)),
+    el('fieldset', { class: 'uplf' }, el('legend', {}, 'Réponse du Serveur'), el('div', { class: 'olr' }, el('b', {}, 'Temporisation (secondes) :'), tmo)),
+    el('p', { class: 'hint' }, `Seuls les QSO pas encore envoyés à ${NAME} partent. Identifiants : Options › Carnets de trafic en ligne.`));
+  const trt = el('div', { class: 'uplt' }, el('div', { class: 'uplbar' }, bar, pct), log);
+  const box = el('div', { class: 'qsbox' }, det), tabs = [['Détails', det], ['Traitement', trt]].map(([t, e], i) => el('button', { class: 'tab' + (i ? '' : ' on'), onclick: () => tab(i) }, t));
+  const tab = (i) => { tabs.forEach((b, k) => b.classList.toggle('on', i === k)); box.replaceChildren(i ? trt : det); };
+  let timer = null;
+  const go = el('button', { class: 'ok', onclick: async () => {
+    const o = { svc, call: call.value, range: rng.checked, from: from.value, to: to.value, timeout: +tmo.value || 15 }; store.set('upl_' + svc, o);
+    try { const r = await jpost('/api/upload-log', o); go.disabled = true; tab(1); log.textContent = '';
+      timer = setInterval(async () => { const j = await api('/api/qslsync/job/' + r.id).catch(() => null); if (!j) return; log.textContent = j.log.join('\n'); log.scrollTop = 1e9; bar.firstChild.style.width = j.pct + '%'; pct.textContent = j.pct + '%';
+        if (j.done) { clearInterval(timer); go.disabled = false; load(); } }, 1000); } catch (e) { alertWin(e.message); } } }, '✔ TÉLÉCHARGER');
+  makeWin(id, 'Télécharger vers ' + NAME, el('div', { class: 'qsw' }, el('div', { class: 'tabs' }, ...tabs), box, el('div', { class: 'wbtns', style: 'justify-content:center' }, go)), { w: 600, h: 520, x: 300, y: 40 });
+}
+// Outils › Export de log vers WSJT-X/JTDX : indicatif, modes choisis → wsjtx_log.adi (enregistré dans le dossier choisi avec Chrome / Edge, sinon téléchargé)
+function winWsjtExport() {
+  const id = 'wsjtexp'; if (wins.has(id)) return makeWin(id);
+  const O = { modes: ['FT2', 'FT4', 'FT8'], ...store.get('wsjtExp', {}) }, DM = ['FST4', 'FST4W', 'FT2', 'FT4', 'FT8', 'ISCAT', 'JT4', 'JT65', 'JT9', 'JTMS', 'MSK144', 'Q65', 'WSPR', 'JS8', 'JTTY'];
+  const modes = DM.slice().sort();
+  const call = el('select', { 'aria-label': 'Indicatif à exporter' }, el('option', { value: '' }, ''), ...[...new Set([...(CONFIG.myCalls || []), S.info.myCall].filter(Boolean))].map((x) => el('option', { selected: O.call === x }, x)));
+  const cb = modes.map((m) => [m, el('input', { type: 'checkbox', checked: O.modes.includes(m) })]), res = el('div', { class: 'wjres' });
+  const dirs = ['Répertoire WSJT-X Log', 'Répertoire JTDX Log', 'Repértoire personnalisé 1', 'Repértoire personnalisé 2'].map((l, i) => [l, el('input', { value: (O.dirs || [])[i] || ['C:\\Users\\…\\AppData\\Local\\WSJT-X\\', 'C:\\Users\\…\\AppData\\Local\\JTDX\\', '', ''][i], 'aria-label': l, style: 'flex:1' })]);
+  const exp = async () => {
+    const ms = cb.filter(([, c]) => c.checked).map(([m]) => m); store.set('wsjtExp', { call: call.value, modes: ms, dirs: dirs.map(([, e]) => e.value) });
+    const q = new URLSearchParams({ fmt: 'adif', filename: 'wsjtx_log.adi' }); if (ms.length) q.set('modes', ms.join(',')); if (call.value) q.set('stcall', call.value);
+    res.replaceChildren(el('p', {}, 'Export en cours…'));
+    try { const r = await fetch('/api/export?' + q); if (!r.ok) throw new Error('HTTP ' + r.status); const blob = await r.blob(), txt = await blob.text(), n = (txt.match(/<eor>/gi) || []).length;
+      if (window.showSaveFilePicker) { try { const h = await showSaveFilePicker({ suggestedName: 'wsjtx_log.adi', types: [{ description: 'ADIF', accept: { 'text/plain': ['.adi'] } }] }); const w = await h.createWritable(); await w.write(blob); await w.close();
+        res.replaceChildren(el('p', {}, `${n} QSO exportés dans ${h.name}.`), el('p', { class: 'hint' }, 'Redémarrez WSJT-X / JTDX pour qu\u2019il relise wsjtx_log.adi.')); return; } catch (e) { if (e.name === 'AbortError') { res.replaceChildren(el('p', {}, 'Annulé.')); return; } } }
+      const u = URL.createObjectURL(blob); el('a', { href: u, download: 'wsjtx_log.adi' }).click(); setTimeout(() => URL.revokeObjectURL(u), 3000);
+      res.replaceChildren(el('p', {}, `${n} QSO exportés (fichier wsjtx_log.adi téléchargé).`), el('p', { class: 'hint' }, 'Copiez-le dans le répertoire de WSJT-X / JTDX ci-dessous, puis redémarrez le programme.')); }
+    catch (e) { res.replaceChildren(el('p', {}, 'Erreur : ' + e.message)); } };
+  makeWin(id, 'Export de log vers WSJT-X/JTDX', el('div', { class: 'qsw' }, el('div', { class: 'olr' }, el('b', {}, 'Sélectionnez l\u2019indicatif à exporter :'), call, el('span', {}, '(laisser vide si vous voulez sélectionner TOUS vos indicatifs)')),
+    el('div', { class: 'wjcols' }, el('fieldset', { class: 'uplf' }, el('legend', {}, 'Sélection Mode'), el('div', { class: 'qplist', style: 'max-height:180px' }, ...cb.map(([m, c]) => el('label', { class: 'chk' }, c, ' ' + m)))),
+      el('fieldset', { class: 'uplf' }, el('legend', {}, 'Résultats d\u2019exportation'), res)),
+    ...dirs.map(([l, e]) => el('div', { class: 'olr' }, el('b', { style: 'min-width:210px' }, l + ' :'), e)),
+    el('p', { class: 'hint' }, 'Avec Chrome ou Edge, « Exporter » demande où enregistrer wsjtx_log.adi : choisissez le répertoire du programme (indiqué ci-dessus pour mémoire).'),
+    el('div', { class: 'wbtns', style: 'justify-content:center' }, el('button', { class: 'ok', onclick: exp }, '✔ Exporter'))), { w: 700, x: 260, y: 40 });
 }
 const qslActions = () => (CONFIG && Array.isArray(CONFIG.qslactions) && CONFIG.qslactions.length ? CONFIG.qslactions : QSL_ACTIONS_DEF);
 // Options pour l'ajout de QSO's (comme Swisslog)
@@ -5997,6 +6047,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.16'),
+    el('ul', {}, ['Outils › Club Log, HAMLOG, HAMQTH, HRDLOG, QRZ › Télécharger le log : fenêtres « Télécharger vers … » (Détails, Traitement) ; seuls les QSO pas encore envoyés partent et sont marqués envoyés (comme les envois en temps réel)', 'Outils › Export de log vers WSJT-X/JTDX : indicatif, sélection des modes, enregistrement de wsjtx_log.adi dans le répertoire choisi', 'Outils › Définit les groupes de QSOs : fenêtre « Sélection d\'un groupe de QSOs »'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.15'),
     el('ul', {}, ['Outils › Synchronisation LOTW : « Opérations LOTW » comme Swisslog (étapes Obtenir / Importer les QSOs LOTW, Exporter, Signer, Téléchargement vers LOTW, Statut ; onglets Configuration, Fichiers, Liste d\'erreur, Liste des QSL). Signature : TQSL sur le serveur s\'il est installé, sinon fichier à signer avec TQSL sur le PC', 'Outils › Synchronisation eQSL : Obtenir les QSLs eQSL, Téléchargement vers eQSL, Importer, Terminé ; seulement les confirmées / depuis la dernière synchronisation'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.14'),

@@ -33,7 +33,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '1.15'; // à augmenter à chaque mise à jour publiée
+const VERSION = '1.16'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-02'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -487,7 +487,43 @@ const olog = new OnlineLogs(path.join(DATA, 'onlinelogs.json'));
 // Outils › Synchronisation LOTW / eQSL
 const qsync = new QslSync({ db: () => db, dataDir: DATA, conf: () => olog.conf(), saveConf: (c) => olog.writeRaw(c), parseAdif, rowToAdif, bandOf: (khz) => bandOf(khz), sse: (e, d) => sse(e, d) });
 // Carnets de trafic en ligne : chaque nouveau QSO est envoyé (Club Log, eQSL, HamQTH, HRDLOG, QRZ, UDP) ; résultat aux navigateurs
-function onlineUpload(id) { try { const q = db.prepare('SELECT * FROM qso WHERE id=?').get(id); if (!q) return; olog.upload(q, rowToAdif(q)).then((r) => { if (r.length) sse('olog', { id, call: q.call, results: r }); }).catch(() => {}); } catch (_) {} }
+const UPKEY = { 'Club Log': 'clublog', HamQTH: 'hamqth', HRDLOG: 'hrdlog', 'QRZ Logbook': 'qrzcom', HAMLOG: 'hamlogeu' };
+// QSO envoyé à un carnet en ligne : <service>_qso_upload_status = Y et date (champs ADIF, comme Swisslog)
+function markUploaded(id, results) {
+  const ok = results.filter((r) => r.ok && UPKEY[r.svc]); if (!ok.length) return;
+  const q = db.prepare('SELECT extra FROM qso WHERE id=?').get(id); if (!q) return; let x = {}; try { x = JSON.parse(q.extra || '{}') || {}; } catch (_) {}
+  const d = new Date().toISOString().slice(0, 10); for (const r of ok) { x[UPKEY[r.svc] + '_qso_upload_status'] = 'Y'; x[UPKEY[r.svc] + '_qso_upload_date'] = d; }
+  db.prepare('UPDATE qso SET extra=? WHERE id=?').run(JSON.stringify(x), id);
+}
+function onlineUpload(id) { try { const q = db.prepare('SELECT * FROM qso WHERE id=?').get(id); if (!q) return; olog.upload(q, rowToAdif(q)).then((r) => { markUploaded(id, r); if (r.length) sse('olog', { id, call: q.call, results: r }); }).catch(() => {}); } catch (_) {} }
+// Outils › Club Log / HAMLOG / HAMQTH / HRDLOG / QRZ › Télécharger le log : QSO pas encore envoyés (fourchette de dates, indicatif)
+function bulkUpload(svc, o) {
+  const key = { clublog: 'clublog', hamlog: 'hamlogeu', hamqth: 'hamqth', hrdlog: 'hrdlog', qrz: 'qrzcom' }[svc]; if (!key) throw new Error('service inconnu');
+  return qsync.run('up_' + svc, async (j) => {
+    const w = [`IFNULL(json_extract(CASE WHEN json_valid(extra) THEN extra END, '$.${key}_qso_upload_status'), '') <> 'Y'`], a = {};
+    if (o.range && o.from) { w.push('qso_date >= :f'); a.f = o.from; } if (o.range && o.to) { w.push('qso_date <= :t'); a.t = o.to; }
+    if (o.call) { w.push("UPPER(IFNULL(station_callsign, '')) IN (:c, '')"); a.c = String(o.call).toUpperCase(); }
+    const rows = db.prepare(`SELECT * FROM qso WHERE ${w.join(' AND ')} ORDER BY qso_date, time_on`).all(a);
+    j.say(`${rows.length} QSO à envoyer${o.call ? ' pour ' + o.call : ''}.`); if (!rows.length) return;
+    if (svc === 'clublog') { // Club Log : tout le fichier en une fois (putlogs.php)
+      const c = olog.conf().clublog; if (!c.email || !c.password || !c.apikey) throw new Error('Club Log : e-mail, mot de passe ou clé API manquant (Options › Carnets de trafic en ligne)');
+      const fd = new FormData(); fd.append('email', c.email); fd.append('password', c.password); fd.append('callsign', o.call || rows[0].station_callsign || ''); fd.append('api', c.apikey); fd.append('clear', '0');
+      fd.append('file', new Blob(['<ADIF_VER:5>3.1.0 <EOH>\n' + rows.map((q) => rowToAdif(q)).join('\n')], { type: 'text/plain' }), 'log.adi');
+      const r = await fetch('https://clublog.org/putlogs.php', { method: 'POST', body: fd, signal: AbortSignal.timeout((+o.timeout || 60) * 1000) }), t = await r.text();
+      j.say('Club Log : ' + t.slice(0, 300)); if (!r.ok) throw new Error('Club Log : HTTP ' + r.status);
+      for (const q of rows) markUploaded(q.id, [{ svc: 'Club Log', ok: true }]); j.say(`${rows.length} QSO marqués « envoyés à Club Log ».`); return;
+    }
+    const only = { hamlog: 'hamlog', hamqth: 'hamqth', hrdlog: 'hrdlog', qrz: 'qrz' }[svc]; let ok = 0; j.fails = 0;
+    for (let i = 0; i < rows.length && !j.stop; i++) {
+      const q = rows[i], r = (await olog.upload(o.call ? { ...q, station_callsign: q.station_callsign || o.call } : q, rowToAdif(q), only))[0];
+      j.pct = Math.round(((i + 1) / rows.length) * 100);
+      if (r && r.ok) { ok++; markUploaded(q.id, [r]); if (ok % 50 === 0) j.say(`${ok} QSO envoyés…`); }
+      else { j.errors.push({ call: q.call, date: q.qso_date, time: q.time_on, band: q.band, mode: q.mode, msg: r ? r.msg : 'erreur' }); j.say(`${q.call} ${q.qso_date} : ${r ? r.msg : 'erreur'}`);
+        if (/manquant|non configur|pas encore pris en charge|incorrect|invalid|aucune clé/i.test(r ? r.msg : '') || (++j.fails >= 5 && !ok)) { j.say('Arrêt : vérifiez la connexion et les identifiants (Options › Carnets de trafic en ligne).'); break; } }
+    }
+    j.say(`Terminé : ${ok} QSO envoyés, ${j.errors.length} erreur(s).`);
+  });
+}
 const udplog = new UdpLog();
 const udplogApply = () => { const c = wsjtxConf(), n = n1mmConf(), l = c.slots.map((s, i) => ({ key: 'slot' + (i + 1), port: s.port, tcp: s.tcp, on: s.on })).filter((s) => s.on);
   if (n.enabled) l.push({ key: 'n1mm', port: n.port }); udplog.configure(l); };
@@ -690,6 +726,9 @@ function buildWhere(p = {}) {
   const where = []; const args = {};
   if (p.qf) { let qf = p.qf; if (typeof qf === 'string') { try { qf = JSON.parse(qf); } catch (_) { qf = null; } } const s = spqWhere(qf, args); if (s) where.push(s); }
   if (p.callx) { where.push('call = :callx'); args.callx = String(p.callx).toUpperCase(); }
+  // Export de log vers WSJT-X/JTDX : liste de modes et indicatif de la station
+  if (p.modes) { const l = String(p.modes).split(',').map((s) => s.trim().toUpperCase()).filter(Boolean).slice(0, 100); if (l.length) where.push(`UPPER(IFNULL(mode, '')) IN (${l.map((m, i) => { args['md' + i] = m; return ':md' + i; }).join(',')})`); }
+  if (p.stcall) { where.push("UPPER(IFNULL(station_callsign, '')) IN (:stc, '')"); args.stc = String(p.stcall).toUpperCase(); }
   for (const f of LIKE_FIELDS) {
     const v = p[f]; if (!v) continue;
     if (v.startsWith('=')) { where.push(`${f} = :${f}`); args[f] = f === 'call' ? v.slice(1).toUpperCase() : v.slice(1); continue; } // valeur choisie dans la liste du filtre
@@ -1539,6 +1578,7 @@ const server = http.createServer(async (req, res) => {
     m = p.match(/^\/api\/qslsync\/job\/(\w+)$/);
     if (m) { const j = qsync.job(m[1]); if (!j) return send(res, 404, { error: 'tâche inconnue' }); if (req.method === 'DELETE') { j.stop = true; return send(res, 200, { ok: true }); }
       return send(res, 200, { kind: j.kind, step: j.step, done: j.done, pct: j.pct, log: j.log, errors: j.errors.slice(0, 2000), qsl: j.qsl.slice(-2000), files: j.files, manual: !!j.manual, exported: (j.exported || []).map((e) => ({ name: e.name, station: e.station, n: e.ids.length, sent: !!e.sent })) }); }
+    if (p === '/api/upload-log' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')); try { return send(res, 200, { id: bulkUpload(String(b.svc || ''), b).id }); } catch (e) { return send(res, 409, { error: e.message }); } }
     if (p === '/api/qslsync/files' && req.method === 'GET') { const d = qsync.dir(); return send(res, 200, fs.readdirSync(d).filter((f) => /\.adi$/i.test(f)).map((f) => { const st = fs.statSync(path.join(d, f)); return { name: f, size: st.size, date: st.mtime.toISOString() }; }).sort((x, y) => y.date.localeCompare(x.date))); }
     m = p.match(/^\/api\/qslsync\/file\/([\w.-]+\.adi)$/i);
     if (m && req.method === 'GET') { const f = path.join(qsync.dir(), m[1]); if (!fs.existsSync(f)) return send(res, 404, { error: 'fichier introuvable' }); return send(res, 200, fs.readFileSync(f), 'application/octet-stream', { 'Content-Disposition': `attachment; filename="${m[1]}"` }); }
