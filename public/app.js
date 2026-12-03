@@ -226,8 +226,8 @@ const MENUS = () => ({
   ],
   'Outils': [
     ['Enregistre les cartes QSL', () => qslRec(!QR.on), { chkFn: () => QR.on }],
-    ['Synchronisation LOTW', NA],
-    ['Synchronisation eQSL', NA], SEP,
+    ['Synchronisation LOTW', () => winQslSync('lotw')],
+    ['Synchronisation eQSL', () => winQslSync('eqsl')], SEP,
     ['Club Log', null, { sub: [['Envoi des QSO...', NA], ['Configuration...', NA]] }], SEP,
     ['HAMLOG', null, { sub: [['Envoi des QSO...', NA]] }], SEP,
     ['HAMQTH', null, { sub: [['Envoi des QSO...', NA], ['Recherche de l’indicatif sélectionné', () => callbook('hamqth')]] }], SEP,
@@ -860,6 +860,67 @@ function qslRec(on) {
   QR.el = box; $('#groupbar').before(box);
   S.sort = 'call'; S.dir = 'asc'; delete S.filters.call; delete S.filters.qso_date; S.page = 0; load();
   setTimeout(() => F.call.focus(), 50);
+}
+// ---------------------------------------------------------------- Outils › Synchronisation LOTW / Synchronisation eQSL (« Opérations LOTW » de Swisslog)
+// Onglets Traitement (étapes), Configuration, Fichiers, Liste d'erreur, Liste des QSL ; le travail se fait sur le serveur, le journal s'affiche ici
+async function winQslSync(kind) {
+  const id = 'qsync' + kind; if (wins.has(id)) return makeWin(id);
+  const L = kind === 'lotw', cfg = await api('/api/onlinelogs'), C = L ? cfg.lotw : cfg.eqsl, O = store.get('qsyncOpts_' + kind, {});
+  const STEPS = L ? [['get', 'Obtenir les QSOs LOTW'], ['import', 'Importer les QSOs LOTW'], ['export', 'Exporter les QSOs'], ['sign', 'Signer les QSOs'], ['upload', 'Téléchargement vers LOTW'], ['status', 'Statut d’actualisation']]
+    : [['get', 'Obtenir les QSLs eQSL'], ['wait', 'Attendez la fin du téléchargement'], ['upload', 'Téléchargement vers eQSL'], ['import', 'Importer les QSLs eQSL'], ['end', 'Terminé']];
+  let sel = L ? 'export' : 'get', job = null, timer = null;
+  const stepList = el('div', { class: 'qsteps' }), logBox = el('pre', { class: 'qslog' }), bar = el('div', { class: 'qsbar' }, el('div')), panel = el('div', { class: 'qspanel' });
+  const drawSteps = (cur) => stepList.replaceChildren(el('div', { class: 'qsth' }, 'Etape'), ...STEPS.map(([k, t]) => el('div', { class: 'qst' + (k === sel ? ' on' : '') + (k === cur ? ' run' : ''), onclick: () => { sel = k; drawSteps(cur); drawPanel(); } }, el('span', { class: 'qsm' }, k === cur ? '▶' : k === sel ? '▸' : '▫'), t)));
+  // options (étape Exporter pour LoTW, réception pour eQSL)
+  const from = el('input', { type: 'date', value: O.from || '', 'aria-label': 'Date début' }), to = el('input', { type: 'date', value: O.to || '', 'aria-label': 'jusqu’au' }), loc = el('input', { type: 'checkbox', checked: !!O.localtime });
+  const stations = String(C.stations || '').split(/[\n,;]+/).map((s) => s.trim()).filter(Boolean), stCb = stations.map((s) => [s, el('input', { type: 'checkbox', checked: (O.stations || []).includes(s) })]);
+  const bands = BANDS.map((b) => b[0]), bCb = bands.map((b) => [b, el('input', { type: 'checkbox', checked: (O.bands || []).includes(b) })]);
+  const conf = el('input', { type: 'checkbox', checked: !!O.confirmed }), since = el('input', { type: 'checkbox', checked: O.sinceLast !== false });
+  if (!L) { const dis = () => { from.disabled = to.disabled = since.checked; }; since.addEventListener('change', dis); dis(); }
+  const opts = () => { const o = L ? { from: from.value, to: to.value, localtime: loc.checked, stations: stCb.filter(([, c]) => c.checked).map(([s]) => ({ name: s, call: s.split('_')[0] })), bands: bCb.filter(([, c]) => c.checked).map(([b]) => b) }
+    : { confirmed: conf.checked, sinceLast: since.checked, from: from.value, to: to.value }; store.set('qsyncOpts_' + kind, { ...o, stations: (o.stations || []).map((s) => s.name) }); return o; };
+  const drawPanel = () => {
+    if (L && ['export', 'sign', 'upload', 'status'].includes(sel)) panel.replaceChildren(el('div', { class: 'qsopt' }, el('label', { class: 'chk' }, loc, ' Le carnet de trafic contient l’heure locale'),
+        el('div', { class: 'olr' }, el('b', {}, 'Date début :'), from), el('div', { class: 'olr' }, el('b', {}, 'jusqu’au :'), to)),
+      el('div', { class: 'qscols' }, el('div', {}, el('div', { class: 'qsth' }, 'Station LOTW :'), el('div', { class: 'qplist' }, ...(stCb.length ? stCb.map(([s, c]) => el('label', { class: 'chk' }, c, ' ' + s)) : [el('i', {}, 'Ajoutez vos lieux de station dans l’onglet Configuration')]))),
+        el('div', {}, el('div', { class: 'qsth' }, 'Bande :'), el('div', { class: 'qplist' }, ...bCb.map(([b, c]) => el('label', { class: 'chk' }, c, ' ' + b))))));
+    else if (L) panel.replaceChildren(el('div', { class: 'qsopt' }, el('p', {}, sel === 'get' ? `Télécharge de LoTW les confirmations reçues depuis le ${C.last || '(début)'} (fichier lotwreport.adi).` : 'Marque « LOTW reçu » les QSO du carnet confirmés dans lotwreport.adi ; les QSO introuvables vont dans la Liste d’erreur.')));
+    else panel.replaceChildren(el('div', { class: 'qsopt' }, el('label', { class: 'chk' }, conf, ' Obtenir SEULEMENT les QSL confirmées'), el('label', { class: 'chk' }, since, ' Obtenir les QSL seulement depuis la dernière synchronisation'),
+      el('div', { class: 'olr' }, el('b', {}, 'Dernière synchronisation :'), el('span', {}, C.lastsync ? C.lastsync + ' UTC' : '(jamais)')), el('div', { class: 'olr' }, el('b', {}, 'QSOs depuis :'), from), el('div', { class: 'olr' }, el('b', {}, 'QSO jusqu’au :'), to)));
+  };
+  const errT = el('tbody'), qslT = el('tbody'), filesBox = el('div', { class: 'qsfiles' });
+  const poll = async () => {
+    const j = await api('/api/qslsync/job/' + job).catch(() => null); if (!j) return;
+    logBox.textContent = j.log.join('\n'); logBox.scrollTop = 1e9; bar.firstChild.style.width = j.pct + '%'; drawSteps(j.step);
+    errT.replaceChildren(...j.errors.map((e) => el('tr', {}, ...[e.call || '', e.date ? fmtDate(e.date) : '', e.time || '', e.band || '', e.mode || '', e.msg || ''].map((v) => el('td', {}, String(v))))));
+    qslT.replaceChildren(...j.qsl.map((q) => el('tr', {}, ...[q.call, fmtDate(q.date), q.band || '', q.mode || '', q.qsl ? fmtDate(q.qsl) : ''].map((v) => el('td', {}, String(v))))));
+    if (j.done) { clearInterval(timer); timer = null; runB.disabled = stepB.disabled = false; stopB.disabled = true; loadFiles(); load(); if (j.manual) tab(2); } };
+  const run = async (steps) => { try { const r = await jpost('/api/qslsync/start', { kind, steps, opts: opts() }); job = r.id; runB.disabled = stepB.disabled = true; stopB.disabled = false; logBox.textContent = ''; timer = setInterval(poll, 1000); poll(); tab(0); } catch (e) { alertWin(e.message); } };
+  const loadFiles = async () => { const l = await api('/api/qslsync/files').catch(() => []);
+    filesBox.replaceChildren(el('p', { class: 'hint' }, L ? 'Sans TQSL sur le serveur : téléchargez le fichier lotw-….adi, signez-le et envoyez-le avec TQSL sur votre PC, puis « Marquer envoyé ».' : 'Fichiers reçus d’eQSL.cc.'),
+      el('table', { class: 'mini-table' }, el('thead', {}, el('tr', {}, ...['Fichier', 'Taille', 'Date', ''].map((h) => el('th', {}, h)))), el('tbody', {}, ...l.map((f) => el('tr', {}, el('td', {}, f.name), el('td', {}, (f.size / 1024).toFixed(1) + ' ko'), el('td', {}, new Date(f.date).toLocaleString('fr-BE')),
+        el('td', {}, el('a', { href: '/api/qslsync/file/' + encodeURIComponent(f.name), download: f.name }, '⬇ Télécharger'), ' ', L && /^lotw-/.test(f.name) ? el('button', { onclick: async () => { const r = await jpost('/api/qslsync/file/' + encodeURIComponent(f.name), {}); alertWin(`${r.n} QSO marqué(s) « LOTW envoyé ».`); load(); } }, 'Marquer envoyé') : '')))))); };
+  // Configuration
+  const cu = el('input', { value: L ? C.user || '' : C.user || '', 'aria-label': 'Utilisateur' }), cp = el('input', { type: 'password', autocomplete: 'new-password', placeholder: C.has_password ? '●●●●●● (enregistré)' : '', 'aria-label': 'Mot de passe' });
+  const ct = el('input', { value: C.tqsl || '/usr/bin/tqsl', 'aria-label': 'TQSL' }), cst = el('textarea', { rows: 4, 'aria-label': 'Lieux de station LoTW' }, C.stations || ''), cn = el('input', { value: C.nick || '', 'aria-label': 'QTH Nickname' });
+  const cmsg = el('span', { class: 'gmsg' });
+  const confP = el('div', { class: 'qsopt' }, el('div', { class: 'olf', style: 'align-items:flex-start;margin:0' },
+    el('div', { class: 'olr' }, el('b', {}, L ? 'Utilisateur LoTW (indicatif) :' : 'Utilisateur eQSL :'), cu), el('div', { class: 'olr' }, el('b', {}, 'Mot de passe :'), cp),
+    ...(L ? [el('div', { class: 'olr' }, el('b', {}, 'TQSL sur le serveur :'), ct), el('div', { class: 'olr', style: 'align-items:flex-start' }, el('b', {}, 'Lieux de station LoTW :'), cst),
+      el('p', { class: 'hint' }, 'Un lieu par ligne, tel que dans TQSL (ex. ON6DP_HOMEQTH, OP0P_HOMEQTH). L’indicatif avant « _ » choisit les QSO de ce lieu.')] : [el('div', { class: 'olr' }, el('b', {}, 'QTH Nickname :'), cn)]),
+    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: async () => { const b = L ? { lotw: { user: cu.value, password: cp.value, tqsl: ct.value, stations: cst.value } } : { eqsl: { user: cu.value, password: cp.value, nick: cn.value } };
+      try { await jpost('/api/onlinelogs', b, 'PUT'); cmsg.textContent = 'Enregistré. Rouvrez la fenêtre pour voir les nouveaux lieux.'; cp.value = ''; } catch (e) { cmsg.textContent = 'Erreur : ' + e.message; } } }, '✔ Enregistrer'), cmsg)));
+  const tbl = (heads, tb) => el('div', { class: 'qptw' }, el('table', { class: 'mini-table' }, el('thead', {}, el('tr', {}, ...heads.map((h) => el('th', {}, h)))), tb));
+  const T = [['Traitement', el('div', { class: 'qsmain' }, stepList, el('div', { class: 'qsright' }, panel, bar, logBox))], ['Configuration', confP], ['Fichiers', filesBox],
+    ['Liste d’erreur', tbl(['Indicatif', 'Date', 'Heure', 'Bande', 'Mode', 'Erreur'], errT)], ['Liste des QSL', tbl(['Indicatif', 'Date', 'Bande', 'Mode', 'Date QSL'], qslT)]];
+  const box = el('div', { class: 'qsbox' }, T[0][1]), tabs = T.map(([t], i) => el('button', { class: 'tab' + (i ? '' : ' on'), onclick: () => tab(i) }, t));
+  const tab = (i) => { tabs.forEach((b, k) => b.classList.toggle('on', i === k)); box.replaceChildren(T[i][1]); if (i === 2) loadFiles(); };
+  const runB = el('button', { class: 'ok', onclick: () => run(null) }, L ? 'Synchronisation LOTW' : 'Synchronisation eQSL'), stopB = el('button', { disabled: true, onclick: () => job && jpost('/api/qslsync/job/' + job, {}, 'DELETE') }, 'Arrêt');
+  const stepB = el('button', { onclick: () => run([sel]) }, L ? 'Exécuter l’étape' : 'Démarrer sync');
+  drawSteps(''); drawPanel();
+  makeWin(id, L ? 'Opérations LOTW' : 'Opérations eQSL', el('div', { class: 'qsw' }, el('div', { class: 'tabs' }, ...tabs),
+    el('div', { class: 'wbtns', style: 'justify-content:flex-start' }, runB, stopB, el('button', { onclick: () => window.open(L ? 'https://lotw.arrl.org/lotwuser/default' : 'https://www.eqsl.cc/qslcard/Index.cfm', '_blank', 'noopener') }, L ? 'Ouvrir la page Web LOTW' : 'Ouvrir la page Web eQSL')),
+    box, el('div', { class: 'wbtns' }, stepB, el('span', { style: 'flex:1' }), el('button', { onclick: () => { if (timer) clearInterval(timer); closeWin(id); } }, 'Fermer'))), { w: 1000, h: 640, x: 120, y: 20 });
 }
 const qslActions = () => (CONFIG && Array.isArray(CONFIG.qslactions) && CONFIG.qslactions.length ? CONFIG.qslactions : QSL_ACTIONS_DEF);
 // Options pour l'ajout de QSO's (comme Swisslog)
@@ -5936,6 +5997,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.15'),
+    el('ul', {}, ['Outils › Synchronisation LOTW : « Opérations LOTW » comme Swisslog (étapes Obtenir / Importer les QSOs LOTW, Exporter, Signer, Téléchargement vers LOTW, Statut ; onglets Configuration, Fichiers, Liste d\'erreur, Liste des QSL). Signature : TQSL sur le serveur s\'il est installé, sinon fichier à signer avec TQSL sur le PC', 'Outils › Synchronisation eQSL : Obtenir les QSLs eQSL, Téléchargement vers eQSL, Importer, Terminé ; seulement les confirmées / depuis la dernière synchronisation'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.14'),
     el('ul', {}, ['Outils › Enregistre les cartes QSL comme Swisslog : panneau au-dessus du carnet (Indicatif, Recherche Date, champs du QSO, Action QSL, QSL CardNr, QSL Reçue / Envoyée) ; Entrée ou F10 enregistre ; onglet Règles QSL'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.13'),

@@ -20,6 +20,7 @@ const { Wsjtx } = require('./lib/wsjtx');
 const { UdpLog } = require('./lib/udplog');
 const { OnlineLogs } = require('./lib/onlinelogs');
 const { SwUpdates } = require('./lib/swupdates');
+const { QslSync } = require('./lib/qslsync');
 const { I18N, LANGS, LANG_IX } = require('./public/i18n.js');
 // langue choisie (cookie « lang ») : page de connexion et messages
 const reqLang = (req) => { const m = String(req.headers.cookie || '').match(/(?:^|;\s*)lang=([a-z]{2})/); return m && LANG_IX[m[1]] !== undefined ? m[1] : 'fr'; };
@@ -32,7 +33,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '1.14'; // à augmenter à chaque mise à jour publiée
+const VERSION = '1.15'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-02'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -483,6 +484,8 @@ const n1mmConf = () => { try { return { enabled: false, port: 12060, ...JSON.par
 // ports utilisés par l'enregistrement en temps réel (5 emplacements « mise en log » + DM780 / N1MM)
 const swup = new SwUpdates(path.join(DATA, 'swisslog-releases.json')); swup.start(); // nouvelles versions de Swisslog (Aide › Nouveautés)
 const olog = new OnlineLogs(path.join(DATA, 'onlinelogs.json'));
+// Outils › Synchronisation LOTW / eQSL
+const qsync = new QslSync({ db: () => db, dataDir: DATA, conf: () => olog.conf(), saveConf: (c) => olog.writeRaw(c), parseAdif, rowToAdif, bandOf: (khz) => bandOf(khz), sse: (e, d) => sse(e, d) });
 // Carnets de trafic en ligne : chaque nouveau QSO est envoyé (Club Log, eQSL, HamQTH, HRDLOG, QRZ, UDP) ; résultat aux navigateurs
 function onlineUpload(id) { try { const q = db.prepare('SELECT * FROM qso WHERE id=?').get(id); if (!q) return; olog.upload(q, rowToAdif(q)).then((r) => { if (r.length) sse('olog', { id, call: q.call, results: r }); }).catch(() => {}); } catch (_) {} }
 const udplog = new UdpLog();
@@ -1530,6 +1533,16 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/swisslog-releases' && req.method === 'GET') return send(res, 200, u.searchParams.get('refresh') ? await swup.check() : swup.info());
     if (p === '/api/swisslog-releases' && req.method === 'PUT') { const b = JSON.parse((await readBody(req)).toString('utf8')); return send(res, 200, swup.setBase(b.base)); }
+    if (p === '/api/qslsync/start' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')), kind = b.kind === 'eqsl' ? 'eqsl' : 'lotw';
+      const ok = { lotw: ['get', 'import', 'export', 'sign', 'upload', 'status'], eqsl: ['get', 'wait', 'upload', 'import', 'end'] }[kind], steps = (b.steps || []).filter((s) => ok.includes(s));
+      try { const j = qsync.start(kind, steps.length ? steps : ok, b.opts || {}); return send(res, 200, { id: j.id }); } catch (e) { return send(res, 409, { error: e.message }); } }
+    m = p.match(/^\/api\/qslsync\/job\/(\w+)$/);
+    if (m) { const j = qsync.job(m[1]); if (!j) return send(res, 404, { error: 'tâche inconnue' }); if (req.method === 'DELETE') { j.stop = true; return send(res, 200, { ok: true }); }
+      return send(res, 200, { kind: j.kind, step: j.step, done: j.done, pct: j.pct, log: j.log, errors: j.errors.slice(0, 2000), qsl: j.qsl.slice(-2000), files: j.files, manual: !!j.manual, exported: (j.exported || []).map((e) => ({ name: e.name, station: e.station, n: e.ids.length, sent: !!e.sent })) }); }
+    if (p === '/api/qslsync/files' && req.method === 'GET') { const d = qsync.dir(); return send(res, 200, fs.readdirSync(d).filter((f) => /\.adi$/i.test(f)).map((f) => { const st = fs.statSync(path.join(d, f)); return { name: f, size: st.size, date: st.mtime.toISOString() }; }).sort((x, y) => y.date.localeCompare(x.date))); }
+    m = p.match(/^\/api\/qslsync\/file\/([\w.-]+\.adi)$/i);
+    if (m && req.method === 'GET') { const f = path.join(qsync.dir(), m[1]); if (!fs.existsSync(f)) return send(res, 404, { error: 'fichier introuvable' }); return send(res, 200, fs.readFileSync(f), 'application/octet-stream', { 'Content-Disposition': `attachment; filename="${m[1]}"` }); }
+    if (m && req.method === 'POST') { try { return send(res, 200, { n: qsync.markFile(m[1]) }); } catch (e) { return send(res, 400, { error: e.message }); } }
     if (p === '/api/onlinelogs' && req.method === 'GET') return send(res, 200, olog.info());
     if (p === '/api/onlinelogs' && req.method === 'PUT') { olog.save(JSON.parse((await readBody(req)).toString('utf8'))); return send(res, 200, olog.info()); }
     if (p === '/api/onlinelogs/onair' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')); try { return send(res, 200, await olog.onAir(b)); } catch (e) { return send(res, 200, { error: e.message }); } }
