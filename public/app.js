@@ -243,7 +243,9 @@ const MENUS = () => ({
     ['Définit les groupes de QSOs', () => winGroups('define')], SEP,
     ["Mise à jour des QSO's basés sur la statistique du call", () => winMemberUpdate()],
     ['Table Information', null, { sub: [['Création / Supprime', () => winInfCreate()], ['Export / Import / Edition', () => winInfEdit()], ['Attribue les tables d\'information', () => winInfAssign()]] }],
-    ['Mettre à jour information de diplômes (internet)', null, { sub: [['Tous les diplômes', NA]] }],
+    ['Mettre à jour information de diplômes (internet)', null, { subFn: () => { if (!AWINFO) loadAwinfo(); const l = AWINFO || [];
+      return [...l.map((x) => [`Mise à jour ${x.names.join(' / ')}`, () => awinfoRun([x.table], x.name)]), ...(l.length ? [SEP] : []),
+        ['Mise à jour COMPLÈTE', () => awinfoRun(null, '')], ['Mise à jour COMPLÈTE et arrêter l\'ordinateur', NA]]; } }],
     [() => `Mise à jour de la base de données statistiques${STATV.date ? ` (Dernière version: ${new Date(STATV.date).toLocaleDateString('fr-BE', { day: 'numeric', month: 'short', year: 'numeric' })})` : ''}`, () => statUpdateOnline()],
     [() => `Mise à jour de la table des pays${CTRYV.date ? ` (Dernière version: ${new Date(CTRYV.date).toLocaleDateString('fr-BE', { day: 'numeric', month: 'short', year: 'numeric' })})` : ''}`, () => ctryUpdateOnline()], SEP,
     ['Administration des diplômes', () => winAwards()],
@@ -980,7 +982,8 @@ function winClublogDxcc() {
     const mode = M.find(([r]) => r.checked)[0].value;
     try { const r = await jpost('/api/clublog-dxcc', { mode, from: from.value, to: to.value }); job = r.id; go.disabled = true; list.textContent = '';
       timer = setInterval(async () => { const j = await api('/api/qslsync/job/' + job).catch(() => null); if (!j) return; fixed = j.fixed || []; list.textContent = fixed.join('\n') || j.log.slice(-3).join('\n'); list.scrollTop = 1e9;
-        bar.firstChild.style.width = j.pct + '%'; pct.textContent = j.pct + '%'; if (j.done) { clearInterval(timer); timer = null; go.disabled = false; saveB.disabled = !fixed.length; if (!fixed.length) list.textContent = j.log.join('\n'); load(); } }, 1000); }
+        if (j.title && wins.get(id)) { const s = wins.get(id).querySelector('.wtitle strong'); if (s) s.textContent = j.title; }
+    bar.firstChild.style.width = j.pct + '%'; pct.textContent = j.pct + '%'; if (j.done) { clearInterval(timer); timer = null; go.disabled = false; saveB.disabled = !fixed.length; if (!fixed.length) list.textContent = j.log.join('\n'); load(); } }, 1000); }
     catch (e) { alertWin(e.message); } } }, 'Début');
   const saveB = el('button', { disabled: true, onclick: () => { const u = URL.createObjectURL(new Blob([fixed.join('\r\n')], { type: 'text/plain' })); el('a', { href: u, download: 'clublog-dxcc-corriges.txt' }).click(); setTimeout(() => URL.revokeObjectURL(u), 3000); } }, '💾 Sauver dans le fichier…');
   makeWin(id, 'Définition du DXCC à partir de Club Log', el('div', { class: 'qsw' }, el('div', { class: 'uplbar' }, bar, pct), el('b', { style: 'text-align:center' }, 'Corrigé :'), list,
@@ -1170,12 +1173,18 @@ function winSqlScript(pick) {
   if (pick) fileIn.click();
 }
 // petite fenêtre de progression « n/total » comme Swisslog, pour une tâche du serveur ; à la fin : message Information
+// Outils › Mettre à jour information de diplômes (internet) : listes de membres / références (tables INF_…)
+let AWINFO = null; setTimeout(() => loadAwinfo(), 1500);
+function loadAwinfo() { return api('/api/awinfo').then((l) => (AWINFO = l)).catch(() => (AWINFO = [])); }
+async function awinfoRun(tables, name) {
+  try { const r = await jpost('/api/awinfo', tables ? { tables } : { all: true }); jobWin(name ? `Importation de la liste des membres ${name} vers la base` : 'Mettre à jour information de diplômes (internet)', r.id); setTimeout(loadAwinfo, 2000); }
+  catch (e) { alertWin(e.message); } }
 function jobWin(title, jobId) {
   const id = 'job' + jobId, bar = el('div', { class: 'qsbar sgbar' }, el('div')), pct = el('div', { class: 'uplpct' }, '0%'), cnt = el('div', { class: 'gmsg', style: 'text-align:center' });
   makeWin(id, title, el('div', { class: 'qsw statupd' }, cnt, el('div', { class: 'uplbar' }, bar, pct)), { w: 560, x: 320, y: 140 });
   const t = setInterval(async () => { const j = await api('/api/qslsync/job/' + jobId).catch(() => null); if (!j) return;
     bar.firstChild.style.width = j.pct + '%'; pct.textContent = j.pct + '%'; cnt.textContent = j.total ? `${(j.cnt || 0).toLocaleString('fr-BE')}/${j.total.toLocaleString('fr-BE')}` : '';
-    if (j.done) { clearInterval(t); closeWin(id); if (j.errors && j.errors.length) alertWin('Erreur : ' + j.errors[0].msg); else infoWin(j.result || 'Terminé.'); } }, 700);
+    if (j.done) { clearInterval(t); closeWin(id); loadAwinfo(); if (j.errors && j.errors.length) alertWin('Erreur : ' + j.errors[0].msg); else infoWin(j.result || 'Terminé.'); } }, 700);
 }
 // Outils › Résoudre les conflits de champ de statistique
 async function winStatConflicts() {
@@ -6458,6 +6467,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.44'),
+    el('ul', {}, ['Outils › Mettre à jour information de diplômes (internet) : une ligne par liste de membres / références (30MDG, AGCW, ARLHS, FT8DMC, HSC…) et « Mise à jour COMPLÈTE » ; barre de progression « Importation de la liste des membres … vers la base » comme Swisslog. Les listes viennent de la dernière base des statistiques publiée par Swisslog (Swlstat.zip)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.43'),
     el('ul', {}, ['Ajout / Edition de QSO, onglet QTH : la liste des statistiques (diplômes) dépend du pays du QSO, comme Swisslog — par ex. JCG, JIIA, WAKU pour une station japonaise — d\'après la base des statistiques (champs P_DIPL)',
       'Onglet Station : numéro de membre des clubs (AGCW, EPC, FT8DMC, NDG…) repris des tables d\'information quand la fiche Callbook ne l\'a pas'].map((t) => el('li', {}, t))),

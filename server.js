@@ -33,7 +33,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '1.43'; // à augmenter à chaque mise à jour publiée
+const VERSION = '1.44'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-02'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -567,6 +567,50 @@ function memberDefsAll() {
       if (!/^INF_/i.test(tab) || !r.DESCCALL || !/^(C_SP\d+|P_DIPL_\d+)$/.test(f) || seen.has(r.NAME)) continue; seen.add(r.NAME);
       out.push({ name: r.NAME, table: tab, field: f, key: r.DESCKEY || '', call: r.DESCCALL || 'CALL', present: tabs.has(tab.toUpperCase()) }); } }
   return out;
+}
+// Outils › Mettre à jour information de diplômes (internet) : listes de membres / références (tables INF_…)
+// Swisslog lit chaque liste sur le site du club (liens du fichier SWISSLV5.INI, [URL-list]) ; ici on reprend les listes publiées
+// dans la dernière base des statistiques de Swisslog (Swlstat.zip, mise à jour à chaque version : 30MDG, AGCW, ARLHS, FT8DMC, HSC…)
+const AWINFO_FILE = path.join(DATA, 'awinfo.json');
+const awinfoDates = () => { try { return JSON.parse(fs.readFileSync(AWINFO_FILE, 'utf8')); } catch (_) { return {}; } };
+function awinfoList() {
+  const s = sdbOpen(), tabs = new Set(s.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map((r) => r.name.toUpperCase())), byTab = new Map(), dates = awinfoDates();
+  for (const t of ['STD_STAT', 'PRIV_STAT']) { let rows = []; try { rows = s.prepare(`SELECT NAME, DESCTABLE FROM ${t}`).all(); } catch (_) {}
+    for (const r of rows) { const tab = String(r.DESCTABLE || '').trim().toUpperCase(); if (!/^INF_/.test(tab)) continue; const n = String(r.NAME || '').trim(); if (!byTab.has(tab)) byTab.set(tab, { table: tab, names: [], std: t === 'STD_STAT' }); if (n && !byTab.get(tab).names.includes(n)) byTab.get(tab).names.push(n); } }
+  return [...byTab.values()].filter((x) => x.std).map((x) => ({ ...x, name: x.table.slice(4), present: tabs.has(x.table), last: dates[x.table] || null })).sort((a, b) => a.name.localeCompare(b.name, 'fr', { numeric: true }));
+}
+let swlstatCache = null; // { file, t } : Swlstat.mdb téléchargé, gardé 12 h
+async function swlstatMdb(j) {
+  if (swlstatCache && Date.now() - swlstatCache.t < 12 * 3600e3 && fs.existsSync(swlstatCache.file)) return swlstatCache.file;
+  j.say('Téléchargement de Swlstat.zip (swisslogforwindows.com)…');
+  const r = await fetch('https://www.swisslogforwindows.com/Download/Swlstat.zip', { signal: AbortSignal.timeout(600000) }); if (!r.ok) throw new Error('swisslogforwindows.com : HTTP ' + r.status);
+  const z = unzipFirst(Buffer.from(await r.arrayBuffer()), /\.mdb$/i); if (!/\.mdb$/i.test(z.name || '')) throw new Error('Swlstat.mdb absent de Swlstat.zip');
+  const file = path.join(DATA, '.swlstat-cache.mdb'); fs.writeFileSync(file, z.data); swlstatCache = { file, t: Date.now() }; return file;
+}
+function awinfoUpdate(tables) {
+  if (!mdbAvailable()) throw new Error('mdbtools absent du serveur : sudo apt install -y mdbtools sqlite3');
+  const want = [...new Set(tables.map((t) => String(t).toUpperCase()).filter((t) => /^INF_[A-Z0-9_]+$/.test(t)))]; if (!want.length) throw new Error('Aucune liste choisie');
+  return qsync.run('awinfo', async (j) => {
+    j.title = 'Mettre à jour information de diplômes (internet)';
+    const mdb = await swlstatMdb(j), tmp = path.join(DATA, '.awinfo-' + Date.now().toString(36) + '.sqlite'), done = [], miss = [];
+    try {
+      j.say('Lecture des listes dans Swlstat.mdb…'); const got = await convertMdb(mdb, tmp, want, (t) => { j.title = `Lecture de la liste ${t.replace(/^INF_/i, '')}`; });
+      const gotU = new Set(got.map((t) => t.toUpperCase())); for (const t of want) if (!gotU.has(t)) miss.push(t.slice(4));
+      const { DatabaseSync } = require('node:sqlite'), src = new DatabaseSync(tmp, { readOnly: true }), s = sdbOpen(), dates = awinfoDates();
+      for (const T of got) { if (j.stop) break; const TU = T.toUpperCase(), q = (x) => '"' + String(x).replace(/"/g, '""') + '"';
+        const cols = src.prepare(`PRAGMA table_info(${q(T)})`).all().map((c) => c.name), rows = src.prepare(`SELECT * FROM ${q(T)}`).all();
+        j.title = `Importation de la liste des membres ${TU.slice(4)} vers la base`; j.cnt = 0; j.total = rows.length;
+        const old = s.prepare("SELECT name FROM sqlite_master WHERE type='table' AND UPPER(name)=?").get(TU), name = old ? old.name : T;
+        s.exec('BEGIN');
+        try { if (old) s.exec(`DROP TABLE ${q(name)}`); s.exec(`CREATE TABLE ${q(name)} (${cols.map(q).join(', ')})`);
+          const ins = s.prepare(`INSERT INTO ${q(name)} (${cols.map(q).join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`);
+          for (let i = 0; i < rows.length; i++) { ins.run(...cols.map((c) => (rows[i][c] === undefined ? null : rows[i][c]))); if (i % 500 === 0) { j.cnt = i; j.pct = Math.round(((done.length + i / Math.max(1, rows.length)) / got.length) * 100); await new Promise((r) => setImmediate(r)); } }
+          s.exec('COMMIT'); } catch (e) { s.exec('ROLLBACK'); throw e; }
+        j.cnt = rows.length; dates[TU] = new Date().toISOString(); done.push(`${TU.slice(4)} (${rows.length})`); j.say(`${TU.slice(4)} : ${rows.length} membres / références importés.`); }
+      src.close(); fs.writeFileSync(AWINFO_FILE, JSON.stringify(dates));
+      j.result = `Listes mises à jour : ${done.join(', ') || 'aucune'}.` + (miss.length ? ` Absentes de Swlstat.mdb : ${miss.join(', ')}.` : '');
+    } finally { fs.rm(tmp, { force: true }, () => {}); }
+  });
 }
 function memberUpdate(names) {
   return qsync.run('member', async (j) => {
@@ -1762,7 +1806,7 @@ const server = http.createServer(async (req, res) => {
       try { const j = qsync.start(kind, steps.length ? steps : ok, b.opts || {}); return send(res, 200, { id: j.id }); } catch (e) { return send(res, 409, { error: e.message }); } }
     m = p.match(/^\/api\/qslsync\/job\/(\w+)$/);
     if (m) { const j = qsync.job(m[1]); if (!j) return send(res, 404, { error: 'tâche inconnue' }); if (req.method === 'DELETE') { j.stop = true; return send(res, 200, { ok: true }); }
-      return send(res, 200, { kind: j.kind, step: j.step, done: j.done, pct: j.pct, log: j.log, cnt: j.cnt, total: j.total, result: j.result, errors: j.errors.slice(0, 2000), fixed: (j.fixed || []).slice(-5000), qsl: j.qsl.slice(-2000), files: j.files, manual: !!j.manual, exported: (j.exported || []).map((e) => ({ name: e.name, station: e.station, n: e.ids.length, sent: !!e.sent })) }); }
+      return send(res, 200, { kind: j.kind, step: j.step, done: j.done, pct: j.pct, log: j.log, cnt: j.cnt, total: j.total, result: j.result, title: j.title, errors: j.errors.slice(0, 2000), fixed: (j.fixed || []).slice(-5000), qsl: j.qsl.slice(-2000), files: j.files, manual: !!j.manual, exported: (j.exported || []).map((e) => ({ name: e.name, station: e.station, n: e.ids.length, sent: !!e.sent })) }); }
     // Outils › Table Information › Création / Supprime : tables INF_… de la base des statistiques
     if (p === '/api/inftable') {
       const s = sdbOpen(), name = String(u.searchParams.get('name') || '').trim(); if (!/^INF_[A-Za-z0-9_]{1,60}$/.test(name)) return send(res, 400, { error: 'Nom de table invalide (INF_…)' });
@@ -1828,6 +1872,8 @@ const server = http.createServer(async (req, res) => {
       } catch (e) { s.exec('ROLLBACK'); return send(res, 400, { error: e.message }); }
       return send(res, 200, { name, n, errors });
     }
+    if (p === '/api/awinfo' && req.method === 'GET') { try { return send(res, 200, awinfoList()); } catch (e) { return send(res, 200, []); } }
+    if (p === '/api/awinfo' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')); try { const l = b.all ? awinfoList().map((x) => x.table) : (b.tables || []); return send(res, 200, { id: awinfoUpdate(l).id }); } catch (e) { return send(res, 409, { error: e.message }); } }
     if (p === '/api/memberstats' && req.method === 'GET') { try { return send(res, 200, memberDefsAll()); } catch (e) { return send(res, 200, []); } }
     if (p === '/api/memberstats' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')); try { return send(res, 200, { id: memberUpdate((b.names || []).map(String)).id }); } catch (e) { return send(res, 409, { error: e.message }); } }
     if (p === '/api/awards' && req.method === 'GET') return send(res, 200, awardList());
