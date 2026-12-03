@@ -33,7 +33,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '1.23'; // à augmenter à chaque mise à jour publiée
+const VERSION = '1.24'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-02'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -446,6 +446,7 @@ const decodeAnsi = (b) => { const u = b.toString('utf8'); return u.includes('�
 
 // ---------------------------------------------------------------- table des pays de Swisslog (Swlctry) : DATA/swlctry.db
 const CTRYDB = path.join(DATA, 'swlctry.db');
+const CTRYV_FILE = path.join(DATA, 'swlctry-version.json'); let ctryJob = null;
 const swlctry = new SwlCtry(CTRYDB);
 
 // ---------------------------------------------------------------- DX-Cluster (Affiche › Messages DX-Cluster)
@@ -1957,6 +1958,28 @@ const server = http.createServer(async (req, res) => {
     }
 
     // ---------- Edite › Table des pays : maintenance de la table des pays de Swisslog (Swlctry)
+    // Outils › Mise à jour de la table des pays : Swlctry.zip du site de Swisslog (comme Swisslog)
+    if (p === '/api/ctry/update-online') {
+      if (req.method === 'GET') return send(res, 200, { job: ctryJob, version: (() => { try { return JSON.parse(fs.readFileSync(CTRYV_FILE, 'utf8')); } catch (_) { return {}; } })() });
+      if (ctryJob && !ctryJob.done) return send(res, 409, { error: 'Une mise à jour est déjà en cours' });
+      if (!mdbAvailable()) return send(res, 409, { error: 'mdbtools absent du serveur : sudo apt install -y mdbtools sqlite3' });
+      const job = ctryJob = { pct: 5, text: 'Téléchargement de Swlctry.zip…', done: false };
+      (async () => {
+        const r = await fetch('https://www.swisslogforwindows.com/Download/Swlctry.zip', { signal: AbortSignal.timeout(600000) }); if (!r.ok) throw new Error('swisslogforwindows.com : HTTP ' + r.status);
+        const lm = r.headers.get('last-modified'), z = unzipFirst(Buffer.from(await r.arrayBuffer()), /\.mdb$/i); if (!/\.mdb$/i.test(z.name || '')) throw new Error('Swlctry.mdb absent de Swlctry.zip');
+        job.pct = 25; job.text = 'Conversion de Swlctry.mdb…';
+        const dir = path.join(DATA, '.ctry-' + Date.now().toString(36)); fs.mkdirSync(dir, { recursive: true });
+        try {
+          const raw = path.join(dir, 'source'), src = path.join(dir, 'c.sqlite'); fs.writeFileSync(raw, z.data);
+          await convertMdb(raw, src, null, (t, i, n) => { job.pct = 25 + Math.round((i / n) * 65); job.text = `Conversion de la table ${t} (${i}/${n})…`; });
+          const t = new DatabaseSync(src); const ok = statdb.tableExists(t, 'DXCC_TAB') && statdb.tableExists(t, 'DXCC_PREFIX_TAB'); t.close(); if (!ok) throw new Error('DXCC_TAB absente : ce n’est pas Swlctry.mdb');
+          swlctry.close(); if (fs.existsSync(CTRYDB)) fs.renameSync(CTRYDB, CTRYDB + '.avant-' + new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19));
+          fs.copyFileSync(src, CTRYDB); fs.writeFileSync(CTRYV_FILE, JSON.stringify({ date: lm ? new Date(lm).toISOString() : new Date().toISOString(), loaded: new Date().toISOString() }));
+          Object.assign(job, { pct: 100, text: 'Table des pays mise à jour', done: true });
+        } finally { fs.rm(dir, { recursive: true, force: true }, () => {}); }
+      })().catch((e) => Object.assign(job, { done: true, error: e.message }));
+      return send(res, 200, { ok: true });
+    }
     if (p.startsWith('/api/ctry/') || p === '/api/ctry-swl') {
       if (p === '/api/ctry-swl' && req.method === 'GET') {
         if (!swlctry.ok) return send(res, 200, { loaded: false, mdbtools: mdbAvailable() });

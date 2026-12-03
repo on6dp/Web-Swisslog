@@ -240,7 +240,7 @@ const MENUS = () => ({
     ['Table Information', null, { sub: [['Création / Supprime', () => winInfCreate()], ['Export / Import / Edition', () => winInfEdit()], ['Attribue les tables d\'information', () => winInfAssign()]] }],
     ['Mettre à jour information de diplômes (internet)', null, { sub: [['Tous les diplômes', NA]] }],
     [() => `Mise à jour de la base de données statistiques${STATV.date ? ` (Dernière version: ${new Date(STATV.date).toLocaleDateString('fr-BE', { day: 'numeric', month: 'short', year: 'numeric' })})` : ''}`, () => statUpdateOnline()],
-    [() => `Mise à jour de la table des pays (Dernière version: ${S.info.ctyVersion ? fmtDate(S.info.ctyVersion.replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3')) : 'inconnue'})`, () => winCty(true)], SEP,
+    [() => `Mise à jour de la table des pays${CTRYV.date ? ` (Dernière version: ${new Date(CTRYV.date).toLocaleDateString('fr-BE', { day: 'numeric', month: 'short', year: 'numeric' })})` : ''}`, () => ctryUpdateOnline()], SEP,
     ['Administration des diplômes', NA],
     ['Créer / Modifier définitions de diplôme', NA],
     ['Diplômes des Châteaux', null, { sub: [['Mise à jour...', NA]] }],
@@ -1086,7 +1086,19 @@ async function winInfAssign() {
       try { await jpost('/api/config', { infmap: m }, 'PUT'); CONFIG.infmap = m; closeWin(id); } catch (e) { alertWin(e.message); } } }, '✔ OK'))), { w: 460, h: 680, x: 300, y: 10 });
 }
 // Outils › Mise à jour de la base de données statistiques : Swlstat.zip téléchargé du site de Swisslog par le serveur, puis converti (mdbtools)
-let STATV = {}; setTimeout(async () => { STATV = await api('/api/statdb/version').catch(() => ({})); }, 2500);
+let STATV = {}, CTRYV = {}; setTimeout(async () => { STATV = await api('/api/statdb/version').catch(() => ({})); CTRYV = ((await api('/api/ctry/update-online').catch(() => ({}))).version) || {}; }, 2500);
+// Outils › Mise à jour de la table des pays : Swlctry.zip du site de Swisslog (table des pays de Swisslog, EI4KF)
+async function ctryUpdateOnline() {
+  const id = 'ctryupd'; if (wins.has(id)) return makeWin(id);
+  const bar = el('div', { class: 'qsbar sgbar' }, el('div')), pct = el('div', { class: 'uplpct' }, '0%'), txt = el('div', { class: 'gmsg' });
+  makeWin(id, 'Téléchargement de la liste des membres / références:Table des pays', el('div', { class: 'qsw statupd' }, el('div', { class: 'uplbar' }, bar, pct), txt), { w: 560, x: 340, y: 160 });
+  try { await jpost('/api/ctry/update-online', {}); } catch (e) { txt.textContent = e.message; return; }
+  const t = setInterval(async () => { const r = await api('/api/ctry/update-online').catch(() => null); const j = r && r.job; if (!j) return;
+    bar.firstChild.style.width = j.pct + '%'; pct.textContent = j.pct + '%'; txt.textContent = j.error ? 'Erreur : ' + j.error : j.text || '';
+    if (j.done || !wins.has(id)) { clearInterval(t); CTRYV = r.version || CTRYV; if (!j.error) { closeWin(id); const iw = 'ctryupdok';
+      makeWin(iw, 'Information', el('div', {}, el('div', { class: 'msg' }, el('span', { style: 'font-size:26px;float:left;margin:0 12px 6px 0' }, 'ℹ️'), 'La table des pays a été mise à jour. Le log va se recharger à présent pour terminer la mise à jour.'),
+        el('div', { class: 'wbtns', style: 'justify-content:center' }, el('button', { class: 'ok', onclick: () => { closeWin(iw); if (pref('saveOnQuit')) saveDesk(); location.reload(); } }, 'OK'))), { w: 560, x: 340, y: 180 }); } } }, 1000);
+}
 async function statUpdateOnline() {
   const id = 'statupd'; if (wins.has(id)) return makeWin(id);
   const bar = el('div', { class: 'qsbar sgbar' }, el('div')), pct = el('div', { class: 'uplpct' }, '0%'), txt = el('div', { class: 'gmsg' });
@@ -6199,6 +6211,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.24'),
+    el('ul', {}, ['Outils › Mise à jour de la table des pays : comme la base des statistiques, le serveur télécharge Swlctry.zip sur swisslogforwindows.com et remplace la table des pays de Swisslog (l\'ancienne est gardée) ; date de la dernière version dans le menu'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.23'),
     el('ul', {}, ['Outils › Mise à jour de la base de données statistiques : le serveur télécharge Swlstat.zip sur swisslogforwindows.com et remplace la base des statistiques (vos statistiques privées sont gardées) ; la date de la dernière version s\'affiche dans le menu ; à la fin, message Information puis rechargement du log (au lieu du redémarrage de Swisslog)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.22'),
