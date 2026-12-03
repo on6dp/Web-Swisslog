@@ -239,7 +239,7 @@ const MENUS = () => ({
     ["Mise à jour des QSO's basés sur la statistique du call", () => winMemberUpdate()],
     ['Table Information', null, { sub: [['Création / Supprime', () => winInfCreate()], ['Export / Import / Edition', () => winInfEdit()], ['Attribue les tables d\'information', () => winInfAssign()]] }],
     ['Mettre à jour information de diplômes (internet)', null, { sub: [['Tous les diplômes', NA]] }],
-    ['Mise à jour de la base de données statistiques', NA],
+    [() => `Mise à jour de la base de données statistiques${STATV.date ? ` (Dernière version: ${new Date(STATV.date).toLocaleDateString('fr-BE', { day: 'numeric', month: 'short', year: 'numeric' })})` : ''}`, () => statUpdateOnline()],
     [() => `Mise à jour de la table des pays (Dernière version: ${S.info.ctyVersion ? fmtDate(S.info.ctyVersion.replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3')) : 'inconnue'})`, () => winCty(true)], SEP,
     ['Administration des diplômes', NA],
     ['Créer / Modifier définitions de diplôme', NA],
@@ -1084,6 +1084,20 @@ async function winInfAssign() {
       el('tbody', {}, ...sels.map(([f, s]) => el('tr', {}, el('td', {}, f), el('td', {}, s)))))),
     el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: async () => { const m = Object.fromEntries(sels.filter(([, s]) => s.value).map(([f, s]) => [f, s.value]));
       try { await jpost('/api/config', { infmap: m }, 'PUT'); CONFIG.infmap = m; closeWin(id); } catch (e) { alertWin(e.message); } } }, '✔ OK'))), { w: 460, h: 680, x: 300, y: 10 });
+}
+// Outils › Mise à jour de la base de données statistiques : Swlstat.zip téléchargé du site de Swisslog par le serveur, puis converti (mdbtools)
+let STATV = {}; setTimeout(async () => { STATV = await api('/api/statdb/version').catch(() => ({})); }, 2500);
+async function statUpdateOnline() {
+  const id = 'statupd'; if (wins.has(id)) return makeWin(id);
+  const bar = el('div', { class: 'qsbar sgbar' }, el('div')), pct = el('div', { class: 'uplpct' }, '0%'), txt = el('div', { class: 'gmsg' });
+  makeWin(id, 'Téléchargement de la liste des membres / références:Base de données statistique', el('div', { class: 'qsw statupd' }, el('div', { class: 'uplbar' }, bar, pct), txt), { w: 560, x: 340, y: 160 });
+  try { await jpost('/api/statdb/update-online', {}); } catch (e) { txt.textContent = e.message; return; }
+  const t = setInterval(async () => { const s = await api('/api/statdb').catch(() => null); const j = s && s.job; if (!j) return;
+    const p = j.phase === 'téléchargement' ? Math.max(5, j.pct) : j.phase === 'conversion' ? 20 + Math.round(j.pct * 0.7) : j.phase === 'copie' ? 95 : 100;
+    bar.firstChild.style.width = p + '%'; pct.textContent = p + '%'; txt.textContent = j.error ? 'Erreur : ' + j.error : j.result || j.text || '';
+    if (j.phase === 'terminé' || j.phase === 'erreur' || !wins.has(id)) { clearInterval(t); STATV = await api('/api/statdb/version').catch(() => STATV); memberDefs = null;
+      if (j.phase === 'terminé') { closeWin(id); const iw = 'statupdok'; makeWin(iw, 'Information', el('div', {}, el('div', { class: 'msg' }, el('span', { style: 'font-size:26px;float:left;margin:0 12px 6px 0' }, 'ℹ️'), `${j.result || 'Base des statistiques mise à jour'}. Le log va se recharger à présent pour terminer la mise à jour.`),
+        el('div', { class: 'wbtns', style: 'justify-content:center' }, el('button', { class: 'ok', onclick: () => { closeWin(iw); if (pref('saveOnQuit')) saveDesk(); location.reload(); } }, 'OK'))), { w: 560, x: 340, y: 180 }); } } }, 1000);
 }
 // Outils › Export de log vers WSJT-X/JTDX : indicatif, modes choisis → wsjtx_log.adi (enregistré dans le dossier choisi avec Chrome / Edge, sinon téléchargé)
 function winWsjtExport() {
@@ -6185,6 +6199,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.23'),
+    el('ul', {}, ['Outils › Mise à jour de la base de données statistiques : le serveur télécharge Swlstat.zip sur swisslogforwindows.com et remplace la base des statistiques (vos statistiques privées sont gardées) ; la date de la dernière version s\'affiche dans le menu ; à la fin, message Information puis rechargement du log (au lieu du redémarrage de Swisslog)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.22'),
     el('ul', {}, ['Outils › Table Information › Attribue les tables d\'information : « Table Information pour champs » (C_SP1…20, L_SPEZ, P_DIPL_1…30 → table INF_…), gardé par carnet'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.21'),

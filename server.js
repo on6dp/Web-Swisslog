@@ -33,7 +33,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '1.22'; // à augmenter à chaque mise à jour publiée
+const VERSION = '1.23'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-02'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -369,9 +369,47 @@ const STATDB = path.join(DATA, 'swlstat.db');
 let sdb = null, statJob = null;
 const sdbOpen = () => (sdb || (sdb = statdb.open(STATDB)));
 const sdbClose = () => { if (sdb) { try { sdb.close(); } catch (_) {} sdb = null; } };
+// charge une base Swlstat (.mdb ou SQLite) : STD_STAT remplacée (statistiques privées gardées) ou PRIV_STAT reprise
+function loadStatSource(dir, raw, kind, name, after) {
+  const job = statJob = { phase: kind === 'mdb' ? 'conversion' : 'copie', pct: 0, text: '', warnings: [], name };
+      (async () => {
+        let src = raw;
+        if (kind === 'mdb') { src = path.join(dir, 'source.sqlite'); await convertMdb(raw, src, null, (t, i, n) => { job.pct = Math.round(((i - 1) / n) * 100); job.text = `Conversion de la table ${t} (${i}/${n})…`; }, job.warnings); }
+        job.phase = 'copie'; job.text = 'Enregistrement de la base des statistiques…';
+        const { DatabaseSync } = require('node:sqlite');
+        const t = new DatabaseSync(src); const hasStd = statdb.tableExists(t, 'STD_STAT'), hasPriv = statdb.tableExists(t, 'PRIV_STAT'); t.close();
+        if (hasStd) {
+          const tmp = STATDB + '.nouveau';
+          sdbClose();
+          const old = fs.existsSync(STATDB) ? STATDB + '.avant-' + new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19) : null;
+          if (old) fs.renameSync(STATDB, old);
+          try { const r = statdb.buildFrom(src, tmp, old); fs.renameSync(tmp, STATDB); job.result = `Base des statistiques chargée : ${r.tables} tables` + (r.priv ? `, ${r.priv} statistiques privées gardées` : ''); }
+          catch (e) { if (old) fs.renameSync(old, STATDB); throw e; }
+        } else if (hasPriv) {
+          const r = statdb.mergePrivate(sdbOpen(), src); job.result = `${r.stats} statistiques privées reprises` + (r.tables ? ` (${r.tables} tables d’information)` : '');
+        } else throw new Error('ni STD_STAT (Swlstat.mdb) ni PRIV_STAT (carnet Swisslog) dans cette base');
+        Object.assign(job, { phase: 'terminé', pct: 100, text: '' });
+      })().catch((e) => { job.phase = 'erreur'; job.error = e.message; }).finally(() => { fs.rm(dir, { recursive: true, force: true }, () => {}); if (after) after(job); });
+  return job;
+}
+// Outils › Mise à jour de la base de données statistiques : Swlstat.zip du site de Swisslog (comme Swisslog)
+const STATV_FILE = path.join(DATA, 'swlstat-version.json');
+const statVersion = () => { try { return JSON.parse(fs.readFileSync(STATV_FILE, 'utf8')); } catch (_) { return {}; } };
+async function statUpdateOnline() {
+  if (statJob && statJob.phase !== 'terminé' && statJob.phase !== 'erreur') throw new Error('Un chargement est déjà en cours');
+  if (!mdbAvailable()) throw new Error('mdbtools absent du serveur : sudo apt install -y mdbtools sqlite3');
+  const job0 = statJob = { phase: 'téléchargement', pct: 0, text: 'Téléchargement de Swlstat.zip…', warnings: [], name: 'Swlstat.zip' };
+  (async () => {
+    const r = await fetch('https://www.swisslogforwindows.com/Download/Swlstat.zip', { signal: AbortSignal.timeout(600000) }); if (!r.ok) throw new Error('swisslogforwindows.com : HTTP ' + r.status);
+    const lm = r.headers.get('last-modified'), buf = Buffer.from(await r.arrayBuffer()); job0.pct = 20;
+    const z = unzipFirst(buf, /\.mdb$/i); if (!/\.mdb$/i.test(z.name || '')) throw new Error('Swlstat.mdb absent de Swlstat.zip');
+    const dir = path.join(DATA, '.stat-' + Date.now().toString(36)); fs.mkdirSync(dir, { recursive: true }); const raw = path.join(dir, 'source'); fs.writeFileSync(raw, z.data);
+    loadStatSource(dir, raw, 'mdb', 'Swlstat.zip', (j) => { if (j.phase === 'terminé') fs.writeFileSync(STATV_FILE, JSON.stringify({ date: lm ? new Date(lm).toISOString() : new Date().toISOString(), loaded: new Date().toISOString() })); });
+  })().catch((e) => { job0.phase = 'erreur'; job0.error = e.message; });
+}
 function statInfo() {
   const d = sdbOpen(); const l = statdb.list(d);
-  return { file: STATDB, std: l.filter((x) => x.type === 'S').length, priv: l.filter((x) => x.type === 'P').length, stats: l, job: statJob, mdbtools: mdbAvailable() };
+  return { version: statVersion(), file: STATDB, std: l.filter((x) => x.type === 'S').length, priv: l.filter((x) => x.type === 'P').length, stats: l, job: statJob, mdbtools: mdbAvailable() };
 }
 
 // ---------------------------------------------------------------- rapports (Fichier › Prévisualise) : DATA/reports
@@ -1824,6 +1862,8 @@ const server = http.createServer(async (req, res) => {
 
     // ---------- statistiques : Fichier › Importe / Exporte Statistiques
     if (p === '/api/statdb' && req.method === 'GET') return send(res, 200, statInfo());
+    if (p === '/api/statdb/update-online' && req.method === 'POST') { try { await statUpdateOnline(); return send(res, 200, { ok: true }); } catch (e) { return send(res, 409, { error: e.message }); } }
+    if (p === '/api/statdb/version' && req.method === 'GET') return send(res, 200, statVersion());
     if (p === '/api/statdb/def' && req.method === 'GET') return send(res, 200, statdb.describe(sdbOpen(), u.searchParams.get('name') || '', u.searchParams.get('type') || undefined));
     if (p === '/api/statdb/import' && req.method === 'POST') {
       if (statJob && statJob.phase !== 'terminé' && statJob.phase !== 'erreur') return send(res, 409, { error: 'Chargement de la base des statistiques en cours' });
@@ -1851,25 +1891,7 @@ const server = http.createServer(async (req, res) => {
       const kind = fileKind(raw);
       if (!kind) { fs.rmSync(dir, { recursive: true, force: true }); return send(res, 400, { error: "Ce fichier n'est ni une base Access (.mdb) ni une base SQLite" }); }
       if (kind === 'mdb' && !mdbAvailable()) { fs.rmSync(dir, { recursive: true, force: true }); return send(res, 400, { error: 'mdbtools absent du serveur : sudo apt install -y mdbtools sqlite3' }); }
-      const job = statJob = { phase: kind === 'mdb' ? 'conversion' : 'copie', pct: 0, text: '', warnings: [], name: String(u.searchParams.get('name') || '').slice(0, 200) };
-      (async () => {
-        let src = raw;
-        if (kind === 'mdb') { src = path.join(dir, 'source.sqlite'); await convertMdb(raw, src, null, (t, i, n) => { job.pct = Math.round(((i - 1) / n) * 100); job.text = `Conversion de la table ${t} (${i}/${n})…`; }, job.warnings); }
-        job.phase = 'copie'; job.text = 'Enregistrement de la base des statistiques…';
-        const { DatabaseSync } = require('node:sqlite');
-        const t = new DatabaseSync(src); const hasStd = statdb.tableExists(t, 'STD_STAT'), hasPriv = statdb.tableExists(t, 'PRIV_STAT'); t.close();
-        if (hasStd) {
-          const tmp = STATDB + '.nouveau';
-          sdbClose();
-          const old = fs.existsSync(STATDB) ? STATDB + '.avant-' + new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19) : null;
-          if (old) fs.renameSync(STATDB, old);
-          try { const r = statdb.buildFrom(src, tmp, old); fs.renameSync(tmp, STATDB); job.result = `Base des statistiques chargée : ${r.tables} tables` + (r.priv ? `, ${r.priv} statistiques privées gardées` : ''); }
-          catch (e) { if (old) fs.renameSync(old, STATDB); throw e; }
-        } else if (hasPriv) {
-          const r = statdb.mergePrivate(sdbOpen(), src); job.result = `${r.stats} statistiques privées reprises` + (r.tables ? ` (${r.tables} tables d’information)` : '');
-        } else throw new Error('ni STD_STAT (Swlstat.mdb) ni PRIV_STAT (carnet Swisslog) dans cette base');
-        Object.assign(job, { phase: 'terminé', pct: 100, text: '' });
-      })().catch((e) => { job.phase = 'erreur'; job.error = e.message; }).finally(() => fs.rm(dir, { recursive: true, force: true }, () => {}));
+      loadStatSource(dir, raw, kind, String(u.searchParams.get('name') || '').slice(0, 200));
       return send(res, 200, { ok: true });
     }
 
