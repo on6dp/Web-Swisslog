@@ -33,7 +33,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '1.31'; // à augmenter à chaque mise à jour publiée
+const VERSION = '1.32'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-02'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -446,7 +446,7 @@ const decodeAnsi = (b) => { const u = b.toString('utf8'); return u.includes('�
 
 // ---------------------------------------------------------------- table des pays de Swisslog (Swlctry) : DATA/swlctry.db
 const CTRYDB = path.join(DATA, 'swlctry.db');
-const CTRYV_FILE = path.join(DATA, 'swlctry-version.json'); let ctryJob = null;
+const CTRYV_FILE = path.join(DATA, 'swlctry-version.json'); let ctryJob = null, rsJob = null;
 const swlctry = new SwlCtry(CTRYDB);
 
 // ---------------------------------------------------------------- DX-Cluster (Affiche › Messages DX-Cluster)
@@ -1995,31 +1995,36 @@ const server = http.createServer(async (req, res) => {
     }
 
     // ---------- Outils › Séquencer à nouveau les QSOs : n° 1 = le plus ancien (sauvegarde automatique avant)
+    // Outils › Séquencer à nouveau les QSOs : tâche avec progression (« Les QSOs sont à nouveau séquencés »)
+    if (p === '/api/resequence' && req.method === 'GET') return send(res, 200, rsJob || {});
     if (p === '/api/resequence' && req.method === 'POST') {
+      if (rsJob && !rsJob.done) return send(res, 409, { error: 'Séquençage déjà en cours' });
       const ts = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
-      const name = `${dbName}-avant-resequencage-${ts}.zip`;
-      const job = { id: 'rs' + Date.now().toString(36), phase: 'copie', pct: 0 };
-      await runBackup(job, { carnet: dbName, name, format: 'zip', description: 'Sauvegarde automatique avant « Séquencer à nouveau les QSOs »', segMo: 0 });
-      const T6 = "(CASE WHEN length(time_on)=5 THEN time_on||':00' ELSE IFNULL(time_on,'') END)";
-      db.exec('BEGIN');
-      try {
-        db.exec(`CREATE TEMP TABLE rs AS SELECT id AS old, ROW_NUMBER() OVER (ORDER BY qso_date, ${T6}, id) AS nw FROM qso`);
-        db.exec('CREATE UNIQUE INDEX temp.rs_old ON rs(old)');
-        const changed = db.prepare('SELECT COUNT(*) n FROM rs WHERE old <> nw').get().n;
-        if (changed) {
-          db.exec('UPDATE qso SET id = -id');
-          db.exec('UPDATE qso SET id = (SELECT nw FROM rs WHERE rs.old = -qso.id)');
-          db.exec('CREATE TEMP TABLE gq AS SELECT g.grp, rs.nw qso FROM qso_grp_qso g JOIN rs ON rs.old = g.qso');
-          db.exec('DELETE FROM qso_grp_qso'); db.exec('INSERT OR IGNORE INTO qso_grp_qso SELECT grp, qso FROM temp.gq'); db.exec('DROP TABLE temp.gq');
-          // diplômes (AWARD_CTRL) : mêmes QSO, nouveaux numéros
-          db.exec('CREATE TEMP TABLE aq AS SELECT a.repid, rs.nw qso, a.status, a.submit, a.credit FROM award_ctrl a JOIN rs ON rs.old = a.qso'); db.exec('DELETE FROM award_ctrl'); db.exec('INSERT OR IGNORE INTO award_ctrl SELECT * FROM temp.aq'); db.exec('DROP TABLE temp.aq');
-          try { db.exec("UPDATE sqlite_sequence SET seq = (SELECT IFNULL(MAX(id), 0) FROM qso) WHERE name = 'qso'"); } catch (_) {}
-        }
-        db.exec('DROP TABLE temp.rs');
-        db.exec('COMMIT');
-        const n = db.prepare('SELECT COUNT(*) n FROM qso').get().n;
-        return send(res, 200, { n, changed, backup: name });
-      } catch (e) { db.exec('ROLLBACK'); try { db.exec('DROP TABLE IF EXISTS temp.rs'); } catch (_) {} throw e; }
+      const name = `${dbName}-avant-resequencage-${ts}.zip`, total = db.prepare('SELECT COUNT(*) n FROM qso').get().n;
+      const job = rsJob = { id: 'rs' + Date.now().toString(36), phase: 'copie', pct: 0, total, done: false };
+      (async () => {
+        await runBackup(job, { carnet: dbName, name, format: 'zip', description: 'Sauvegarde automatique avant « Séquencer à nouveau les QSOs »', segMo: 0 });
+        job.phase = 'tri'; job.pct = 0; await new Promise((ok) => setTimeout(ok, 50));
+        const T6 = "(CASE WHEN length(time_on)=5 THEN time_on||':00' ELSE IFNULL(time_on,'') END)";
+        db.exec('BEGIN');
+        try {
+          db.exec(`CREATE TEMP TABLE rs AS SELECT id AS old, ROW_NUMBER() OVER (ORDER BY qso_date, ${T6}, id) AS nw FROM qso`);
+          db.exec('CREATE UNIQUE INDEX temp.rs_old ON rs(old)');
+          const changed = db.prepare('SELECT COUNT(*) n FROM rs WHERE old <> nw').get().n; job.pct = 20;
+          if (changed) {
+            db.exec('UPDATE qso SET id = -id'); job.pct = 50;
+            db.exec('UPDATE qso SET id = (SELECT nw FROM rs WHERE rs.old = -qso.id)'); job.pct = 85;
+            db.exec('CREATE TEMP TABLE gq AS SELECT g.grp, rs.nw qso FROM qso_grp_qso g JOIN rs ON rs.old = g.qso');
+            db.exec('DELETE FROM qso_grp_qso'); db.exec('INSERT OR IGNORE INTO qso_grp_qso SELECT grp, qso FROM temp.gq'); db.exec('DROP TABLE temp.gq');
+            // diplômes (AWARD_CTRL) : mêmes QSO, nouveaux numéros
+            db.exec('CREATE TEMP TABLE aq AS SELECT a.repid, rs.nw qso, a.status, a.submit, a.credit FROM award_ctrl a JOIN rs ON rs.old = a.qso'); db.exec('DELETE FROM award_ctrl'); db.exec('INSERT OR IGNORE INTO award_ctrl SELECT * FROM temp.aq'); db.exec('DROP TABLE temp.aq');
+            try { db.exec("UPDATE sqlite_sequence SET seq = (SELECT IFNULL(MAX(id), 0) FROM qso) WHERE name = 'qso'"); } catch (_) {}
+          }
+          db.exec('DROP TABLE temp.rs'); db.exec('COMMIT');
+          Object.assign(job, { phase: 'terminé', pct: 100, done: true, changed, backup: name, n: db.prepare('SELECT COUNT(*) n FROM qso').get().n });
+        } catch (e) { db.exec('ROLLBACK'); try { db.exec('DROP TABLE IF EXISTS temp.rs'); } catch (_) {} throw e; }
+      })().catch((e) => Object.assign(job, { done: true, error: e.message }));
+      return send(res, 200, { id: job.id, total });
     }
 
     // ---------- requête regroupée d'un rapport (Show = Group / Sum / Count…) : calculée par SQLite

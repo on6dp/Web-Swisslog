@@ -247,9 +247,13 @@ const MENUS = () => ({
     ['Définir DME de DCE, DEE, DEFE, DMVE, DMVEA, DVGE et EA PUENTES', () => spainRun('dme')],
     ['Définir TPEA et Région de DME', () => spainRun('tpea')], SEP,
     ['Séquencer à nouveau les QSOs', () => warnYesNo('Vous êtes sur le point de modifier l\'ordre physique de la Table du Carnet de Trafic !\nCeci est nécessaire pour être certain que la première et la dernière fonction ainsi que la table Pivot donnent des résultats corrects.\n\nSauvegarde la base de données !! (une copie de sécurité est faite automatiquement avant)', async () => {
-      $('#st-left').textContent = 'Sauvegarde puis renumérotation des QSO…';
-      const r = await jpost('/api/resequence', {});
-      infoWin(`La table du Carnet de trafic a été triée avec succès !${r.changed ? `\n${r.changed.toLocaleString('fr-BE')} QSO renumérotés (n° 1 = le plus ancien). Copie de sécurité : ${r.backup}.` : ''}`);
+      const id = 'rsprog', bar = el('div', { class: 'qsbar sgbar' }, el('div')), pct = el('div', { class: 'uplpct' }, '0%'), cnt = el('div', { class: 'gmsg', style: 'text-align:center' });
+      let r; try { r = await jpost('/api/resequence', {}); } catch (e) { return alertWin(e.message); }
+      makeWin(id, 'Les QSOs sont à nouveau séquencés', el('div', { class: 'qsw statupd' }, cnt, el('div', { class: 'uplbar' }, bar, pct)), { w: 560, x: 320, y: 140 });
+      await new Promise((done) => { const t = setInterval(async () => { const j = await api('/api/resequence').catch(() => null); if (!j) return;
+        const p = j.phase === 'copie' ? Math.round((j.pct || 0) * 0.5) : j.phase === 'tri' ? 50 + Math.round((j.pct || 0) / 2) : 100;
+        bar.firstChild.style.width = p + '%'; pct.textContent = p + '%'; cnt.textContent = j.phase === 'copie' ? 'Copie de sécurité…' : `${Math.round((p / 100) * r.total).toLocaleString('fr-BE')}/${r.total.toLocaleString('fr-BE')}`;
+        if (j.done) { clearInterval(t); closeWin(id); if (j.error) alertWin('Erreur : ' + j.error); else infoWin(`La table du Carnet de trafic a été triée avec succès !${j.changed ? `\n${j.changed.toLocaleString('fr-BE')} QSO renumérotés (n° 1 = le plus ancien). Copie de sécurité : ${j.backup}.` : ''}`); done(); } }, 700); });
       S.page = 0; load();
     })],
     ['Mise à zéro du compteur de BD', NA],
@@ -6361,8 +6365,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
-    el('h3', {}, 'Version 1.31'),
-    el('ul', {}, ['Outils › Séquencer à nouveau les QSOs : avertissement Oui / Non puis « La table du Carnet de trafic a été triée avec succès ! » comme Swisslog ; les QSO des diplômes (Administration des diplômes) suivent la renumérotation'].map((t) => el('li', {}, t))),
+    el('h3', {}, 'Version 1.32'),
+    el('ul', {}, ['Outils › Séquencer à nouveau les QSOs : avertissement Oui / Non, fenêtre de progression « Les QSOs sont à nouveau séquencés » puis « La table du Carnet de trafic a été triée avec succès ! » comme Swisslog ; les QSO des diplômes (Administration des diplômes) suivent la renumérotation'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.29'),
     el('ul', {}, ['Outils › Définir DME de DCE, DEE, DEFE, DMVE, DMVEA, DVGE et EA PUENTES (colonne DME des tables INF_…) et Définir TPEA et Région de DME (INF_DME : TPEA → Région, PROVINCIA → Sous-région)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.28'),
