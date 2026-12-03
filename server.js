@@ -36,7 +36,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '1.45'; // à augmenter à chaque mise à jour publiée
+const VERSION = '1.46'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-02'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1000,17 +1000,21 @@ const auth = new Auth(DATA);
 // le processus d'un inscrit reçoit SWL_TENANT=<indicatif> : pas de gestion des comptes chez lui
 const TENANT = process.env.SWL_TENANT || '';
 const tenants = TENANT ? null : new Tenants({ dataDir: DATA, serverFile: __filename,
-  shared: ['cty.dat', 'swlctry.db', 'swlctry-version.json', 'swlstat.db', 'swlstat-version.json', 'dxcc-swisslog.json', 'swisslog-releases.json', 'awinfo.json'] });
+  shared: ['cty.dat', 'swlctry.db', 'swlctry-version.json', 'swlstat.db', 'swlstat-version.json', 'dxcc-swisslog.json', 'swisslog-releases.json', 'awinfo.json'],
+  // compte suspendu pour inactivité : sessions fermées, e-mail à l'inscrit et à l'administrateur
+  onSuspend: (u, days) => { auth.dropUser(u.call); if (!smtpOk()) return; const c = tenants.conf();
+    mailTo(u.email, 'SWISSLOG Web : compte suspendu / account suspended', `Bonjour ${u.name},\n\nVotre compte SWISSLOG Web ${u.call} n’a eu aucune activité depuis ${days} jours : il est suspendu. Votre log est conservé ; pour le réactiver, répondez à cet e-mail ou contactez l’administrateur.\n\nYour SWISSLOG Web account ${u.call} has had no activity for ${days} days and has been suspended. Your log is kept; contact the administrator to reactivate it.\n73\n`).catch(() => {});
+    if (c.adminEmail) mailTo(c.adminEmail, `SWISSLOG Web : compte ${u.call} suspendu (inactif)`, `Le compte ${u.call} (${u.name}, ${u.email}) n’a eu aucune activité depuis ${days} jours : il est suspendu.\nPour le réactiver : Options › Comptes des utilisateurs (inscriptions) › Réactiver.\n`).catch(() => {}); } });
 const captcha = new Captcha(), regHits = new Map();
 const smtpOk = () => { const s = tenants ? tenants.conf().smtp : {}; return !!(s.host && (s.from || s.user)); };
 const baseUrl = (req) => `${req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http'}://${String(req.headers['x-forwarded-host'] || req.headers.host || 'localhost').split(',')[0].trim()}`;
 const mailTo = (to, subject, text) => sendMail(tenants.conf().smtp, { to, subject, text });
 const tenantLogin = (call, pw) => { if (!tenants) return null; const r = tenants.verify(call, pw);
-  if (r.user) { tenants.touch(call); return { ok: true }; } if (r.error === 'bad') return null;
-  return { error: { email: 'Confirmez d’abord votre adresse e-mail (lien reçu par e-mail)', admin: 'Votre inscription attend l’accord de l’administrateur', refused: 'Inscription refusée', disabled: 'Compte désactivé' }[r.error] || 'Compte inactif' }; };
+  if (r.user) { tenants.touch(call, true); return { ok: true }; } if (r.error === 'bad') return null;
+  return { error: { email: 'Confirmez d’abord votre adresse e-mail (lien reçu par e-mail)', admin: 'Votre inscription attend l’accord de l’administrateur', refused: 'Inscription refusée', disabled: 'Compte désactivé', suspended: 'Compte suspendu (aucune activité depuis 1 mois) : demandez à l’administrateur de le réactiver' }[r.error] || 'Compte inactif' }; };
 async function notifyAdmin(u, req) { const c = tenants.conf(); if (!c.adminEmail || !smtpOk()) return;
   await mailTo(c.adminEmail, `SWISSLOG Web : nouvelle inscription ${u.call}`, `Nouvelle inscription sur SWISSLOG Web (${baseUrl(req)}) :\n\nIndicatif : ${u.call}\nNom : ${u.name}\nE-mail : ${u.email}\nLocator : ${u.grid || '-'}\n\n` +
-    (u.status === 'admin' ? 'Le compte attend votre accord : Options › Comptes des utilisateurs (inscriptions).' : 'Le compte est actif.')).catch((e) => console.error('e-mail admin :', e.message)); }
+    (u.status === 'admin' ? 'Le compte attend votre accord : connectez-vous avec ON6DP, puis Options › Comptes des utilisateurs (inscriptions) › Accepter.' : u.status === 'email' ? 'L’inscrit doit encore confirmer son adresse e-mail.' : 'Le compte est actif.')).catch((e) => console.error('e-mail admin :', e.message)); }
 // page « adresse confirmée » (lien de l'e-mail)
 function msgPage(title, text, lang) { const T = (s) => tr(lang, s).replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
   return `<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SWISSLOG Web</title><style>body{background:#a4c4eb;font-family:Arial,Helvetica,sans-serif;color:#00007f;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0}

@@ -221,6 +221,8 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li>Onglet <b>Comptes</b> : liste des inscrits (statut : attente de l’e-mail, à accepter, actif, refusé, désactivé) ; boutons Accepter, Refuser, Désactiver, Réactiver, Changer le mot de passe, Supprimer le compte (le log est gardé) ou Supprimer le compte et son log.</li>
 <li>Onglet <b>Réglages</b> : inscriptions ouvertes ou fermées, accord de l’administrateur obligatoire ou non, e-mail de l’administrateur, serveur d’envoi des e-mails (SMTP). Pour une boîte one.com : serveur <code>send.one.com</code>, port 465, SSL/TLS, utilisateur = l’adresse e-mail complète. Le bouton <b>Envoyer un e-mail d’essai</b> vérifie les réglages.</li>
 <li>Sans serveur d’envoi, pas d’e-mail de confirmation : les nouveaux comptes passent directement en « à accepter ».</li>
+<li>L’administrateur (par défaut <b>on6dp@on6dp.be</b>) reçoit un e-mail chaque fois qu’une inscription attend son accord.</li>
+<li>Un compte sans <b>aucune activité depuis 30 jours</b> (réglable dans Réglages, 0 = jamais) est <b>suspendu</b> : l’inscrit et l’administrateur reçoivent un e-mail, le log est gardé ; bouton <b>Réactiver</b> dans l’onglet Comptes.</li>
 <li>Les logs des inscrits sont dans <code>data/users/&lt;indicatif&gt;</code> sur le serveur.</li>
 </ul>
 </main>
