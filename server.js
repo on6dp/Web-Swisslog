@@ -33,7 +33,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '1.26'; // à augmenter à chaque mise à jour publiée
+const VERSION = '1.27'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-02'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -615,6 +615,37 @@ function castleSync(toNational) {
     } catch (e) { db.exec('ROLLBACK'); throw e; }
     j.say(`Terminé : ${n} QSO mis à jour.`);
   });
+}
+// ---------------------------------------------------------------- Outils › Administration des diplômes (STATREP / STD_STATREP + AWARD_CTRL)
+const AW_5B = ['80m', '40m', '20m', '15m', '10m'], AW_PHONE = new Set(['SSB', 'USB', 'LSB', 'FM', 'AM', 'DIGITALVOICE', 'PHONE']);
+function awardList() {
+  const priv = (cfg().statreps || []).filter((r) => r.repid && r.statid).map((r) => ({ repid: r.repid, name: r.name, desc: r.desc, statid: r.statid, bands: r.bands, modes: r.modes, type: 'P' }));
+  let std = []; try { std = sdbOpen().prepare('SELECT REPID, NAME, DESCRIPTION, StatID, Bands, Modes FROM STD_STATREP ORDER BY NAME').all().map((r) => ({ repid: +r.REPID, name: String(r.NAME || '').trim(), desc: r.DESCRIPTION || '', statid: +r.StatID || 0,
+    bands: [...String(r.Bands || '').matchAll(/"([^"]*)"/g)].map((m) => m[1]), modes: [...String(r.Modes || '').matchAll(/"([^"]*)"/g)].map((m) => m[1]), type: 'S' })); } catch (_) {}
+  return { priv: priv.sort((a, b) => a.name.localeCompare(b.name)), std };
+}
+function statNameById(id) { if (!id) return 'DXCC'; const s = sdbOpen(); for (const t of ['STD_STAT', 'PRIV_STAT']) { try { const r = s.prepare(`SELECT NAME FROM ${t} WHERE STATID=?`).get(id); if (r) return r.NAME; } catch (_) {} } return 'DXCC'; }
+// entrées « bande » et « mode » d'un diplôme → test d'un QSO
+function awBand(e, b) { e = String(e).toLowerCase(); if (e === '5band') return AW_5B.includes(b); if (e === 'allbands' || e === 'challenge') return !!b; return e === b; }
+function awMode(e, m, sm) { e = String(e).toUpperCase(); if (e === 'MIXED' || e === 'ALLMODES') return true; if (e === 'PHONE') return AW_PHONE.has(m); if (e === 'DATA') return !!m && m !== 'CW' && !AW_PHONE.has(m); return e === m || (sm && e === sm) || (e === 'SSB' && AW_PHONE.has(m) && m !== 'FM' && m !== 'AM'); }
+function awardData(repid, o = {}) {
+  const A = awardList(), aw = [...A.priv, ...A.std].find((x) => x.repid === +repid); if (!aw) throw new Error('diplôme inconnu');
+  const stat = statNameById(aw.statid), K = statMatrix.keyer({ db, swlctry, statdb, sdb: sdbOpen(), lookupCty, stat });
+  const ctrl = new Map(db.prepare('SELECT qso, status, submit, credit FROM award_ctrl WHERE repid=?').all(+repid).map((r) => [r.qso, r]));
+  const bands = aw.bands.length ? aw.bands : ['ALLBands'], modes = aw.modes.length ? aw.modes : ['Mixed'], rows = [], keysDone = new Map();
+  for (const q of db.prepare('SELECT id, call, qso_date, band, mode, qsl_rcvd, lotw_rcvd, eqsl_rcvd, cqz, ituz, iota, cont, gridsquare, wwff, dxcc, country, extra FROM qso').iterate()) {
+    let x = {}; if (q.extra) { try { x = JSON.parse(q.extra); } catch (_) {} }
+    const b = String(q.band || '').toLowerCase(), m = statMatrix.modeOf(q), sm = statMatrix.subOf(q, x);
+    const qb = bands.map((e) => awBand(e, b)), qm = modes.map((e) => awMode(e, m, sm)); if (!qb.some(Boolean) || !qm.some(Boolean)) continue;
+    if (K.checks.length && !K.checks.every((c) => { const v = String(statMatrix.swlValue(q, x, c.field, () => null) ?? '').toUpperCase(); return c.neg ? !c.vals.includes(v) : c.vals.includes(v); })) continue;
+    const k = K.keyOf(q, x); if (!k) continue;
+    const c = ctrl.get(q.id), card = q.qsl_rcvd === 'Y', lotw = q.lotw_rcvd === 'Y';
+    if (c && c.status >= 10 && c.status <= 12) keysDone.set(k, Math.max(keysDone.get(k) || 0, c.status));
+    rows.push({ id: q.id, key: k, call: q.call, date: q.qso_date, band: q.band, mode: q.mode, card, lotw, eqsl: q.eqsl_rcvd === 'Y', cardnr: x.app_swisslog_qsl_cardnr || '', status: c ? c.status : 0, submit: c ? c.submit : null, credit: c ? c.credit : null, qb, qm });
+  }
+  for (const r of rows) { r.desc = K.desc.get(r.key) || ''; r.needed = !keysDone.has(r.key); }
+  rows.sort((a, b) => a.key.localeCompare(b.key, 'fr', { numeric: true }) || String(a.date).localeCompare(String(b.date)));
+  return { award: { ...aw, stat }, bands, modes, rows, keys: [...K.desc].map(([k, dsc]) => ({ key: k, desc: dsc })) };
 }
 // Outils › Club Log / HAMLOG / HAMQTH / HRDLOG / QRZ › Télécharger le log : QSO pas encore envoyés (fourchette de dates, indicatif)
 function bulkUpload(svc, o) {
@@ -1506,7 +1537,7 @@ const server = http.createServer(async (req, res) => {
       if (Array.isArray(b.statreps)) {
         next.statreps = b.statreps.filter((r) => r && String(r.name || '').trim()).slice(0, 200).map((r) => ({ name: String(r.name).trim().slice(0, 60), desc: String(r.desc || '').slice(0, 200),
           bands: (r.bands || []).map(String).slice(0, 60), modes: (r.modes || []).map(String).slice(0, 120), order: r.order === 'mb' ? 'mb' : 'bm',
-          detail: r.detail !== false, total: r.total !== false, description: r.description !== false, wanted: !!r.wanted, deleted: !!r.deleted, wantedOnly: !!r.wantedOnly }));
+          detail: r.detail !== false, total: r.total !== false, description: r.description !== false, wanted: !!r.wanted, deleted: !!r.deleted, wantedOnly: !!r.wantedOnly, ...(r.repid ? { repid: +r.repid, statid: +r.statid || 0, reptype: String(r.reptype || '').slice(0, 4) } : {}) }));
         setMeta(db, 'cfg_statreps', JSON.stringify(next.statreps));
       }
       if (Array.isArray(b.agenda)) {
@@ -1566,7 +1597,7 @@ const server = http.createServer(async (req, res) => {
         if (!t) { s.close(); throw new Error('table STATREP absente'); }
         const list = (x) => [...String(x || '').matchAll(/"([^"]*)"|([^,"\s][^,]*)/g)].map((m) => (m[1] ?? m[2]).trim()).filter(Boolean);
         const got = s.prepare(`SELECT * FROM "${t.name}"`).all().map((r) => { const L = +r.LAYOUT || 0; return { name: String(r.NAME || '').trim().slice(0, 60), desc: String(r.DESCRIPTION || '').slice(0, 200), bands: list(r.Bands ?? r.BANDS), modes: list(r.Modes ?? r.MODES),
-          order: L & 2 ? 'mb' : 'bm', detail: !!(L & 1), total: !!(L & 4), description: !!(L & 8), deleted: !!(L & 16), wanted: !!(L & 32), wantedOnly: !!(L & 64) }; }).filter((r) => r.name);
+          order: L & 2 ? 'mb' : 'bm', detail: !!(L & 1), total: !!(L & 4), description: !!(L & 8), deleted: !!(L & 16), wanted: !!(L & 32), wantedOnly: !!(L & 64), repid: +r.REPID || 0, statid: +r.StatID || 0, reptype: String(r.RepType || '') }; }).filter((r) => r.name);
         s.close();
         const cur = cfg().statreps || [], names = new Set(got.map((r) => r.name.toLowerCase()));
         const next = [...cur.filter((r) => !names.has(r.name.toLowerCase())), ...got];
@@ -1766,6 +1797,16 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/memberstats' && req.method === 'GET') { try { return send(res, 200, memberDefsAll()); } catch (e) { return send(res, 200, []); } }
     if (p === '/api/memberstats' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')); try { return send(res, 200, { id: memberUpdate((b.names || []).map(String)).id }); } catch (e) { return send(res, 409, { error: e.message }); } }
+    if (p === '/api/awards' && req.method === 'GET') return send(res, 200, awardList());
+    if (p === '/api/award' && req.method === 'GET') { try { return send(res, 200, awardData(u.searchParams.get('repid'))); } catch (e) { return send(res, 400, { error: e.message }); } }
+    if (p === '/api/award/status' && req.method === 'POST') {
+      const b = JSON.parse((await readBody(req)).toString('utf8')), repid = +b.repid, ids = (b.ids || []).map(Number).filter(Boolean), today = new Date().toISOString().slice(0, 10);
+      if (!repid || !ids.length) return send(res, 400, { error: 'aucun QSO' });
+      const up = db.prepare('INSERT INTO award_ctrl(repid, qso, status, submit, credit) VALUES(?,?,?,?,?) ON CONFLICT(repid, qso) DO UPDATE SET status=excluded.status, submit=COALESCE(excluded.submit, award_ctrl.submit), credit=COALESCE(excluded.credit, award_ctrl.credit)'), del = db.prepare('DELETE FROM award_ctrl WHERE repid=? AND qso=?');
+      const st = { select: 10, submit: 11, credit: 12, reject: 13 }[b.action];
+      db.exec('BEGIN'); try { for (const id of ids) { if (b.action === 'delete') del.run(repid, id); else if (st) up.run(repid, id, st, st >= 11 ? b.date || today : null, st === 12 ? b.date || today : null); } db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
+      return send(res, 200, { n: ids.length });
+    }
     if (p === '/api/castle' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')); try { return send(res, 200, { id: castleSync(!!b.toNational).id }); } catch (e) { return send(res, 409, { error: e.message }); } }
     if (p === '/api/clublog-dxcc' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')); try { return send(res, 200, { id: clublogDxcc(b).id }); } catch (e) { return send(res, 409, { error: e.message }); } }
     if (p === '/api/upload-log' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')); try { return send(res, 200, { id: bulkUpload(String(b.svc || ''), b).id }); } catch (e) { return send(res, 409, { error: e.message }); } }

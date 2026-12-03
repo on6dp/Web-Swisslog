@@ -241,7 +241,7 @@ const MENUS = () => ({
     ['Mettre à jour information de diplômes (internet)', null, { sub: [['Tous les diplômes', NA]] }],
     [() => `Mise à jour de la base de données statistiques${STATV.date ? ` (Dernière version: ${new Date(STATV.date).toLocaleDateString('fr-BE', { day: 'numeric', month: 'short', year: 'numeric' })})` : ''}`, () => statUpdateOnline()],
     [() => `Mise à jour de la table des pays${CTRYV.date ? ` (Dernière version: ${new Date(CTRYV.date).toLocaleDateString('fr-BE', { day: 'numeric', month: 'short', year: 'numeric' })})` : ''}`, () => ctryUpdateOnline()], SEP,
-    ['Administration des diplômes', NA],
+    ['Administration des diplômes', () => winAwards()],
     ['Créer / Modifier définitions de diplôme', NA],
     ['Diplômes des Châteaux', null, { sub: [['Définir DCE,DCI,DCFP,DFCF,DMHP and BCA de WCA', () => winCastle(true)], ['Définir WCA de DCE,DCI,DCFP,DFCF,DMHP et BCA', () => winCastle(false)]] }],
     ['Définir DME de DCE, DEE, DEFE, DMVE, DMVEA, DVGE et EA PUENTES', NA],
@@ -1120,6 +1120,75 @@ function winCastle(toNat) {
   makeWin(id, toNat ? 'Définir DCE, DCI, DCFP, DFCF, DMHP et BCA de WCA' : 'Définir WCA de DCE, DCI, DCFP, DFCF, DMHP et BCA', el('div', { class: 'qsw' },
     el('div', { class: 'qph' }, toNat ? 'Pour chaque QSO avec une référence WCA, la référence nationale correspondante (colonne HOME_REF de INF_WCA) est mise dans la statistique DCE, DCI, DCFP, DFCF, DMHP ou BCA qui la contient.' : 'Pour chaque QSO sans référence WCA mais avec une référence DCE, DCI, DCFP, DFCF, DMHP ou BCA, la référence WCA correspondante (INF_WCA) est ajoutée.'),
     log, el('div', { class: 'wbtns', style: 'justify-content:center' }, go, el('button', { onclick: () => { if (timer) clearInterval(timer); closeWin(id); } }, 'Fermer'))), { w: 640, h: 460, x: 300, y: 60 });
+}
+// ---------------------------------------------------------------- Outils › Administration des diplômes
+// « Sélectionner un diplôme » (Privé / Standard) puis « Administration des diplômes: … » : Sélectionner QSOs, Organiser, Statistique, Rapports
+const AW_ST = { 10: 'Sélectionné', 11: 'Soumis', 12: 'Accepté', 13: 'Rejeté' }, AW_L = { 10: 'X', 11: 'S', 12: 'A', 13: 'R' };
+async function winAwards() {
+  const id = 'awsel'; if (wins.has(id)) return makeWin(id);
+  const A = await api('/api/awards').catch(() => ({ priv: [], std: [] })); let cur = null;
+  const row = (x) => el('div', { class: 'awi', tabindex: 0, onclick: (e) => { cur = x; box.querySelectorAll('.awi').forEach((d) => d.classList.toggle('on', d === e.currentTarget)); }, ondblclick: () => { cur = x; ok(); } }, x.name);
+  const grp = (t, l) => { const body = el('div', {}, ...l.map(row)); const h = el('div', { class: 'awg', onclick: () => { body.hidden = !body.hidden; h.firstChild.textContent = body.hidden ? '+' : '−'; } }, el('span', { class: 'awpm' }, '−'), ' ' + t); return [h, body]; };
+  const box = el('div', { class: 'awlist' }, el('div', { class: 'awh' }, 'Sélection favoris/définition diplômes'), ...grp('Privé', A.priv), ...grp('Standard', A.std));
+  const ok = () => { if (!cur) return alertWin('Choisissez un diplôme.'); closeWin(id); winAward(cur); };
+  makeWin(id, 'Sélectionner un diplôme', el('div', { class: 'qsw' }, el('div', { class: 'tabs' }, el('button', { class: 'tab on' }, 'Diplômes')), box,
+    A.priv.length ? '' : el('p', { class: 'hint' }, 'Vos diplômes privés de Swisslog se reprennent sur le VPS : sudo node tools/import-awards.js /home/on6dp/on6dp.sqlite'),
+    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: ok }, '✔ OK'), el('button', { onclick: () => closeWin(id) }, '✖ Annuler'))), { w: 440, h: 560, x: 300, y: 30 });
+}
+async function winAward(aw) {
+  const id = 'aw' + aw.repid; if (wins.has(id)) closeWin(id, true);
+  const msg = el('span', { class: 'gmsg' }, 'Calcul…'), box = el('div', { class: 'qsbox' }); let D = null, tabI = 0;
+  const yn = (v) => (v ? '✔' : ''), selP = new Set(), selO = new Set();
+  const qual = (r) => [...D.bands.map((b, i) => [b, r.qb[i]]), ...D.modes.map((m, i) => [m, r.qm[i]])];
+  const onlyConf = el('input', { type: 'checkbox', checked: true }), onlyNew = el('input', { type: 'checkbox' }), find = el('input', { placeholder: '🔍 clé / indicatif', style: 'width:150px' });
+  const head = (cols) => el('thead', {}, el('tr', {}, ...cols.map((h) => el('th', {}, h))));
+  const LIM = 3000;
+  const P1 = () => { const f = find.value.trim().toUpperCase();
+    const l = D.rows.filter((r) => (!onlyConf.checked || r.card || r.lotw) && (!onlyNew.checked || r.needed) && (!f || r.key.includes(f) || r.call.includes(f)));
+    const tb = el('tbody', {}, ...l.slice(0, LIM).map((r) => el('tr', { class: (r.status ? 'aws' + r.status : '') + (selP.has(r.id) ? ' on' : '') },
+      el('td', {}, el('input', { type: 'checkbox', checked: selP.has(r.id) || r.status === 10, disabled: r.status > 10, onchange: (e) => { if (e.target.checked) selP.add(r.id); else selP.delete(r.id); } })),
+      el('td', {}, r.key), el('td', {}, r.desc), el('td', { class: 'c' }, yn(r.card)), el('td', { class: 'c' }, yn(r.lotw)), el('td', { class: 'call' }, r.call), el('td', {}, r.cardnr), el('td', {}, fmtDate(r.date)), el('td', {}, r.band || ''), el('td', {}, r.mode || ''),
+      el('td', { class: 'c' }, yn(r.needed)), el('td', { class: 'c' }, yn(r.status === 10)), el('td', { class: 'c' }, yn(r.status === 11)), el('td', { class: 'c' }, yn(r.status === 12)), ...qual(r).map(([, v]) => el('td', { class: 'c' }, yn(v))))));
+    return el('div', { class: 'qsw' }, el('div', { class: 'olr awbar' }, el('label', { class: 'chk' }, onlyConf, ' Confirmés seulement (carte ou LoTW)'), el('label', { class: 'chk' }, onlyNew, ' Nouveaux seulement'), find,
+        el('button', { class: 'ok', onclick: () => act('select', [...selP]) }, '✔ Sélectionne pour le diplôme'), el('span', {}, `${l.length.toLocaleString('fr-BE')} QSO${l.length > LIM ? ` (${LIM} premiers affichés)` : ''}`)),
+      el('div', { class: 'qptw awgrid' }, el('table', { class: 'mini-table' }, head(['', D.award.stat, 'Description', 'Carte', 'LoTW', 'Call', 'QSL_Card_Nr', 'Date', 'Band', 'Mode', 'Nouveau', 'Sélectionné', 'Soumis', 'Accepté', ...D.bands, ...D.modes]), tb))); };
+  const P2 = () => { const l = D.rows.filter((r) => r.status), dte = el('input', { type: 'date', value: new Date().toISOString().slice(0, 10), 'aria-label': 'Date' });
+    const all = el('input', { type: 'checkbox', onchange: () => { l.forEach((r) => (all.checked ? selO.add(r.id) : selO.delete(r.id))); box.replaceChildren(P2()); } });
+    const tb = el('tbody', {}, ...l.map((r) => el('tr', { class: 'aws' + r.status }, el('td', {}, el('input', { type: 'checkbox', checked: selO.has(r.id), onchange: (e) => { if (e.target.checked) selO.add(r.id); else selO.delete(r.id); } })),
+      el('td', {}, r.key), el('td', {}, r.desc), el('td', { class: 'c' }, yn(r.card)), el('td', { class: 'c' }, yn(r.lotw)), el('td', {}, AW_ST[r.status] || ''), el('td', { class: 'call' }, r.call), el('td', {}, r.cardnr), el('td', {}, fmtDate(r.date)), el('td', {}, r.band || ''), el('td', {}, r.mode || ''),
+      el('td', {}, r.submit ? fmtDate(r.submit) : ''), el('td', {}, r.credit ? fmtDate(r.credit) : ''), ...qual(r).map(([, v]) => el('td', { class: 'c' }, yn(v))))));
+    const B = (t, a2) => el('button', { onclick: () => act(a2, [...selO], dte.value) }, t);
+    return el('div', { class: 'qsw' }, el('div', { class: 'olr awbar' }, el('b', {}, 'Modifier le statut en :'), B('📨 Soumis', 'submit'), B('✔ Crédité', 'credit'), B('⛔ Rejeté', 'reject'), B('➖ Supprimer', 'delete'), el('b', {}, 'Date :'), dte, el('span', {}, `${l.length} QSO actuellement sélectionnés pour le diplôme`)),
+      el('div', { class: 'qptw awgrid' }, el('table', { class: 'mini-table' }, head([all, D.award.stat, 'Description', 'Carte', 'LoTW', 'Statut', 'Call', 'QSL_Card_Nr', 'Date', 'Band', 'Mode', 'A_SUBMit_Date', 'A_Credit_Date', ...D.bands, ...D.modes]), tb))); };
+  let sub = 0;
+  const P3 = () => { const cols = []; for (const b of D.bands) for (const m of D.modes) cols.push([b, m]); const best = new Map();
+    for (const r of D.rows) { const c = best.get(r.key) || (best.set(r.key, cols.map(() => 0)), best.get(r.key)); cols.forEach(([b, m], i) => { const bi = D.bands.indexOf(b), mi = D.modes.indexOf(m); if (!r.qb[bi] || !r.qm[mi]) return;
+      const v = r.status >= 10 && r.status <= 12 ? r.status : r.card || r.lotw ? 2 : 1; if (v > c[i]) c[i] = v; }); }
+    const L = (v) => (v >= 10 ? AW_L[v] : v === 2 ? 'C' : v === 1 ? 'W' : ''), descOf = new Map(D.keys.map((k) => [k.key, k.desc])); for (const r of D.rows) if (!descOf.has(r.key)) descOf.set(r.key, r.desc);
+    const keys = sub === 1 ? [...descOf.keys()].filter((k) => !(best.get(k) || []).some((v) => v === 12)) : [...best.keys()];
+    keys.sort((x, y) => x.localeCompare(y, 'fr', { numeric: true }));
+    const subT = ['Contacté', 'Attendu', 'Totaux'].map((t, i) => el('button', { class: 'tab' + (i === sub ? ' on' : ''), onclick: () => { sub = i; box.replaceChildren(P3()); } }, t));
+    let body;
+    if (sub === 2) { const tot = cols.map((_, i) => { const n = { W: 0, C: 0, X: 0, S: 0, A: 0 }; for (const c of best.values()) { const l2 = L(c[i]); if (l2) n[l2]++; } return n; });
+      body = el('table', { class: 'mini-table awstat' }, head(['', ...cols.map(([b, m]) => `${b} ${m}`)]), el('tbody', {}, ...[['Contactés', (n) => n.W + n.C + n.X + n.S + n.A], ['Confirmés', (n) => n.C + n.X + n.S + n.A], ['Sélectionnés', (n) => n.X], ['Soumis', (n) => n.S], ['Acceptés', (n) => n.A]].map(([t, fn]) => el('tr', {}, el('td', {}, t), ...tot.map((n) => el('td', { class: 'c' }, String(fn(n))))))));
+    } else body = el('table', { class: 'mini-table awstat' }, el('thead', {}, el('tr', {}, el('th', {}, 'Clé'), el('th', {}, 'Description'), ...cols.map(([b, m]) => el('th', {}, b, el('br'), m)))),
+      el('tbody', {}, ...keys.slice(0, 5000).map((k) => el('tr', {}, el('td', {}, k), el('td', {}, descOf.get(k) || ''), ...(best.get(k) || cols.map(() => 0)).map((v) => el('td', { class: 'c awc' + (L(v) || '-') }, L(v)))))));
+    return el('div', { class: 'qsw' }, el('div', { class: 'tabs' }, ...subT), el('div', { class: 'qptw awgrid' }, body), el('p', { class: 'hint' }, 'W contacté · C confirmé · X sélectionné · S soumis · A accepté')); };
+  const P4 = () => { const l = D.rows.filter((r) => r.status);
+    const csv = () => { const t = ['Clé;Description;Indicatif;Date;Bande;Mode;Carte;LoTW;Statut;Soumis;Crédité', ...l.map((r) => [r.key, r.desc, r.call, r.date, r.band, r.mode, r.card ? 'O' : '', r.lotw ? 'O' : '', AW_ST[r.status], r.submit || '', r.credit || ''].join(';'))].join('\r\n');
+      const u = URL.createObjectURL(new Blob(['﻿' + t], { type: 'text/csv' })); el('a', { href: u, download: `${D.award.name}.csv` }).click(); setTimeout(() => URL.revokeObjectURL(u), 3000); };
+    const print = () => { const w = window.open('', '_blank'); if (!w) return; w.document.write(`<html><head><title>${D.award.name}</title><style>body{font:12px Arial}table{border-collapse:collapse}td,th{border:1px solid #999;padding:2px 5px}</style></head><body><h2>${D.award.name}</h2><p>${D.award.desc || ''}</p><table><tr><th>${D.award.stat}</th><th>Description</th><th>Indicatif</th><th>Date</th><th>Bande</th><th>Mode</th><th>QSL</th><th>Statut</th></tr>${l.map((r) => `<tr><td>${r.key}</td><td>${r.desc}</td><td>${r.call}</td><td>${fmtDate(r.date)}</td><td>${r.band || ''}</td><td>${r.mode || ''}</td><td>${[r.card ? 'Carte' : '', r.lotw ? 'LoTW' : ''].filter(Boolean).join('+')}</td><td>${AW_ST[r.status]}</td></tr>`).join('')}</table></body></html>`.replace(/<td>([^<]*)<\/td>/g, (m0, x) => m0)); w.document.close(); w.print(); };
+    return el('div', { class: 'qsw' }, el('div', { class: 'olr awbar' }, el('b', {}, 'Rapport actif :'), el('span', {}, 'Liste des QSO du diplôme (Generic Award QSO List)'), el('b', {}, 'Source :'), el('span', {}, `QSO sélectionnés pour diplôme ${D.award.name}`)),
+      el('div', { class: 'wbtns', style: 'justify-content:flex-start' }, el('button', { onclick: print }, '🖨 Imprimer rapport'), el('button', { onclick: csv }, '📤 Exporter'), el('button', { onclick: () => winReports && winReports() }, '📄 Rapports Swisslog (.rpt)…')),
+      el('p', { class: 'hint' }, `${l.length} QSO dans le diplôme. Les rapports .rpt de Swisslog (Reports\\Awards) s’ajoutent dans Fichier › Prévisualise.`)); };
+  const pages = [P1, P2, P3, P4];
+  const tabs = ['Sélectionner QSOs pour diplôme', 'Organiser les QSOs pour un diplôme', 'Statistique', 'Rapports'].map((t, i) => el('button', { class: 'tab' + (i ? '' : ' on'), onclick: () => tab(i) }, t));
+  const tab = (i) => { tabI = i; tabs.forEach((b, k) => b.classList.toggle('on', i === k)); if (D) box.replaceChildren(pages[i]()); };
+  const reload = async () => { msg.textContent = 'Calcul…'; try { D = await api('/api/award?repid=' + aw.repid); msg.textContent = `${D.award.stat} — ${D.rows.length.toLocaleString('fr-BE')} QSO concernés`; tab(tabI); } catch (e) { msg.textContent = 'Erreur : ' + e.message; } };
+  const act = async (action, ids, date) => { if (!ids.length) return alertWin('Cochez d’abord des QSO.'); await jpost('/api/award/status', { repid: aw.repid, ids, action, date }); selP.clear(); selO.clear(); await reload(); };
+  [onlyConf, onlyNew].forEach((c) => c.addEventListener('change', () => tab(0))); let ft = null; find.addEventListener('input', () => { clearTimeout(ft); ft = setTimeout(() => tab(0), 300); });
+  makeWin(id, 'Administration des diplômes: ' + aw.name, el('div', { class: 'qsw' }, el('div', { class: 'tabs' }, ...tabs), box, msg), { w: 1200, h: 700, x: 40, y: 10 });
+  reload();
 }
 // Outils › Export de log vers WSJT-X/JTDX : indicatif, modes choisis → wsjtx_log.adi (enregistré dans le dossier choisi avec Chrome / Edge, sinon téléchargé)
 function winWsjtExport() {
@@ -6221,6 +6290,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.27'),
+    el('ul', {}, ['Outils › Administration des diplômes : « Sélectionner un diplôme » (Privé / Standard) et fenêtre d\'administration (Sélectionner QSOs pour diplôme, Organiser les QSOs avec Soumis / Crédité / Rejeté / Supprimer, Statistique Contacté / Attendu / Totaux, Rapports) ; reprise des diplômes de Swisslog : sudo node tools/import-awards.js /home/on6dp/on6dp.sqlite'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.26'),
     el('ul', {}, ['Outils › Diplômes des Châteaux : WCA → références DCE, DCI, DCFP, DFCF, DMHP, BCA (et l\'inverse) d\'après la table INF_WCA (WCA / HOME_REF)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.25'),

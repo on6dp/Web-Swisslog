@@ -787,3 +787,7 @@ tr.muted td{color:#94a3b8}
 .infedit tr.on td{background:#dbeafe}.infedit td[contenteditable=true]{outline:1px dashed #1d4ed8;background:#fff}.infio{display:flex;gap:10px;align-items:center;background:#a9c6ea;border-radius:10px;padding:6px 8px;flex-wrap:wrap}.infio>div{gap:8px}
 .infas td:first-child{font-weight:700;background:#f1f5f9}.infas select{width:100%}
 .statupd{padding:20px 10px}.sgbar{height:26px}.sgbar>div{background:#00ff00}
+/* Outils › Administration des diplômes */
+.awlist{flex:1;overflow:auto;background:#fffbe6;border:1px solid #94a3b8;border-radius:8px}.awh{background:#1d4ed8;color:#fff;font-weight:800;padding:3px 8px}.awg{font-weight:800;padding:2px 6px;background:#e2e8f0;cursor:pointer}.awpm{display:inline-block;width:14px;text-align:center;border:1px solid #64748b;font-size:11px}
+.awi{padding:2px 8px 2px 30px;cursor:pointer;border-bottom:1px solid #e5e7eb}.awi.on{background:#1d4ed8;color:#fff}.awbar{background:#a9c6ea;border-radius:10px;padding:6px 8px;flex-wrap:wrap}.awgrid{flex:1;min-height:0}.awgrid td.c{text-align:center}.awgrid td.call{font-weight:700}
+tr.aws12 td{background:#ecfdf5}tr.aws11 td{background:#eff6ff}tr.aws13 td{background:#fef2f2}.awstat td.awcA{background:#15803d;color:#fff;font-weight:700}.awstat td.awcS{background:#2563eb;color:#fff}.awstat td.awcX{background:#facc15}.awstat td.awcC{background:#bbf7d0}.awstat td.awcW{background:#fee2e2}
