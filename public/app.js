@@ -256,7 +256,10 @@ const MENUS = () => ({
         if (j.done) { clearInterval(t); closeWin(id); if (j.error) alertWin('Erreur : ' + j.error); else infoWin(`La table du Carnet de trafic a été triée avec succès !${j.changed ? `\n${j.changed.toLocaleString('fr-BE')} QSO renumérotés (n° 1 = le plus ancien). Copie de sécurité : ${j.backup}.` : ''}`); done(); } }, 700); });
       S.page = 0; load();
     })],
-    ['Mise à zéro du compteur de BD', NA],
+    ['Mise à zéro du compteur de BD', async () => { const c = await api('/api/dbcounter'); const next = (c.seq ?? c.max) + 1;
+      if (c.seq === null || c.seq <= c.max) return infoWin(`Le compteur est déjà à jour : le prochain QSO recevra le N° ${(c.max + 1).toLocaleString('fr-BE')} (plus grand N° actuel : ${c.max.toLocaleString('fr-BE')}).`);
+      warnYesNo(`Le compteur de la base de données donnerait au prochain QSO le N° ${next.toLocaleString('fr-BE')}, alors que le plus grand N° existant est ${c.max.toLocaleString('fr-BE')} (des QSO récents ont été supprimés).\nRemettre le compteur à zéro pour que le prochain QSO reçoive le N° ${(c.max + 1).toLocaleString('fr-BE')} ?`,
+        async () => { const r = await jpost('/api/dbcounter', {}); infoWin(`Compteur remis à zéro : le prochain QSO recevra le N° ${(r.max + 1).toLocaleString('fr-BE')}.`); }); }],
     ['Rafraîchit la connexion de la base de données', () => reconnect()],
     ['Simulation Date / Heure', NA], SEP,
     ['Pour experts seulement', null, { sub: [['Requête SQL...', NA]] }],
@@ -6365,6 +6368,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.33'),
+    el('ul', {}, ['Outils › Mise à zéro du compteur de BD : après suppression des derniers QSO, le prochain QSO reprend le numéro qui suit le plus grand N° existant'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.32'),
     el('ul', {}, ['Outils › Séquencer à nouveau les QSOs : avertissement Oui / Non, fenêtre de progression « Les QSOs sont à nouveau séquencés » puis « La table du Carnet de trafic a été triée avec succès ! » comme Swisslog ; les QSO des diplômes (Administration des diplômes) suivent la renumérotation'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.29'),

@@ -33,7 +33,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '1.32'; // à augmenter à chaque mise à jour publiée
+const VERSION = '1.33'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-02'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1995,6 +1995,12 @@ const server = http.createServer(async (req, res) => {
     }
 
     // ---------- Outils › Séquencer à nouveau les QSOs : n° 1 = le plus ancien (sauvegarde automatique avant)
+    // Outils › Mise à zéro du compteur de BD : le prochain QSO reprend le numéro qui suit le plus grand N° existant
+    if (p === '/api/dbcounter') {
+      const max = db.prepare('SELECT IFNULL(MAX(id), 0) m FROM qso').get().m; let seq = null; try { seq = (db.prepare("SELECT seq FROM sqlite_sequence WHERE name = 'qso'").get() || {}).seq ?? null; } catch (_) {}
+      if (req.method === 'POST') { try { db.exec(`UPDATE sqlite_sequence SET seq = ${+max} WHERE name = 'qso'`); } catch (_) {} return send(res, 200, { max, before: seq, after: max }); }
+      return send(res, 200, { max, seq });
+    }
     // Outils › Séquencer à nouveau les QSOs : tâche avec progression (« Les QSOs sont à nouveau séquencés »)
     if (p === '/api/resequence' && req.method === 'GET') return send(res, 200, rsJob || {});
     if (p === '/api/resequence' && req.method === 'POST') {
