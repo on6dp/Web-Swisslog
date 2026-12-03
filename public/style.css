@@ -761,3 +761,10 @@ body.carnet-mini #carnet{display:none!important}body.carnet-mini #desk{backgroun
 .swnh{background:#0b1f8f;color:#fff;font:700 1.35em/1.4 Consolas,'Courier New',monospace;padding:2px 10px;border:2px solid #000;margin-top:14px;display:flex;align-items:center;gap:12px}.swnh.new{background:#b91c1c}
 .swntag{font:700 .55em sans-serif;background:#fde047;color:#000;border-radius:6px;padding:2px 6px}.swn li{margin-bottom:4px}
 .helpw{display:flex;flex-direction:column;gap:6px;height:100%}.helpf{flex:1;min-height:0;width:100%;border:1px solid #94a3b8;border-radius:8px;background:#fff}
+/* Outils › Enregistre les cartes QSL */
+.qrbox{display:flex;gap:6px;background:#eef1f5;border:1px solid #94a3b8;border-radius:10px;padding:6px;margin:4px 0}.qrtabs{display:flex;flex-direction:column-reverse;gap:4px}
+.qrvt{writing-mode:vertical-rl;transform:rotate(180deg);padding:6px 3px;font-size:.85em;min-width:0}.qrvt.on{background:#1d4ed8;color:#fff}
+.qrmain{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}.qrf{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}
+.qrg{display:grid;grid-template-columns:auto auto;gap:4px 6px;align-items:center}.qrg>label{text-align:right;font-weight:700}.qrdt{display:flex;gap:4px;align-items:center}
+.qrq{display:flex;flex-direction:column;gap:4px}.qrq>label{font-weight:700}.qrc{border:1px solid #94a3b8;border-radius:6px;padding:2px 6px;background:#fff;width:130px}.qrbtn{display:flex;gap:6px;margin-top:4px}
+.qrrules{flex-direction:column;gap:8px;padding:6px}.qrstrip{overflow:auto}.qrstrip td{font-weight:700}.qrn{margin-left:10px;color:#1d4ed8}input.ro{background:#f1f5f9}

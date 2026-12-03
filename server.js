@@ -32,7 +32,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '1.13'; // à augmenter à chaque mise à jour publiée
+const VERSION = '1.14'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-02'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -784,6 +784,32 @@ const server = http.createServer(async (req, res) => {
       const lim = Math.min(1000, +(prm.limit || 400));
       const rows = db.prepare(`SELECT ${fld} v, COUNT(*) n FROM qso WHERE ${cond.filter(Boolean).join(' AND ')} GROUP BY ${fld} ORDER BY ${fld} ${fld === 'qso_date' ? 'DESC' : 'ASC'} LIMIT ${lim}`).all(args);
       return send(res, 200, { rows });
+    }
+    // Outils › Enregistre les cartes QSL : QSL reçue / envoyée (+ dates), Action QSL, N° de carte et champs du QSO pour un ou plusieurs QSO
+    if (p === '/api/qslrec' && req.method === 'POST') {
+      const b = JSON.parse((await readBody(req)).toString('utf8')), ids = (Array.isArray(b.ids) ? b.ids : []).map(Number).filter(Boolean).slice(0, 5000);
+      if (!ids.length) return send(res, 400, { error: 'aucun QSO choisi' });
+      const today = new Date().toISOString().slice(0, 10), FL = ['name', 'qth', 'iota', 'qsl_via', 'rst_sent', 'rst_rcvd'], XK = ['state', 'cnty', 'my_qth', 'app_swisslog_qsl_action', 'app_swisslog_qsl_cardnr'];
+      const get = db.prepare('SELECT id, qsl_sent, qsl_rcvd, extra FROM qso WHERE id=?');
+      let n = 0;
+      db.exec('BEGIN');
+      try {
+        for (const id of ids) {
+          const q = get.get(id); if (!q) continue; const set = {};
+          let x = {}; try { x = JSON.parse(q.extra || '{}') || {}; } catch (_) {} let xc = false;
+          if (b.rcvd) { set.qsl_rcvd = 'Y'; x.qslrdate = b.rcvdDate || (b.keepDate && x.qslrdate) || today; xc = true; }
+          if (b.sent && (q.qsl_sent !== 'Y' || b.sentForce)) { set.qsl_sent = 'Y'; x.qslsdate = b.sentDate || today; xc = true; }
+          if (b.unrcvd) { set.qsl_rcvd = 'N'; delete x.qslrdate; xc = true; } if (b.unsent) { set.qsl_sent = 'N'; delete x.qslsdate; xc = true; }
+          const f = id === +b.main ? (b.fields || {}) : {}; for (const k of FL) if (f[k] !== undefined) set[k] = String(f[k]).trim() || null;
+          const xs = { ...(b.extraAll || {}), ...(id === +b.main ? b.extra || {} : {}) };
+          for (const k of XK) if (xs[k] !== undefined) { const val = String(xs[k]).trim(); if (val) x[k] = val; else delete x[k]; xc = true; }
+          if (xc) set.extra = JSON.stringify(x);
+          const ks = Object.keys(set); if (!ks.length) continue;
+          db.prepare(`UPDATE qso SET ${ks.map((k) => `${k}=:${k}`).join(',')} WHERE id=:id`).run({ ...set, id }); n++;
+        }
+        db.exec('COMMIT');
+      } catch (e) { db.exec('ROLLBACK'); throw e; }
+      return send(res, 200, { n });
     }
     // Assistance › Imprime les Cartes QSL : sélection des QSO (dates, QSL reçue/envoyée, LoTW, eQSL, Mon QTH, Action QSL, modes, bandes)
     if (p === '/api/qslprint/select' && req.method === 'POST') {

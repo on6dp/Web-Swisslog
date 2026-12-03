@@ -225,7 +225,7 @@ const MENUS = () => ({
     ['Création Table de relations croisées', NA],
   ],
   'Outils': [
-    ['Enregistre les cartes QSL', NA],
+    ['Enregistre les cartes QSL', () => qslRec(!QR.on), { chkFn: () => QR.on }],
     ['Synchronisation LOTW', NA],
     ['Synchronisation eQSL', NA], SEP,
     ['Club Log', null, { sub: [['Envoi des QSO...', NA], ['Configuration...', NA]] }], SEP,
@@ -654,7 +654,7 @@ function pickRow(e, q, tr) {
   if (!e.shiftKey) S.selId = q.id;
   if (!S.selIds.size) S.selIds = new Set([q.id]);
   followCall(q.call);
-  renderSel();
+  renderSel(); if (QR.on) QR.fill(q);
 }
 function renderSel() {
   const trs = [...document.querySelectorAll('#grid tbody tr:not(.grow)')];
@@ -807,6 +807,60 @@ async function bulkSet(f, set, what, ask) {
 }
 // Fonctions › Place l'indicateur QSL Envoyée : « Sélectionnez Action QSL » (Buro, Direct…) puis QSL envoyée = Y
 const QSL_ACTIONS_DEF = ['Buro', 'Direct', 'eQSL', 'EURAO', 'LOTW', 'LOTW+eQSL', 'Non', 'OQRSBureau', 'Via'];
+// ---------------------------------------------------------------- Outils › Enregistre les cartes QSL (comme Swisslog : panneau au-dessus du carnet)
+// Indicatif ou date de recherche → le carnet ne montre que ces QSO ; clic sur un QSO → ses champs ; Entrée / Enregistre → QSL reçue / envoyée (+ dates), Action QSL, N° de carte
+const QR = { on: false, el: null, fill: () => {} };
+function qslRec(on) {
+  QR.on = on; if (QR.el) { QR.el.remove(); QR.el = null; }
+  if (!on) { delete S.filters.call; delete S.filters.qso_date; S.page = 0; load(); return; }
+  const R = { today: true, reply: true, all: true, clear: true, ...store.get('qslRecRules', {}) }, saveR = () => store.set('qslRecRules', R);
+  const I = (l, w, ro) => el('input', { 'aria-label': l, style: `width:${w}px`, readOnly: !!ro, class: ro ? 'ro' : '' });
+  const F = { call: el('input', { 'aria-label': 'Indicatif', class: 'up', style: 'width:170px' }), name: I('Nom', 170), qth: I('QTH', 170), date: I('Date', 95, true), time: I('Heure', 55, true), sdate: el('input', { type: 'date', 'aria-label': 'Recherche Date' }),
+    band: I('Bande', 80, true), mode: I('Mode', 80, true), rst_sent: I('RST_E', 80), rst_rcvd: I('RST_R', 80), mycall: I('Mon Indicatif', 80, true),
+    iota: I('IOTA', 100), state: I('Région', 100), cnty: I('S/Région', 100), qsl_via: I('QSL-Manager', 100), my_qth: el('select', { 'aria-label': 'Mon QTH' }),
+    action: el('select', { 'aria-label': 'Action QSL' }), cardnr: I('QSL CardNr', 60), rcvd: el('input', { type: 'checkbox', checked: true }), sent: el('input', { type: 'checkbox', checked: R.reply }) };
+  F.action.append(el('option', { value: '' }, ''), ...qslActions().map((x) => el('option', {}, x)));
+  F.my_qth.append(el('option', { value: '' }, ''), ...(CONFIG.myqths || []).map((r) => el('option', {}, r.abbr)));
+  const strip = el('div', { class: 'qrstrip' }), msg = el('span', { class: 'gmsg' });
+  let cur = null;
+  const xv = (q, k) => { try { return (JSON.parse(q.extra || '{}') || {})[k] || ''; } catch (_) { return ''; } };
+  QR.fill = (q) => { cur = q; F.name.value = q.name || ''; F.qth.value = q.qth || ''; F.date.value = fmtDate(q.qso_date); F.time.value = String(q.time_on || '').slice(0, 5); F.band.value = q.band || ''; F.mode.value = q.mode || '';
+    F.rst_sent.value = q.rst_sent || ''; F.rst_rcvd.value = q.rst_rcvd || ''; F.mycall.value = q.station_callsign || ''; F.iota.value = q.iota || ''; F.state.value = xv(q, 'state'); F.cnty.value = xv(q, 'cnty'); F.qsl_via.value = q.qsl_via || '';
+    F.my_qth.value = xv(q, 'my_qth'); F.action.value = xv(q, 'app_swisslog_qsl_action'); F.cardnr.value = xv(q, 'app_swisslog_qsl_cardnr'); F.rcvd.checked = true; F.sent.checked = R.reply || q.qsl_sent === 'Y';
+    const n = S.selIds.size;
+    strip.replaceChildren(el('table', { class: 'mini-table' }, el('thead', {}, el('tr', {}, ...['Indicatif', 'Date', 'Heure', 'N° record', 'Bande', 'QRG', 'Mode', 'Opérateur', 'RST envoyé', 'RST reçu', 'QSL-R', 'QSL-S', 'Action QSL'].map((h) => el('th', {}, h)))),
+      el('tbody', {}, el('tr', {}, ...[q.call, fmtDate(q.qso_date), String(q.time_on || '').slice(0, 5), q.id, q.band, q.freq, q.mode, q.name, q.rst_sent, q.rst_rcvd, q.qsl_rcvd === 'Y' ? '✔' : '', q.qsl_sent === 'Y' ? '✔' : '', xv(q, 'app_swisslog_qsl_action')].map((v) => el('td', {}, v == null ? '' : String(v)))))),
+      n > 1 ? el('b', { class: 'qrn' }, `${n} QSO sélectionnés`) : ''); };
+  const search = () => { const c = F.call.value.trim().toUpperCase(), d = F.sdate.value; if (c) S.filters.call = c; else delete S.filters.call; if (d) S.filters.qso_date = d; else delete S.filters.qso_date;
+    S.sort = 'qso_date'; S.dir = 'desc'; S.page = 0; return load().then(() => { if (S.rows.length && (c || d)) { const q = S.rows[0]; S.selId = q.id; S.selIds = new Set([q.id]); renderSel(); QR.fill(q); } }); };
+  let tmr = null; F.call.addEventListener('input', () => { clearTimeout(tmr); tmr = setTimeout(search, 350); }); F.sdate.addEventListener('change', search);
+  const save = async () => {
+    if (!cur) { msg.textContent = 'Tapez un indicatif puis choisissez le QSO.'; return; }
+    const ids = R.all && S.selIds.size ? [...S.selIds] : [cur.id];
+    const b = { ids, main: cur.id, rcvd: F.rcvd.checked, sent: F.sent.checked, unrcvd: !F.rcvd.checked && cur.qsl_rcvd === 'Y', keepDate: !R.today,
+      fields: { name: F.name.value, qth: F.qth.value, iota: F.iota.value, qsl_via: F.qsl_via.value, rst_sent: F.rst_sent.value, rst_rcvd: F.rst_rcvd.value },
+      extra: { state: F.state.value, cnty: F.cnty.value, my_qth: F.my_qth.value, app_swisslog_qsl_cardnr: F.cardnr.value }, extraAll: { app_swisslog_qsl_action: F.action.value } };
+    try { const r = await jpost('/api/qslrec', b); msg.textContent = `${cur.call} : ${r.n} QSO enregistré${r.n > 1 ? 's' : ''}`;
+      if (R.clear) { F.call.value = ''; F.sdate.value = ''; cur = null; strip.replaceChildren(); await search(); F.call.focus(); } else { await load(); } } catch (e) { msg.textContent = 'Erreur : ' + e.message; } };
+  const box = el('div', { class: 'qrbox', onkeydown: (e) => { if (e.key === 'Enter' && e.target !== F.call || e.key === 'F10') { e.preventDefault(); save(); } else if (e.key === 'Enter' && e.target === F.call) { e.preventDefault(); clearTimeout(tmr); search(); } } });
+  const L = (t, e) => [el('label', {}, t), e];
+  const fields = el('div', { class: 'qrf' },
+    el('div', { class: 'qrg' }, ...L('Indicatif :', F.call), ...L('Nom :', F.name), ...L('QTH :', F.qth), ...L('Date/Heure :', el('span', { class: 'qrdt' }, F.date, F.time)), ...L('Recherche Date :', F.sdate)),
+    el('div', { class: 'qrg' }, ...L('Bande :', F.band), ...L('Mode :', F.mode), ...L('RST_E :', F.rst_sent), ...L('RST_R :', F.rst_rcvd), ...L('Mon Indicatif :', F.mycall)),
+    el('div', { class: 'qrg' }, ...L('IOTA :', F.iota), ...L('Région :', F.state), ...L('S/Région :', F.cnty), ...L('QSL-Manager :', F.qsl_via), ...L('Mon QTH :', F.my_qth)),
+    el('div', { class: 'qrq' }, el('label', {}, 'Action QSL :'), F.action, el('div', { class: 'qrdt' }, el('label', {}, 'QSL CardNr :'), F.cardnr), el('label', {}, 'QSL'),
+      el('label', { class: 'chk qrc' }, F.rcvd, ' Reçue'), el('label', { class: 'chk qrc' }, F.sent, ' Envoyée'),
+      el('div', { class: 'qrbtn' }, el('button', { class: 'ok', onclick: save, title: 'Entrée ou F10' }, '✔ Enregistre'), el('button', { onclick: () => qslRec(false), title: 'Fermer le mode Enregistre les cartes QSL' }, '✖ Ferme'))));
+  const rk = (k, t) => { const c = el('input', { type: 'checkbox', checked: !!R[k], onchange: () => { R[k] = c.checked; saveR(); if (k === 'reply') F.sent.checked = c.checked; } }); return el('label', { class: 'chk' }, c, ' ' + t); };
+  const rules = el('div', { class: 'qrf qrrules', hidden: true }, rk('today', 'Date de réception de la QSL = aujourd’hui'), rk('reply', 'Marquer aussi « QSL envoyée » (réponse à la carte reçue) si elle ne l’était pas'),
+    rk('all', 'Appliquer à tous les QSO sélectionnés (Ctrl+clic / Maj+clic dans le carnet)'), rk('clear', 'Après l’enregistrement, vider l’indicatif pour la carte suivante'));
+  const vt = (t, show) => el('button', { class: 'qrvt', onclick: (ev) => { fields.hidden = show !== 'f'; rules.hidden = show !== 'r'; [...tabs.children].forEach((b) => b.classList.toggle('on', b === ev.currentTarget)); } }, t);
+  const tabs = el('div', { class: 'qrtabs' }, vt('Règles QSL', 'r'), vt('Champs de QSOs', 'f')); tabs.lastChild.classList.add('on');
+  box.append(tabs, el('div', { class: 'qrmain' }, fields, rules, strip, msg));
+  QR.el = box; $('#groupbar').before(box);
+  S.sort = 'call'; S.dir = 'asc'; delete S.filters.call; delete S.filters.qso_date; S.page = 0; load();
+  setTimeout(() => F.call.focus(), 50);
+}
 const qslActions = () => (CONFIG && Array.isArray(CONFIG.qslactions) && CONFIG.qslactions.length ? CONFIG.qslactions : QSL_ACTIONS_DEF);
 // Options pour l'ajout de QSO's (comme Swisslog)
 const AO_DEF = { realtime: true, utc: true, special: true, incRst: false, autoMap: false, dupe: false, dupeHow: 'color', dupeMode: false, noModeFromTx: true, modeFromQrg: false, newQthMsg: false, callCheck: false, cbImage: false,
@@ -5882,6 +5936,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.14'),
+    el('ul', {}, ['Outils › Enregistre les cartes QSL comme Swisslog : panneau au-dessus du carnet (Indicatif, Recherche Date, champs du QSO, Action QSL, QSL CardNr, QSL Reçue / Envoyée) ; Entrée ou F10 enregistre ; onglet Règles QSL'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.13'),
     el('ul', {}, ['Aide › Guide de l\'utilisateur : ouvre le guide public (https://swisslog.on6dp.be/guide) dans un nouvel onglet'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.12'),
