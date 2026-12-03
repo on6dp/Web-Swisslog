@@ -795,3 +795,5 @@ tr.aws12 td{background:#ecfdf5}tr.aws11 td{background:#eff6ff}tr.aws13 td{backgr
 .simw{padding:4px}.simh{display:flex;gap:30px;font-size:1.15em}.simt{color:#dc2626;font-weight:800}.simg{display:grid;grid-template-columns:auto auto auto auto;gap:8px 10px;align-items:center}
 #simbadge{background:#dc2626;color:#fff;font-weight:800;border-radius:8px;padding:2px 10px;cursor:pointer;margin-left:auto}
 tr.clk{cursor:pointer}tr.clk:hover td{background:#dbeafe}
+
+.acc-email{color:#92400e}.acc-admin{color:#b91c1c}.acc-active{color:#047857}.acc-refused,.acc-disabled{color:#6b7280}tr.clk.on td{background:#bfdbfe}

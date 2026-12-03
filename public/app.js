@@ -224,6 +224,7 @@ const MENUS = () => ({
     ['Rappelle le bureau...', () => winDesks(false)],
     ['Statistiques actives', () => winStatActive()],
     ['Activer le réseau', () => netToggle(), { chk: 'network' }],
+    ['Comptes des utilisateurs (inscriptions)', () => winAccounts(), { hideFn: () => !(S.info && S.info.accounts) }],
   ],
   'Assistance': [
     ['Imprime les Cartes QSL', () => winQslPrint()],
@@ -301,6 +302,7 @@ function buildItems(items, drop) {
   for (const it of items) {
     if (it === SEP) { drop.append(el('hr')); continue; }
     const [lab, fn, o = {}] = it;
+    if (o.hideFn && o.hideFn()) continue;
     const label = t(typeof lab === 'function' ? lab() : lab);
     const checked = o.chk ? !!prefs[o.chk] : o.chkFn ? o.chkFn() : false; const sub = o.subFn ? o.subFn() : o.sub;
     const b = el('button', { role: 'menuitem', class: (o.hdr ? 'hdr ' : '') + (sub ? 'hassub' : ''), disabled: !fn && !sub,
@@ -789,7 +791,7 @@ async function load() {
 async function loadInfo() {
   S.info = await api('/api/info');
   document.title = `${S.info.myCall} Log v${S.info.version}`;
-  $('#tb-title').textContent = `ON6DP Log pour le Web ${S.info.version} licence à : ${store.get('regCall', '') || S.info.defaultCall || S.info.myCall}`;
+  $('#tb-title').textContent = `SWISSLOG Web ${S.info.version} licence à : ${S.info.tenant || store.get('regCall', '') || S.info.defaultCall || S.info.myCall}`;
   $('#tb-info').textContent = `[Affichage: Carnet de trafic, ${S.view ? '[' + S.view.path.replace(/^@queries\//, 'Queries/') + ']' : S.info.db} — ${S.source.label}]`;
   { const tt = $('#carnet-tt'); if (tt) tt.textContent = `Affichage: Carnet de trafic, [${S.view ? S.view.path.replace(/^@queries\//, 'Queries/') : S.info.db}]`; }
   $('#st-left').textContent = `${t("Nombre de QSO's")} = ${S.info.qsos.toLocaleString('fr-BE')}, ${t("Nombre d'Indicatifs")} = ${S.info.calls.toLocaleString('fr-BE')}, BD = ${S.info.dbFile}` + (S.info.cty ? '' : ' · table des pays absente');
@@ -1204,6 +1206,55 @@ async function winStatConflicts() {
       el('span', { style: 'flex:1' }), el('button', { onclick: () => closeWin(id) }, 'Fermer'), el('button', { onclick: () => winHelp() }, '❓ Aide'))), { w: 760, h: 560, x: 240, y: 30 });
 }
 // message « Information » (ℹ️) comme Swisslog
+// Options › Comptes des utilisateurs (inscriptions) : comptes inscrits sur la page de connexion, chacun avec son propre log
+const ACC_ST = { email: 'Attente de l’e-mail', admin: 'À accepter', active: 'Actif', refused: 'Refusé', disabled: 'Désactivé' };
+async function winAccounts(tab = 'Comptes') {
+  const id = 'accounts'; if (wins.has(id)) closeWin(id, true);
+  let D; try { D = await api('/api/users'); } catch (e) { return alertWin(e.message); }
+  let sel = null; const fdt = (d) => (d ? fmtDate(d.slice(0, 10)) + ' ' + d.slice(11, 16) : '');
+  const tb = el('tbody'), info = el('span', { class: 'gmsg' });
+  const draw = () => tb.replaceChildren(...(D.users.length ? D.users.map((u) => el('tr', { class: 'clk' + (sel === u.call ? ' on' : ''), onclick: () => { sel = u.call; draw(); } },
+    el('td', { class: 'call' }, u.call), el('td', {}, u.name || ''), el('td', {}, u.email || ''), el('td', {}, u.grid || ''), el('td', {}, el('b', { class: 'acc-' + u.status }, ACC_ST[u.status] || u.status)),
+    el('td', {}, fdt(u.created)), el('td', {}, fdt(u.last)), el('td', { class: 'c' }, u.running ? '●' : ''))) : [el('tr', {}, el('td', { colspan: 8 }, el('i', {}, 'Aucune inscription pour l’instant.')))]));
+  draw();
+  const act = async (action, extra = {}) => { if (!sel) return alertWin('Cliquez d’abord sur un compte dans la liste.');
+    try { const r = await jpost('/api/users/action', { call: sel, action, ...extra }); D.users = r.users; if (action.startsWith('delete')) sel = null; draw(); info.textContent = 'Fait.'; } catch (e) { alertWin(e.message); } };
+  const pwIn = el('input', { type: 'password', 'aria-label': 'Nouveau mot de passe', placeholder: 'nouveau mot de passe', autocomplete: 'new-password', style: 'width:170px' });
+  const pAcc = el('div', { class: 'qsw', style: 'gap:8px' },
+    el('div', { class: 'qph' }, 'Comptes créés avec le bouton « S’inscrire » de la page de connexion. Chaque inscrit a son propre log (dossier data/users/<indicatif>), séparé du vôtre : il ne voit jamais vos carnets.'),
+    el('div', { class: 'qptw', style: 'flex:1' }, el('table', { class: 'mini-table notr' }, el('thead', {}, el('tr', {}, ...['Indicatif', 'Nom', 'E-mail', 'Locator', 'Statut', 'Inscrit le', 'Dernière connexion', 'En ligne'].map((h) => el('th', {}, h)))), tb)),
+    el('div', { class: 'olr awbar' }, el('button', { class: 'ok', onclick: () => act('approve') }, '✔ Accepter'), el('button', { onclick: () => act('refuse') }, '✖ Refuser'),
+      el('button', { onclick: () => act('disable') }, '⏸ Désactiver'), el('button', { onclick: () => act('enable') }, '▶ Réactiver'),
+      el('span', { style: 'flex:1' }), pwIn, el('button', { onclick: () => { if (pwIn.value.length < 8) return alertWin('Mot de passe trop court (8 caractères minimum).'); act('password', { password: pwIn.value }); pwIn.value = ''; } }, '🔑 Changer le mot de passe')),
+    el('div', { class: 'olr awbar' }, el('button', { onclick: () => sel && warnYesNo(`Supprimer le compte ${sel} ? Son log (dossier data/users/${sel}) est gardé sur le serveur.`, () => act('delete')) }, '🗑 Supprimer le compte'),
+      el('button', { onclick: () => sel && warnYesNo(`Supprimer le compte ${sel} ET tout son log (carnets, réglages) ? C’est définitif.`, () => act('deleteData')) }, '🗑 Supprimer le compte et son log'), el('span', { style: 'flex:1' }), info));
+  // réglages : inscriptions, e-mail de l'administrateur, serveur d'envoi (SMTP)
+  const C = D.conf, S2 = C.smtp || {}, inp = (v, a = {}) => el('input', { value: v || '', ...a });
+  const R = { open: el('input', { type: 'checkbox', checked: C.open }), approval: el('input', { type: 'checkbox', checked: C.approval }), adminEmail: inp(C.adminEmail, { type: 'email', 'aria-label': 'E-mail de l’administrateur', style: 'width:260px' }),
+    host: inp(S2.host, { 'aria-label': 'Serveur SMTP', placeholder: 'send.one.com', style: 'width:260px' }), port: inp(S2.port || '465', { 'aria-label': 'Port', style: 'width:80px' }),
+    secure: el('select', { 'aria-label': 'Sécurité' }, ...[['ssl', 'SSL/TLS (port 465)'], ['starttls', 'STARTTLS (port 587)'], ['none', 'Aucune (port 25)']].map(([v, t]) => el('option', { value: v, selected: (S2.secure || 'ssl') === v }, t))),
+    user: inp(S2.user, { 'aria-label': 'Utilisateur SMTP', autocomplete: 'off', style: 'width:260px' }), password: el('input', { type: 'password', 'aria-label': 'Mot de passe SMTP', autocomplete: 'new-password', placeholder: S2.hasPassword ? '●●●●●●●● (enregistré)' : '', style: 'width:260px' }),
+    from: inp(S2.from, { type: 'email', 'aria-label': 'Adresse de l’expéditeur', placeholder: 'noreply@on6dp.be', style: 'width:260px' }), fromName: inp(S2.fromName || 'SWISSLOG Web', { 'aria-label': 'Nom de l’expéditeur', style: 'width:260px' }) };
+  const st = el('span', { class: 'gmsg' }, D.smtp ? 'Serveur d’envoi configuré.' : 'Serveur d’envoi pas encore configuré : sans lui, pas d’e-mail de confirmation (les comptes passent directement en « À accepter »).');
+  const row = (l, e, hint) => el('div', { class: 'olr' }, el('b', {}, l), e, hint ? el('span', { class: 'hint' }, hint) : '');
+  const save = async () => { try { const r = await jpost('/api/users/conf', { open: R.open.checked, approval: R.approval.checked, adminEmail: R.adminEmail.value,
+      smtp: { host: R.host.value, port: R.port.value, secure: R.secure.value, user: R.user.value, password: R.password.value, from: R.from.value, fromName: R.fromName.value } }, 'PUT');
+    D.conf = r.conf; D.smtp = r.smtp; R.password.value = ''; R.password.placeholder = r.conf.smtp.hasPassword ? '●●●●●●●● (enregistré)' : ''; st.textContent = r.smtp ? 'Enregistré. Serveur d’envoi configuré.' : 'Enregistré (serveur d’envoi incomplet).'; } catch (e) { alertWin(e.message); } };
+  const pConf = el('div', { class: 'qsw olf', style: 'align-items:stretch;gap:8px;margin-top:6px' },
+    el('label', { class: 'chk' }, R.open, ' Inscriptions ouvertes (bouton « S’inscrire » sur la page de connexion)'),
+    el('label', { class: 'chk' }, R.approval, ' Mon accord est nécessaire avant qu’un compte soit actif (après la confirmation de l’e-mail)'),
+    row('E-mail de l’administrateur :', R.adminEmail, 'reçoit un e-mail à chaque inscription'),
+    el('h4', { style: 'margin:8px 0 0' }, 'Serveur d’envoi des e-mails (SMTP)'),
+    row('Serveur :', R.host, 'one.com : send.one.com'), row('Port :', R.port), row('Sécurité :', R.secure), row('Utilisateur :', R.user, 'en général l’adresse e-mail complète'),
+    row('Mot de passe :', R.password, 'gardé sur le serveur, jamais réaffiché'), row('Expéditeur :', R.from), row('Nom de l’expéditeur :', R.fromName),
+    el('div', { class: 'olr' }, el('button', { class: 'ok', onclick: save }, '💾 Enregistrer'),
+      el('button', { onclick: async () => { await save(); try { const r = await jpost('/api/users/testmail', {}); st.textContent = `E-mail d’essai envoyé à ${r.to}.`; } catch (e) { st.textContent = 'Échec : ' + e.message; } } }, '✉ Envoyer un e-mail d’essai')), st);
+  const panes = { 'Comptes': pAcc, 'Réglages': pConf }, box = el('div', { style: 'flex:1;min-height:0;display:flex;flex-direction:column' });
+  const tabs = el('div', { class: 'tabs' }), show = (k) => { box.replaceChildren(panes[k]); tabs.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.t === k)); };
+  for (const k of Object.keys(panes)) tabs.append(el('button', { class: 'tab', 'data-t': k, onclick: () => show(k) }, k));
+  makeWin(id, 'Comptes des utilisateurs (inscriptions)', el('div', { class: 'qsw', style: 'height:100%' }, tabs, box, el('div', { class: 'wbtns' }, el('span', { style: 'flex:1' }), el('button', { onclick: () => closeWin(id) }, 'Fermer'))), { w: 900, h: 560, x: 160, y: 30 });
+  show(tab);
+}
 function infoWin(text) {
   const id = 'info' + Date.now(); makeWin(id, 'Information', el('div', {}, el('div', { class: 'msg', style: 'white-space:pre-line' }, el('span', { style: 'font-size:26px;float:left;margin:0 12px 6px 0' }, 'ℹ️'), text),
     el('div', { class: 'wbtns', style: 'justify-content:center' }, el('button', { class: 'ok', onclick: () => closeWin(id) }, 'OK'))), { w: 520, x: 340, y: 160 });
@@ -6148,7 +6199,7 @@ function winAbout() {
       el('div', { class: 'abimg' }, el('img', { src: 'splash.png', alt: '' }), link))],
     ['Enregistrement', (() => { const c = el('input', { class: 'abcall up', value: reg, 'aria-label': 'Indicatif' });
       return el('div', { class: 'abp', style: 'flex-direction:column;justify-content:center;gap:24px' }, el('div', { class: 'olr' }, el('span', { style: 'min-width:100px' }, 'Indicatif :'), c),
-        el('button', { class: 'abreg', onclick: () => { const v = c.value.trim().toUpperCase(); if (!v) return; store.set('regCall', v); $('#tb-title').textContent = `ON6DP Log pour le Web ${I.version} licence à : ${v}`; alertWin(`Enregistrement : ${v}`); } }, 'Ajoute l’enregistrement')); })()],
+        el('button', { class: 'abreg', onclick: () => { const v = c.value.trim().toUpperCase(); if (!v) return; store.set('regCall', v); $('#tb-title').textContent = `SWISSLOG Web ${I.version} licence à : ${v}`; alertWin(`Enregistrement : ${v}`); } }, 'Ajoute l’enregistrement')); })()],
     ['Crédits', el('div', { class: 'abp abc' }, el('div', { class: 'abcr' },
       el('h4', {}, 'Auteur original :'), el('div', {}, 'Walter Baur, HB9BJS'), el('h4', {}, 'Développeur actuel :'), el('div', {}, 'Jordi Quintero, EA3GCV'),
       el('h4', {}, 'Traducteurs :'), el('div', { class: 'abtr' }, el('i', {}, 'Français :'), el('span', {}, 'Guy Falcoz, F6DKQ'), el('i', {}, 'Allemand :'), el('span', {}, 'Kuno Zierholz, DF1SD'), el('i', {}, ''), el('span', {}, 'Michael (Mike) Ahlgrimm, DJ9BX'), el('i', {}, 'Italien :'), el('span', {}, 'Gabriele Riva, IU2RON')),
@@ -6157,7 +6208,7 @@ function winAbout() {
   ];
   const box = el('div', { class: 'abbox' }, P[0][1]);
   const tabs = P.map(([t], i) => el('button', { class: 'tab' + (i ? '' : ' on'), onclick: () => { tabs.forEach((b, j) => b.classList.toggle('on', i === j)); box.replaceChildren(P[i][1]); } }, t));
-  makeWin(id, 'A propos de ON6DP Log pour le Web', el('div', { class: 'abw' }, el('div', { class: 'abh' }, el('div', { class: 'abt' }, 'ON6DP Log pour le Web'),
+  makeWin(id, 'A propos de SWISSLOG Web', el('div', { class: 'abw' }, el('div', { class: 'abh' }, el('div', { class: 'abt' }, 'SWISSLOG Web'),
       el('div', {}, 'D’après SWISSLOG pour Windows — © 1987-2026 Walter Baur, HB9BJS'), el('div', {}, 'Développeur actuel de Swisslog : Jordi Quintero, EA3GCV')),
     el('div', { class: 'tabs' }, ...tabs), box,
     el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: () => closeWin(id) }, '✔ OK'), el('button', { onclick: () => closeWin(id) }, '✖ Annuler'), el('button', { onclick: () => { closeWin(id); winHelp(); } }, '❓ Aide'))),
@@ -6438,7 +6489,7 @@ function winStatExport() {
 function winHelp(anchor) {
   const id = 'help'; if (wins.has(id)) { const f = wins.get(id).querySelector('iframe'); if (anchor && f) f.src = 'guide.html?v=' + S.info.version + '#' + anchor; return makeWin(id); }
   const src = 'guide.html?v=' + (S.info.version || '') + (anchor ? '#' + anchor : '');
-  makeWin(id, 'Aide SWISSLOG pour le Web — Guide de l’utilisateur', el('div', { class: 'helpw' }, el('iframe', { src, title: 'Guide de l’utilisateur', class: 'helpf' }),
+  makeWin(id, 'Aide SWISSLOG Web — Guide de l’utilisateur', el('div', { class: 'helpw' }, el('iframe', { src, title: 'Guide de l’utilisateur', class: 'helpf' }),
     el('div', { class: 'wbtns' }, el('button', { onclick: () => window.open(src, '_blank', 'noopener') }, '🗗 Ouvrir dans un onglet (impression)'), el('span', { style: 'flex:1' }), el('button', { class: 'ok', onclick: () => closeWin(id) }, 'Fermer'))),
     { w: 1000, h: 680, x: 120, y: 10 });
 }
@@ -6467,6 +6518,9 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.45'),
+    el('ul', {}, ['Page de connexion : « Se connecter » ou « S’inscrire ». Inscription avec indicatif, nom, e-mail, locator, mot de passe et captcha ; confirmation par e-mail puis accord de l\'administrateur. Chaque inscrit reçoit son propre log, séparé des autres',
+      'Options › Comptes des utilisateurs (inscriptions) : accepter, refuser, désactiver, changer le mot de passe, supprimer ; réglages des inscriptions et du serveur d\'envoi des e-mails (SMTP)', 'Nom : « SWISSLOG Web » au lieu de « SWISSLOG pour le Web »'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.44'),
     el('ul', {}, ['Outils › Mettre à jour information de diplômes (internet) : une ligne par liste de membres / références (30MDG, AGCW, ARLHS, FT8DMC, HSC…) et « Mise à jour COMPLÈTE » ; barre de progression « Importation de la liste des membres … vers la base » comme Swisslog. Les listes viennent de la dernière base des statistiques publiée par Swisslog (Swlstat.zip)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.43'),

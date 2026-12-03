@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Guide de l'utilisateur — SWISSLOG pour le Web</title>
+<title>Guide de l'utilisateur — SWISSLOG Web</title>
 <style>
 :root{--bleu:#00007f;--fond:#a4c4eb;--clair:#eef4fb}
 *{box-sizing:border-box}
@@ -47,10 +47,11 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <a href="#securite">17. Sécurité et confidentialité</a>
 <a href="#maj">18. Mise à jour du serveur</a>
 <a href="#depannage">19. Dépannage</a>
+<a href="#comptes">20. Inscription et comptes</a>
 </nav>
 <main>
 <h1>Guide de l'utilisateur</h1>
-<p><b>SWISSLOG pour le Web</b> (log web ON6DP) reprend les menus, les fenêtres et l'ergonomie de SWISSLOG pour Windows 5, mais fonctionne dans un navigateur : le carnet est sur le serveur (VPS) et on y accède depuis n'importe quel PC, tablette ou téléphone.</p>
+<p><b>SWISSLOG Web</b> (log web ON6DP) reprend les menus, les fenêtres et l'ergonomie de SWISSLOG pour Windows 5, mais fonctionne dans un navigateur : le carnet est sur le serveur (VPS) et on y accède depuis n'importe quel PC, tablette ou téléphone.</p>
 <p class="note">Navigateur conseillé : <b>Chrome</b> ou <b>Edge</b> sur PC. Ils sont nécessaires pour tout ce qui se branche en USB sur le PC (transceiver, WinKeyer, rotor). Le reste fonctionne aussi avec Firefox et Safari.</p>
 
 <h2 id="demarrer">1. Démarrer</h2>
@@ -206,6 +207,22 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li><b>Un envoi vers un carnet en ligne échoue</b> : le message d'avertissement donne la raison (mot de passe, clé API, délai) ; vérifiez Options › Carnets de trafic en ligne.</li>
 </ul>
 <p class="ok">Une question, une idée ? Envoyez une capture d'écran de la fenêtre concernée à ON6DP.</p>
+
+<h2 id="comptes">20. Inscription et comptes</h2>
+<p>La page de connexion propose <b>Se connecter</b> ou <b>S’inscrire</b>. Chaque inscrit reçoit <b>son propre log</b>, séparé de tous les autres : ses carnets, ses réglages, ses mots de passe QRZ / LoTW… Il ne voit jamais le log du propriétaire ni celui des autres inscrits.</p>
+<ol>
+<li><b>S’inscrire</b> : indicatif, nom et prénom, adresse e-mail, locator (facultatif), mot de passe (8 caractères minimum, deux fois) et les caractères de l’image (captcha).</li>
+<li>Un <b>e-mail de confirmation</b> est envoyé : cliquer sur le lien qu’il contient (valable 48 heures).</li>
+<li>L’administrateur reçoit un e-mail et <b>accepte</b> le compte (Options › Comptes des utilisateurs). L’inscrit reçoit alors un e-mail « votre compte est actif ».</li>
+<li>Connexion avec l’indicatif et le mot de passe choisis.</li>
+</ol>
+<p><b>Administrateur</b> : Options › <b>Comptes des utilisateurs (inscriptions)</b>.</p>
+<ul>
+<li>Onglet <b>Comptes</b> : liste des inscrits (statut : attente de l’e-mail, à accepter, actif, refusé, désactivé) ; boutons Accepter, Refuser, Désactiver, Réactiver, Changer le mot de passe, Supprimer le compte (le log est gardé) ou Supprimer le compte et son log.</li>
+<li>Onglet <b>Réglages</b> : inscriptions ouvertes ou fermées, accord de l’administrateur obligatoire ou non, e-mail de l’administrateur, serveur d’envoi des e-mails (SMTP). Pour une boîte one.com : serveur <code>send.one.com</code>, port 465, SSL/TLS, utilisateur = l’adresse e-mail complète. Le bouton <b>Envoyer un e-mail d’essai</b> vérifie les réglages.</li>
+<li>Sans serveur d’envoi, pas d’e-mail de confirmation : les nouveaux comptes passent directement en « à accepter ».</li>
+<li>Les logs des inscrits sont dans <code>data/users/&lt;indicatif&gt;</code> sur le serveur.</li>
+</ul>
 </main>
 </body>
 </html>

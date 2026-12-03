@@ -27,13 +27,16 @@ const reqLang = (req) => { const m = String(req.headers.cookie || '').match(/(?:
 const tr = (lang, s) => (lang === 'fr' ? s : ((I18N[s] || [])[LANG_IX[lang]] || s));
 const pivot = require('./lib/pivot');
 const { Auth } = require('./lib/auth');
+const { Tenants } = require('./lib/tenants');
+const { Captcha } = require('./lib/captcha');
+const { sendMail } = require('./lib/smtp');
 
 const PORT = parseInt(process.env.PORT || '9100', 10);
 const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '1.44'; // à augmenter à chaque mise à jour publiée
+const VERSION = '1.45'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-02'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -993,29 +996,71 @@ function listQso(u) {
 }
 
 const auth = new Auth(DATA);
+// ---------------------------------------------------------------- comptes inscrits (SWISSLOG Web) : un log séparé par inscrit
+// le processus d'un inscrit reçoit SWL_TENANT=<indicatif> : pas de gestion des comptes chez lui
+const TENANT = process.env.SWL_TENANT || '';
+const tenants = TENANT ? null : new Tenants({ dataDir: DATA, serverFile: __filename,
+  shared: ['cty.dat', 'swlctry.db', 'swlctry-version.json', 'swlstat.db', 'swlstat-version.json', 'dxcc-swisslog.json', 'swisslog-releases.json', 'awinfo.json'] });
+const captcha = new Captcha(), regHits = new Map();
+const smtpOk = () => { const s = tenants ? tenants.conf().smtp : {}; return !!(s.host && (s.from || s.user)); };
+const baseUrl = (req) => `${req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http'}://${String(req.headers['x-forwarded-host'] || req.headers.host || 'localhost').split(',')[0].trim()}`;
+const mailTo = (to, subject, text) => sendMail(tenants.conf().smtp, { to, subject, text });
+const tenantLogin = (call, pw) => { if (!tenants) return null; const r = tenants.verify(call, pw);
+  if (r.user) { tenants.touch(call); return { ok: true }; } if (r.error === 'bad') return null;
+  return { error: { email: 'Confirmez d’abord votre adresse e-mail (lien reçu par e-mail)', admin: 'Votre inscription attend l’accord de l’administrateur', refused: 'Inscription refusée', disabled: 'Compte désactivé' }[r.error] || 'Compte inactif' }; };
+async function notifyAdmin(u, req) { const c = tenants.conf(); if (!c.adminEmail || !smtpOk()) return;
+  await mailTo(c.adminEmail, `SWISSLOG Web : nouvelle inscription ${u.call}`, `Nouvelle inscription sur SWISSLOG Web (${baseUrl(req)}) :\n\nIndicatif : ${u.call}\nNom : ${u.name}\nE-mail : ${u.email}\nLocator : ${u.grid || '-'}\n\n` +
+    (u.status === 'admin' ? 'Le compte attend votre accord : Options › Comptes des utilisateurs (inscriptions).' : 'Le compte est actif.')).catch((e) => console.error('e-mail admin :', e.message)); }
+// page « adresse confirmée » (lien de l'e-mail)
+function msgPage(title, text, lang) { const T = (s) => tr(lang, s).replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
+  return `<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SWISSLOG Web</title><style>body{background:#a4c4eb;font-family:Arial,Helvetica,sans-serif;color:#00007f;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0}
+.b{background:#cfe0f5;border:1px solid #6f93c7;border-radius:14px;padding:22px 26px;max-width:460px;text-align:center;box-shadow:0 4px 14px rgba(0,0,60,.15)}h1{font-size:24px;margin:0 0 10px}p{font-weight:700}a{font:800 15px Arial;color:#fff;background:#00007f;border-radius:10px;padding:8px 16px;text-decoration:none;display:inline-block;margin-top:8px}</style></head>
+<body><div class="b"><h1>${T(title)}</h1><p>${T(text)}</p><a href="/">${T('Page de connexion')}</a></div></body></html>`; }
 // page de connexion : comme l'écran de démarrage de Swisslog, la connexion sous l'image (version du log web à jour)
 function loginPage(lang = 'fr') {
+  const reg = !!(tenants && auth.enabled && tenants.conf().open);
   const y = new Date().getFullYear(), T = (s) => tr(lang, s).replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
-  return `<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${T('SWISSLOG pour le Web')}</title><style>
-html,body{margin:0;height:100%}body{background:#a4c4eb;font-family:Arial,Helvetica,sans-serif;color:#00007f;display:flex;align-items:center;justify-content:center}
+  return `<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${T('SWISSLOG Web')}</title><style>
+html,body{margin:0;min-height:100%}body{background:#a4c4eb;font-family:Arial,Helvetica,sans-serif;color:#00007f;display:flex;align-items:flex-start;justify-content:center;min-height:100vh}.sp{margin:auto}form[hidden]{display:none}
 .sp{text-align:center;padding:16px}h1{font-size:34px;margin:0;font-weight:900;letter-spacing:.5px}.v{font-size:21px;font-weight:900;margin:2px 0 10px}.c{font-size:15px;font-weight:700;margin:2px 0}
 img{width:300px;max-width:70vw;margin:14px auto 10px;display:block}
 form{display:flex;flex-direction:column;gap:8px;width:300px;margin:0 auto;padding:14px 16px;background:#cfe0f5;border:1px solid #6f93c7;border-radius:14px;text-align:left;box-shadow:0 4px 14px rgba(0,0,60,.15)}
 label{font-weight:800;font-size:14px;display:flex;flex-direction:column;gap:3px}input[type=text],input[type=password]{font:700 15px Arial;padding:7px 10px;border:1px solid #6f93c7;border-radius:9px;background:#f4f9ff;color:#00007f}
 .k{flex-direction:row;align-items:center;gap:6px;font-size:13px}button{font:800 15px Arial;padding:8px;border-radius:10px;border:1px solid #00007f;background:#00007f;color:#fff;cursor:pointer}button:hover{background:#1e3a8a}
-.e{color:#c00;font-weight:800;font-size:13px;min-height:16px}
+.e{color:#c00;font-weight:800;font-size:13px;min-height:16px}.ok{color:#064e3b;font-weight:800;font-size:13px}
+.tb{display:flex;gap:6px;justify-content:center;margin:0 auto 8px}.tb button{background:#cfe0f5;color:#00007f;border:1px solid #6f93c7;padding:6px 16px}.tb button.on{background:#00007f;color:#fff}
+.h{font-weight:700;font-size:13px}.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}input[type=email]{font:700 15px Arial;padding:7px 10px;border:1px solid #6f93c7;border-radius:9px;background:#f4f9ff;color:#00007f}
+.cap{display:flex;align-items:center;gap:8px}.cap img{display:block;width:200px;height:64px;max-width:none;margin:0;border:1px solid #6f93c7;border-radius:10px}.cap button{padding:4px 10px;font-size:18px}
 .gd{margin-top:12px}.gd a{font:800 14px Arial;color:#00007f}
 .lg{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:0 auto 12px;max-width:560px}.lg a{font:800 13px Arial;color:#00007f;background:#cfe0f5;border:1px solid #6f93c7;border-radius:9px;padding:4px 9px;text-decoration:none}.lg a.on{background:#00007f;color:#fff}</style></head><body><div class="sp">
-<h1>${T('SWISSLOG pour le Web')}</h1><div class="v">${T('Version')} ${VERSION}</div>
+<h1>${T('SWISSLOG Web')}</h1><div class="v">${T('Version')} ${VERSION}</div>
 <div class="c">© Copyright 1987-${y} Walter Baur, HB9BJS</div><div class="c">${T('Développeur actuel')}: Jordi Quintero, EA3GCV</div><div class="c">${T('Version Web')} : ON6DP</div>
 <img src="/splash.png" alt="">
 <div class="lg" role="group" aria-label="${T('Langue :')}">${LANGS.map(([c, n]) => `<a href="#" data-l="${c}" class="${c === lang ? 'on' : ''}" lang="${c}">${n}</a>`).join('')}</div>
-<form id="f"><label>${T('Indicatif')}<input type="text" id="u" autocomplete="username" autocapitalize="characters" value="ON6DP" required></label>
+${reg ? `<div class="tb" role="tablist"><button type="button" class="on" id="t1" role="tab">${T('Se connecter')}</button><button type="button" id="t2" role="tab">${T('S’inscrire')}</button></div>` : ''}
+<form id="f"><label>${T('Indicatif')}<input type="text" id="u" autocomplete="username" autocapitalize="characters" required></label>
 <label>${T('Mot de passe')}<input type="password" id="p" autocomplete="current-password" required autofocus></label>
 <label class="k"><input type="checkbox" id="k" checked> ${T('Rester connecté 30 jours sur cet appareil')}</label>
 <button type="submit">${T('Connexion')}</button><div class="e" id="e" role="alert"></div></form>
+${reg ? `<form id="r" hidden><div class="h">${T('Inscription : vous recevrez votre propre log SWISSLOG Web, séparé des autres.')}</div>
+<label>${T('Indicatif')}<input type="text" id="rc" autocomplete="username" autocapitalize="characters" maxlength="12" required></label>
+<label>${T('Nom et prénom')}<input type="text" id="rn" autocomplete="name" maxlength="80" required></label>
+<label>${T('Adresse e-mail')}<input type="email" id="re" autocomplete="email" maxlength="120" required></label>
+<label>${T('Locator (facultatif)')}<input type="text" id="rg" autocapitalize="characters" maxlength="6" placeholder="JO20SM"></label>
+<label>${T('Mot de passe (8 caractères minimum)')}<input type="password" id="rp" autocomplete="new-password" minlength="8" required></label>
+<label>${T('Confirmez le mot de passe')}<input type="password" id="rp2" autocomplete="new-password" minlength="8" required></label>
+<label class="hp" aria-hidden="true">Website<input type="text" id="rw" tabindex="-1" autocomplete="off"></label>
+<label>${T('Recopiez les caractères de l’image')}<span class="cap"><span id="ci"></span><button type="button" id="cr" title="${T('Autre image')}" aria-label="${T('Autre image')}">↻</button></span><input type="text" id="ca" autocapitalize="characters" autocomplete="off" maxlength="8" required></label>
+<button type="submit">${T('S’inscrire')}</button><div class="e" id="re2" role="alert"></div><div class="ok" id="ro" role="status"></div></form>` : ''}
 <div class="gd"><a href="/guide" target="_blank" rel="noopener">📖 ${T('Guide de l’utilisateur')}</a></div></div>
 <script>document.querySelectorAll('.lg a').forEach((a)=>a.onclick=(ev)=>{ev.preventDefault();document.cookie='lang='+a.dataset.l+'; path=/; max-age=315360000; SameSite=Lax';location.reload();});
+const $=(i)=>document.getElementById(i);
+if($('t1')){const sw=(r)=>{$('t1').classList.toggle('on',!r);$('t2').classList.toggle('on',r);$('f').hidden=r;$('r').hidden=!r;if(r&&!$('ci').firstChild)cap();(r?$('rc'):$('u')).focus();};$('t1').onclick=()=>sw(false);$('t2').onclick=()=>sw(true);
+let cid='';const cap=async()=>{try{const j=await (await fetch('/api/captcha')).json();cid=j.id;$('ci').innerHTML='<img alt="captcha" src="'+j.img+'">';$('ca').value='';}catch(_){}};$('cr').onclick=cap;
+$('r').onsubmit=async(ev)=>{ev.preventDefault();const e=$('re2'),o=$('ro');e.textContent='';o.textContent='';
+if($('rp').value!==$('rp2').value){e.textContent=${JSON.stringify(tr(lang, 'Les deux mots de passe sont différents'))};return;}
+try{const r=await fetch('/api/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({call:$('rc').value,name:$('rn').value,email:$('re').value,grid:$('rg').value,password:$('rp').value,website:$('rw').value,captchaId:cid,captcha:$('ca').value})});
+const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||r.statusText);o.textContent=j.message;$('r').querySelectorAll('input,button[type=submit]').forEach((x)=>x.disabled=true);}catch(x){e.textContent=x.message;cap();}};}
 document.getElementById('f').onsubmit=async(ev)=>{ev.preventDefault();const e=document.getElementById('e');e.textContent='';
 try{const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user:document.getElementById('u').value,password:document.getElementById('p').value,keep:document.getElementById('k').checked})});
 const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||r.statusText);location.reload();}catch(x){e.textContent=x.message;document.getElementById('p').select();}};</script></body></html>`;
@@ -1030,12 +1075,43 @@ const server = http.createServer(async (req, res) => {
       const ip = String(req.headers['x-real-ip'] || req.socket.remoteAddress || '');
       const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
       if (p === '/api/login' && req.method === 'POST') {
-        const b = JSON.parse((await readBody(req, 10000)).toString('utf8') || '{}'), r = auth.login(b.user, b.password, ip, !!b.keep);
+        const b = JSON.parse((await readBody(req, 10000)).toString('utf8') || '{}'), r = auth.login(b.user, b.password, ip, !!b.keep, tenantLogin);
         if (r.error) { await new Promise((ok) => setTimeout(ok, 800)); return send(res, 401, { error: tr(reqLang(req), r.error) }); }
         return send(res, 200, { ok: true }, undefined, { 'Set-Cookie': `sid=${r.tok}; Path=/; HttpOnly; SameSite=Strict${secure}${r.maxAge ? '; Max-Age=' + r.maxAge : ''}` });
       }
+      // inscription (page de connexion) : captcha, formulaire, lien de confirmation de l'e-mail
+      if (tenants && p === '/api/captcha' && req.method === 'GET') return send(res, 200, captcha.make(), undefined, { 'Cache-Control': 'no-store' });
+      if (tenants && p === '/api/register' && req.method === 'POST') {
+        const L = reqLang(req), E = (m, c = 400) => send(res, c, { error: tr(L, m) });
+        if (!tenants.conf().open) return E('Les inscriptions sont fermées', 403);
+        const h = regHits.get(ip) || []; const recent = h.filter((t) => Date.now() - t < 3600e3); if (recent.length >= 5) return E('Trop d’inscriptions depuis cette adresse : réessayez dans une heure', 429);
+        const b = JSON.parse((await readBody(req, 10000)).toString('utf8') || '{}');
+        if (b.website) return send(res, 200, { ok: true, message: tr(L, 'Inscription enregistrée.') }); // piège à robots
+        if (!captcha.check(b.captchaId, b.captcha)) { await new Promise((ok) => setTimeout(ok, 600)); return E('Caractères de l’image incorrects : recopiez la nouvelle image'); }
+        recent.push(Date.now()); regHits.set(ip, recent);
+        let u; try { u = tenants.register(b, { reserved: [...auth.users().keys()], emailPossible: smtpOk() }); } catch (e) { return E(e.message); }
+        if (u.status === 'email') {
+          const link = `${baseUrl(req)}/register/confirm?t=${u.token}`;
+          try { await mailTo(u.email, 'SWISSLOG Web : confirmez votre inscription / confirm your registration', `Bonjour ${u.name},\n\nPour confirmer votre inscription à SWISSLOG Web (${u.call}), cliquez sur ce lien (valable 48 heures) :\n${link}\n\nTo confirm your SWISSLOG Web registration (${u.call}), open this link (valid 48 hours):\n${link}\n\nSi vous n’êtes pas à l’origine de cette demande, ignorez ce message.\n73\n`); }
+          catch (e) { tenants.remove(u.call); console.error('e-mail inscription :', e.message); return E('L’e-mail de confirmation n’a pas pu être envoyé : réessayez plus tard', 502); }
+          return send(res, 200, { ok: true, message: tr(L, 'Inscription enregistrée. Un e-mail de confirmation vient d’être envoyé : cliquez sur le lien qu’il contient (vérifiez aussi le dossier des courriers indésirables).') });
+        }
+        notifyAdmin(u, req);
+        return send(res, 200, { ok: true, message: tr(L, u.status === 'active' ? 'Inscription enregistrée : vous pouvez vous connecter.' : 'Inscription enregistrée : votre compte sera actif dès que l’administrateur l’aura accepté.') });
+      }
+      if (tenants && p === '/register/confirm' && req.method === 'GET') {
+        const L = reqLang(req), cu = tenants.confirm(u.searchParams.get('t'));
+        if (!cu) return send(res, 400, msgPage('Lien invalide', 'Ce lien de confirmation est invalide ou a expiré (48 heures). Inscrivez-vous à nouveau.', L), 'text/html; charset=utf-8');
+        notifyAdmin(cu, req);
+        return send(res, 200, msgPage('Adresse e-mail confirmée', cu.status === 'active' ? 'Votre compte est actif : vous pouvez vous connecter.' : 'Votre compte sera actif dès que l’administrateur l’aura accepté. Vous recevrez un e-mail.', L), 'text/html; charset=utf-8');
+      }
       if (p === '/api/logout') { auth.logout(req); return send(res, 200, { ok: true }, undefined, { 'Set-Cookie': `sid=; Path=/; HttpOnly; SameSite=Strict${secure}; Max-Age=0` }); }
-      if (!auth.check(req)) {
+      const sess = auth.check(req);
+      // compte inscrit : tout passe à son propre log (processus séparé)
+      if (sess && sess.tenant && tenants) { const tu = tenants.get(sess.user);
+        if (!tu || tu.status !== 'active') { auth.dropUser(sess.user); return p.startsWith('/api/') ? send(res, 401, { error: 'Connexion requise', login: true }) : send(res, 200, loginPage(reqLang(req)), 'text/html; charset=utf-8'); }
+        return tenants.proxy(req, res, sess.user); }
+      if (!sess) {
         if (p === '/splash.png') return send(res, 200, fs.readFileSync(path.join(__dirname, 'public', 'splash.png')), 'image/png');
         if (p.startsWith('/api/')) return send(res, 401, { error: 'Connexion requise', login: true });
         return send(res, 200, loginPage(reqLang(req)), 'text/html; charset=utf-8');
@@ -1043,7 +1119,29 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/info' && req.method === 'GET') {
       const all = db.prepare('SELECT COUNT(*) n, COUNT(DISTINCT call) c FROM qso').get();
-      return send(res, 200, { myCall: stationCall(), myGrid: stationGrid(), defaultCall: MY_CALL, defaultGrid: MY_GRID, qsos: all.n, calls: all.c, cty: cty.loaded, ctyVersion: cty.version || null, db: dbName, dbFile: dbFile(dbName), version: VERSION, versionDate: VERSION_DATE });
+      return send(res, 200, { tenant: TENANT || null, accounts: !!(tenants && auth.enabled), myCall: stationCall(), myGrid: stationGrid(), defaultCall: MY_CALL, defaultGrid: MY_GRID, qsos: all.n, calls: all.c, cty: cty.loaded, ctyVersion: cty.version || null, db: dbName, dbFile: dbFile(dbName), version: VERSION, versionDate: VERSION_DATE });
+    }
+    // Options › Comptes des utilisateurs (inscriptions) : propriétaire seulement
+    if (p.startsWith('/api/users')) {
+      if (!tenants || !auth.enabled) return send(res, 403, { error: 'Gestion des comptes indisponible ici' });
+      if (p === '/api/users' && req.method === 'GET') return send(res, 200, { users: tenants.list(), conf: tenants.publicConf(), smtp: smtpOk() });
+      if (p === '/api/users/conf' && req.method === 'PUT') { tenants.setConf(JSON.parse((await readBody(req)).toString('utf8'))); return send(res, 200, { conf: tenants.publicConf(), smtp: smtpOk() }); }
+      if (p === '/api/users/testmail' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')), to = String(b.to || tenants.conf().adminEmail || '').trim();
+        try { await mailTo(to, 'SWISSLOG Web : e-mail d’essai', `Ceci est un e-mail d’essai envoyé par SWISSLOG Web (${baseUrl(req)}).\nLes e-mails d’inscription partiront avec ces réglages.\n73\n`); return send(res, 200, { ok: true, to }); }
+        catch (e) { return send(res, 502, { error: e.message }); } }
+      if (p === '/api/users/action' && req.method === 'POST') {
+        const b = JSON.parse((await readBody(req)).toString('utf8')), call = String(b.call || '').toUpperCase(), uu = tenants.get(call); if (!uu) return send(res, 404, { error: 'compte inconnu' });
+        const act = String(b.action || '');
+        if (act === 'approve' || act === 'enable') { const was = uu.status; tenants.setStatus(call, 'active');
+          if (was !== 'active' && smtpOk()) mailTo(uu.email, 'SWISSLOG Web : votre compte est actif / your account is active', `Bonjour ${uu.name},\n\nVotre compte SWISSLOG Web ${call} est actif : connectez-vous sur ${baseUrl(req)} avec votre indicatif et votre mot de passe.\n\nYour SWISSLOG Web account ${call} is active: log in at ${baseUrl(req)}.\n73\n`).catch(() => {}); }
+        else if (act === 'refuse') { tenants.setStatus(call, 'refused'); auth.dropUser(call); }
+        else if (act === 'disable') { tenants.setStatus(call, 'disabled'); auth.dropUser(call); }
+        else if (act === 'delete' || act === 'deleteData') { tenants.remove(call, act === 'deleteData'); auth.dropUser(call); }
+        else if (act === 'password') { try { tenants.setPassword(call, b.password); } catch (e) { return send(res, 400, { error: e.message }); } auth.dropUser(call); }
+        else return send(res, 400, { error: 'action inconnue' });
+        return send(res, 200, { users: tenants.list() });
+      }
+      return send(res, 404, { error: 'inconnu' });
     }
     if (p === '/api/qso' && req.method === 'GET') return send(res, 200, listQso(u));
     if (p === '/api/distinct' && req.method === 'GET') {

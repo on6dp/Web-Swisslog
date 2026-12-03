@@ -1,4 +1,4 @@
-# SWISSLOG pour le Web (log web ON6DP) — installation sur le VPS
+# SWISSLOG Web (log web ON6DP) — installation sur le VPS
 
 Logger web qui reprend les menus, les fenêtres et l'ergonomie de SWISSLOG pour Windows 5 : carnet de trafic,
 Ajout de QSO, statistiques, DX-Cluster, cartes de bande, WSJT-X / JTDX en UDP, CAT, WinKeyer, rotor, carnets en ligne…
