@@ -48,6 +48,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <a href="#maj">18. Mise à jour du serveur</a>
 <a href="#depannage">19. Dépannage</a>
 <a href="#comptes">20. Inscription et comptes</a>
+<a href="#pcsync">21. Synchronisation avec Swisslog (PC)</a>
 </nav>
 <main>
 <h1>Guide de l'utilisateur</h1>
@@ -225,6 +226,20 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li>L’administrateur (par défaut <b>on6dp@on6dp.be</b>) reçoit un e-mail chaque fois qu’une inscription attend son accord.</li>
 <li>Un compte sans <b>aucune activité depuis 30 jours</b> (réglable dans Réglages, 0 = jamais) est <b>suspendu</b> : l’inscrit et l’administrateur reçoivent un e-mail, le log est gardé ; bouton <b>Réactiver</b> dans l’onglet Comptes.</li>
 <li>Les logs des inscrits sont dans <code>data/users/&lt;indicatif&gt;</code> sur le serveur.</li>
+</ul>
+
+<h2 id="pcsync">21. Synchronisation avec Swisslog (PC)</h2>
+<p><b>Fichier › Synchroniser avec Swisslog (PC)</b> : synchronisation dans les deux sens entre Swisslog sur votre PC Windows et le log en ligne.</p>
+<ol>
+<li>Indiquez le chemin de votre base Swisslog (.mdb), le dossier où déposer les fichiers ADIF et l’intervalle, puis <b>Créer la clé et télécharger le programme</b>.</li>
+<li>Décompressez <code>SWISSLOG-Web-Sync.zip</code> sur le PC (par ex. <code>C:\Swisslog5\SWISSLOG-Web-Sync</code>) et lisez <code>LISEZMOI.txt</code>.</li>
+<li><b>Synchroniser-maintenant.cmd</b> : un premier essai (journal dans <code>journal.txt</code>). <b>Installer-synchro-automatique.cmd</b> : toutes les X minutes, à chaque ouverture de session.</li>
+</ol>
+<ul>
+<li><b>PC → en ligne</b> : les nouveaux QSO de la base Swisslog sont ajoutés au log en ligne, sans doublon.</li>
+<li><b>en ligne → PC</b> : les QSO faits dans le log en ligne arrivent dans un fichier ADIF à importer dans Swisslog (Fichier › Importation › ADIF) ; une bulle Windows prévient.</li>
+<li>Seuls les nouveaux QSO passent ; une modification ou une suppression d’un ancien QSO n’est pas synchronisée.</li>
+<li>La clé est personnelle ; « Supprimer la clé » coupe l’accès du programme.</li>
 </ul>
 </main>
 </body>

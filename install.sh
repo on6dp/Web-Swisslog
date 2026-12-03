@@ -24,6 +24,7 @@ sudo cp "$SRC/server.js" "$APP/"
 sudo mkdir -p "$APP/lib" "$APP/tools"
 sudo cp -r "$SRC/lib/." "$APP/lib/"
 sudo cp -r "$SRC/tools/." "$APP/tools/"
+sudo mkdir -p "$APP/pc-sync" && sudo cp -r "$SRC/pc-sync/." "$APP/pc-sync/"
 sudo cp -r "$SRC/public/." "$APP/public/"
 # carte du monde (Affiche › Carte du Monde) : frontières des pays (Natural Earth 1:50m, world-atlas), téléchargées une fois
 sudo mkdir -p "$APP/public/vendor"

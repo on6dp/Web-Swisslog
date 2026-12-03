@@ -122,6 +122,7 @@ const MENUS = () => ({
       ['Fichier Cabrillo', () => pickFile('.log,.cbr,.txt', 'Cabrillo')], ['Fichier CSV', () => pickFile('.csv,.txt', 'CSV')],
       ['Importe fichiers Access/DBase/Paradox', () => pickFile('.mdb,.MDB,.dbf,.DBF,.db,.DB', 'Access/DBase/Paradox')], ['Importe fichiers Texte', () => pickFile('.txt,.csv,.tsv,.prn', 'Texte')]] }],
     ['Importe / Exporte...Statistiques', null, { sub: [['Importe des statistiques...', () => winStatImport()], ['Exporte des statistiques...', () => winStatExport()]] }], SEP,
+    ['Synchroniser avec Swisslog (PC)…', () => winPcSync()], SEP,
     ['Prévisualise...', () => winReports()],
     ["Configuration de l'imprimante...", () => printTable()],
     ['Aperçu', () => winReports({ show: true })], SEP,
@@ -1257,6 +1258,37 @@ async function winAccounts(tab = 'Comptes') {
   for (const k of Object.keys(panes)) tabs.append(el('button', { class: 'tab', 'data-t': k, onclick: () => show(k) }, k));
   makeWin(id, 'Comptes des utilisateurs (inscriptions)', el('div', { class: 'qsw', style: 'height:100%' }, tabs, box, el('div', { class: 'wbtns' }, slot, el('span', { style: 'flex:1' }), el('button', { onclick: () => closeWin(id) }, 'Fermer'))), { w: 900, h: 600, x: 160, y: 30 });
   show(tab);
+}
+// Fichier › Synchroniser avec Swisslog (PC) : clé de synchronisation + programme pour Windows (dans les deux sens)
+async function winPcSync() {
+  const id = 'pcsync'; if (wins.has(id)) closeWin(id, true);
+  let C; try { C = await api('/api/sync/status'); } catch (e) { return alertWin(e.message); }
+  const fdt = (d) => (d ? new Date(d).toLocaleString('fr-BE') : '—');
+  const mdb = el('input', { value: store.get('pcsyncMdb', 'C:\\Swisslog5\\ON6DP.mdb'), 'aria-label': 'Base Swisslog sur le PC', style: 'width:340px' });
+  const dir = el('input', { value: store.get('pcsyncDir', 'C:\\Swisslog5\\A-importer-de-SWISSLOG-Web'), 'aria-label': 'Dossier des fichiers ADIF à importer', style: 'width:340px' });
+  const every = el('input', { type: 'number', min: 1, value: store.get('pcsyncEvery', 5), 'aria-label': 'Toutes les (minutes)', style: 'width:70px' });
+  const st = el('div', { class: 'gmsg' }), row = (l, e, h) => el('div', { class: 'olr' }, el('b', {}, l), e, h ? el('span', { class: 'hint' }, h) : '');
+  const dl = async () => {
+    store.set('pcsyncMdb', mdb.value.trim()); store.set('pcsyncDir', dir.value.trim()); store.set('pcsyncEvery', +every.value || 5);
+    const go = async () => { try { const k = await jpost('/api/sync/key', {});
+        const r = await fetch('/api/sync/agent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: k.key, mdb: mdb.value.trim(), dir: dir.value.trim(), every: every.value }) });
+        if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.statusText);
+        const a = el('a', { href: URL.createObjectURL(await r.blob()), download: 'SWISSLOG-Web-Sync.zip' }); document.body.append(a); a.click(); a.remove();
+        st.textContent = 'SWISSLOG-Web-Sync.zip téléchargé (carnet ' + k.carnet + ') : décompressez-le sur le PC et lisez LISEZMOI.txt.'; winPcSync(); } catch (e) { alertWin(e.message); } };
+    if (C.hasKey) warnYesNo('Une clé existe déjà : en créer une nouvelle désactive l’ancienne (le programme déjà installé sur le PC devra être remplacé par ce nouveau téléchargement). Continuer ?', go); else go(); };
+  makeWin(id, 'Synchroniser avec Swisslog (PC)', el('div', { class: 'qsw', style: 'gap:8px' },
+    el('div', { class: 'qph' }, 'Synchronisation dans les deux sens entre Swisslog sur votre PC (Windows) et ce log en ligne. Un petit programme pour Windows, à télécharger ici, tourne sur le PC toutes les X minutes :'),
+    el('ul', { class: 'hint', style: 'margin:0 0 0 18px' }, el('li', {}, el('b', {}, 'PC → en ligne : '), 'les nouveaux QSO de votre base Swisslog (.mdb) sont ajoutés ici, sans doublon.'),
+      el('li', {}, el('b', {}, 'en ligne → PC : '), 'les QSO faits ici (ou reçus de WSJT-X, N1MM…) arrivent dans un fichier ADIF sur le PC, à importer dans Swisslog (Fichier › Importation › ADIF) ; une bulle Windows prévient.')),
+    el('div', { class: 'olf', style: 'align-items:stretch;gap:6px' },
+      row('Base Swisslog sur le PC :', mdb, 'fichier .mdb de votre carnet Swisslog'), row('Fichiers ADIF à importer :', dir, 'dossier sur le PC'), row('Synchroniser toutes les :', every, 'minutes')),
+    el('div', { class: 'olr awbar', style: 'flex-wrap:wrap' }, el('b', {}, 'État : '),
+      el('span', {}, C.hasKey ? `clé active depuis le ${fdt(C.created)} — carnet ${C.carnet}` : 'pas encore de clé'),
+      el('span', { style: 'flex-basis:100%' }, `Dernier envoi du PC : ${fdt(C.lastPush)} (${C.pushed || 0} QSO reçus au total) — dernière demande du PC : ${fdt(C.lastPull)} (${C.pulled || 0} QSO envoyés au PC)`)),
+    st,
+    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: dl }, C.hasKey ? '⬇ Nouvelle clé + télécharger le programme' : '⬇ Créer la clé et télécharger le programme'),
+      C.hasKey ? el('button', { onclick: () => warnYesNo('Supprimer la clé ? Le programme du PC ne pourra plus se synchroniser.', async () => { await jpost('/api/sync/key', {}, 'DELETE'); winPcSync(); }) }, '🗑 Supprimer la clé') : '',
+      el('span', { style: 'flex:1' }), el('button', { onclick: () => closeWin(id) }, 'Fermer'))), { w: 860, h: 520, x: 180, y: 40 });
 }
 function infoWin(text) {
   const id = 'info' + Date.now(); makeWin(id, 'Information', el('div', {}, el('div', { class: 'msg', style: 'white-space:pre-line' }, el('span', { style: 'font-size:26px;float:left;margin:0 12px 6px 0' }, 'ℹ️'), text),
@@ -6530,6 +6562,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.52'),
+    el('ul', {}, ['Numéros de membre des clubs : après une mise à jour des listes (Outils › Mettre à jour information de diplômes, ou la mise à jour automatique de nuit), ils sont recopiés tout seuls dans les QSO et les fiches Callbook — visibles dans l’onglet Station de l’Ajout / Edition de QSO', 'Fichier › Synchroniser avec Swisslog (PC) : synchronisation dans les deux sens avec Swisslog sur le PC — petit programme Windows à télécharger (clé personnelle) : nouveaux QSO de la base Swisslog envoyés au log en ligne sans doublon, QSO du log en ligne déposés en fichier ADIF à importer dans Swisslog ; toutes les X minutes'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.51'),
     el('ul', {}, ['E-mail d’essai : choix de l’adresse de destination et réponse du serveur d’envoi affichée (ex. « 250 Ok: queued as … »)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.50 / 1.49'),

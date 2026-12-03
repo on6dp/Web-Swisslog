@@ -1,0 +1,35 @@
+SWISSLOG Web — synchronisation avec Swisslog sur le PC
+======================================================
+
+Ce dossier synchronise votre Swisslog (Windows) avec votre log SWISSLOG Web en ligne, dans les deux sens :
+
+  - PC -> en ligne : les nouveaux QSO de votre base Swisslog (.mdb) sont envoyés au log en ligne
+    (les QSO déjà présents ne sont pas envoyés deux fois).
+  - en ligne -> PC : les QSO faits dans le log en ligne (ou reçus de WSJT-X, N1MM… par le serveur) arrivent
+    dans un fichier ADIF, dans le dossier « dossierImport » de config.json. Importez ce fichier dans Swisslog :
+    Fichier › Importation QSO's › ADIF. Une bulle Windows vous prévient quand un fichier arrive.
+
+1. Placez ce dossier où vous voulez (par exemple C:\Swisslog5\SWISSLOG-Web-Sync) — pas dans « Téléchargements ».
+
+2. Ouvrez config.json avec le Bloc-notes et vérifiez :
+     "baseSwisslog"      : le chemin de votre base Swisslog (.mdb), par exemple C:\\Swisslog5\\ON6DP.mdb
+                           (dans un fichier .json, chaque \ s'écrit \\)
+     "dossierImport"     : où déposer les fichiers ADIF à importer dans Swisslog
+     "intervalleMinutes" : tous les combien de minutes synchroniser (5 par défaut)
+     "motDePasseBase"    : seulement si votre base Swisslog est protégée par un mot de passe
+   Ne donnez à personne la ligne « cle » : c'est votre accès au log en ligne.
+
+3. Double-cliquez sur « Synchroniser-maintenant.cmd » pour un premier essai.
+   La première fois, tous les QSO de Swisslog sont comparés au log en ligne : seuls ceux qui manquent sont ajoutés.
+   Le résultat s'affiche et reste dans journal.txt.
+
+4. Pour que ça tourne tout seul : double-cliquez sur « Installer-synchro-automatique.cmd ».
+   La synchronisation démarre à chaque ouverture de session Windows et se fait toutes les X minutes, fenêtre cachée.
+   Pour l'arrêter : « Desinstaller-synchro.cmd ».
+
+Bon à savoir
+  - Seuls les NOUVEAUX QSO passent d'un côté à l'autre. Une modification ou une suppression d'un ancien QSO
+    n'est pas synchronisée.
+  - Si Swisslog garde la base bloquée pendant qu'il est ouvert, l'envoi se fera au cycle suivant, Swisslog fermé.
+  - Clé perdue ou volée : dans le log en ligne, Fichier › Synchroniser avec Swisslog (PC) › Supprimer la clé,
+    puis créez-en une nouvelle et retéléchargez ce dossier.

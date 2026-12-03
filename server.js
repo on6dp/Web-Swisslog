@@ -7,8 +7,10 @@ const { pipeline } = require('node:stream/promises');
 const fs = require('node:fs');
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
+const crypto = require('crypto');
 const { SCHEMA, FIELDS, parseCty, lookupIn } = require('./lib/common');
-const { zipFile, unzipFirst } = require('./lib/zip');
+const { zipFile, unzipFirst, zipBuffers } = require('./lib/zip');
+const { importSwisslog } = require('./lib/swisslog-import');
 const { spawn } = require('node:child_process');
 const { mdbAvailable, convertMdb } = require('./lib/mdb');
 const statdb = require('./lib/statdb');
@@ -37,7 +39,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '1.51'; // à augmenter à chaque mise à jour publiée
+const VERSION = '1.52'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-02'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -441,7 +443,8 @@ function autoUpdate(why = 'nuit') {
           await statUpdateOnline(); for (let i = 0; i < 1800 && !['terminé', 'erreur'].includes(statJob.phase); i++) await new Promise((r) => setTimeout(r, 1000));
           if (statJob.phase !== 'terminé') throw new Error(statJob.error || 'délai dépassé');
           const dates = readJson(AWINFO_FILE); for (const x of awinfoList()) if (x.present) dates[x.table] = new Date().toISOString(); fs.writeFileSync(AWINFO_FILE, JSON.stringify(dates));
-          done.push(`base des statistiques et listes de membres / références (${d.toISOString().slice(0, 10)})`); } }
+          done.push(`base des statistiques et listes de membres / références (${d.toISOString().slice(0, 10)})`);
+          const names = memberDefsAll().filter((x) => x.present).map((x) => x.name); if (names.length) { const mj = memberUpdate(names); for (let i = 0; i < 3600 && !mj.done; i++) await new Promise((r) => setTimeout(r, 1000)); done.push(`numéros de membre / références recopiés dans les QSO et le Callbook (${names.length} statistiques)`); } } }
       catch (e) { errors.push('base des statistiques : ' + e.message); }
     }
     Object.assign(c, { last: new Date().toISOString(), why, done, errors }); autoSave(c);
@@ -686,6 +689,9 @@ function awinfoUpdate(tables) {
         j.cnt = rows.length; dates[TU] = new Date().toISOString(); done.push(`${TU.slice(4)} (${rows.length})`); j.say(`${TU.slice(4)} : ${rows.length} membres / références importés.`); }
       src.close(); fs.writeFileSync(AWINFO_FILE, JSON.stringify(dates));
       j.result = `Listes mises à jour : ${done.join(', ') || 'aucune'}.` + (miss.length ? ` Absentes de Swlstat.mdb : ${miss.join(', ')}.` : '');
+      // numéros de membre recopiés ensuite dans les QSO et les fiches Callbook (comme « Mise à jour des QSO's basés sur la statistique du call »)
+      const gotSet = new Set(got.map((t) => t.toUpperCase())), names = memberDefsAll().filter((d) => d.present && gotSet.has(String(d.table).toUpperCase())).map((d) => d.name);
+      if (names.length) { try { memberUpdate(names); j.result += ` Numéros de membre recopiés dans les QSO et le Callbook (${names.join(', ')}) : en cours.`; } catch (_) {} }
     } finally { fs.rm(tmp, { force: true }, () => {}); }
   });
 }
@@ -1069,6 +1075,23 @@ function listQso(u) {
   return { total, rows };
 }
 
+// ---------------------------------------------------------------- synchronisation avec Swisslog sur le PC (programme Windows, clé « Bearer »)
+// DATA/sync.json : { hash (sha256 de la clé), created, carnet, lastPullId, lastPush, lastPull, pushed, pulled } ; clé = <owner|INDICATIF>.<secret>
+const SYNC_FILE = path.join(DATA, 'sync.json');
+const syncConf = (dir = DATA) => readJson(path.join(dir, 'sync.json'));
+const syncSave = (c) => fs.writeFileSync(SYNC_FILE, JSON.stringify(c, null, 1), { mode: 0o600 });
+const sha = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
+const syncPrefix = () => TENANT || 'owner';
+// à qui appartient une clé : 'self' (ce log) ou { tenant } (log d'un inscrit, relayé par le log principal)
+function syncWho(tok) {
+  const m = /^([A-Za-z0-9/_-]{1,20})\.([a-f0-9]{48})$/.exec(String(tok || '')); if (!m) return null;
+  const eq = (h) => h && h.length === 64 && crypto.timingSafeEqual(Buffer.from(h), Buffer.from(sha(tok)));
+  if (m[1] === syncPrefix()) return eq(syncConf().hash) ? 'self' : null;
+  if (!TENANT && typeof tenants !== 'undefined' && tenants) { const u = tenants.get(m[1]); if (u && u.status === 'active' && eq(syncConf(tenants.dirOf(u.call)).hash)) return { tenant: u.call }; }
+  return null;
+}
+function syncDb(c) { const n = c.carnet && NAME_RE.test(c.carnet) ? c.carnet : dbName; return n === dbName ? { d: db, n, own: false } : { d: new DatabaseSync(dbFile(n)), n, own: true }; }
+const PC_MARK = '%"app_on6dplog_src":"pc"%';
 const auth = new Auth(DATA);
 // ---------------------------------------------------------------- comptes inscrits (SWISSLOG Web) : un log séparé par inscrit
 // le processus d'un inscrit reçoit SWL_TENANT=<indicatif> : pas de gestion des comptes chez lui
@@ -1184,7 +1207,15 @@ const server = http.createServer(async (req, res) => {
         return send(res, 200, msgPage('Adresse e-mail confirmée', cu.status === 'active' ? 'Votre compte est actif : vous pouvez vous connecter.' : 'Votre compte sera actif dès que l’administrateur l’aura accepté. Vous recevrez un e-mail.', L), 'text/html; charset=utf-8');
       }
       if (p === '/api/logout') { auth.logout(req); return send(res, 200, { ok: true }, undefined, { 'Set-Cookie': `sid=; Path=/; HttpOnly; SameSite=Strict${secure}; Max-Age=0` }); }
-      const sess = auth.check(req);
+      // programme de synchronisation du PC : clé « Bearer » au lieu de la session
+      let bearerOk = false;
+      if (p.startsWith('/api/sync/') && /^Bearer /i.test(String(req.headers.authorization || ''))) {
+        const who = syncWho(String(req.headers.authorization).slice(7).trim());
+        if (!who) { await new Promise((ok) => setTimeout(ok, 500)); return send(res, 401, { error: 'Clé de synchronisation invalide' }); }
+        if (who.tenant) return tenants.proxy(req, res, who.tenant);
+        bearerOk = true;
+      }
+      const sess = bearerOk ? { user: 'sync' } : auth.check(req);
       // compte inscrit : tout passe à son propre log (processus séparé)
       if (sess && sess.tenant && tenants) { const tu = tenants.get(sess.user);
         if (!tu || tu.status !== 'active') { auth.dropUser(sess.user); return p.startsWith('/api/') ? send(res, 401, { error: 'Connexion requise', login: true }) : send(res, 200, loginPage(reqLang(req)), 'text/html; charset=utf-8'); }
@@ -1198,6 +1229,59 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/info' && req.method === 'GET') {
       const all = db.prepare('SELECT COUNT(*) n, COUNT(DISTINCT call) c FROM qso').get();
       return send(res, 200, { tenant: TENANT || null, accounts: !!(tenants && auth.enabled), myCall: stationCall(), myGrid: stationGrid(), defaultCall: MY_CALL, defaultGrid: MY_GRID, qsos: all.n, calls: all.c, cty: cty.loaded, ctyVersion: cty.version || null, db: dbName, dbFile: dbFile(dbName), version: VERSION, versionDate: VERSION_DATE });
+    }
+    // Fichier › Synchroniser avec Swisslog (PC)
+    if (p.startsWith('/api/sync/')) {
+      const isBearer = /^Bearer /i.test(String(req.headers.authorization || ''));
+      if (isBearer && syncWho(String(req.headers.authorization).slice(7).trim()) !== 'self') return send(res, 401, { error: 'Clé de synchronisation invalide' });
+      const c = syncConf();
+      if (p === '/api/sync/status' && req.method === 'GET' && !isBearer) { const { hash, ...pub } = c; return send(res, 200, { ...pub, hasKey: !!hash, carnet: c.carnet || dbName }); }
+      if (p === '/api/sync/key' && req.method === 'POST' && !isBearer) {
+        const tok = `${syncPrefix()}.${crypto.randomBytes(24).toString('hex')}`, mx = db.prepare('SELECT IFNULL(MAX(id), 0) m FROM qso').get().m;
+        syncSave({ ...c, hash: sha(tok), created: new Date().toISOString(), carnet: dbName, lastPullId: c.carnet === dbName && c.lastPullId ? c.lastPullId : mx }); return send(res, 200, { key: tok, carnet: dbName });
+      }
+      if (p === '/api/sync/key' && req.method === 'DELETE' && !isBearer) { delete c.hash; syncSave(c); return send(res, 200, { ok: true }); }
+      if (p === '/api/sync/agent' && req.method === 'POST' && !isBearer) { // paquet du programme pour le PC (config.json rempli)
+        const b = JSON.parse((await readBody(req, 20000)).toString('utf8')); if (!c.hash || sha(b.key || '') !== c.hash) return send(res, 400, { error: 'Clé inconnue : créez une nouvelle clé' });
+        const dir = path.join(__dirname, 'pc-sync'), rd = (f) => fs.readFileSync(path.join(dir, f));
+        const conf = { serveur: baseUrl(req), cle: b.key, baseSwisslog: String(b.mdb || 'C:\\Swisslog5\\ON6DP.mdb').slice(0, 300), dossierImport: String(b.dir || 'C:\\Swisslog5\\A-importer-de-SWISSLOG-Web').slice(0, 300), intervalleMinutes: Math.max(1, Math.min(1440, parseInt(b.every, 10) || 5)), motDePasseBase: '' };
+        const lis = '\ufeff' + fs.readFileSync(path.join(dir, 'LISEZMOI.txt'), 'utf8').replace(/\r?\n/g, '\r\n');
+        const zip = zipBuffers([{ name: 'SWISSLOG-Web-Sync/LISEZMOI.txt', data: lis }, { name: 'SWISSLOG-Web-Sync/config.json', data: JSON.stringify(conf, null, 2) },
+          ...['SWISSLOG-Web-Sync.ps1', 'Synchroniser-maintenant.cmd', 'Installer-synchro-automatique.cmd', 'Desinstaller-synchro.cmd'].map((f) => ({ name: 'SWISSLOG-Web-Sync/' + f, data: rd(f) }))]);
+        return send(res, 200, zip, 'application/zip', { 'Content-Disposition': 'attachment; filename="SWISSLOG-Web-Sync.zip"' });
+      }
+      if (!isBearer) return send(res, 403, { error: 'clé requise' });
+      // PC -> en ligne : lignes LOGBOOK (+ PQTH, BANDS, MODES, MYQTH) de la base Swisslog, converties comme « BD SWISSLOG »
+      if (p === '/api/sync/push' && req.method === 'POST') {
+        const b = JSON.parse((await readBody(req, 100 * 1024 * 1024)).toString('utf8')), carnet = c.carnet && NAME_RE.test(c.carnet) ? c.carnet : dbName;
+        const tmp = path.join(DATA, '.sync-' + Date.now().toString(36) + '.sqlite'), t = new DatabaseSync(tmp);
+        try {
+          const put = (name, rows) => { rows = Array.isArray(rows) ? rows : []; const cols = [...new Set(rows.flatMap((r) => Object.keys(r)))].filter((k) => /^[A-Za-z0-9_]{1,60}$/.test(k));
+            if (!cols.length) { t.exec(`CREATE TABLE ${name} (${name === 'LOGBOOK' ? 'L_CALL, L_QSONR, L_DATE, L_TIME' : name === 'PQTH' ? 'P_QTHID' : name === 'BANDS' ? 'BANDID, BAND' : name === 'MODES' ? 'MODEID, MODE' : 'MY_QTHID'})`); return; }
+            t.exec(`CREATE TABLE ${name} (${cols.map((x) => `"${x}"`).join(', ')})`); const ins = t.prepare(`INSERT INTO ${name} VALUES (${cols.map(() => '?').join(', ')})`);
+            t.exec('BEGIN'); for (const r of rows) ins.run(...cols.map((x) => { const val = r[x]; return val === undefined || val === null ? null : typeof val === 'object' ? JSON.stringify(val) : val; })); t.exec('COMMIT'); };
+          put('LOGBOOK', b.logbook); put('PQTH', b.pqth); put('BANDS', b.bands); put('MODES', b.modes); put('MYQTH', b.myqth); t.close();
+          const r = importSwisslog({ src: tmp, ctry: fs.existsSync(CTRYDB) ? CTRYDB : null, data: DATA, carnet, mode: 'add', skipDup: true, markExtra: { app_on6dplog_src: 'pc' } });
+          syncSave({ ...syncConf(), lastPush: new Date().toISOString(), pushed: (c.pushed || 0) + r.n });
+          if (r.n && carnet === dbName) sse('udplog', { call: `${r.n} QSO venus de Swisslog (PC)`, src: 'pc' });
+          return send(res, 200, { added: r.n, skipped: r.skipped, bad: r.bad });
+        } catch (e) { try { t.close(); } catch (_) {} return send(res, 400, { error: e.message }); } finally { fs.rm(tmp, { force: true }, () => {}); }
+      }
+      // en ligne -> PC : QSO faits dans le log en ligne depuis la dernière synchronisation (ADIF), confirmés ensuite par /ack
+      if (p === '/api/sync/pull' && req.method === 'GET') {
+        const { d, own } = syncDb(c);
+        try { const rows = d.prepare(`SELECT * FROM qso WHERE id > ? AND (extra IS NULL OR extra NOT LIKE ?) ORDER BY id LIMIT 5000`).all(c.lastPullId || 0, PC_MARK);
+          const upto = rows.length ? rows[rows.length - 1].id : (c.lastPullId || 0);
+          const adif = rows.length ? `SWISSLOG Web ${VERSION} — synchronisation\n<ADIF_VER:5>3.1.4 <PROGRAMID:12>SWISSLOG Web <EOH>\n` + rows.map((q) => rowToAdif({ ...q, extra: null })).join('') : '';
+          syncSave({ ...syncConf(), lastPull: new Date().toISOString() });
+          return send(res, 200, { n: rows.length, upto, adif }); } finally { if (own) d.close(); }
+      }
+      if (p === '/api/sync/ack' && req.method === 'POST') {
+        const b = JSON.parse((await readBody(req, 10000)).toString('utf8')), up = +b.upto || 0, cur = syncConf();
+        if (up > (cur.lastPullId || 0)) { const { d, own } = syncDb(cur); try { const n = d.prepare('SELECT COUNT(*) n FROM qso WHERE id > ? AND id <= ? AND (extra IS NULL OR extra NOT LIKE ?)').get(cur.lastPullId || 0, up, PC_MARK).n; syncSave({ ...cur, lastPullId: up, pulled: (cur.pulled || 0) + n }); } finally { if (own) d.close(); } }
+        return send(res, 200, { ok: true });
+      }
+      return send(res, 404, { error: 'inconnu' });
     }
     // Options › Comptes des utilisateurs (inscriptions) : propriétaire seulement
     if (p.startsWith('/api/users')) {
