@@ -2857,6 +2857,7 @@ function qsoForm(mode, data = {}) {
     comment: el('textarea', { rows: 5, 'aria-label': 'Commentaires (Station)' }), name: el('input', { 'aria-label': 'Nom / Prénom' }), street: el('input', { 'aria-label': 'Rue' }), zip: el('input', { 'aria-label': 'Code', style: 'width:90px' }),
     city: el('input', { 'aria-label': 'Ville' }), region: el('input', { 'aria-label': 'Région (adresse)' }), country: el('input', { 'aria-label': 'Pays (adresse)' }) };
   let cbRow = null, cbX = {}, cbDirty = false, cbCall = '';
+  const memHint = el('div', { class: 'hint', style: 'font-size:11px;padding:2px 4px' });
   const spIn = new Map(), spBody = el('tbody'), badges = el('div', { class: 'stbadges' }), cbSt = el('span', { class: 'hint' });
   for (const [k, e] of Object.entries(SF)) e.addEventListener('input', () => { cbDirty = true; if (k === 'mgr') f.qsl_via.value = e.value; });
   memberStats().then((defs) => spBody.replaceChildren(...defs.filter(([lab]) => AO().members[lab] !== false).map(([lab, key]) => { const i = el('input', { class: 'cell up', 'aria-label': lab }); i.addEventListener('input', () => { cbDirty = true; drawBadges(); }); spIn.set(key, i);
@@ -2873,7 +2874,10 @@ function qsoForm(mode, data = {}) {
     cbCall = call; cbRow = null; cbX = {}; lists = {};
     if (call.length >= 3) try { const r = await api('/api/cbtable/' + encodeURIComponent(call)); if (r.call !== cbCall) return; cbRow = r.row; lists = r; try { cbX = cbRow && cbRow.extra ? JSON.parse(cbRow.extra) : {}; } catch (_) { cbX = {}; } } catch (_) {}
     // numéros de membre : fiche Callbook, sinon tables d'information des statistiques (INF_AGCW, INF_EPC…)
-    if (call.length >= 3) try { const m = await api('/api/members?call=' + encodeURIComponent(call)); if (call !== cbCall) return; for (const [k, v] of Object.entries(m)) if (!cbX[k]) cbX[k] = v; } catch (_) {}
+    memHint.textContent = '';
+    if (call.length >= 3) try { const m = await api('/api/members?diag=1&call=' + encodeURIComponent(call)); if (call !== cbCall) return; for (const [k, v] of Object.entries(m.values || {})) if (!cbX[k]) cbX[k] = v;
+      const n = Object.keys(m.values || {}).length;
+      memHint.textContent = m.empty && m.empty.length ? `Listes de membres vides : ${m.empty.join(', ')} — Outils › Mettre à jour information de diplômes (internet) › Mise à jour COMPLÈTE.` : n ? '' : `${call} n’est membre d’aucun de ces clubs (d’après les listes chargées).`; } catch (_) {}
     fillStation();
   }
   async function saveStation(call) {
@@ -2891,7 +2895,7 @@ function qsoForm(mode, data = {}) {
   const stationPane = el('div', { class: 'qthpane stpane' }, el('div', { class: 'stleft' },
     el('div', { class: 'cbrow' }, LL('Indicatif :', SF.call), LL('QSL-Manager:', SF.mgr)), LL('Nom', SF.operator), el('div', { class: 'cbrow' }, LL('Home-QTH', SF.homeqth), LL('Home-DXCC', SF.homedxcc)),
     el('div', { class: 'tabs' }, tbC, tbA), stC, stA, badges),
-    el('div', { class: 'statbox' }, el('div', { class: 'statscroll' }, el('table', { class: 'mini-table stat' }, el('thead', {}, el('tr', {}, el('th', {}, 'Statistique'), el('th', {}, 'Valeur'))), spBody))));
+    el('div', { class: 'statbox' }, el('div', { class: 'statscroll' }, el('table', { class: 'mini-table stat' }, el('thead', {}, el('tr', {}, el('th', {}, 'Statistique'), el('th', {}, 'Valeur'))), spBody)), memHint));
   const panes = { 'QTH': qthPane, 'Station': stationPane, 'Préc.QSOs': prevBox, 'QSL-Info': qslPane, 'Commentaires': comPane, 'Mon QTH': myPane, 'Callbook': cbPane, "Nouv.QSOs": newBox };
   const pane = el('div', { class: 'tabpane' });
   const tabs = el('div', { class: 'tabs bottom' });
@@ -6615,6 +6619,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.58'),
+    el('ul', {}, ['Onglet Station : sous la liste des clubs, un message dit si les listes de membres ne sont pas encore chargées (et lesquelles), ou si l’indicatif n’est membre d’aucun club'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.57 / 1.56'),
     el('ul', {}, ['Ajout / Edition de QSO, onglet QTH : bouton ▾ à côté de chaque statistique (POTA, SOTA, WCA, ILLW, DME…) — liste des références de sa table d’information, d’abord celles du pays du QSO, avec recherche par référence ou par nom ; un clic la met dans le QSO. En tapant 2 caractères ou plus dans la case (ex. « BE- » pour POTA), la liste des références qui commencent ainsi s’ouvre sous la case : ↓ ↑ puis Entrée, ou clic'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.55'),

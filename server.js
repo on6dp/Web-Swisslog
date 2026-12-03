@@ -39,7 +39,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '1.57'; // à augmenter à chaque mise à jour publiée
+const VERSION = '1.58'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-02'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -2375,8 +2375,13 @@ const server = http.createServer(async (req, res) => {
       const call = String(u.searchParams.get('call') || '').toUpperCase().trim(), out = {}; if (call.length < 3) return send(res, 200, out);
       const parts = call.split('/'), base = parts.length === 1 ? call : parts.reduce((a, b) => (b.length > a.length ? b : a), '');
       let s, defs = []; try { s = sdbOpen(); defs = memberDefsAll().filter((d) => d.present && d.field.startsWith('C_SP')); } catch (_) { return send(res, 200, out); }
+      const empty = [];
       for (const d of defs) { try { const cc = d.call.replace(/"/g, ''), r = s.prepare(`SELECT ${d.key ? `"${d.key.replace(/"/g, '')}"` : "'Y'"} AS v FROM "${d.table.replace(/"/g, '')}" WHERE UPPER(TRIM("${cc}")) IN (?, ?) LIMIT 1`).get(call, base);
-        if (r) out['c_sp' + d.field.slice(4)] = String(r.v ?? 'Y').trim() || 'Y'; } catch (_) {} }
+        if (r) out['c_sp' + d.field.slice(4)] = String(r.v ?? 'Y').trim() || 'Y';
+        else if (!s.prepare(`SELECT 1 FROM "${d.table.replace(/"/g, '')}" LIMIT 1`).get()) empty.push(d.name); } catch (_) { empty.push(d.name); } }
+      // listes de membres vides (pas encore chargées) : signalées dans l'onglet Station
+      for (const d of memberDefsAll().filter((x) => !x.present && x.field.startsWith('C_SP'))) empty.push(d.name);
+      if (u.searchParams.get('diag')) return send(res, 200, { values: out, empty, lists: defs.length });
       return send(res, 200, out);
     }
     // Outils › Résoudre les conflits de champ de statistique : statistiques privées qui utilisent le même champ (P_DIPL_n, C_SPn) qu'une statistique standard
