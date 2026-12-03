@@ -3613,7 +3613,7 @@ async function doCompact() {
   try { const r = await api('/api/compact', { method: 'POST' }); alertWin(`Base de données compressée : ${fmtSize(r.before)} → ${fmtSize(r.after)}.`); }
   catch (e) { alertWin('Erreur : ' + e.message); }
 }
-async function reconnect() { try { await api('/api/reconnect', { method: 'POST' }); await load(); alertWin('Connexion à la base de données rafraîchie.'); } catch (e) { alertWin('Erreur : ' + e.message); } }
+async function reconnect() { try { const r = await api('/api/reconnect', { method: 'POST' }); memberDefs = null; CB_OPTS = null; await loadConfig(); await loadGroups().catch(() => {}); await load(); infoWin(`Connexion à la base de données rafraîchie : carnet ${S.info.db} (${(r.n || 0).toLocaleString('fr-BE')} QSO), configuration, statistiques et table des pays relus.`); } catch (e) { alertWin('Erreur : ' + e.message); } }
 // Sauve le bureau en quittant : aussi quand on ferme l'onglet ou le navigateur (pas seulement Fichier › Quitter)
 addEventListener('pagehide', () => { try { if (pref('saveOnQuit') && !WINONLY) saveDesk(); } catch (_) {} });
 function quit() {
@@ -6368,6 +6368,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.34'),
+    el('ul', {}, ['Outils › Rafraîchit la connexion de la base de données : rouvre le carnet, relit la configuration, la base des statistiques et la table des pays (après une modification faite en dehors du log)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.33'),
     el('ul', {}, ['Outils › Mise à zéro du compteur de BD : après suppression des derniers QSO, le prochain QSO reprend le numéro qui suit le plus grand N° existant'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.32'),

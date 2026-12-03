@@ -33,7 +33,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '1.33'; // à augmenter à chaque mise à jour publiée
+const VERSION = '1.34'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-02'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1369,7 +1369,8 @@ const server = http.createServer(async (req, res) => {
       db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); db.exec('VACUUM'); db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
       return send(res, 200, { before, after: dbSize(dbName) });
     }
-    if (p === '/api/reconnect' && req.method === 'POST') { openDb(dbName); return send(res, 200, { ok: true }); }
+    // Outils › Rafraîchit la connexion de la base de données : rouvre le carnet, la base des statistiques et la table des pays (après une modification faite en dehors du log : import, outil, sqlite3…)
+    if (p === '/api/reconnect' && req.method === 'POST') { openDb(dbName); cfgCache = null; sdbClose(); try { swlctry.close(); } catch (_) {} const n = db.prepare('SELECT COUNT(*) n FROM qso').get().n; return send(res, 200, { ok: true, n }); }
 
     // ---------- export (Fonctions > Exporte les données, Outils > Export vers WSJT-X/JTDX)
     if ((p === '/api/export' || p === '/api/export-adif') && req.method === 'GET') {
