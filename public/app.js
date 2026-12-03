@@ -749,6 +749,7 @@ function renderRows() {
   renderPager();
   $('#srcinfo').textContent = S.source.label;
 }
+const IDX_FILTER = new Set(['call', 'band', 'mode', 'cont', 'gridsquare', 'country', 'station_callsign', 'name', 'qth']); // colonnes filtrables par début (LIKE)
 function renderPager() {
   const pages = Math.max(1, Math.ceil(S.total / S.pageSize));
   const col = COLS.find((c) => c[0] === S.sort) || COLS[0];
@@ -756,7 +757,10 @@ function renderPager() {
   const keys = numeric ? '0123456789'.split('') : 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'.split('');
   const r1 = $('#nav1'); r1.replaceChildren(
     el('span', { class: 'mark', title: 'Index sur la colonne de tri : ' + col[1] }, '▮'),
-    ...keys.map((k) => el('button', { title: `Aller au premier QSO dont « ${col[1]} » commence par ${k}`, onclick: () => seek(k) }, numeric ? k + '...' : k)),
+    // lettre / chiffre : n'affiche que les QSO dont la colonne de tri commence par ce caractère (bouton rouge) ; 2e clic = tout
+    ...keys.map((k) => { const flt = !numeric && IDX_FILTER.has(S.sort), on = flt && S.filters[S.sort] === k;
+      return el('button', { class: on ? 'on' : '', title: flt ? (on ? `Afficher à nouveau tous les QSO` : `Seulement les QSO dont « ${col[1]} » commence par ${k}`) : `Aller au premier QSO dont « ${col[1]} » commence par ${k}`,
+        onclick: () => { if (!flt) return seek(k); if (on) delete S.filters[S.sort]; else S.filters[S.sort] = k; S.page = 0; S.selId = null; load(); } }, numeric ? k + '...' : k); }),
     el('span', { class: 'pinfo' }, `Page ${S.page + 1} / ${pages}`),
     el('span', { class: 'mark', title: 'Aller au n-ième QSO de la liste' }, '▮'),
     ...[1, 10, 100, 1000, 10000, 100000, 1000000, 10000000].map((n) => el('button', { title: `Aller au QSO n° ${n.toLocaleString('fr-BE')} de la liste`, disabled: n > S.total && n !== 1, onclick: () => goPos(n - 1) }, String(n))));
@@ -6562,6 +6566,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.53'),
+    el('ul', {}, ['Carnet : les boutons A…Z / 0…9 n’affichent plus que les QSO dont la colonne de tri commence par ce caractère (ex. J : seulement les indicatifs en J) ; le bouton choisi est en rouge, un 2e clic réaffiche tout. Pour les colonnes numériques (N° record, date, fréquence), le bouton saute toujours au premier QSO'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.52'),
     el('ul', {}, ['Numéros de membre des clubs : après une mise à jour des listes (Outils › Mettre à jour information de diplômes, ou la mise à jour automatique de nuit), ils sont recopiés tout seuls dans les QSO et les fiches Callbook — visibles dans l’onglet Station de l’Ajout / Edition de QSO', 'Fichier › Synchroniser avec Swisslog (PC) : synchronisation dans les deux sens avec Swisslog sur le PC — petit programme Windows à télécharger (clé personnelle) : nouveaux QSO de la base Swisslog envoyés au log en ligne sans doublon, QSO du log en ligne déposés en fichier ADIF à importer dans Swisslog ; toutes les X minutes'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.51'),
