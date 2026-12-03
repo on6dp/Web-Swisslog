@@ -243,7 +243,7 @@ const MENUS = () => ({
     [() => `Mise à jour de la table des pays${CTRYV.date ? ` (Dernière version: ${new Date(CTRYV.date).toLocaleDateString('fr-BE', { day: 'numeric', month: 'short', year: 'numeric' })})` : ''}`, () => ctryUpdateOnline()], SEP,
     ['Administration des diplômes', NA],
     ['Créer / Modifier définitions de diplôme', NA],
-    ['Diplômes des Châteaux', null, { sub: [['Définir DCE,DCI,DCFP,DFCF,DMHP and BCA de WCA', NA], ['Définir WCA de DCE,DCI,DCFP,DFCF,DMHP et BCA', NA]] }],
+    ['Diplômes des Châteaux', null, { sub: [['Définir DCE,DCI,DCFP,DFCF,DMHP and BCA de WCA', () => winCastle(true)], ['Définir WCA de DCE,DCI,DCFP,DFCF,DMHP et BCA', () => winCastle(false)]] }],
     ['Définir DME de DCE, DEE, DEFE, DMVE, DMVEA, DVGE et EA PUENTES', NA],
     ['Définir TPEA et Région de DME', NA], SEP,
     ['Séquencer à nouveau les QSOs', () => confirmWin(`Renuméroter les ${(S.info.qsos || 0).toLocaleString('fr-BE')} QSO du carnet ${S.info.db} dans l’ordre chronologique : le plus ancien devient le n° 1, le plus récent le n° ${(S.info.qsos || 0).toLocaleString('fr-BE')}. Une sauvegarde du carnet est faite juste avant (Fichier › Restaure).`, 'Séquencer', async () => {
@@ -1110,6 +1110,16 @@ async function statUpdateOnline() {
     if (j.phase === 'terminé' || j.phase === 'erreur' || !wins.has(id)) { clearInterval(t); STATV = await api('/api/statdb/version').catch(() => STATV); memberDefs = null;
       if (j.phase === 'terminé') { closeWin(id); const iw = 'statupdok'; makeWin(iw, 'Information', el('div', {}, el('div', { class: 'msg' }, el('span', { style: 'font-size:26px;float:left;margin:0 12px 6px 0' }, 'ℹ️'), `${j.result || 'Base des statistiques mise à jour'}. Le log va se recharger à présent pour terminer la mise à jour.`),
         el('div', { class: 'wbtns', style: 'justify-content:center' }, el('button', { class: 'ok', onclick: () => { closeWin(iw); if (pref('saveOnQuit')) saveDesk(); location.reload(); } }, 'OK'))), { w: 560, x: 340, y: 180 }); } } }, 1000);
+}
+// Outils › Diplômes des Châteaux : WCA → références nationales, ou l'inverse (table INF_WCA)
+function winCastle(toNat) {
+  const id = 'castle'; if (wins.has(id)) closeWin(id, true);
+  const log = el('pre', { class: 'qslog', style: 'flex:1;height:auto' }); let timer = null;
+  const go = el('button', { class: 'ok', onclick: async () => { try { const r = await jpost('/api/castle', { toNational: toNat }); go.disabled = true; log.textContent = '';
+    timer = setInterval(async () => { const j = await api('/api/qslsync/job/' + r.id).catch(() => null); if (!j) return; log.textContent = j.log.join('\n'); log.scrollTop = 1e9; if (j.done) { clearInterval(timer); go.disabled = false; load(); } }, 800); } catch (e) { alertWin(e.message); } } }, 'Début');
+  makeWin(id, toNat ? 'Définir DCE, DCI, DCFP, DFCF, DMHP et BCA de WCA' : 'Définir WCA de DCE, DCI, DCFP, DFCF, DMHP et BCA', el('div', { class: 'qsw' },
+    el('div', { class: 'qph' }, toNat ? 'Pour chaque QSO avec une référence WCA, la référence nationale correspondante (colonne HOME_REF de INF_WCA) est mise dans la statistique DCE, DCI, DCFP, DFCF, DMHP ou BCA qui la contient.' : 'Pour chaque QSO sans référence WCA mais avec une référence DCE, DCI, DCFP, DFCF, DMHP ou BCA, la référence WCA correspondante (INF_WCA) est ajoutée.'),
+    log, el('div', { class: 'wbtns', style: 'justify-content:center' }, go, el('button', { onclick: () => { if (timer) clearInterval(timer); closeWin(id); } }, 'Fermer'))), { w: 640, h: 460, x: 300, y: 60 });
 }
 // Outils › Export de log vers WSJT-X/JTDX : indicatif, modes choisis → wsjtx_log.adi (enregistré dans le dossier choisi avec Chrome / Edge, sinon téléchargé)
 function winWsjtExport() {
@@ -6211,6 +6221,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.26'),
+    el('ul', {}, ['Outils › Diplômes des Châteaux : WCA → références DCE, DCI, DCFP, DFCF, DMHP, BCA (et l\'inverse) d\'après la table INF_WCA (WCA / HOME_REF)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.25'),
     el('ul', {}, ['Outils › Diplômes des Châteaux : sous-menu comme Swisslog (Définir DCE, DCI, DCFP, DFCF, DMHP et BCA de WCA ; Définir WCA de …)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.24'),

@@ -33,7 +33,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '1.25'; // à augmenter à chaque mise à jour publiée
+const VERSION = '1.26'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-02'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -591,6 +591,29 @@ function memberUpdate(names) {
       j.pct = Math.round(((k + 1) / defs.length) * 100); j.say(`${d.name} (${d.table} → ${d.field}) : ${map.size} membres, ${n} QSO mis à jour${cbn ? `, ${cbn} fiche(s) Callbook` : ''}.`);
     }
     j.say('Terminé.');
+  });
+}
+// Outils › Diplômes des Châteaux : références WCA ↔ références nationales (DCE, DCI, DCFP, DFCF, DMHP, BCA) avec la table INF_WCA (WCA, HOME_REF)
+function castleSync(toNational) {
+  return qsync.run('castle', async (j) => {
+    const s = sdbOpen(), defs = {}; for (const t of ['PRIV_STAT', 'STD_STAT']) { let rows = []; try { rows = s.prepare(`SELECT NAME, FIELD, DESCTABLE, DESCKEY FROM ${t}`).all(); } catch (_) {} for (const r of rows) if (!defs[String(r.NAME).toUpperCase()]) defs[String(r.NAME).toUpperCase()] = r; }
+    const fk = (n) => { const d = defs[n]; const m = d && String(d.FIELD || '').replace(/^.*\./, '').toUpperCase().match(/^P_DIPL_(\d+)$/); return m ? 'app_swisslog_p_dipl_' + m[1] : null; };
+    const wk = fk('WCA'); if (!wk) throw new Error('Statistique WCA introuvable (champ P_DIPL) dans la base des statistiques');
+    const wca = s.prepare('SELECT WCA, HOME_REF FROM INF_WCA').all(); if (!wca.length) throw new Error('Table INF_WCA vide ou absente');
+    const NAT = ['DCE', 'DCI', 'DCFP', 'DFCF', 'DMHP', 'BCA'].filter((n) => fk(n) && defs[n].DESCTABLE);
+    const natSet = {}; for (const n of NAT) { try { natSet[n] = new Set(s.prepare(`SELECT "${String(defs[n].DESCKEY || 'REF').replace(/"/g, '')}" AS k FROM "${String(defs[n].DESCTABLE).replace(/"/g, '')}"`).all().map((r) => String(r.k || '').trim().toUpperCase())); } catch (_) { natSet[n] = new Set(); } }
+    j.say(`INF_WCA : ${wca.length} châteaux ; listes nationales : ${NAT.map((n) => `${n} (${natSet[n].size})`).join(', ') || 'aucune'}.`);
+    const w2h = new Map(), h2w = new Map(); for (const r of wca) { const w = String(r.WCA || '').trim().toUpperCase(), h = String(r.HOME_REF || '').trim().toUpperCase(); if (w && h) { w2h.set(w, h); h2w.set(h, w); } }
+    const qs = db.prepare('SELECT id, call, extra FROM qso WHERE extra IS NOT NULL').all(), up = db.prepare('UPDATE qso SET extra=? WHERE id=?'); let n = 0;
+    db.exec('BEGIN');
+    try {
+      for (const q of qs) { let x; try { x = JSON.parse(q.extra || '{}') || {}; } catch (_) { continue; } let ch = false;
+        if (toNational) { const w = String(x[wk] || '').trim().toUpperCase(), h = w && w2h.get(w); if (h) for (const nm of NAT) if (natSet[nm].has(h) && x[fk(nm)] !== h) { x[fk(nm)] = h; ch = true; j.say(`${q.call} : ${w} → ${nm} ${h}`); } }
+        else if (!x[wk]) for (const nm of NAT) { const h = String(x[fk(nm)] || '').trim().toUpperCase(), w = h && h2w.get(h); if (w) { x[wk] = w; ch = true; j.say(`${q.call} : ${nm} ${h} → WCA ${w}`); break; } }
+        if (ch) { up.run(JSON.stringify(x), q.id); n++; } }
+      db.exec('COMMIT');
+    } catch (e) { db.exec('ROLLBACK'); throw e; }
+    j.say(`Terminé : ${n} QSO mis à jour.`);
   });
 }
 // Outils › Club Log / HAMLOG / HAMQTH / HRDLOG / QRZ › Télécharger le log : QSO pas encore envoyés (fourchette de dates, indicatif)
@@ -1743,6 +1766,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/memberstats' && req.method === 'GET') { try { return send(res, 200, memberDefsAll()); } catch (e) { return send(res, 200, []); } }
     if (p === '/api/memberstats' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')); try { return send(res, 200, { id: memberUpdate((b.names || []).map(String)).id }); } catch (e) { return send(res, 409, { error: e.message }); } }
+    if (p === '/api/castle' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')); try { return send(res, 200, { id: castleSync(!!b.toNational).id }); } catch (e) { return send(res, 409, { error: e.message }); } }
     if (p === '/api/clublog-dxcc' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')); try { return send(res, 200, { id: clublogDxcc(b).id }); } catch (e) { return send(res, 409, { error: e.message }); } }
     if (p === '/api/upload-log' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')); try { return send(res, 200, { id: bulkUpload(String(b.svc || ''), b).id }); } catch (e) { return send(res, 409, { error: e.message }); } }
     if (p === '/api/qslsync/files' && req.method === 'GET') { const d = qsync.dir(); return send(res, 200, fs.readdirSync(d).filter((f) => /\.adi$/i.test(f)).map((f) => { const st = fs.statSync(path.join(d, f)); return { name: f, size: st.size, date: st.mtime.toISOString() }; }).sort((x, y) => y.date.localeCompare(x.date))); }
