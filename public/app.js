@@ -267,7 +267,9 @@ const MENUS = () => ({
         async () => { const r = await jpost('/api/dbcounter', {}); infoWin(`Compteur remis à zéro : le prochain QSO recevra le N° ${(r.max + 1).toLocaleString('fr-BE')}.`); }); }],
     ['Rafraîchit la connexion de la base de données', () => reconnect()],
     ['Simulation Date / Heure', () => winSimDate(), { chkFn: () => !!(SIM && SIM.mode !== 'real') }], SEP,
-    ['Pour experts seulement', null, { sub: [['Requête SQL...', NA]] }],
+    ['Pour experts seulement', null, { sub: [['Ouvrir Stat BD', () => openDbFile('stat')], ['Ouvre la table des pays', () => openDbFile('ctry')], ['Exécuter le script SQL', () => winSqlScript()],
+      ['Définir DXCC dans le Callbook', () => warnYesNo('Définir le DXCC (pays) de toutes les fiches du Callbook d\'après la table des pays ?', async () => { const r = await jpost('/api/cb-dxcc', {}); infoWin(`${r.n} fiche(s) Callbook mise(s) à jour sur ${r.total}.`); })],
+      ['Ajouter les entrées QSL Manager', () => warnYesNo('Ajouter au Callbook, comme QSL-Manager, tous les indicatifs trouvés dans le champ « QSL via » des QSO ?', async () => { const r = await jpost('/api/cb-qslmgr', {}); infoWin(`${r.managers} QSL-Manager(s) trouvé(s) dans le carnet, ${r.n} entrée(s) ajoutée(s) ou marquée(s) « QSL-Manager » dans le Callbook.`); })]] }],
     ['Résoudre les conflits de champ de statistique', NA],
   ],
   'Fenêtre': [
@@ -1139,6 +1141,32 @@ function winSimDate() {
     el('fieldset', { class: 'uplf' }, el('legend', {}, 'Mode'), el('div', { class: 'olr', style: 'justify-content:space-around' }, ...M.map((x) => x[1]))),
     el('p', { class: 'hint' }, 'Manuel : l’heure des QSO reste à la date et l’heure de début. Automatique : elle part de là et avance du « Pas » toutes les « Intervalle » (secondes réelles). Temps réel : heure UTC normale. La simulation ne vaut que pour cet onglet.')),
     { w: 470, x: 320, y: 100 });
+}
+// Outils › Pour experts seulement › Ouvrir Stat BD (Swlstat.mdb) / Ouvre la table des pays (Swlctry.mdb) : sélecteur de fichier puis chargement sur le serveur
+function openDbFile(kind) {
+  const S2 = kind === 'stat', inp = el('input', { type: 'file', accept: '.mdb,.sqlite,.db', style: 'display:none' });
+  inp.addEventListener('change', async () => { const f = inp.files[0]; if (!f) return;
+    const id = 'dbopen', bar = el('div', { class: 'qsbar sgbar' }, el('div')), pct = el('div', { class: 'uplpct' }, ''), txt = el('div', { class: 'gmsg', style: 'text-align:center' }, `Envoi de ${f.name}…`);
+    makeWin(id, S2 ? 'BD statistique' : 'Table des pays', el('div', { class: 'qsw statupd' }, txt, el('div', { class: 'uplbar' }, bar, pct)), { w: 520, x: 340, y: 160 });
+    try {
+      if (!S2) { await api('/api/ctry/source', { method: 'POST', body: f }); closeWin(id); infoWin(`Table des pays chargée depuis ${f.name}.`); return; }
+      await api('/api/statdb/source?name=' + encodeURIComponent(f.name), { method: 'POST', body: f });
+      const t = setInterval(async () => { const s = await api('/api/statdb').catch(() => null), j = s && s.job; if (!j) return; bar.firstChild.style.width = (j.phase === 'terminé' ? 100 : j.pct || 0) + '%'; pct.textContent = (j.phase === 'terminé' ? 100 : j.pct || 0) + '%';
+        txt.textContent = j.error ? 'Erreur : ' + j.error : j.result || j.text || j.phase; if (j.phase === 'terminé' || j.phase === 'erreur') { clearInterval(t); memberDefs = null; if (j.phase === 'terminé') { closeWin(id); infoWin(`${j.result}.`); } } }, 1000);
+    } catch (e) { txt.textContent = 'Erreur : ' + e.message; } });
+  document.body.append(inp); inp.click(); setTimeout(() => inp.remove(), 60000);
+}
+// Outils › Pour experts seulement › Exécuter le script SQL : sur le carnet ouvert (SELECT → tableau ; autres instructions dans une transaction)
+function winSqlScript() {
+  const id = 'sqlscript'; if (wins.has(id)) return makeWin(id);
+  const ta = el('textarea', { class: 'cwini', spellcheck: 'false', 'aria-label': 'Script SQL', placeholder: "SELECT call, qso_date, band, mode FROM qso WHERE call LIKE 'ON4%' LIMIT 20" }), out = el('div', { class: 'qptw', style: 'flex:1;min-height:120px' }), msg = el('span', { class: 'gmsg' });
+  const fileIn = el('input', { type: 'file', accept: '.sql,.txt', style: 'display:none', onchange: async () => { const f = fileIn.files[0]; if (f) ta.value = await f.text(); fileIn.value = ''; } });
+  const run = async () => { const sql = ta.value.trim(); if (!sql) return; const go = async () => { msg.textContent = 'Exécution…'; try { const r = await jpost('/api/sqlscript', { sql });
+      if (r.rows) { out.replaceChildren(el('table', { class: 'mini-table' }, el('thead', {}, el('tr', {}, ...r.columns.map((c) => el('th', {}, c)))), el('tbody', {}, ...r.rows.map((x) => el('tr', {}, ...r.columns.map((c) => el('td', {}, x[c] == null ? '' : String(x[c])))))))); msg.textContent = `${r.rows.length} ligne(s)${r.rows.length >= 2000 ? ' (2000 premières)' : ''}.`; }
+      else { out.replaceChildren(); msg.textContent = `Script exécuté : ${r.changes} ligne(s) modifiée(s).`; load(); } } catch (e) { msg.textContent = 'Erreur : ' + e.message; } };
+    if (/^\s*(select|with|pragma)\b/i.test(sql)) go(); else warnYesNo('Ce script va modifier le carnet ' + S.info.db + '. Faites d’abord une sauvegarde (Fichier › Sauvegarde…). Exécuter maintenant ?', go); };
+  makeWin(id, 'Exécuter le script SQL', el('div', { class: 'qsw' }, ta, el('div', { class: 'wbtns', style: 'justify-content:flex-start' }, el('button', { onclick: () => fileIn.click() }, '📂 Ouvrir un script…'), fileIn, el('button', { class: 'ok', onclick: run }, '▶ Exécuter'), msg), out,
+    el('p', { class: 'hint' }, 'Table des QSO : qso (call, qso_date, time_on, band, freq, mode, rst_sent, rst_rcvd, name, qth, gridsquare, qsl_sent, qsl_rcvd, lotw_sent, lotw_rcvd, eqsl_sent, eqsl_rcvd, qsl_via, comment, extra…) ; callbook ; award_ctrl.')), { w: 900, h: 600, x: 140, y: 30 });
 }
 // message « Information » (ℹ️) comme Swisslog
 function infoWin(text) {
@@ -6390,6 +6418,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.36'),
+    el('ul', {}, ['Outils › Pour experts seulement : Ouvrir Stat BD, Ouvre la table des pays, Exécuter le script SQL, Définir DXCC dans le Callbook, Ajouter les entrées QSL Manager'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.35'),
     el('ul', {}, ['Outils › Simulation Date / Heure : Manuel, Automatique (Pas / Intervalle) ou Temps réel, pour saisir un log papier ; « ⏱ SIMULATION » en rouge dans la barre de titre tant qu\'elle est active'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.34'),

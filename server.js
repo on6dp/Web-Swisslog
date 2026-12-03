@@ -33,7 +33,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
-const VERSION = '1.35'; // à augmenter à chaque mise à jour publiée
+const VERSION = '1.36'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-02'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1996,6 +1996,29 @@ const server = http.createServer(async (req, res) => {
     }
 
     // ---------- Outils › Séquencer à nouveau les QSOs : n° 1 = le plus ancien (sauvegarde automatique avant)
+    // Outils › Pour experts seulement › Exécuter le script SQL (carnet ouvert ; copie de sécurité conseillée)
+    if (p === '/api/sqlscript' && req.method === 'POST') {
+      const b = JSON.parse((await readBody(req, 5e6)).toString('utf8')), sql = String(b.sql || '').trim(); if (!sql) return send(res, 400, { error: 'script vide' });
+      try {
+        if (/^\s*(select|with|pragma)\b/i.test(sql) && !/;\s*\S/.test(sql.replace(/;\s*$/, ''))) { const st = db.prepare(sql.replace(/;\s*$/, '')), rows = []; for (const r of st.iterate()) { rows.push(r); if (rows.length >= 2000) break; } return send(res, 200, { rows, columns: rows[0] ? Object.keys(rows[0]) : [] }); }
+        const before = db.prepare('SELECT total_changes() n').get().n; db.exec('BEGIN'); try { db.exec(sql); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
+        cfgCache = null; return send(res, 200, { changes: db.prepare('SELECT total_changes() n').get().n - before });
+      } catch (e) { return send(res, 400, { error: e.message }); }
+    }
+    // Outils › Pour experts seulement › Définir DXCC dans le Callbook / Ajouter les entrées QSL Manager
+    if (p === '/api/cb-dxcc' && req.method === 'POST') {
+      const rows = db.prepare('SELECT call, country, extra FROM callbook').all(), up = db.prepare('UPDATE callbook SET country=?, extra=? WHERE call=?'), today = new Date().toISOString().slice(0, 10); let n = 0;
+      db.exec('BEGIN'); try { for (const r of rows) { let x = {}; try { x = JSON.parse(r.extra || '{}') || {}; } catch (_) {}
+        const e = swlctry.ok ? swlctry.lookup(r.call, today) : null, c = e ? { abbr: e.dxcc, name: e.name } : (() => { const k = lookupCty(r.call); return k ? { abbr: k.pfx, name: k.name } : null; })(); if (!c || !c.abbr) continue;
+        if (x.homedxcc !== c.abbr || !r.country) { x.homedxcc = c.abbr; up.run(r.country || c.name || null, JSON.stringify(x), r.call); n++; } } db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
+      return send(res, 200, { n, total: rows.length });
+    }
+    if (p === '/api/cb-qslmgr' && req.method === 'POST') {
+      const mg = db.prepare("SELECT DISTINCT UPPER(TRIM(qsl_via)) v FROM qso WHERE IFNULL(TRIM(qsl_via), '') <> ''").all().map((r) => r.v).filter((v) => /^[A-Z0-9]{1,4}\d[A-Z0-9]{0,4}[A-Z](\/[A-Z0-9]+)?$/.test(v));
+      const ins = db.prepare('INSERT INTO callbook(call, qslmgr) VALUES(?, 1) ON CONFLICT(call) DO UPDATE SET qslmgr = 1 WHERE IFNULL(qslmgr, 0) = 0'); let n = 0;
+      db.exec('BEGIN'); try { for (const v of mg) n += Number(ins.run(v).changes); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
+      return send(res, 200, { n, managers: mg.length });
+    }
     // Outils › Mise à zéro du compteur de BD : le prochain QSO reprend le numéro qui suit le plus grand N° existant
     if (p === '/api/dbcounter') {
       const max = db.prepare('SELECT IFNULL(MAX(id), 0) m FROM qso').get().m; let seq = null; try { seq = (db.prepare("SELECT seq FROM sqlite_sequence WHERE name = 'qso'").get() || {}).seq ?? null; } catch (_) {}
