@@ -243,7 +243,7 @@ const MENUS = () => ({
     [() => `Mise à jour de la table des pays${CTRYV.date ? ` (Dernière version: ${new Date(CTRYV.date).toLocaleDateString('fr-BE', { day: 'numeric', month: 'short', year: 'numeric' })})` : ''}`, () => ctryUpdateOnline()], SEP,
     ['Administration des diplômes', NA],
     ['Créer / Modifier définitions de diplôme', NA],
-    ['Diplômes des Châteaux', null, { sub: [['Mise à jour...', NA]] }],
+    ['Diplômes des Châteaux', null, { sub: [['Définir DCE,DCI,DCFP,DFCF,DMHP and BCA de WCA', NA], ['Définir WCA de DCE,DCI,DCFP,DFCF,DMHP et BCA', NA]] }],
     ['Définir DME de DCE, DEE, DEFE, DMVE, DMVEA, DVGE et EA PUENTES', NA],
     ['Définir TPEA et Région de DME', NA], SEP,
     ['Séquencer à nouveau les QSOs', () => confirmWin(`Renuméroter les ${(S.info.qsos || 0).toLocaleString('fr-BE')} QSO du carnet ${S.info.db} dans l’ordre chronologique : le plus ancien devient le n° 1, le plus récent le n° ${(S.info.qsos || 0).toLocaleString('fr-BE')}. Une sauvegarde du carnet est faite juste avant (Fichier › Restaure).`, 'Séquencer', async () => {
@@ -6211,6 +6211,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.25'),
+    el('ul', {}, ['Outils › Diplômes des Châteaux : sous-menu comme Swisslog (Définir DCE, DCI, DCFP, DFCF, DMHP et BCA de WCA ; Définir WCA de …)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.24'),
     el('ul', {}, ['Outils › Mise à jour de la table des pays : comme la base des statistiques, le serveur télécharge Swlctry.zip sur swisslogforwindows.com et remplace la table des pays de Swisslog (l\'ancienne est gardée) ; date de la dernière version dans le menu'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.23'),
