@@ -246,7 +246,7 @@ const MENUS = () => ({
     ['Enregistre les cartes QSL', () => qslRec(!QR.on), { chkFn: () => QR.on }],
     ['Synchronisation LOTW', () => winQslSync('lotw')],
     ['Synchronisation eQSL', () => winQslSync('eqsl')], SEP,
-    ['Club Log', null, { sub: [['Définir le DXCC à partir de Club Log', () => clublogDxccAsk()], ['Télécharger le log', () => winUploadLog('clublog')], ['Traiter le fichier ADIF OQRS', NA]] }], SEP,
+    ['Club Log', null, { sub: [['Obtenir les confirmations Club Log (CLUBLOG_RX)', async () => { try { const r = await jpost('/api/clublog-matches', {}); jobWin('Confirmations Club Log', r.id); } catch (e) { alertWin(e.message); } }], ['Définir le DXCC à partir de Club Log', () => clublogDxccAsk()], ['Télécharger le log', () => winUploadLog('clublog')], ['Traiter le fichier ADIF OQRS', NA]] }], SEP,
     ['HAMLOG', null, { sub: [['Télécharger le log', () => winUploadLog('hamlog')]] }], SEP,
     ['HAMQTH', null, { sub: [['Télécharger le log', () => winUploadLog('hamqth')]] }], SEP,
     ['HRDLOG', null, { sub: [['Télécharger le log', () => winUploadLog('hrdlog')]] }], SEP,
@@ -2047,7 +2047,7 @@ const udplogSub = (ev, d) => {
     for (const r of d.results) if (!r.ok && !r.silent) alertWin(`${r.svc} : le QSO avec ${d.call} n\u2019a pas été envoyé.\n${r.msg}`, 'Avertissement');
     return; }
   // LoTW / eQSL (fenêtre, automatique, ou envoi par TQSL du PC) : le carnet se rafraîchit tout seul
-  if (ev === 'qslsync' && d.done) { clearTimeout(udplogSub.q); udplogSub.q = setTimeout(async () => { try { await load(); } catch (_) {} const s = document.getElementById('st-right'); if (s) s.textContent = d.kind === 'lotwpc' ? `LoTW : ${d.marked || 0} QSO marqués « LOTW envoyé »` : `Synchronisation ${d.kind === 'eqsl' ? 'eQSL' : 'LoTW'} terminée : carnet mis à jour`; }, 600); return; }
+  if (ev === 'qslsync' && d.done) { clearTimeout(udplogSub.q); udplogSub.q = setTimeout(async () => { try { await load(); } catch (_) {} const s = document.getElementById('st-right'); const nm = { eqsl: 'eQSL', lotw: 'LoTW', clmatch: 'Club Log (confirmations)', cldxcc: 'Club Log (DXCC)', up_clublog: 'Club Log' }[d.kind]; if (s && (nm || d.kind === 'lotwpc')) s.textContent = d.kind === 'lotwpc' ? `LoTW : ${d.marked || 0} QSO marqués « LOTW envoyé »` : `Synchronisation ${nm} terminée : carnet mis à jour`; }, 600); return; }
   if (ev !== 'udplog') return; clearTimeout(udplogSub.t); udplogSub.t = setTimeout(() => load(), 400); const s = document.getElementById('st-right'); if (s) s.textContent = `QSO enregistré en temps réel : ${d.call}`; };
 setTimeout(() => { clusterSubs.add(udplogSub); clusterStream(); }, 1500);
 // ---------------------------------------------------------------- Options › Carnets de trafic en ligne (CLUBLOG, eQSL, HAMLOG, HAMQTH, HRDLOG, QRZ, UDP)
@@ -6745,6 +6745,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.84'),
+    el('ul', {}, ['Outils › Club Log › Obtenir les confirmations Club Log : les QSO trouvés aussi dans le log du correspondant (« matches » de Club Log, à 15 minutes près) sont cochés CLUBLOG_RX ; avec le Token Club Log'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.83'),
     el('ul', {}, ['Carnet : colonnes CLUBLOG_TX (QSO envoyé à Club Log) et CLUBLOG_RX (reçu / confirmé par Club Log, à cocher à la main), à droite de LOTW_Statut ; un clic coche ou décoche, comme LOTW_TX. CLUBLOG_TX se coche tout seul à chaque envoi vers Club Log'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.82'),

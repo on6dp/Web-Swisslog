@@ -40,7 +40,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '1.83'; // à augmenter à chaque mise à jour publiée
+const VERSION = '1.84'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-04'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -673,6 +673,38 @@ function clublogDxcc(o) {
       j.pct = Math.round(((i + 1) / rows.length) * 100); await new Promise((ok) => setTimeout(ok, 250));
     }
     j.say(`Terminé : ${j.fixed.length} QSO corrigé(s).`);
+  });
+}
+// Outils › Club Log › Obtenir les confirmations Club Log : QSO trouvés aussi dans le log du correspondant (GET /logs/{call}/matches, paginé)
+// → case CLUBLOG_RX (extra clublog_qsl_rcvd = Y, clublog_qslrdate). Une page = 1 requête générale (500 / jour).
+function clublogMatches() {
+  return qsync.run('clmatch', async (j) => {
+    const c = olog.conf().clublog; if (!c.token) throw new Error('Club Log : collez votre Token (cl_…) dans Options › Carnets de trafic en ligne › CLUBLOG');
+    const api = olog.clublogApi(c), owner = String(c.call || MY_CALL).toUpperCase(), g = (o, re) => { for (const [k, v] of Object.entries(o || {})) if (re.test(k) && v !== null && v !== '' && typeof v !== 'object') return v; for (const v of Object.values(o || {})) if (v && typeof v === 'object' && !Array.isArray(v)) { const r = g(v, re); if (r !== null && r !== undefined) return r; } return null; };
+    const bandOfCl = (b) => { b = String(b || '').toLowerCase().trim(); if (!b) return ''; if (/^\d+(\.\d+)?$/.test(b)) return ['70', '23', '13', '9', '6', '3'].includes(b) ? b + 'cm' : b + 'm'; return b; };
+    const secs = (t) => { const d = String(t || '').replace(/\D/g, '').padEnd(6, '0'); return +d.slice(0, 2) * 3600 + +d.slice(2, 4) * 60 + +d.slice(4, 6); };
+    const st = db.prepare("SELECT id, time_on, extra FROM qso WHERE call = ? AND REPLACE(qso_date, '-', '') = ? AND (? = '' OR LOWER(IFNULL(band, '')) = ?)"), up = db.prepare('UPDATE qso SET extra = ? WHERE id = ?');
+    let cursor = '', page = 0, seen = 0, ok = 0, already = 0, lost = 0; j.qsl = []; j.say(`Obtenir les confirmations Club Log pour ${owner} (QSO trouvés aussi dans le log du correspondant)…`);
+    do {
+      const r = await api.req('GET', `/logs/${encodeURIComponent(owner)}/matches` + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''));
+      const items = (r && (r.matches || r.results || r.qsos || r.data || r.items)) || (Array.isArray(r) ? r : []);
+      if (!page && items.length) j.say('Champs reçus : ' + Object.keys(items[0]).join(', '));
+      db.exec('BEGIN');
+      try { for (const it of items) { seen++;
+        const call = String(g(it, /^(call|dxcall|worked|worked_?call|their_?call|callsign|call_?worked)$/i) || '').toUpperCase(), dt = String(g(it, /^(datetime|qso_?datetime|timestamp|date_?time|time_on|time)$/i) || ''), dd = String(g(it, /^(date|qso_?date)$/i) || dt).replace(/\D/g, '').slice(0, 8);
+        const tt = /T(\d\d):?(\d\d):?(\d\d)?/.exec(dt) ? /T(\d\d):?(\d\d):?(\d\d)?/.exec(dt).slice(1).map((x) => x || '00').join('') : String(g(it, /^(time_?on|time)$/i) || '').replace(/\D/g, ''), band = bandOfCl(g(it, /^band$/i));
+        if (!call || dd.length !== 8) { lost++; continue; }
+        let best = null, bd = 1e9; for (const q of st.all(call, dd, band, band)) { const d = Math.abs(secs(q.time_on) - secs(tt)); if (d < bd) { bd = d; best = q; } }
+        if (!best || (tt && bd > 1800)) { lost++; if (j.errors.length < 2000) j.errors.push({ call, date: dd, time: tt, band, msg: 'QSO introuvable dans le carnet' }); continue; }
+        let x = {}; try { x = JSON.parse(best.extra || '{}') || {}; } catch (_) {}
+        if (x.clublog_qsl_rcvd === 'Y') { already++; continue; }
+        x.clublog_qsl_rcvd = 'Y'; x.clublog_qslrdate = new Date().toISOString().slice(0, 10).replace(/-/g, ''); up.run(JSON.stringify(x), best.id); ok++; j.qsl.push({ id: best.id, call, date: dd, band, mode: String(g(it, /^mode$/i) || ''), qsl: '' });
+      } db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
+      cursor = (r && (r.next_cursor || (r.meta && r.meta.next_cursor) || (r.pagination && r.pagination.next_cursor))) || ''; page++;
+      j.say(`Page ${page} : ${seen} confirmations lues — ${ok} nouvelles, ${already} déjà cochées, ${lost} introuvables`);
+      if (cursor) await new Promise((res) => setTimeout(res, 1100));
+    } while (cursor && page < 300 && !j.stop);
+    j.say(`Terminé : ${ok} QSO cochés CLUBLOG_RX.`);
   });
 }
 // Outils › Mise à jour des QSO's basés sur la statistique du call : statistiques dont l'information vient d'une table INF_… (membres AGCW, DIG, HSC…)
@@ -2328,6 +2360,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/spain' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')); try { return send(res, 200, { id: spainSync(b.kind === 'tpea' ? 'tpea' : 'dme').id }); } catch (e) { return send(res, 409, { error: e.message }); } }
     if (p === '/api/castle' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')); try { return send(res, 200, { id: castleSync(!!b.toNational).id }); } catch (e) { return send(res, 409, { error: e.message }); } }
+    if (p === '/api/clublog-matches' && req.method === 'POST') { try { return send(res, 200, { id: clublogMatches().id }); } catch (e) { return send(res, 409, { error: e.message }); } }
     if (p === '/api/clublog-dxcc' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')); try { return send(res, 200, { id: clublogDxcc(b).id }); } catch (e) { return send(res, 409, { error: e.message }); } }
     if (p === '/api/upload-log' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')); try { return send(res, 200, { id: bulkUpload(String(b.svc || ''), b).id }); } catch (e) { return send(res, 409, { error: e.message }); } }
     if (p === '/api/qslsync/files' && req.method === 'GET') { const d = qsync.dir(); return send(res, 200, fs.readdirSync(d).filter((f) => /\.adi$/i.test(f)).map((f) => { const st = fs.statSync(path.join(d, f)); return { name: f, size: st.size, date: st.mtime.toISOString() }; }).sort((x, y) => y.date.localeCompare(x.date))); }
