@@ -1,67 +1,90 @@
-# SWISSLOG Web (log web ON6DP) — installation sur le VPS
+# SWISSLOG Web
 
-Logger web qui reprend les menus, les fenêtres et l'ergonomie de SWISSLOG pour Windows 5 : carnet de trafic,
-Ajout de QSO, statistiques, DX-Cluster, cartes de bande, WSJT-X / JTDX en UDP, CAT, WinKeyer, rotor, carnets en ligne…
-Serveur Node.js sans dépendance (SQLite intégré à Node 22+), derrière nginx en HTTPS.
+**Logger de radioamateur dans le navigateur, qui reprend les menus, les fenêtres et l’ergonomie de SWISSLOG pour Windows 5.**
+Le carnet est sur un serveur (VPS) : on l’utilise depuis n’importe quel PC, tablette ou téléphone.
+Projet de **ON6DP** — en service sur **https://swisslog.on6dp.be**.
 
-**Guide de l'utilisateur** : dans l'application, Aide › Contenu (fichier `public/guide.html`, imprimable).
-**Nouveautés** : Aide › Nouveautés du log web ; les nouvelles versions de Swisslog pour Windows sont suivies
-automatiquement (Aide › Nouveautés dans Version 5.xxx, lu chaque jour sur swisslogforwindows.com).
+> *English: SWISSLOG Web is a browser-based amateur radio logger that reproduces the menus, windows and workflow of SWISSLOG for Windows 5.
+> The log lives on a server; the interface is available in 7 languages. User guide: https://swisslog.on6dp.be/guide?lang=en*
 
-## Mise à jour (habituelle)
+## Guide de l’utilisateur (7 langues)
+
+| Langue | Lien |
+|---|---|
+| Français | https://swisslog.on6dp.be/guide?lang=fr |
+| Nederlands | https://swisslog.on6dp.be/guide?lang=nl |
+| English | https://swisslog.on6dp.be/guide?lang=en |
+| Deutsch | https://swisslog.on6dp.be/guide?lang=de |
+| Español | https://swisslog.on6dp.be/guide?lang=es |
+| Italiano | https://swisslog.on6dp.be/guide?lang=it |
+| Português | https://swisslog.on6dp.be/guide?lang=pt |
+
+Fichiers : `public/guide.html` (français) et `public/guide-xx.html`. Dans l’application : Aide › Contenu.
+
+## Fonctions
+
+- **Carnet de trafic** : tri, filtres, groupes, colonnes déplaçables, pages, filtre par lettre, plusieurs carnets ; cases QSL, LOTW, eQSL, CLUBLOG.
+- **Ajout / édition de QSO** comme Swisslog : pays, zones, distance, statistiques du pays de la station avec choix des références (POTA, SOTA, WWFF, IOTA…), numéros de membre des clubs, Callbook (QRZ, HamQTH, QRZCQ).
+- **Statistiques et diplômes** de Swisslog (Swlstat), table des pays (Swlctry), tables croisées, listes de membres / références mises à jour chaque nuit.
+- **DX-Cluster**, cartes de bande, carte du monde, azimut.
+- **WSJT-X, JTDX, MSHV, JS8Call, N1MM** : QSO reçus en direct par UDP.
+- **Transceiver par CAT** (Web Serial, Chrome / Edge) : fréquence, mode, S-mètre, 2 VFO, split ; WinKeyer ; rotor.
+- **Carnets en ligne** : LoTW (avec signature TQSL automatique par le PC), eQSL, Club Log (API à token), QRZ, HamQTH, HRDLOG.
+- **Synchronisation avec Swisslog sur le PC**, dans les deux sens (petit programme Windows, mise à jour automatique).
+- **Comptes** : inscription avec confirmation par e-mail, un log séparé par inscrit, accord de l’administrateur.
+- **7 langues** : français, nederlands, english, deutsch, español, italiano, português.
+
+## Technique
+
+- Serveur **Node.js 22+** sans dépendance externe (SQLite intégré à Node), derrière **nginx** en HTTPS (Let’s Encrypt).
+- Interface en JavaScript sans framework (`public/`).
+- Données dans `data/` (hors du dépôt) : carnets `*.db`, statistiques, table des pays, réglages.
+  Mots de passe, tokens et clés restent sur le serveur (fichiers en mode 600) et ne sont jamais renvoyés au navigateur.
+
+```
+server.js            serveur HTTP, API, tâches (mises à jour, synchronisations)
+lib/                 modules (import Swisslog, statistiques, LoTW / eQSL, Club Log, comptes, e-mail, CAT…)
+public/              interface (app.js, style.css, i18n*.js, guides)
+pc-sync/             programme Windows de synchronisation avec Swisslog (PowerShell)
+tools/               outils en ligne de commande (import de la base Swisslog, des diplômes…)
+reports/             rapport par défaut (.spq)
+install.sh           installation / mise à jour sur le VPS (service systemd, nginx, HTTPS)
+```
+
+## Installation sur un VPS (Debian / Ubuntu)
+
+```
+git clone https://github.com/on6dp/Web-Swisslog.git web-swisslog
+cd web-swisslog
+bash install.sh swisslog.mondomaine.be
+```
+Prérequis : **Node.js 22 ou plus** (ex. dépôt NodeSource) et nginx. Le script crée l’utilisateur et le service `on6dp-log` (port interne 9100), le site nginx et le
+certificat HTTPS, et demande le mot de passe du compte propriétaire. Un enregistrement DNS A doit d’abord pointer vers le VPS.
+
+## Mise à jour
+
 ```
 cd /home/on6dp/web-swisslog && git pull && bash install.sh
 ```
-puis Ctrl+F5 dans le navigateur. La version s'affiche dans la barre de titre.
+puis Ctrl+F5 dans le navigateur. La version s’affiche dans la barre de titre ; l’historique est dans Aide › Nouveautés du log web.
+Les données Swisslog (table des pays, statistiques, listes de membres) se mettent à jour seules chaque nuit.
 
-## Langues
-Boutons de langue sur la page de connexion (Français, Nederlands, English, Deutsch, Español, Italiano, Português) et Options › Langue.
-Traductions dans `public/i18n.js` (clé = texte français) ; la page de connexion, les menus et la barre d'état sont traduits,
-les fenêtres suivent progressivement.
-
-## Ports réseau à ouvrir sur le VPS (selon les fonctions utilisées)
+## Ports réseau (selon les fonctions utilisées)
 ```
-sudo ufw allow 2237/udp    # WSJT-X / JTDX / MSHV / JS8Call (Réglages UDP, Principale)
+sudo ufw allow 2237/udp    # WSJT-X / JTDX / MSHV / JS8Call
 sudo ufw allow 12060/udp   # Digital Master 780 / N1MM
 ```
-plus les ports choisis pour les emplacements « SEULEMENT les requêtes de mise en log de QSO ».
-
-## Fichiers de données (`data/`)
-`*.db` carnets · `swlstat.db` statistiques · `swlctry.db` table des pays · `callbook.json`, `onlinelogs.json`
-(identifiants, mode 600, jamais renvoyés au navigateur) · `wsjtx.json`, `n1mm.json` (UDP) · `swisslog-releases.json`
-(suivi des versions Swisslog) · `access.htpasswd` (mot de passe de connexion).
-
-## Installation (une seule fois)
-1. **DNS chez one.com** : créez un enregistrement A `swisslog.on6dp.be` → `57.131.159.97`.
-   (Autre nom ? Donnez-le en argument au script à l'étape 4.)
-2. **WinSCP** : copiez `on6dp-log-v0.2.tar.gz` dans `/home/on6dp/` sur le VPS VEX.
-3. **PuTTY** (compte on6dp) :
-   ```
-   cd ~ && tar xzf on6dp-log-v0.2.tar.gz && cd on6dp-log
-   ```
-4. Lancez l'installation :
-   ```
-   bash install.sh swisslog.on6dp.be
-   ```
-   Le script vous demande le mot de passe d'accès au log (utilisateur `ON6DP`), crée le service `on6dp-log`
-   (port interne 9100, à côté de Vexillum 8080 et de Remote Station 9000), le site nginx et le certificat HTTPS.
-5. Ouvrez **https://swisslog.on6dp.be** et connectez-vous.
-
-## Importer votre log Swisslog
-Dans Swisslog : exportez tout le carnet en ADIF. Dans ON6DP Log : Fichier › Importer un fichier ADIF.
-Un log de 165 000 QSO s'importe en quelques secondes. Les champs propres à Swisslog que la v0.1 n'affiche pas
-encore sont conservés et ressortent à l'export ADIF.
-
-## Mise à jour plus tard
-Recopiez la nouvelle archive, décompressez-la, relancez `bash install.sh swisslog.on6dp.be` : la base `/opt/on6dp-log/data/log.db`
-n'est pas touchée.
 
 ## Commandes utiles
 ```
 sudo systemctl status on6dp-log        # état du service
 sudo journalctl -u on6dp-log -n 50     # journal
-sudo cp /opt/on6dp-log/data/log.db ~/log-$(date +%F).db   # sauvegarde de la base
 ```
+
+## Remerciements
+
+Ergonomie, menus et données (table des pays, statistiques, listes de diplômes) d’après **SWISSLOG pour Windows** —
+https://www.swisslogforwindows.com. SWISSLOG Web est un projet indépendant de ON6DP.
 
 ## Import direct de la base Swisslog (.mdb)
 Plus complet que l'ADIF : les N° record, les QSL / LoTW / eQSL avec leurs dates, les envois Club Log, QRZ, HRDLOG, HamQTH, HAMLOG
