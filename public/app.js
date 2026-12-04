@@ -1358,7 +1358,8 @@ async function winPcSync() {
       row('Base Swisslog sur le PC :', mdb, 'fichier .mdb de votre carnet Swisslog'), row('Fichiers ADIF à importer :', dir, 'dossier sur le PC'), row('Synchroniser toutes les :', every, 'minutes')),
     el('div', { class: 'olr awbar', style: 'flex-wrap:wrap' }, el('b', {}, 'État : '),
       el('span', {}, C.hasKey ? `${t('clé active depuis le')} ${fdt(C.created)} — ${t('carnet')} ${C.carnet}` : 'pas encore de clé'),
-      el('span', { style: 'flex-basis:100%' }, `${t('Dernier envoi du PC')} : ${fdt(C.lastPush)} (${C.pushed || 0} ${t('QSO reçus au total')}) — ${t('dernière demande du PC')} : ${fdt(C.lastPull)} (${C.pulled || 0} ${t('QSO envoyés au PC')})`)),
+      el('span', { style: 'flex-basis:100%' }, `${t('Dernier envoi du PC')} : ${fdt(C.lastPush)} (${C.pushed || 0} ${t('QSO reçus au total')}) — ${t('dernière demande du PC')} : ${fdt(C.lastPull)} (${C.pulled || 0} ${t('QSO envoyés au PC')})`),
+      el('span', { style: 'flex-basis:100%;' + (C.lastStatus ? '' : 'color:#dc2626') }, C.lastStatus ? `${t('Statuts QSL / LoTW / eQSL repris de Swisslog')} : ${fdt(C.lastStatus)} (${C.statusUpdated || 0} ${t('QSO mis à jour au total')})` : t('Statuts QSL / LoTW / eQSL : jamais reçus — le programme du PC est encore une ancienne version (1 ou 2). Téléchargez « Programme seul (mise à jour) », décompressez-le par-dessus le dossier du PC, puis lancez Desinstaller-synchro.cmd et Installer-synchro-automatique.cmd'))),
     st,
     el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: dl }, C.hasKey ? '⬇ Nouvelle clé + télécharger le programme' : '⬇ Créer la clé et télécharger le programme'),
       C.hasKey ? el('a', { class: 'btn', href: '/api/sync/program', download: 'SWISSLOG-Web-Sync-programme.zip', title: 'Seulement le programme, sans config.json : votre clé et vos réglages du PC sont gardés. À décompresser par-dessus l’ancien dossier.' }, '⬇ Programme seul (mise à jour)') : '',
@@ -6756,6 +6757,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.89'),
+    el('ul', {}, ['Fichier › Synchroniser avec Swisslog (PC) : nouvelle ligne d’état « Statuts QSL / LoTW / eQSL repris de Swisslog » (date du dernier passage et nombre de QSO mis à jour) ; en rouge si le programme du PC n’a jamais envoyé de statuts, c’est-à-dire s’il n’est pas encore en version 3'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.88'),
     el('ul', {}, ['Synchronisation avec Swisslog (PC), programme version 3 : les statuts cochés dans Swisslog (QSL envoyée / reçue, LoTW, eQSL, envois Club Log, QRZ, HRDLOG, HamQTH, HAMLOG) sont repris par les QSO déjà en ligne — à chaque passage pour les QSO récents (3 jours), une fois par jour pour tout le log ; rien n’est décoché en ligne. Le carnet se rafraîchit tout seul'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.87'),
