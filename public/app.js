@@ -1360,6 +1360,8 @@ async function winPcSync() {
       el('span', {}, C.hasKey ? `${t('clé active depuis le')} ${fdt(C.created)} — ${t('carnet')} ${C.carnet}` : 'pas encore de clé'),
       el('span', { style: 'flex-basis:100%' }, `${t('Dernier envoi du PC')} : ${fdt(C.lastPush)} (${C.pushed || 0} ${t('QSO reçus au total')}) — ${t('dernière demande du PC')} : ${fdt(C.lastPull)} (${C.pulled || 0} ${t('QSO envoyés au PC')})`),
       el('span', { style: 'flex-basis:100%;' + (C.lastStatus ? '' : 'color:#dc2626') }, C.lastStatus ? `${t('Statuts QSL / LoTW / eQSL repris de Swisslog')} : ${fdt(C.lastStatus)} (${C.statusUpdated || 0} ${t('QSO mis à jour au total')})` : t('Statuts QSL / LoTW / eQSL : jamais reçus — le programme du PC est encore une ancienne version (1 ou 2). Téléchargez « Programme seul (mise à jour) », décompressez-le par-dessus le dossier du PC, puis lancez Desinstaller-synchro.cmd et Installer-synchro-automatique.cmd'))),
+    C.statusSample && C.statusSample.length ? el('details', { class: 'hint' }, el('summary', {}, el('b', {}, t('Derniers QSO reçus du PC pour les statuts')), C.statusLast ? ` — ${C.statusLast.compared} ${t('comparés')}, ${C.statusLast.updated} ${t('mis à jour')}, ${C.statusLast.unknown} ${t('inconnus en ligne')}` : ''),
+      el('div', { style: 'font-family:monospace;font-size:12px;white-space:pre-wrap' }, C.statusSample.map((r) => Object.entries(r).map(([k, v]) => `${k}=${v}`).join('  ')).join('\n'))) : '',
     st,
     el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: dl }, C.hasKey ? '⬇ Nouvelle clé + télécharger le programme' : '⬇ Créer la clé et télécharger le programme'),
       C.hasKey ? el('a', { class: 'btn', href: '/api/sync/program', download: 'SWISSLOG-Web-Sync-programme.zip', title: 'Seulement le programme, sans config.json : votre clé et vos réglages du PC sont gardés. À décompresser par-dessus l’ancien dossier.' }, '⬇ Programme seul (mise à jour)') : '',
@@ -6757,6 +6759,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.90'),
+    el('ul', {}, ['Synchronisation avec Swisslog (PC) : un QSO est aussi vu « LoTW envoyé » / « eQSL envoyé » quand Swisslog a rempli la date d’envoi (et plus seulement la case ou le statut) ; noms de colonnes Swisslog reconnus quelle que soit leur écriture (majuscules / minuscules)', 'Fichier › Synchroniser avec Swisslog (PC) : détail des 5 derniers QSO reçus pour les statuts (champs LoTW / eQSL tels que Swisslog les donne), pour vérifier'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.89'),
     el('ul', {}, ['Fichier › Synchroniser avec Swisslog (PC) : nouvelle ligne d’état « Statuts QSL / LoTW / eQSL repris de Swisslog » (date du dernier passage et nombre de QSO mis à jour) ; en rouge si le programme du PC n’a jamais envoyé de statuts, c’est-à-dire s’il n’est pas encore en version 3'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.88'),
