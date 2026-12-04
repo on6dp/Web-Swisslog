@@ -69,6 +69,10 @@ const S = {
   selId: null, group: null, lastGeo: null, lastField: null,
 };
 const yn = (v) => (v === 'Y' ? '☑' : '☐');
+// champ du JSON « extra » d'un QSO (lu une fois par ligne)
+const xf = (q, k) => { if (q._x === undefined) { try { q._x = JSON.parse(q.extra || '{}') || {}; } catch (_) { q._x = {}; } } return q._x[k]; };
+// cases Club Log du carnet (dans « extra », comme les champs ADIF CLUBLOG_QSO_UPLOAD_STATUS / _DATE) : [champ, champ date, libellé]
+const XFLAG = { clublog_sent: ['clublog_qso_upload_status', 'clublog_qso_upload_date', 'Club Log envoyé'], clublog_rcvd: ['clublog_qsl_rcvd', 'clublog_qslrdate', 'Club Log reçu'] };
 const COLS = [
   ['id', 'N° record interne', (q) => q.id, 'r'],
   ['qso_date', 'Date', (q) => fmtDate(q.qso_date)],
@@ -86,6 +90,8 @@ const COLS = [
   ['lotw_sent', 'LOTW_TX', (q) => yn(q.lotw_sent), 'c'],
   ['lotw_rcvd', 'LOTW_RX', (q) => yn(q.lotw_rcvd), 'c'],
   ['lotw_status', 'LOTW_Statut', (q) => q.lotw_status, 't'],
+  ['clublog_sent', 'CLUBLOG_TX', (q) => yn(xf(q, 'clublog_qso_upload_status')), 'c'],
+  ['clublog_rcvd', 'CLUBLOG_RX', (q) => yn(xf(q, 'clublog_qsl_rcvd')), 'c'],
   ['eqsl_sent', 'eQSL_TX', (q) => yn(q.eqsl_sent), 'c'],
   ['eqsl_rcvd', 'eQSL_RX', (q) => yn(q.eqsl_rcvd), 'c'],
   ['eqsl_status', 'eQSL-Statut', (q) => q.eqsl_status, 't'],
@@ -102,8 +108,10 @@ const COLS = [
   ['comment', 'Commentaire', (q) => q.comment, 't'],
   ['station_callsign', 'Station', (q) => q.station_callsign],
 ];
-const DEFAULT_VISIBLE = COLS.slice(0, 22).map((c) => c[0]);
+const DEFAULT_VISIBLE = COLS.slice(0, 24).map((c) => c[0]);
 let visible = store.get('cols', DEFAULT_VISIBLE).filter((k) => COLS.some((c) => c[0] === k));
+// v1.83 : colonnes CLUBLOG_TX / CLUBLOG_RX ajoutées une fois, à droite de LOTW_Statut
+if (!store.get('colsClublog', false)) { if (!visible.includes('clublog_sent')) { const i = visible.indexOf('lotw_status'); visible.splice(i >= 0 ? i + 1 : visible.length, 0, 'clublog_sent', 'clublog_rcvd'); store.set('cols', visible); } store.set('colsClublog', true); }
 const shownCols = () => (S.view ? S.view.cols : visible.map((k) => COLS.find((c) => c[0] === k)));
 const FILTERABLE = new Set(['qso_date', 'call', 'band', 'mode', 'cont', 'gridsquare', 'country', 'name', 'qth', 'station_callsign',
   'qsl_sent', 'qsl_rcvd', 'lotw_sent', 'lotw_rcvd', 'eqsl_sent', 'eqsl_rcvd']);
@@ -728,6 +736,15 @@ const FLAG_LABEL = { qsl_rcvd: 'QSL reçue', qsl_sent: 'QSL envoyée', lotw_rcvd
 // titres courts pour LoTW / eQSL (aussi dans les recherches .spq de Swisslog : LOTW_RECEIVED → LOTW_RX…)
 const COL_RENAME = { lotw_rcvd: 'LOTW_RX', lotw_sent: 'LOTW_TX', eqsl_rcvd: 'eQSL_RX', eqsl_sent: 'eQSL_TX' };
 function flagField(c) { if (SPQ_FLAGS.has(c[0])) return c[0]; const d = c[4]; return d && SPQ_FLAGS.has(d.field) && !d.agg && !d.fn ? d.field : null; }
+function xflagBox(q, k) {
+  const [f, fd, lab] = XFLAG[k], on = () => xf(q, f) === 'Y';
+  const b = el('button', { class: 'flagck' + (on() ? ' on' : ''), role: 'checkbox', 'aria-checked': on() ? 'true' : 'false', 'aria-label': `${lab} ${q.call}`, title: `${lab} : clic pour ${on() ? 'démarquer' : 'marquer'}`, ondblclick: (e) => e.stopPropagation(),
+    onclick: async (e) => { e.stopPropagation(); const nv = on() ? 'N' : 'Y'; b.disabled = true;
+      try { await jpost('/api/bulk', { filters: { ids: [q.id] }, action: 'set', set: {}, extra: { [f]: nv === 'Y' ? 'Y' : '', [fd]: nv === 'Y' ? new Date().toISOString().slice(0, 10).replace(/-/g, '') : '' } });
+        xf(q, f); q._x[f] = nv === 'Y' ? 'Y' : undefined; b.classList.toggle('on', nv === 'Y'); b.setAttribute('aria-checked', nv === 'Y' ? 'true' : 'false'); b.title = `${lab} : clic pour ${nv === 'Y' ? 'démarquer' : 'marquer'}`; }
+      catch (er) { alertWin(er.message); } finally { b.disabled = false; } } });
+  return b;
+}
 function flagBox(q, ff) {
   const on = q[ff] === 'Y';
   return el('button', { class: 'flagck' + (on ? ' on' : ''), role: 'checkbox', 'aria-checked': on ? 'true' : 'false', 'aria-label': `${FLAG_LABEL[ff]} ${q.call}`,
@@ -755,6 +772,7 @@ function renderRows() {
     tr.append(el('td', { class: 'ind' }, q.id === S.selId ? '▶' : ''));
     for (const c of cols) { const [k, , f, cls] = c, ff = flagField(c);
       if (ff) { tr.append(el('td', { class: 'c flagtd' + (k === S.selCol && q.id === S.selId ? ' curcell' : ''), 'data-k': k }, flagBox(q, ff))); continue; }
+      if (XFLAG[k]) { tr.append(el('td', { class: 'c flagtd' + (k === S.selCol && q.id === S.selId ? ' curcell' : ''), 'data-k': k }, xflagBox(q, k))); continue; }
       const v = f(q); tr.append(el('td', { class: (cls || '') + (k === S.selCol && q.id === S.selId ? ' curcell' : ''), 'data-k': k, title: v && String(v).length > 25 ? v : null }, v ?? '')); }
     frag.append(tr);
   }
@@ -6727,6 +6745,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.83'),
+    el('ul', {}, ['Carnet : colonnes CLUBLOG_TX (QSO envoyé à Club Log) et CLUBLOG_RX (reçu / confirmé par Club Log, à cocher à la main), à droite de LOTW_Statut ; un clic coche ou décoche, comme LOTW_TX. CLUBLOG_TX se coche tout seul à chaque envoi vers Club Log'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.82'),
     el('ul', {}, ['Club Log : un token (cl_…) collé par erreur dans « Clé API » ou « Mot de passe » est reconnu et utilisé comme token'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.81'),
