@@ -6727,6 +6727,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.79'),
+    el('ul', {}, ['Club Log : au premier refus (HTTP 403) d’un envoi en temps réel, l’envoi automatique vers Club Log est désactivé, comme Club Log le demande aux programmes (pour ne pas faire bloquer l’adresse du serveur) ; à recocher dans Options › Carnets de trafic en ligne › CLUBLOG une fois les identifiants corrigés'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.78'),
     el('ul', {}, ['Club Log : un refus (HTTP 403) affiche un message clair (e-mail, mot de passe d’application, clé API, ou adresse du serveur bloquée) au lieu de la page HTML ; la définition du DXCC s’arrête au premier refus pour ne pas faire bloquer le serveur par Club Log'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.77'),
