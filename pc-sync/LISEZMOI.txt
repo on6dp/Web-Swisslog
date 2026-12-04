@@ -17,6 +17,8 @@ Ce dossier synchronise votre Swisslog (Windows) avec votre log SWISSLOG Web en l
      "dossierImport"     : où déposer les fichiers ADIF à importer dans Swisslog
      "intervalleMinutes" : tous les combien de minutes synchroniser (5 par défaut)
      "motDePasseBase"    : seulement si votre base Swisslog est protégée par un mot de passe
+     "tqsl"              : (facultatif) chemin de tqsl.exe, si TrustedQSL n'est pas dans C:\\Program Files (x86)\\TrustedQSL
+     "tqslMotDePasse"    : (facultatif) mot de passe de votre certificat LoTW, s'il en a un
    Ne donnez à personne la ligne « cle » : c'est votre accès au log en ligne.
 
 3. Double-cliquez sur « Synchroniser-maintenant.cmd » pour un premier essai.
@@ -26,6 +28,15 @@ Ce dossier synchronise votre Swisslog (Windows) avec votre log SWISSLOG Web en l
 4. Pour que ça tourne tout seul : double-cliquez sur « Installer-synchro-automatique.cmd ».
    La synchronisation démarre à chaque ouverture de session Windows et se fait toutes les X minutes, fenêtre cachée.
    Pour l'arrêter : « Desinstaller-synchro.cmd ».
+
+LoTW automatique
+  Si vous l'activez dans le log en ligne (Outils › Synchronisation LOTW › Configuration › Automatique, avec une date
+  « Envoyer les QSO à partir du »), ce programme signe et envoie à LoTW, avec TQSL et votre certificat de ce PC, les QSO
+  pas encore envoyés, puis le log en ligne les marque « LOTW envoyé ». Résultat dans journal.txt (lignes « LoTW : »).
+  Les fichiers envoyés restent dans le sous-dossier « lotw ».
+
+Mise à jour
+  Le programme se met à jour tout seul quand le serveur en a une version plus récente (ligne « Programme mis à jour »).
 
 Bon à savoir
   - Seuls les NOUVEAUX QSO passent d'un côté à l'autre. Une modification ou une suppression d'un ancien QSO

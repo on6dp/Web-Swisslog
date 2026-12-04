@@ -1,9 +1,12 @@
 ﻿# SWISSLOG Web — synchronisation avec Swisslog sur le PC (Windows)
 #  - PC -> en ligne : les nouveaux QSO de la base Swisslog (.mdb) sont envoyés au log en ligne (sans doublon)
 #  - en ligne -> PC : les QSO faits dans le log en ligne arrivent dans un fichier ADIF à importer dans Swisslog
+#  - LoTW : les QSO préparés par le log en ligne sont signés et envoyés avec TQSL de ce PC, puis marqués « LOTW envoyé »
+#  - mise à jour : le programme se met à jour tout seul quand le serveur en a une version plus récente
 # Réglages : config.json (même dossier). Journal : journal.txt. État : etat.json (dernier QSO envoyé).
 # Lancement : Synchroniser-maintenant.cmd (une fois) ou Installer-synchro-automatique.cmd (toutes les X minutes).
 param([switch]$Once)
+$AGENT = '2'   # version du programme (comparée à celle du serveur)
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $logFile = Join-Path $here 'journal.txt'
@@ -96,6 +99,7 @@ function Push {
 # ---------------------------------------------------------------- en ligne -> PC
 function Pull {
   $r = Invoke-RestMethod -Uri ($base + '/api/sync/pull') -Method Get -Headers $headers -TimeoutSec 300
+  $script:serverAgent = $r.agent
   if ([int]$r.n -eq 0) { return 0 }
   $dir = [string]$conf.dossierImport; if (-not $dir) { $dir = Join-Path $here 'A-importer-dans-Swisslog' }
   New-Item -ItemType Directory -Force -Path $dir | Out-Null
@@ -111,6 +115,45 @@ function Pull {
   return [int]$r.n
 }
 
+# ---------------------------------------------------------------- LoTW : signature et envoi avec TQSL de ce PC
+function Find-Tqsl {
+  foreach ($t in @([string]$conf.tqsl, "${env:ProgramFiles(x86)}\TrustedQSL\tqsl.exe", "$env:ProgramFiles\TrustedQSL\tqsl.exe", 'C:\Program Files (x86)\TrustedQSL\tqsl.exe', 'C:\Program Files\TrustedQSL\tqsl.exe')) {
+    if ($t -and (Test-Path $t)) { return $t } }
+  return $null
+}
+$TQSL_CODES = @{ 0 = 'envoi réussi'; 1 = 'annulé'; 2 = 'refusé par LoTW'; 3 = 'réponse inattendue de LoTW'; 4 = 'erreur TQSL (certificat, mot de passe ?)'; 5 = 'erreur de la bibliothèque TQSL'; 6 = 'fichier illisible'; 7 = 'fichier de sortie impossible'; 8 = 'aucun QSO à envoyer (tous déjà envoyés ou hors des dates du certificat)'; 9 = 'envoi réussi (certains QSO déjà envoyés ou hors des dates : ignorés)'; 10 = 'ligne de commande invalide'; 11 = 'connexion à LoTW impossible' }
+function Lotw {
+  $r = Invoke-RestMethod -Uri ($base + '/api/sync/lotw') -Method Get -Headers $headers -TimeoutSec 300
+  if ($r.msg) { Log ("LoTW : " + $r.msg) }
+  if (-not $r.files -or $r.files.Count -eq 0) { return }
+  $tq = Find-Tqsl
+  if (-not $tq) { Log "LoTW : TQSL introuvable sur ce PC (installez TrustedQSL, ou mettez son chemin dans « tqsl » de config.json)"; return }
+  $dir = Join-Path $here 'lotw'; New-Item -ItemType Directory -Force -Path $dir | Out-Null
+  foreach ($f in $r.files) {
+    $file = Join-Path $dir ('lotw-' + ($f.station -replace '[^\w-]', '_') + '-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.adi')
+    [IO.File]::WriteAllText($file, [string]$f.adif, (New-Object Text.UTF8Encoding($false)))
+    Log ("LoTW : " + $f.n + " QSO à signer et envoyer (lieu de station " + $f.station + ")…")
+    $targs = '-x -d -q -u -a compliant'
+    if ($f.station) { $targs += ' -l "' + $f.station + '"' }
+    if ($conf.tqslMotDePasse) { $targs += ' -p "' + $conf.tqslMotDePasse + '"' }
+    $targs += ' "' + $file + '"'
+    $p = Start-Process -FilePath $tq -ArgumentList $targs -Wait -PassThru -WindowStyle Hidden
+    $code = [int]$p.ExitCode; $txt = $TQSL_CODES[$code]; if (-not $txt) { $txt = 'code ' + $code }
+    $a = Post-Json '/api/sync/lotw/ack' @{ token = $f.token; code = $code; msg = $txt }
+    Log ("LoTW : TQSL " + $code + " — " + $txt + $(if ($a.marked) { " ; " + $a.marked + " QSO marqués « LOTW envoyé »" } else { "" }))
+  }
+}
+
+# ---------------------------------------------------------------- mise à jour automatique du programme
+function Self-Update($ver) {
+  if (-not $ver -or [int]$ver -le [int]$AGENT) { return $false }
+  $new = Invoke-RestMethod -Uri ($base + '/api/sync/agentfile') -Method Get -Headers $headers -TimeoutSec 120
+  if (-not $new -or ([string]$new).Length -lt 1000) { return $false }
+  [IO.File]::WriteAllText($PSCommandPath, [string]$new, (New-Object Text.UTF8Encoding($true)))
+  Log ("Programme mis à jour (version " + $AGENT + " -> " + $ver + ")")
+  return $true
+}
+
 # message d'erreur du serveur (ex. « Clé de synchronisation invalide ») au lieu du seul code HTTP
 function ErrText($e) {
   $m = $e.Exception.Message
@@ -121,8 +164,19 @@ function ErrText($e) {
 function Cycle {
   try { [void](Push) } catch { Log ("ERREUR PC -> en ligne : " + (ErrText $_)) }
   try { [void](Pull) } catch { Log ("ERREUR en ligne -> PC : " + (ErrText $_)) }
+  try { Lotw } catch { Log ("ERREUR LoTW : " + (ErrText $_)) }
+}
+$script:serverAgent = $null
+# nouvelle version sur le serveur : remplacée, puis relancée (en automatique) pour la prendre tout de suite
+function Check-Update {
+  try {
+    if (Self-Update $script:serverAgent) {
+      if (-not $Once) { $ps = [Diagnostics.Process]::GetCurrentProcess().MainModule.FileName
+        Start-Process -FilePath $ps -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File "' + $PSCommandPath + '"') -WindowStyle Hidden; exit }
+    }
+  } catch { Log ("Mise à jour du programme impossible : " + (ErrText $_)) }
 }
 
 Log ("Synchronisation avec " + $base + ($(if ($Once) { " (une fois)" } else { " toutes les $every minutes" })))
-if ($Once) { Cycle; exit }
-while ($true) { Cycle; Start-Sleep -Seconds ($every * 60) }
+if ($Once) { Cycle; Check-Update; exit }
+while ($true) { Cycle; Check-Update; Start-Sleep -Seconds ($every * 60) }

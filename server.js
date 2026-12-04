@@ -39,7 +39,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '1.71'; // à augmenter à chaque mise à jour publiée
+const VERSION = '1.72'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-04'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -615,6 +615,10 @@ const swup = new SwUpdates(path.join(DATA, 'swisslog-releases.json')); swup.star
 const olog = new OnlineLogs(path.join(DATA, 'onlinelogs.json'));
 // Outils › Synchronisation LOTW / eQSL
 const qsync = new QslSync({ db: () => db, dataDir: DATA, conf: () => olog.conf(), saveConf: (c) => olog.writeRaw(c), parseAdif, rowToAdif, bandOf: (khz) => bandOf(khz), sse: (e, d) => sse(e, d) });
+// LoTW automatique : confirmations téléchargées et importées toutes les X heures (Outils › Synchronisation LOTW › Configuration)
+setInterval(() => { try { const c = olog.conf(), L = c.lotw; if (!L.autoGet || !L.user || !L.password || qsync.running('lotw')) return;
+  if (L.lastAuto && Date.now() - Date.parse(L.lastAuto) < Math.max(1, +L.autoHours || 6) * 3600e3) return;
+  c.lotw.lastAuto = new Date().toISOString(); olog.writeRaw(c); qsync.start('lotw', ['get', 'import'], {}); } catch (_) {} }, 10 * 60e3).unref();
 // Carnets de trafic en ligne : chaque nouveau QSO est envoyé (Club Log, eQSL, HamQTH, HRDLOG, QRZ, UDP) ; résultat aux navigateurs
 const UPKEY = { 'Club Log': 'clublog', HamQTH: 'hamqth', HRDLOG: 'hrdlog', 'QRZ Logbook': 'qrzcom', HAMLOG: 'hamlogeu' };
 // QSO envoyé à un carnet en ligne : <service>_qso_upload_status = Y et date (champs ADIF, comme Swisslog)
@@ -1102,6 +1106,44 @@ function syncWho(tok) {
 }
 function syncDb(c) { const n = c.carnet && NAME_RE.test(c.carnet) ? c.carnet : dbName; return n === dbName ? { d: db, n, own: false } : { d: new DatabaseSync(dbFile(n)), n, own: true }; }
 const PC_MARK = '%"app_on6dplog_src":"pc"%';
+// LoTW signé par TQSL du PC : QSO remis au programme du PC (en attente de son accusé), dernier résultat, échecs
+const LOTWPC_FILE = path.join(DATA, 'lotw-pc.json');
+const lotwPc = () => { try { return { pending: {}, fails: 0, ...JSON.parse(fs.readFileSync(LOTWPC_FILE, 'utf8')) }; } catch (_) { return { pending: {}, fails: 0 }; } };
+const lotwPcSave = (o) => fs.writeFileSync(LOTWPC_FILE, JSON.stringify(o));
+const agentVersion = () => { try { return (fs.readFileSync(path.join(__dirname, 'pc-sync', 'SWISSLOG-Web-Sync.ps1'), 'utf8').match(/\$AGENT = '(\d+)'/) || [])[1] || '1'; } catch (_) { return '1'; } };
+// QSO à envoyer à LoTW (pas encore « LOTW envoyé », à partir de la date choisie), par lieu de station (indicatif avant « _ »)
+function lotwPcFiles(c) {
+  const L = olog.conf().lotw; if (!L.pcSign) return { files: [] };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(L.from || '')) return { files: [], msg: 'choisissez « Envoyer les QSO à partir du » dans Outils › Synchronisation LOTW › Configuration' };
+  const st = lotwPc(), now = Date.now();
+  for (const [k, v] of Object.entries(st.pending)) if (now - v.t > 2 * 3600e3) delete st.pending[k]; // pas d'accusé depuis 2 h : redonné
+  if (st.fails >= 3 && now < (st.nextTry || 0)) return { files: [], msg: `3 échecs de suite (${(st.last || {}).msg || ''}) : nouvel essai après ${new Date(st.nextTry).toLocaleTimeString('fr-BE', { timeZone: 'Europe/Brussels' })}` };
+  const busy = new Set(Object.values(st.pending).flatMap((v) => v.ids)), stations = String(L.stations || '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+  const { d, own } = syncDb(c), files = [];
+  try {
+    for (const name of stations.length ? stations : ['']) {
+      const call = name.includes('_') ? name.split('_')[0].toUpperCase() : '', a = { f: L.from.replace(/-/g, '') };
+      const rows = d.prepare(`SELECT * FROM qso WHERE IFNULL(lotw_sent, '') <> 'Y' AND REPLACE(qso_date, '-', '') >= :f${call ? " AND UPPER(IFNULL(station_callsign, '')) IN (:sc, '')" : ''} ORDER BY qso_date, time_on LIMIT 2000`).all(call ? { ...a, sc: call } : a).filter((q) => !busy.has(q.id));
+      if (!rows.length) continue;
+      const token = crypto.randomBytes(9).toString('hex'); st.pending[token] = { station: name, ids: rows.map((q) => q.id), t: now };
+      files.push({ token, station: name, n: rows.length, adif: `SWISSLOG Web ${VERSION} — LoTW\n<ADIF_VER:5>3.1.4 <PROGRAMID:12>SWISSLOG Web <EOH>\n` + rows.map((q) => rowToAdif({ ...q, extra: null })).join('') });
+    }
+  } finally { if (own) d.close(); }
+  lotwPcSave(st); return { files };
+}
+function lotwPcAck(c, b) {
+  const st = lotwPc(), p = st.pending[String(b.token || '')]; if (!p) return { ok: false, marked: 0 };
+  delete st.pending[String(b.token)]; const code = +b.code, ok = [0, 8, 9].includes(code), msg = String(b.msg || '').slice(0, 200); let marked = 0;
+  if (ok) {
+    const { d, own } = syncDb(c), today = new Date().toISOString().slice(0, 10);
+    try { const get = d.prepare('SELECT extra FROM qso WHERE id = ?'), up = d.prepare("UPDATE qso SET lotw_sent = 'Y', lotw_status = CASE WHEN lotw_rcvd = 'Y' THEN 'Confirmed' ELSE 'Uploaded' END, extra = ? WHERE id = ?");
+      d.exec('BEGIN'); for (const id of p.ids) { const r = get.get(id); if (!r) continue; let x = {}; try { x = JSON.parse(r.extra || '{}') || {}; } catch (_) {} x.lotw_qslsdate = today; up.run(JSON.stringify(x), id); marked++; } d.exec('COMMIT');
+    } finally { if (own) d.close(); }
+    st.fails = 0; st.nextTry = 0; st.sent = (st.sent || 0) + marked;
+  } else { st.fails = (st.fails || 0) + 1; if (st.fails >= 3) st.nextTry = Date.now() + 6 * 3600e3; }
+  st.last = { t: new Date().toISOString(), station: p.station, n: p.ids.length, code, ok, msg, marked };
+  lotwPcSave(st); return { ok, marked };
+}
 let dupPlan = null; // dernière recherche de doublons : modes à reprendre de Swisslog avant suppression
 const auth = new Auth(DATA);
 // ---------------------------------------------------------------- comptes inscrits (SWISSLOG Web) : un log séparé par inscrit
@@ -1309,11 +1351,19 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/sync/agent' && req.method === 'POST' && !isBearer) { // paquet du programme pour le PC (config.json rempli)
         const b = JSON.parse((await readBody(req, 20000)).toString('utf8')); if (!c.hash || sha(b.key || '') !== c.hash) return send(res, 400, { error: 'Clé inconnue : créez une nouvelle clé' });
         const dir = path.join(__dirname, 'pc-sync'), rd = (f) => fs.readFileSync(path.join(dir, f));
-        const conf = { serveur: baseUrl(req), cle: b.key, baseSwisslog: String(b.mdb || 'C:\\Swisslog5\\ON6DP.mdb').slice(0, 300), dossierImport: String(b.dir || 'C:\\Swisslog5\\A-importer-de-SWISSLOG-Web').slice(0, 300), intervalleMinutes: Math.max(1, Math.min(1440, parseInt(b.every, 10) || 5)), motDePasseBase: '' };
+        const conf = { serveur: baseUrl(req), cle: b.key, baseSwisslog: String(b.mdb || 'C:\\Swisslog5\\ON6DP.mdb').slice(0, 300), dossierImport: String(b.dir || 'C:\\Swisslog5\\A-importer-de-SWISSLOG-Web').slice(0, 300), intervalleMinutes: Math.max(1, Math.min(1440, parseInt(b.every, 10) || 5)), motDePasseBase: '', tqsl: '', tqslMotDePasse: '' };
         const lis = '\ufeff' + fs.readFileSync(path.join(dir, 'LISEZMOI.txt'), 'utf8').replace(/\r?\n/g, '\r\n');
         const zip = zipBuffers([{ name: 'SWISSLOG-Web-Sync/LISEZMOI.txt', data: lis }, { name: 'SWISSLOG-Web-Sync/config.json', data: JSON.stringify(conf, null, 2) },
           ...['SWISSLOG-Web-Sync.ps1', 'Synchroniser-maintenant.cmd', 'Installer-synchro-automatique.cmd', 'Desinstaller-synchro.cmd'].map((f) => ({ name: 'SWISSLOG-Web-Sync/' + f, data: rd(f) }))]);
         return send(res, 200, zip, 'application/zip', { 'Content-Disposition': 'attachment; filename="SWISSLOG-Web-Sync.zip"' });
+      }
+      if (p === '/api/sync/lotwpc' && req.method === 'GET' && !isBearer) { const st = lotwPc(); return send(res, 200, { last: st.last || null, fails: st.fails || 0, nextTry: st.nextTry || 0, pending: Object.values(st.pending).reduce((n, v) => n + v.ids.length, 0), sent: st.sent || 0, agent: agentVersion() }); }
+      if (p === '/api/sync/lotwpc/reset' && req.method === 'POST' && !isBearer) { const st = lotwPc(); st.fails = 0; st.nextTry = 0; st.pending = {}; lotwPcSave(st); return send(res, 200, { ok: true }); }
+      // programme seul (sans config.json : la clé et les réglages du PC sont gardés) pour remplacer une ancienne version
+      if (p === '/api/sync/program' && req.method === 'GET' && !isBearer) {
+        const dir = path.join(__dirname, 'pc-sync'), rd = (f) => fs.readFileSync(path.join(dir, f)), lis = '\ufeff' + fs.readFileSync(path.join(dir, 'LISEZMOI.txt'), 'utf8').replace(/\r?\n/g, '\r\n');
+        const zip = zipBuffers([{ name: 'SWISSLOG-Web-Sync/LISEZMOI.txt', data: lis }, ...['SWISSLOG-Web-Sync.ps1', 'Synchroniser-maintenant.cmd', 'Installer-synchro-automatique.cmd', 'Desinstaller-synchro.cmd'].map((f) => ({ name: 'SWISSLOG-Web-Sync/' + f, data: rd(f) }))]);
+        return send(res, 200, zip, 'application/zip', { 'Content-Disposition': 'attachment; filename="SWISSLOG-Web-Sync-programme.zip"' });
       }
       if (!isBearer) return send(res, 403, { error: 'clé requise' });
       // PC -> en ligne : lignes LOGBOOK (+ PQTH, BANDS, MODES, MYQTH) de la base Swisslog, converties comme « BD SWISSLOG »
@@ -1343,13 +1393,18 @@ const server = http.createServer(async (req, res) => {
           const upto = rows.length ? rows[rows.length - 1].id : (c.lastPullId || 0);
           const adif = rows.length ? `SWISSLOG Web ${VERSION} — synchronisation\n<ADIF_VER:5>3.1.4 <PROGRAMID:12>SWISSLOG Web <EOH>\n` + rows.map((q) => rowToAdif({ ...q, extra: null })).join('') : '';
           syncSave({ ...syncConf(), lastPull: new Date().toISOString() });
-          return send(res, 200, { n: rows.length, upto, adif }); } finally { if (own) d.close(); }
+          return send(res, 200, { n: rows.length, upto, adif, agent: agentVersion() }); } finally { if (own) d.close(); }
       }
       if (p === '/api/sync/ack' && req.method === 'POST') {
         const b = JSON.parse((await readBody(req, 10000)).toString('utf8')), up = +b.upto || 0, cur = syncConf();
         if (up > (cur.lastPullId || 0)) { const { d, own } = syncDb(cur); try { const n = d.prepare('SELECT COUNT(*) n FROM qso WHERE id > ? AND id <= ? AND (extra IS NULL OR extra NOT LIKE ?)').get(cur.lastPullId || 0, up, PC_MARK).n; syncSave({ ...cur, lastPullId: up, pulled: (cur.pulled || 0) + n }); } finally { if (own) d.close(); } }
         return send(res, 200, { ok: true });
       }
+      // LoTW : QSO à signer et envoyer avec TQSL du PC, puis accusé (QSO marqués « LOTW envoyé »)
+      if (p === '/api/sync/lotw' && req.method === 'GET') return send(res, 200, lotwPcFiles(c));
+      if (p === '/api/sync/lotw/ack' && req.method === 'POST') return send(res, 200, lotwPcAck(c, JSON.parse((await readBody(req, 10000)).toString('utf8'))));
+      // mise à jour automatique du programme du PC
+      if (p === '/api/sync/agentfile' && req.method === 'GET') return send(res, 200, fs.readFileSync(path.join(__dirname, 'pc-sync', 'SWISSLOG-Web-Sync.ps1'), 'utf8').replace(/^\ufeff/, ''), 'text/plain; charset=utf-8');
       return send(res, 404, { error: 'inconnu' });
     }
     // Options › Comptes des utilisateurs (inscriptions) : propriétaire seulement
