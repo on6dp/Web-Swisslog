@@ -6663,6 +6663,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.61'),
+    el('ul', {}, ['Programme de synchronisation PC : lecture de la base Swisslog par paquets de 1000 QSO avec progression affichée (« 3000 / 165320 … ») — avant, tout le log était lu d’un coup, très long et trop lourd en mémoire'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.60'),
     el('ul', {}, ['Synchronisation avec Swisslog (PC) : correction « Syntax error (missing operator) in query expression BAND » (BAND et MODE sont des mots réservés d’Access) ; le programme affiche le message du serveur en cas d’erreur (clé invalide…)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.59'),

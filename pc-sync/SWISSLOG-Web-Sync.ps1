@@ -69,12 +69,14 @@ function Push {
     $bands = Query $cn 'SELECT * FROM BANDS'
     $modes = Query $cn 'SELECT * FROM MODES'
     $myqth = Query $cn 'SELECT * FROM MYQTH'
-    $rows = Query $cn ('SELECT * FROM LOGBOOK WHERE L_QSONR > ' + [int]$st.lastQsonr + ' ORDER BY L_QSONR')
-    if ($rows.Count -eq 0) { return 0 }
-    Log ("PC -> en ligne : " + $rows.Count + " QSO à envoyer (après le N° " + $st.lastQsonr + ")")
-    $sent = 0
-    for ($i = 0; $i -lt $rows.Count; $i += 1000) {
-      $part = $rows.GetRange($i, [Math]::Min(1000, $rows.Count - $i))
+    # lecture par paquets de 1000 QSO (peu de mémoire, progression affichée) : la 1re fois, tout le log est comparé
+    $total = [int](Query $cn ('SELECT COUNT(*) AS N FROM LOGBOOK WHERE L_QSONR > ' + [int]$st.lastQsonr))[0]['N']
+    if ($total -eq 0) { return 0 }
+    Log ("PC -> en ligne : " + $total + " QSO à comparer / envoyer (après le N° " + $st.lastQsonr + ")")
+    $sent = 0; $done = 0
+    while ($true) {
+      $part = Query $cn ('SELECT TOP 1000 * FROM LOGBOOK WHERE L_QSONR > ' + [int]$st.lastQsonr + ' ORDER BY L_QSONR')
+      if ($part.Count -eq 0) { break }
       $ids = @($part | ForEach-Object { $_['L_QTHID'] } | Where-Object { $_ -ne $null } | Sort-Object -Unique)
       $pq = New-Object System.Collections.Generic.List[object]
       for ($k = 0; $k -lt $ids.Count; $k += 300) {
@@ -83,8 +85,9 @@ function Push {
       }
       $r = Post-Json '/api/sync/push' @{ logbook = $part; pqth = $pq; bands = $bands; modes = $modes; myqth = $myqth }
       $st.lastQsonr = [int]$part[$part.Count - 1]['L_QSONR']; Save-State $st
-      $sent += [int]$r.added
-      Log ("  envoyés : " + $r.added + " ajoutés, " + $r.skipped + " déjà présents" + $(if ($r.bad) { ", " + $r.bad + " illisibles" } else { "" }))
+      $sent += [int]$r.added; $done += $part.Count
+      Log ("  " + $done + " / " + $total + " : " + $r.added + " ajoutés, " + $r.skipped + " déjà présents" + $(if ($r.bad) { ", " + $r.bad + " illisibles" } else { "" }))
+      if ($part.Count -lt 1000) { break }
     }
     return $sent
   } finally { $cn.Close() }
