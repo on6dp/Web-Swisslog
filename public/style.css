@@ -493,9 +493,10 @@ body.carnet-off #st-right{display:none}
 .aggrid{flex:1;min-height:0;display:flex}.aggrid .swgrid{flex:1}
 .agbtns{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}.agbtns button{font-weight:700}
 /* Affiche › Statistique (nouveau) */
-.stwin{display:flex;gap:8px;height:100%;min-height:0}.stleft{width:300px;display:flex;flex-direction:column;gap:4px;min-height:0}.stright{flex:1;display:flex;flex-direction:column;gap:6px;overflow:auto}
+.stwin{display:flex;gap:8px;height:100%;min-height:0}.stleft{width:470px;display:flex;flex-direction:column;gap:4px;min-height:0}.stright{flex:1;display:flex;flex-direction:column;gap:6px;overflow:auto}
 .stlist{flex:2;min-height:0;overflow:auto;background:#fff;border:1px solid #64748b;border-radius:10px;padding:2px}.stlist.small{flex:1}
-.sti{padding:2px 6px;border-radius:6px;cursor:pointer}.sti.cur{background:#4f46e5;color:#fff}.sti:hover:not(.cur){background:#e0e7ff}.stn{font-weight:700}.std{font-weight:800;color:#1e3a8a;padding-left:12px}.sti.cur .std{color:#fff}.stgrp{font-weight:800;padding:2px 4px}
+.sti{padding:3px 6px;border-radius:6px;cursor:pointer;border-bottom:1px solid #cbd5e1}.sti.cur{background:#4f46e5;color:#fff}.sti:hover:not(.cur){background:#e0e7ff}.stn{font-weight:700}.std{font-weight:800;color:#1e3a8a}
+.stlist .sti:has(.std){display:grid;grid-template-columns:130px 1fr;gap:8px;align-items:baseline}.stlist .sti .stn{overflow-wrap:anywhere}.sti.cur .std{color:#fff}.stgrp{font-weight:800;padding:2px 4px}
 .stchecks{display:grid;grid-template-columns:repeat(2,1fr);gap:2px 10px;max-height:170px;overflow:auto}.st2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.sth{font-weight:800;margin-bottom:4px}
 .stopts{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px}.stbtns{display:flex;gap:6px;justify-content:space-between}.stbtns button{flex:1;font-weight:700}
 .stshow{display:flex;flex-direction:column;gap:4px;height:100%;min-height:0}.sttools{display:flex;gap:6px;align-items:center}.sttools button{font-weight:700}

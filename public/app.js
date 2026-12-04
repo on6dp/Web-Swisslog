@@ -2463,7 +2463,7 @@ function makeWin(id, title, body, opt = {}) {
   const saved = store.get('desk', {})[id] || {};
   const w = el('section', { class: 'win', 'aria-label': title });
   const desk = $('#desk');
-  w.style.width = Math.min(saved.w || opt.w || 560, desk.clientWidth) + 'px';
+  w.style.width = Math.min(Math.max(saved.w || opt.w || 560, opt.minW || 0), desk.clientWidth) + 'px';
   w.style.left = Math.max(0, Math.min(saved.x ?? opt.x ?? 60 + wins.size * 30, desk.clientWidth - 200)) + 'px';
   w.style.top = Math.max(winTopMin(), saved.y ?? opt.y ?? 20 + wins.size * 30) + 'px'; w.style.maxHeight = winMaxH() + 'px';
   if (opt.h || saved.h) w.style.height = Math.min(saved.h || opt.h, winMaxH()) + 'px';
@@ -4972,7 +4972,7 @@ async function winStatNew(classic) {
         el('button', { onclick: save }, '💾 Sauve')),
       msg, el('div', { class: 'stbtns' }, el('button', { class: 'ok', onclick: ok }, '✔ OK'), el('button', { onclick: () => closeWin(id) }, '✖ Annuler'),
         el('button', { title: 'Reprendre les rapports de statistique (table STATREP) de votre carnet Swisslog .mdb', onclick: () => upRep.click() }, '📂 Rapports de Swisslog')), upRep)),
-    { w: 900, h: 640, x: 150, y: 10 });
+    { w: 1180, minW: 1100, h: 720, x: 80, y: 10 });
   drawStats(); drawReps(); fill();
   const c = statList.querySelector('.cur'); if (c) c.scrollIntoView({ block: 'center' });
 }
@@ -6760,6 +6760,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.94'),
+    el('ul', {}, ['Sélectionner statistique / diplôme : nom du diplôme et description sur la même ligne, un trait entre chaque diplôme, liste et fenêtre plus larges'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.93'),
     el('ul', {}, ['Programme du PC version 5 (mise à jour automatique) : la reprise des statuts ne lit plus tout le log d’un coup (ce qui ralentissait Swisslog utilisé en réseau depuis un 2e PC) ; à chaque passage, les 500 derniers QSO et une tranche de 3000 QSO à tour de rôle — tout le log est revu en quelques heures'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.92'),
