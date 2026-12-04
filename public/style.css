@@ -857,3 +857,5 @@ a.btn{display:inline-flex;align-items:center;padding:5px 12px;border:1px solid #
 .qsbox > .qsopt .wbtns{position:sticky;bottom:-8px;background:#a9c6ea;padding:6px 0;z-index:1}
 .qsbox > .qsopt .wbtns{align-self:stretch;width:100%}
 input.dim{opacity:.55}
+/* clic droit sur le carnet : menu Fonctions */
+.ctxdrop{position:fixed;z-index:9000;display:flex;flex-direction:column;min-width:330px;padding:6px;background:#fff;border:1px solid #94a3b8;border-radius:12px;box-shadow:0 10px 28px rgba(15,23,42,.22)}

@@ -357,8 +357,9 @@ function buildMenus() {
     bar.append(m);
   }
   document.addEventListener('click', closeMenus);
+  document.addEventListener('contextmenu', (e) => { if (!e.target.closest('.ctxdrop')) document.querySelectorAll('.ctxdrop').forEach((m) => m.remove()); }, true);
 }
-const closeMenus = () => document.querySelectorAll('.menu.open').forEach((m) => m.classList.remove('open'));
+const closeMenus = () => { document.querySelectorAll('.menu.open').forEach((m) => m.classList.remove('open')); document.querySelectorAll('.ctxdrop').forEach((m) => m.remove()); };
 
 // ---------------------------------------------------------------- raccourcis clavier (Ctrl+W et Ctrl+T sont réservés par le navigateur : Alt+W, Alt+T)
 const inField = (e) => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
@@ -758,6 +759,15 @@ function flagBox(q, ff) {
       } catch (err) { alertWin('Modification refusée : ' + err.message); } finally { b.disabled = false; }
     } });
 }
+// clic droit sur une ligne du carnet : le menu Fonctions de Swisslog (Source des QSO's, groupes, export, critères, impression, Supprime, Edite, QSL envoyée…)
+function carnetCtx(x, y) {
+  closeMenus(); const d = el('div', { class: 'drop ctxdrop', role: 'menu' });
+  // même ordre et mêmes libellés que le menu contextuel de Swisslog : Supprime avant Edite, « Fermer »
+  const items = MENUS()['Fonctions'].map((it) => (it !== SEP && it[0] === 'Ferme' ? ['Fermer', it[1], it[2]] : it)), ie = items.findIndex((it) => it !== SEP && it[0] === 'Edite'), is = items.findIndex((it) => it !== SEP && it[0] === 'Supprime');
+  if (ie >= 0 && is === ie + 1) [items[ie], items[is]] = [items[is], items[ie]];
+  buildItems(items, d); document.body.append(d);
+  const w = d.offsetWidth, h = d.offsetHeight; d.style.left = Math.max(4, Math.min(x, innerWidth - w - 4)) + 'px'; d.style.top = Math.max(4, Math.min(y, innerHeight - h - 4)) + 'px';
+}
 function renderRows() {
   const tb = $('#grid tbody'); tb.innerHTML = '';
   const frag = document.createDocumentFragment();
@@ -768,7 +778,8 @@ function renderRows() {
       const gv = COLS.find((c) => c[0] === S.group)[2](q) ?? '';
       if (gv !== lastG) { lastG = gv; frag.append(el('tr', { class: 'grow' }, el('td', { colspan: cols.length + 1 }, `${COLS.find((c) => c[0] === S.group)[1]} : ${gv || '(vide)'}`))); }
     }
-    const tr = el('tr', { class: q.id === S.selId || S.selIds.has(q.id) ? 'sel' : '', onclick: (e) => pickRow(e, q, tr), ondblclick: () => winEdit(q.id) });
+    const tr = el('tr', { class: q.id === S.selId || S.selIds.has(q.id) ? 'sel' : '', onclick: (e) => pickRow(e, q, tr), ondblclick: () => winEdit(q.id),
+      oncontextmenu: (e) => { e.preventDefault(); if (q.id !== S.selId && !S.selIds.has(q.id)) pickRow(e, q, tr); carnetCtx(e.clientX, e.clientY); } });
     tr.append(el('td', { class: 'ind' }, q.id === S.selId ? '▶' : ''));
     for (const c of cols) { const [k, , f, cls] = c, ff = flagField(c);
       if (ff) { tr.append(el('td', { class: 'c flagtd' + (k === S.selCol && q.id === S.selId ? ' curcell' : ''), 'data-k': k }, flagBox(q, ff))); continue; }
@@ -6745,6 +6756,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.87'),
+    el('ul', {}, ['Carnet : clic droit sur une ligne = menu Fonctions comme Swisslog (Source des QSO\'s, Créer un groupe, Exporte les données, critères de recherche, Rafraîchit la liste, Imprime, Supprime, Edite, Place l\'indicateur QSL Envoyée, Rafraîchit les QSOs, réglages, Fenêtre autonome) ; la ligne cliquée est sélectionnée (la sélection multiple est gardée si on clique dedans)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.86'),
     el('ul', {}, ['Page de connexion : l’indicatif s’écrit tout seul en majuscules (Se connecter et S’inscrire), avec la mention « en majuscules, ex. ON6DP » ; rappel que le mot de passe tient compte des majuscules et minuscules (7 langues)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.85'),
