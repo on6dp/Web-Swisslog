@@ -7,7 +7,7 @@
 # Réglages : config.json (même dossier). Journal : journal.txt. État : etat.json (dernier QSO envoyé).
 # Lancement : Synchroniser-maintenant.cmd (une fois) ou Installer-synchro-automatique.cmd (toutes les X minutes).
 param([switch]$Once)
-$AGENT = '3'   # version du programme (comparée à celle du serveur)
+$AGENT = '4'   # version du programme (comparée à celle du serveur)
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $logFile = Join-Path $here 'journal.txt'
@@ -128,12 +128,14 @@ function Status {
     $today = (Get-Date).ToString('yyyy-MM-dd')
     if ([string]$st.lastStatusDay -ne $today) {
       # une fois par jour (et au premier passage) : tout le log
+      Log "Statuts : comparaison de tout le log avec le log en ligne (une fois par jour, quelques minutes)…"
       $last = 0; $upd = 0; $n = 0
       while ($true) {
         $part = Query $cn ('SELECT TOP 1000 * FROM LOGBOOK WHERE L_QSONR > ' + $last + ' ORDER BY L_QSONR')
         if ($part.Count -eq 0) { break }
         $r = Send-Status $cn $part $bands $modes $myqth; if ($r) { $upd += [int]$r.updated }
         $n += $part.Count; $last = [int]$part[$part.Count - 1]['L_QSONR']
+        if ($n % 10000 -eq 0) { Log ("  statuts : " + $n + " QSO comparés (" + $upd + " mis à jour en ligne)…") }
         if ($part.Count -lt 1000) { break }
       }
       Log ("Statuts : tout le log comparé (" + $n + " QSO), " + $upd + " QSO mis à jour en ligne (QSL / LoTW / eQSL / Club Log…)")
