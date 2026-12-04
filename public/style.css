@@ -844,3 +844,6 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:#dbeafe}
 .trxf2{font:900 30px Consolas,"DejaVu Sans Mono",monospace;color:#fde047}.trxm2{font:800 16px Arial}.trxnr2{font:900 30px Consolas,monospace;color:#ef4444}
 #lcd2-f{font:900 22px "JetBrains Mono",Consolas,"DejaVu Sans Mono",monospace;letter-spacing:.5px;color:#fde047}.lcdbox.lcdb .red{font-size:20px;font-weight:900}
 .lcdbox.lcdtrx{gap:8px;padding:0 8px}.smeter{min-width:120px}.lcdbox.navy{min-width:96px}
+/* VFO choisi : cadre rouge plus épais (plus visible que le vert) */
+.trxpane{border-width:4px}.trxpane.vsel{border-color:#ef4444;box-shadow:0 0 10px #ef4444aa}
+.lcdbox.lcdtrx{border-width:4px}.lcdbox.lcdtrx.vsel{border-color:#ef4444;box-shadow:0 0 8px #ef4444bb}

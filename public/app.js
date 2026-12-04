@@ -6702,6 +6702,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.69'),
+    el('ul', {}, ['Transceiver : le cadre du VFO choisi est maintenant rouge et plus épais (plus visible)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.68'),
     el('ul', {}, ['Transceiver à 2 VFO : un clic sur l’afficheur 1 ou 2 (barre d’outils ou Interface Transceiver) choisit le VFO ; son cadre devient vert, l’autre reste gris ; la fréquence du VFO 2 a la même police et la même taille que le VFO 1. Les boutons de mode, la bande et la carte de bande règlent le VFO choisi, et c’est sa fréquence qui suit dans l’Ajout de QSO. Double-clic sur l’afficheur : Interface Transceiver',
       'Interface Transceiver : boutons TX 1 / TX 2 (VFO d’émission, split), A ⇄ B (échange des VFO) et A → B (copie du VFO A dans le B)'].map((t) => el('li', {}, t))),
