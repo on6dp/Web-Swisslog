@@ -421,6 +421,14 @@ const TB2 = [
   ['🗜', 'Compresse la base de données', () => doCompact()],
   ['✎', 'Edite le QSO sélectionné', () => editSel()],
 ];
+// modes et bandes du transceiver dans la barre d'outils, sur la ligne de la fréquence et de l'heure (visibles quand le TRX est connecté)
+function trxToolbar() {
+  const band = el('select', { class: 'tbband', 'aria-label': 'Bande', title: 'Aller sur la bande (fréquence d’appel FT8 si connue, sinon début de bande)' }, el('option', { value: '' }, 'Bande…'));
+  const fill = () => { if (band.options.length > 1 || !CONFIG) return; band.append(...CONFIG.bands.map((b) => el('option', { value: b[0] }, b[0]))); };
+  band.addEventListener('mousedown', fill); band.addEventListener('focus', fill);
+  band.addEventListener('change', () => { const b = CONFIG && CONFIG.bands.find((x) => x[0] === band.value); if (b) trxTune(TRX_FT8[b[0]] || +b[1], ''); band.value = ''; });
+  return el('div', { class: 'tbtrx', id: 'tbtrx', hidden: true }, ...TRX_BTNS.map((m) => el('button', { class: 'trxmb', 'data-m': m, title: 'Mode du transceiver : ' + m, onclick: () => trxSetMode(m) }, m)), band);
+}
 function buildToolbars() {
   const t1 = $('#tb1'), t2 = $('#tb2');
   buildGroupBar();
@@ -429,7 +437,7 @@ function buildToolbars() {
   const smScale = el('div', { class: 'smscale' }, ...['1', '3', '5', '7', '9', '+20', '+40', '+60'].map((t) => el('span', {}, t)));
   t1.append(el('div', { class: 'lcdbox lcdtrx', title: 'Fréquence / mode du dernier QSO saisi', onclick: () => winTrx() }, el('span', { class: 'red' }, '1'), el('span', { id: 'lcd-f' }, ''), el('span', { id: 'lcd-m' }, '')),
     el('div', { class: 'smeter', id: 'smeter', title: 'S-mètre du transceiver 1 (Affiche › S-Meter)' }, smScale, el('div', { class: 'smbar' }, el('i', { id: 'smeter-i' })), el('span', { id: 'smeter-v', class: 'smv' }, 'S-')),
-    el('div', { class: 'lcdbox navy', title: 'Heure UTC' }, el('span', { id: 'utc' }, '--:--:--')));
+    el('div', { class: 'lcdbox navy', title: 'Heure UTC' }, el('span', { id: 'utc' }, '--:--:--')), trxToolbar());
   for (const [txt, tip, fn] of TB2) t2.append(el('button', { class: 'tb ico', title: tip, 'aria-label': tip, onclick: fn }, txt));
   t2.append(el('div', { class: 'spacer' }), el('span', { id: 'srcinfo', class: 'srcinfo' }),
     el('button', { class: 'tb ico', title: 'Page précédente', 'aria-label': 'Page précédente', onclick: () => goPage(S.page - 1) }, '◄'),
@@ -6692,6 +6700,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.65'),
+    el('ul', {}, ['Transceiver : les boutons de mode (USB, LSB, CW-U, CW-L, AM, FM, DATA-U, DATA-L, RTTY-U, RTTY-L, DATA-FM, D-FM-N) et le choix de la bande sont aussi dans la barre d’outils, sur la ligne de la fréquence, du S-mètre et de l’heure ; ils apparaissent quand le TRX est connecté, le mode actif est en bleu'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.64'),
     el('ul', {}, ['Guide de l’utilisateur (Aide › Contenu, et https://swisslog.on6dp.be/guide) dans les 7 langues : français, nederlands, english, deutsch, español, italiano, português — il s’ouvre dans la langue choisie, boutons de langue en haut du sommaire ; mis à jour avec la synchronisation du PC (installation, 2 PC en réseau, changement de PC, clé), la recherche des QSO en double, le choix des références, les numéros de membre, le filtre par lettre, les pages et la touche Suppr',
       'Fenêtres traduites : recherche des QSO en double, synchronisation avec Swisslog (PC), comptes des utilisateurs, aide impression QSL, choix des références, mise à jour automatique des données',
@@ -7397,6 +7407,7 @@ function winKeyerMacros(done) {
 // ---------------------------------------------------------------- Interface Transceiver (CAT) : le navigateur parle au TRX par le port USB série (Web Serial, Chrome / Edge)
 // transceiver 1 ; protocole Yaesu « nouvelle génération » (FTX-1, FTDX10, FT-710, FTDX101) : FA (VFO A), MD0 (mode), SM0 (S-mètre)
 const TRX_MODES = [['LSB', '1'], ['USB', '2'], ['CW-U', '3'], ['FM', '4'], ['AM', '5'], ['RTTY-L', '6'], ['CW-L', '7'], ['DATA-L', '8'], ['RTTY-U', '9'], ['DATA-FM', 'A'], ['FM-N', 'B'], ['DATA-U', 'C'], ['AM-N', 'D'], ['PSK', 'E'], ['D-FM-N', 'F']];
+const TRX_FT8 = { '160m': 1840, '80m': 3573, '60m': 5357, '40m': 7074, '30m': 10136, '20m': 14074, '17m': 18100, '15m': 21074, '12m': 24915, '10m': 28074, '6m': 50313, '4m': 70154, '2m': 144174 }; // bande choisie : fréquence d'appel FT8
 const TRX_BTNS = ['USB', 'LSB', 'CW-U', 'CW-L', 'AM', 'FM', 'DATA-U', 'DATA-L', 'RTTY-U', 'RTTY-L', 'DATA-FM', 'D-FM-N'];
 const TRX = { port: null, writer: null, reader: null, buf: '', freq: 0, mode: '', smeter: 0, ok: false, poll: null, subs: new Set() };
 // 8 transceivers (Options › Interface Transceiver) ; celui choisi comme actif est piloté par le CAT
@@ -7406,7 +7417,7 @@ const trxConfN = (n) => ({ name: TRX_NAMES[n - 1], baud: 38400, poll: 400, follo
 const trxConf = () => trxConfN(trxActive());
 const trxLogMode = (m) => (/^(USB|LSB)$/.test(m) ? 'SSB' : /^CW/.test(m) ? 'CW' : /^RTTY/.test(m) ? 'RTTY' : /^(AM|AM-N)$/.test(m) ? 'AM' : /^(FM|FM-N)$/.test(m) ? 'FM' : '');
 async function trxSend(cmd) { if (!TRX.writer) return; await TRX.writer.write(new TextEncoder().encode(cmd)); }
-function trxNotify() { for (const f of TRX.subs) f(); smeterDraw(); const b = document.querySelector('.lcdbox'); if (b) { b.title = (TRX.ok ? `Transceiver 1 (${trxConf().name}) : fréquence et mode lus par le CAT` : 'Fréquence / mode du dernier QSO saisi') + ' — clic : Interface Transceiver'; b.classList.toggle('cat', TRX.ok); } }
+function trxNotify() { for (const f of TRX.subs) f(); smeterDraw(); const tb = document.getElementById('tbtrx'); if (tb) { tb.hidden = !TRX.ok; tb.querySelectorAll('.trxmb').forEach((x) => x.classList.toggle('on', x.dataset.m === TRX.mode)); } const b = document.querySelector('.lcdbox'); if (b) { b.title = (TRX.ok ? `Transceiver 1 (${trxConf().name}) : fréquence et mode lus par le CAT` : 'Fréquence / mode du dernier QSO saisi') + ' — clic : Interface Transceiver'; b.classList.toggle('cat', TRX.ok); } }
 // valeur Yaesu SM0 0…255 : 0 = S0, ~130 = S9, 255 = S9+60 dB
 function smeterDraw() {
   const i = document.getElementById('smeter-i'), v = document.getElementById('smeter-v'); if (!i || !v) return;
@@ -7467,7 +7478,7 @@ function winTrx() {
   const bConn = el('button', { onclick: () => (TRX.ok ? (store.set('trxAuto', false), trxDisconnect()) : trxConnect()) });
   const btns = TRX_BTNS.map((m) => el('button', { class: 'trxmb', 'data-m': m, onclick: () => trxSetMode(m) }, m));
   const band = el('select', { 'aria-label': 'Bande', title: 'Aller sur la bande (fréquence d’appel FT8 si connue, sinon début de bande)' }, el('option', { value: '' }, 'Bande…'), ...(CONFIG ? CONFIG.bands : []).map((b) => el('option', { value: b[0] }, b[0])));
-  const FT8 = { '160m': 1840, '80m': 3573, '60m': 5357, '40m': 7074, '30m': 10136, '20m': 14074, '17m': 18100, '15m': 21074, '12m': 24915, '10m': 28074, '6m': 50313, '4m': 70154, '2m': 144174 };
+  const FT8 = TRX_FT8;
   band.addEventListener('change', () => { const b = CONFIG.bands.find((x) => x[0] === band.value); if (b) trxTune(FT8[b[0]] || +b[1], ''); band.value = ''; });
   const toLog = el('button', { class: 'trxdown', title: 'Reporter la QRG et le mode du TRX dans la fenêtre Ajout de QSO', onclick: () => { if (!TRX.freq) return; winAdd(); setTimeout(() => { const w = wins.get('add'); const fq = w && w.querySelector('input[aria-label="QRG en kHz"]'); if (fq) { fq.value = String(TRX.freq); fq.dispatchEvent(new Event('change', { bubbles: true })); } const lm = trxLogMode(TRX.mode), mm = w && w.querySelector('[aria-label="Mode"]'); if (mm && lm) { mm.value = lm; mm.dispatchEvent(new Event('change', { bubbles: true })); } }, 80); } }, '⬇');
   const draw = () => {

@@ -813,3 +813,6 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:#dbeafe}
 #lcd-f{font:900 22px "JetBrains Mono",Consolas,"DejaVu Sans Mono",monospace;letter-spacing:.5px;color:#fde047}
 #lcd-m{font:800 14px Arial,sans-serif;color:#7dd3fc}
 .lcdbox.lcdtrx .red{font-size:20px;font-weight:900}
+/* modes et bandes du TRX dans la barre d'outils */
+.tbtrx{display:flex;flex-wrap:wrap;gap:3px;align-items:center;margin-left:6px}.tbtrx[hidden]{display:none}
+.tbtrx .trxmb{padding:4px 7px;font-size:12px;min-width:46px}.tbtrx .tbband{font-weight:700;border-radius:8px;padding:4px 6px;max-width:110px}
