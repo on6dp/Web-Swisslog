@@ -46,6 +46,8 @@ const simDate = () => { if (!SIM || SIM.mode === 'real') return new Date(); cons
 const utcNow = () => simDate().toISOString();
 const fmtDate = (d) => (d && d.length === 10 ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : d || '');
 const toIsoDate = (d) => { const m = (d || '').match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? `${m[3]}-${m[2]}-${m[1]}` : d; };
+// heure ADIF « 200600 » ou « 2006 » → « 20:06:00 »
+const hhmmss = (t) => { const d = String(t || '').replace(/\D/g, ''); return d.length >= 4 ? `${d.slice(0, 2)}:${d.slice(2, 4)}:${(d.slice(4, 6) || '00').padEnd(2, '0')}` : String(t || ''); };
 const fmtFreq = (k) => (k ? (Math.round(k * 1000) / 1000).toString() : '');
 const lcdFreq = (k) => (k ? (+k).toLocaleString('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ''); // afficheur : 10 102,61
 const fmtSize = (n) => (n > 1048576 ? (n / 1048576).toFixed(1) + ' Mo' : Math.ceil(n / 1024) + ' Ko');
@@ -934,7 +936,7 @@ async function winQslSync(kind) {
   const poll = async () => {
     const j = await api('/api/qslsync/job/' + job).catch(() => null); if (!j) return;
     logBox.textContent = j.log.join('\n'); logBox.scrollTop = 1e9; bar.firstChild.style.width = j.pct + '%'; drawSteps(j.step);
-    errT.replaceChildren(...j.errors.map((e) => el('tr', {}, ...[e.call || '', e.date ? fmtDate(e.date) : '', e.time || '', e.band || '', e.mode || '', e.msg || ''].map((v) => el('td', {}, String(v))))));
+    errT.replaceChildren(...j.errors.map((e) => el('tr', {}, ...[e.call || '', e.date ? fmtDate(e.date) : '', hhmmss(e.time), e.band || '', e.mode || '', e.msg || ''].map((v) => el('td', {}, String(v))))));
     qslT.replaceChildren(...j.qsl.map((q) => el('tr', {}, ...[q.call, fmtDate(q.date), q.band || '', q.mode || '', q.qsl ? fmtDate(q.qsl) : ''].map((v) => el('td', {}, String(v))))));
     if (j.done) { clearInterval(timer); timer = null; runB.disabled = stepB.disabled = false; stopB.disabled = true; loadFiles(); load(); if (j.manual) tab(2); } };
   // se raccrocher à une synchronisation déjà en cours (fenêtre fermée puis rouverte) : son journal s'affiche et « Arrêt » l'interrompt
@@ -3423,7 +3425,7 @@ async function winSwl() {
           tab2.replaceChildren(el('div', { class: 'swlcount' }, `${r.selected.toLocaleString('fr-BE')} QSO de la base source répondent aux critères` + (r.sampleSrc.length < r.selected - r.bad ? ` (les ${r.sampleSrc.length} premiers affichés)` : '')), table(r.sampleSrc));
           tab3.replaceChildren(el('div', { class: 'swlcount' }, `${r.toImport.toLocaleString('fr-BE')} QSO seront ajoutés au carnet ${s.dest.carnet}` + (r.already ? ` — ${r.already.toLocaleString('fr-BE')} déjà présents écartés` : '') + (r.sampleDst.length < r.toImport ? ` (les ${r.sampleDst.length} premiers affichés)` : '')), table(r.sampleDst));
           tab4.replaceChildren(r.errors.length ? el('table', { class: 'grid swlgrid2' }, el('thead', {}, el('tr', {}, ['N°', 'Indicatif', 'Date', 'Heure', 'Erreur'].map((h) => el('th', {}, h)))),
-            el('tbody', {}, r.errors.map((e) => el('tr', {}, el('td', {}, e.nr), el('td', {}, e.call), el('td', {}, fmtDate(e.date)), el('td', {}, (e.time || '').slice(0, 5)), el('td', {}, e.reason))))) : el('div', { class: 'msg' }, 'Aucune erreur.'));
+            el('tbody', {}, r.errors.map((e) => el('tr', {}, el('td', {}, e.nr), el('td', {}, e.call), el('td', {}, fmtDate(e.date)), el('td', {}, hhmmss(e.time)), el('td', {}, e.reason))))) : el('div', { class: 'msg' }, 'Aucune erreur.'));
           tabs.children[3].classList.toggle('hot', r.errors.length > 0);
           status.textContent = `Lecture : ${r.selected.toLocaleString('fr-BE')} QSO sélectionnés, ${r.toImport.toLocaleString('fr-BE')} à importer, ${r.already.toLocaleString('fr-BE')} déjà dans ${s.dest.carnet}, ${r.errors.length} erreurs. Cliquez sur Importe pour les ajouter.`;
           show(2);
@@ -6720,6 +6722,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.74'),
+    el('ul', {}, ['Listes d’erreur (LoTW, eQSL, importation) : l’heure s’affiche 20:06:00 au lieu de 200600'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.73'),
     el('ul', {}, ['Obtenir les QSOs LOTW : message clair quand LoTW répond « Page Request Limit » (une demande précédente est encore en cours chez LoTW) ; délai porté à 15 minutes pour les gros rapports ; sans date « Confirmations depuis le », reprise de la dernière confirmation LoTW du carnet (moins 7 jours) au lieu de 1990 ; en automatique, nouvel essai 30 minutes après un échec'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.72'),
