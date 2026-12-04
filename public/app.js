@@ -976,7 +976,8 @@ async function winQslSync(kind) {
   const box = el('div', { class: 'qsbox' }, T[0][1]), tabs = T.map(([t], i) => el('button', { class: 'tab' + (i ? '' : ' on'), onclick: () => tab(i) }, t));
   const tab = (i) => { tabs.forEach((b, k) => b.classList.toggle('on', i === k)); box.replaceChildren(T[i][1]); if (i === 2) loadFiles(); };
   const runB = el('button', { class: 'ok', onclick: () => run(null) }, L ? 'Synchronisation LOTW' : 'Synchronisation eQSL'), stopB = el('button', { disabled: true, onclick: () => job && jpost('/api/qslsync/job/' + job, {}, 'DELETE') }, 'Arrêt');
-  const stepB = el('button', { onclick: () => run([sel]) }, L ? 'Exécuter l’étape' : 'Démarrer sync');
+  // eQSL : « Démarrer sync » fait l'étape choisie ET les suivantes (le fichier préparé par eQSL.cc n'est connu que de la même synchronisation)
+  const stepB = el('button', { title: L ? 'Exécute seulement l’étape choisie à gauche' : 'Démarre à l’étape choisie à gauche et fait les suivantes', onclick: () => run(L ? [sel] : STEPS.slice(Math.max(0, STEPS.findIndex((x) => x[0] === sel))).map((x) => x[0])) }, L ? 'Exécuter l’étape' : 'Démarrer sync');
   drawSteps(''); drawPanel();
   api('/api/qslsync/running?kind=' + kind).then((r) => { if (r && r.id) attach(r.id); }).catch(() => {});
   makeWin(id, L ? 'Opérations LOTW' : 'Opérations eQSL', el('div', { class: 'qsw' }, el('div', { class: 'tabs' }, ...tabs),
@@ -6724,6 +6725,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.76'),
+    el('ul', {}, ['Synchronisation eQSL : « Démarrer sync » fait l’étape choisie et toutes les suivantes (avant : seulement « Obtenir les QSLs eQSL », puis plus rien) — comme « Synchronisation eQSL » quand la 1re étape est choisie'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.75'),
     el('ul', {}, ['Synchronisation eQSL : les dates « QSOs depuis » et « QSO jusqu’au » se remplissent toujours ; choisir une date décoche « Obtenir les QSL seulement depuis la dernière synchronisation » (avant : champs bloqués sans que ce soit visible)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.74'),
