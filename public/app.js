@@ -6702,6 +6702,10 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.70'),
+    el('ul', {}, ['Transceiver en split (le VFO d’émission n’est pas le VFO choisi) : « TX » en rouge sur le VFO qui émet et « RX » en vert sur celui qui reçoit, dans la barre d’outils et dans l’Interface Transceiver ; hors split, pas d’étiquette',
+      'Transceiver : l’afficheur 2 (VFO B / SUB) devient gris quand le récepteur SUB est coupé sur le TRX (réception simple) ; pareil pour l’afficheur 1 si le MAIN est coupé (commande FR des Yaesu FTDX101 / FTX-1)',
+      'TX 1 / TX 2 : seulement les commandes FT2 / FT3 (choix de l’émetteur MAIN / SUB) ; FT0 / FT1, qui allument ou éteignent l’émetteur sur le FTDX101, ne sont plus envoyées'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.69'),
     el('ul', {}, ['Transceiver : le cadre du VFO choisi est maintenant rouge et plus épais (plus visible)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.68'),
@@ -7420,7 +7424,7 @@ function winKeyerMacros(done) {
 const TRX_MODES = [['LSB', '1'], ['USB', '2'], ['CW-U', '3'], ['FM', '4'], ['AM', '5'], ['RTTY-L', '6'], ['CW-L', '7'], ['DATA-L', '8'], ['RTTY-U', '9'], ['DATA-FM', 'A'], ['FM-N', 'B'], ['DATA-U', 'C'], ['AM-N', 'D'], ['PSK', 'E'], ['D-FM-N', 'F']];
 const TRX_FT8 = { '160m': 1840, '80m': 3573, '60m': 5357, '40m': 7074, '30m': 10136, '20m': 14074, '17m': 18100, '15m': 21074, '12m': 24915, '10m': 28074, '6m': 50313, '4m': 70154, '2m': 144174 }; // bande choisie : fréquence d'appel FT8
 const TRX_BTNS = ['USB', 'LSB', 'CW-U', 'CW-L', 'AM', 'FM', 'DATA-U', 'DATA-L', 'RTTY-U', 'RTTY-L', 'DATA-FM', 'D-FM-N'];
-const TRX = { port: null, writer: null, reader: null, buf: '', freq: 0, mode: '', smeter: 0, freqB: 0, modeB: '', smeterB: 0, tx: 0, vs: 0, ok: false, poll: null, subs: new Set() }; // freqB / modeB : VFO B (SUB) ; tx : VFO d'émission (0 = A, 1 = B)
+const TRX = { port: null, writer: null, reader: null, buf: '', freq: 0, mode: '', smeter: 0, freqB: 0, modeB: '', smeterB: 0, tx: 0, vs: 0, muteA: false, muteB: false, ok: false, poll: null, subs: new Set() }; // freqB / modeB : VFO B (SUB) ; tx : VFO d'émission (0 = A, 1 = B)
 // 8 transceivers (Options › Interface Transceiver) ; celui choisi comme actif est piloté par le CAT
 const TRX_NAMES = ['FTX-1', 'GUOHETEC PMR-171', 'Transceiver 3', 'Transceiver 4', 'Transceiver 5', 'Transceiver 6', 'Transceiver 7', 'Transceiver 8'];
 const trxActive = () => +store.get('trxActive', 1) || 1;
@@ -7429,11 +7433,15 @@ const trxConf = () => trxConfN(trxActive());
 const trxLogMode = (m) => (/^(USB|LSB)$/.test(m) ? 'SSB' : /^CW/.test(m) ? 'CW' : /^RTTY/.test(m) ? 'RTTY' : /^(AM|AM-N)$/.test(m) ? 'AM' : /^(FM|FM-N)$/.test(m) ? 'FM' : '');
 async function trxSend(cmd) { if (!TRX.writer) return; await TRX.writer.write(new TextEncoder().encode(cmd)); }
 // afficheur 2 de la barre d'outils : VFO B (SUB) des TRX à deux VFO ; « TX » marque le VFO d'émission (split)
+// split (le VFO d'émission n'est pas le VFO choisi) : « TX » sur le VFO qui émet, « RX » sur celui qui reçoit ; hors split, rien
+const trxSplit = () => trxTwo() && TRX.tx !== TRX.vs;
+function trxBadge(e, two, v) { const sp = two && trxSplit(); e.hidden = !sp; if (sp) { const tx = TRX.tx === v; e.textContent = tx ? 'TX' : 'RX'; e.classList.toggle('rx', !tx); } }
 function lcdB() {
   const b = document.getElementById('lcd2'); if (!b) return; const on = TRX.ok && TRX.freqB > 0 && trxConf().vfoB !== false; b.hidden = !on;
   if (on) { $('#lcd2-f').textContent = lcdFreq(TRX.freqB); $('#lcd2-m').textContent = TRX.modeB; }
-  const a1 = document.getElementById('lcd1'); if (a1) a1.classList.toggle('vsel', TRX.ok && (!on || TRX.vs === 0)); b.classList.toggle('vsel', on && TRX.vs === 1);
-  const ta = document.getElementById('lcd-tx'), tb = document.getElementById('lcd2-tx'); if (ta) ta.hidden = !(on && TRX.tx === 0); if (tb) tb.hidden = !(on && TRX.tx === 1);
+  const a1 = document.getElementById('lcd1'); if (a1) { a1.classList.toggle('vsel', TRX.ok && (!on || TRX.vs === 0)); a1.classList.toggle('voff', TRX.ok && TRX.muteA); } b.classList.toggle('vsel', on && TRX.vs === 1); b.classList.toggle('voff', on && TRX.muteB);
+  const s2 = document.getElementById('smeter2'); if (s2) s2.classList.toggle('voff', on && TRX.muteB);
+  const ta = document.getElementById('lcd-tx'), tb = document.getElementById('lcd2-tx'); if (ta) trxBadge(ta, on, 0); if (tb) trxBadge(tb, on, 1);
 }
 function trxNotify() { for (const f of TRX.subs) f(); smeterDraw(); lcdB(); const tb = document.getElementById('tbtrx'); if (tb) { tb.hidden = !TRX.ok; const cm = trxCur().mode; tb.querySelectorAll('.trxmb').forEach((x) => x.classList.toggle('on', x.dataset.m === cm)); } const b = document.querySelector('.lcdbox'); if (b) { b.title = TRX.ok ? `VFO A / MAIN (${trxConf().name}) — clic : choisir ce VFO ; double-clic : Interface Transceiver` : 'Fréquence / mode du dernier QSO saisi — clic : Interface Transceiver'; b.classList.toggle('cat', TRX.ok); } }
 // valeur Yaesu SM0 0…255 : 0 = S0, ~130 = S9, 255 = S9+60 dB
@@ -7456,6 +7464,7 @@ function trxParse(r) {
   else if ((m = /^VS([01])$/.exec(r))) { if (+m[1] !== TRX.vs) { TRX.vs = +m[1]; trxFollow(); } }
   else if ((m = /^SM1(\d{3})$/.exec(r))) TRX.smeterB = +m[1];
   else if ((m = /^FT([01])$/.exec(r))) TRX.tx = +m[1];
+  else if ((m = /^FR([01])([01])$/.exec(r))) { TRX.muteA = m[1] === '1'; TRX.muteB = m[2] === '1'; } // récepteur MAIN / SUB coupé (« mute »)
   trxNotify();
 }
 // la QRG du TRX suit dans le log : afficheur, Ajout de QSO (tant que l'indicatif n'est pas tapé)
@@ -7463,7 +7472,8 @@ function trxParse(r) {
 const trxTwo = () => TRX.ok && TRX.freqB > 0 && trxConf().vfoB !== false;
 const trxCur = () => (TRX.vs && trxTwo() ? { freq: TRX.freqB, mode: TRX.modeB } : { freq: TRX.freq, mode: TRX.mode });
 function trxSelVfo(v) { if (!TRX.ok) return; if (v && !trxTwo()) v = 0; trxSend('VS' + v + ';'); TRX.vs = v; trxFollow(); trxNotify(); }
-function trxSetTx(v) { if (!TRX.ok) return; trxSend('FT' + (v ? 3 : 2) + ';'); setTimeout(() => { if (TRX.tx !== v) trxSend('FT' + v + ';'); }, 900); }
+// FT2 = émission sur MAIN, FT3 = émission sur SUB (FT0 / FT1 basculent l'émetteur ON / OFF : jamais utilisés)
+function trxSetTx(v) { if (!TRX.ok) return; trxSend('FT' + (v ? 3 : 2) + ';'); }
 function trxFollow() {
   if (TRX.freq) { const l = $('#lcd-f'); if (l) l.textContent = lcdFreq(TRX.freq); const lm = $('#lcd-m'); if (lm) lm.textContent = trxLogMode(TRX.mode) || TRX.mode; }
   const C = trxCur(); if (!C.freq) return; store.set('lastFreq', C.freq);
@@ -7488,7 +7498,7 @@ async function trxConnect(auto) {
     (async () => { const rd = TRX.port.readable.getReader(); TRX.reader = rd; const dec = new TextDecoder();
       try { for (;;) { const { value, done } = await rd.read(); if (done) break; TRX.buf += dec.decode(value); let i; while ((i = TRX.buf.indexOf(';')) >= 0) { const r = TRX.buf.slice(0, i).trim(); TRX.buf = TRX.buf.slice(i + 1); if (r) trxParse(r); } if (TRX.buf.length > 500) TRX.buf = ''; } }
       catch (_) {} finally { try { rd.releaseLock(); } catch (_) {} } })();
-    clearInterval(TRX.poll); TRX.freqB = 0; TRX.modeB = ''; TRX.smeterB = 0; TRX.tx = 0; TRX.vs = 0; TRX.poll = setInterval(() => trxSend('FA;MD0;SM0;' + (c.vfoB !== false ? 'FB;MD1;SM1;FT;VS;' : '')).catch(() => trxDisconnect()), Math.max(150, +c.poll || 400));
+    clearInterval(TRX.poll); TRX.freqB = 0; TRX.modeB = ''; TRX.smeterB = 0; TRX.tx = 0; TRX.vs = 0; TRX.muteA = TRX.muteB = false; TRX.poll = setInterval(() => trxSend('FA;MD0;SM0;' + (c.vfoB !== false ? 'FB;MD1;SM1;FT;VS;FR;' : '')).catch(() => trxDisconnect()), Math.max(150, +c.poll || 400));
     store.set('trxAuto', true);
   } catch (e) { if (!auto && e.name !== 'NotFoundError') alertWin('Connexion au transceiver impossible : ' + e.message + (/open|busy|access/i.test(e.message) ? '\nLe port est peut-être déjà utilisé par un autre programme (Swisslog, WSJT-X…) ou un autre onglet.' : '')); TRX.port = null; TRX.ok = false; trxNotify(); }
 }
@@ -7523,8 +7533,9 @@ function winTrx() {
     fr.textContent = TRX.freq ? TRX.freq.toLocaleString('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : TRX.ok ? '…' : '— — —'; md.textContent = TRX.mode;
     sm.querySelector('i').style.width = Math.min(100, TRX.smeter / 2.55) + '%'; bConn.textContent = TRX.ok ? '⛔ Déconnecte' : '🔌 Connecte le TRX';
     const cm = trxCur().mode; btns.forEach((b) => b.classList.toggle('on', b.dataset.m === cm));
-    const two = TRX.ok && TRX.freqB > 0 && trxConf().vfoB !== false; l2.hidden = !two; if (two) { l2f.textContent = lcdFreq(TRX.freqB); l2m.textContent = TRX.modeB; l2s.firstChild.style.width = Math.min(100, TRX.smeterB / 2.55) + '%'; } l1t.hidden = !(two && TRX.tx === 0); l2t.hidden = !(two && TRX.tx === 1);
-    p1.classList.toggle('vsel', TRX.ok && (!two || TRX.vs === 0)); l2.classList.toggle('vsel', two && TRX.vs === 1); vfoBtns.hidden = !two; tx1.classList.toggle('on', two && TRX.tx === 0); tx2.classList.toggle('on', two && TRX.tx === 1); const w = wins.get(id); if (w) w.setTitle(trxConf().name + (TRX.ok ? '' : ' (non connecté)'));
+    const two = TRX.ok && TRX.freqB > 0 && trxConf().vfoB !== false; l2.hidden = !two; if (two) { l2f.textContent = lcdFreq(TRX.freqB); l2m.textContent = TRX.modeB; l2s.firstChild.style.width = Math.min(100, TRX.smeterB / 2.55) + '%'; } trxBadge(l1t, two, 0); trxBadge(l2t, two, 1);
+    p1.classList.toggle('vsel', TRX.ok && (!two || TRX.vs === 0)); l2.classList.toggle('vsel', two && TRX.vs === 1); p1.classList.toggle('voff', TRX.ok && TRX.muteA); l2.classList.toggle('voff', two && TRX.muteB);
+    p1.title = TRX.muteA ? 'VFO A / MAIN : récepteur coupé sur le TRX' : 'VFO A / MAIN — clic : choisir ce VFO'; l2.title = TRX.muteB ? 'VFO B / SUB : récepteur coupé sur le TRX (réception simple)' : 'VFO B / SUB — clic : choisir ce VFO'; vfoBtns.hidden = !two; tx1.classList.toggle('on', two && TRX.tx === 0); tx2.classList.toggle('on', two && TRX.tx === 1); const w = wins.get(id); if (w) w.setTitle(trxConf().name + (TRX.ok ? '' : ' (non connecté)'));
   };
   makeWin(id, c.name, el('div', { class: 'trxwin' }, el('div', { class: 'trxlcd' }, p1, l2, toLog), el('div', { class: 'trxbtns' }, ...btns),
     el('div', { class: 'trxbot' }, bConn, vfoBtns, band, el('button', { title: 'Configuration de l’interface transceiver', onclick: () => winTrxConf() }, '⚙'))), { w: 860, x: Math.max(0, $('#desk').clientWidth - 880), y: 40 });

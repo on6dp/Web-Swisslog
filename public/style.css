@@ -847,3 +847,7 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:#dbeafe}
 /* VFO choisi : cadre rouge plus épais (plus visible que le vert) */
 .trxpane{border-width:4px}.trxpane.vsel{border-color:#ef4444;box-shadow:0 0 10px #ef4444aa}
 .lcdbox.lcdtrx{border-width:4px}.lcdbox.lcdtrx.vsel{border-color:#ef4444;box-shadow:0 0 8px #ef4444bb}
+/* récepteur coupé sur le TRX (FR) : afficheur grisé */
+.voff{filter:grayscale(1);opacity:.4}
+.lcdtx.rx{background:#16a34a}
+.tbtrx .trxmb{padding:3px 4px;font-size:10.5px}.tbtrx .tbband{max-width:84px}.toolbar{gap:3px}.lcdbox.lcdtrx{gap:6px;padding:0 6px}
