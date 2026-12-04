@@ -6702,6 +6702,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.67'),
+    el('ul', {}, ['Interface Transceiver : le VFO B / SUB (2) est à droite du VFO A (1), sur la même ligne'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.66'),
     el('ul', {}, ['Transceiver à 2 VFO (FTDX101, FTDX10, FT-710, FTX-1…) : afficheur « 2 » avec la fréquence, le mode et le S-mètre du VFO B / SUB dans la barre d’outils et dans l’Interface Transceiver ; « TX » marque le VFO qui émet (split). Option « 2 VFO » dans la configuration du transceiver (cochée par défaut ; l’afficheur 2 n’apparaît que si le TRX répond)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.65'),
@@ -7492,7 +7494,7 @@ function trxSetMode(m) { const code = (TRX_MODES.find((x) => x[0] === m) || [])[
 function winTrx() {
   const id = 'trx'; if (wins.has(id)) return makeWin(id);
   const c = trxConf();
-  const l2f = el('span', { class: 'trxf2' }), l2m = el('span', { class: 'trxm2' }), l2t = el('span', { class: 'lcdtx' }, 'TX'), l1t = el('span', { class: 'lcdtx' }, 'TX'), l2s = el('div', { class: 'trxbar trxbar2' }, el('i')), l2 = el('div', { class: 'trxl2', title: 'VFO B (SUB)' }, el('span', { class: 'trxnr2' }, '2'), el('span', { class: 'trxs2' }, 'S'), l2s, l2f, l2m, l2t);
+  const l2f = el('span', { class: 'trxf2' }), l2m = el('span', { class: 'trxm2' }), l2t = el('span', { class: 'lcdtx' }, 'TX'), l1t = el('span', { class: 'lcdtx' }, 'TX'), l2s = el('div', { class: 'trxbar trxbar2' }, el('i')), l2 = el('div', { class: 'trxl2', title: 'VFO B (SUB)' }, el('div', { class: 'trxl2a' }, el('span', { class: 'trxnr2' }, '2'), l2f, el('span', { class: 'trxmw' }, l2m, l2t)), el('div', { class: 'trxl2b' }, el('span', { class: 'trxs2' }, 'S'), l2s));
   const nr = el('span', { class: 'trxnr' }, '1'), fr = el('span', { class: 'trxf' }, '— — —'), md = el('span', { class: 'trxm' }), sm = el('div', { class: 'trxs' }, el('span', {}, 'S'), el('div', { class: 'trxbar' }, el('i')));
   const bConn = el('button', { onclick: () => (TRX.ok ? (store.set('trxAuto', false), trxDisconnect()) : trxConnect()) });
   const btns = TRX_BTNS.map((m) => el('button', { class: 'trxmb', 'data-m': m, onclick: () => trxSetMode(m) }, m));
@@ -7507,7 +7509,7 @@ function winTrx() {
     const two = TRX.ok && TRX.freqB > 0 && trxConf().vfoB !== false; l2.hidden = !two; if (two) { l2f.textContent = lcdFreq(TRX.freqB); l2m.textContent = TRX.modeB; l2s.firstChild.style.width = Math.min(100, TRX.smeterB / 2.55) + '%'; } l1t.hidden = !(two && TRX.tx === 0); l2t.hidden = !(two && TRX.tx === 1); const w = wins.get(id); if (w) w.setTitle(trxConf().name + (TRX.ok ? '' : ' (non connecté)'));
   };
   makeWin(id, c.name, el('div', { class: 'trxwin' }, el('div', { class: 'trxlcd' }, nr, fr, el('span', { class: 'trxmw' }, md, l1t), sm, l2, toLog), el('div', { class: 'trxbtns' }, ...btns),
-    el('div', { class: 'trxbot' }, bConn, band, el('button', { title: 'Configuration de l’interface transceiver', onclick: () => winTrxConf() }, '⚙'))), { w: 520, x: Math.max(0, $('#desk').clientWidth - 540), y: 40 });
+    el('div', { class: 'trxbot' }, bConn, band, el('button', { title: 'Configuration de l’interface transceiver', onclick: () => winTrxConf() }, '⚙'))), { w: 860, x: Math.max(0, $('#desk').clientWidth - 880), y: 40 });
   TRX.subs.add(draw); wins.get(id).onclose = () => TRX.subs.delete(draw); draw();
 }
 // Options › Interface CW : CWType, K1EL WinKeyer, CWGet, CW Skimmer, MRP40, SDC Skimmer, Aucun
