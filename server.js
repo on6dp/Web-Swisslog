@@ -39,7 +39,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '1.61'; // à augmenter à chaque mise à jour publiée
+const VERSION = '1.62'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-02'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1240,6 +1240,37 @@ const server = http.createServer(async (req, res) => {
       const all = db.prepare('SELECT COUNT(*) n, COUNT(DISTINCT call) c FROM qso').get();
       return send(res, 200, { tenant: TENANT || null, accounts: !!(tenants && auth.enabled), myCall: stationCall(), myGrid: stationGrid(), defaultCall: MY_CALL, defaultGrid: MY_GRID, qsos: all.n, calls: all.c, cty: cty.loaded, ctyVersion: cty.version || null, db: dbName, dbFile: dbFile(dbName), version: VERSION, versionDate: VERSION_DATE });
     }
+    // Fonctions › Rechercher les QSO en double : même indicatif, date, bande (et mode), heures proches ; on garde un exemplaire par groupe
+    // (de préférence celui qui n'a pas été ajouté par la synchronisation du PC, puis le plus ancien N°) ; groupes de QSO « QSO en double » / « … à supprimer »
+    if (p === '/api/dupes' && req.method === 'POST') {
+      const b = JSON.parse((await readBody(req)).toString('utf8')), tol = Math.max(0, Math.min(60, parseInt(b.tol, 10) || 0)), noMode = !!b.ignoreMode;
+      const secs = (t) => { const m = /^(\d{1,2}):?(\d{2}):?(\d{2})?/.exec(String(t || '')); return m ? (+m[1]) * 3600 + (+m[2]) * 60 + (+(m[3] || 0)) : -1; };
+      const rows = db.prepare(`SELECT id, call, qso_date, time_on, IFNULL(band,'') band, IFNULL(mode,'') mode, CASE WHEN extra LIKE ? THEN 1 ELSE 0 END pc FROM qso ORDER BY call, qso_date, band${noMode ? '' : ', mode'}, time_on, id`).all(PC_MARK);
+      const groups = []; let cur = null;
+      for (const r of rows) {
+        const k = [r.call, r.qso_date, r.band, noMode ? '' : r.mode].join('|'), s = secs(r.time_on);
+        if (cur && cur.k === k && s >= 0 && cur.last >= 0 && (tol ? s - cur.last <= tol * 60 : r.time_on === cur.rows[cur.rows.length - 1].time_on)) { cur.rows.push(r); cur.last = s; continue; }
+        if (cur && cur.rows.length > 1) groups.push(cur); cur = { k, last: s, rows: [r] };
+      }
+      if (cur && cur.rows.length > 1) groups.push(cur);
+      const all = [], extra = [], list = [];
+      for (const g of groups) { const keep = [...g.rows].sort((x, y) => x.pc - y.pc || x.id - y.id)[0]; for (const r of g.rows) { all.push(r.id); if (r !== keep) extra.push(r.id); }
+        if (list.length < 1000) list.push({ keep: keep.id, rows: g.rows.map((r) => ({ id: r.id, call: r.call, date: r.qso_date, time: r.time_on, band: r.band, mode: r.mode, pc: !!r.pc })) }); }
+      const fill = (gid, name, ids) => { db.prepare('INSERT OR REPLACE INTO qso_grp (id, name, description, created) VALUES (?, ?, ?, ?)').run(gid, name, 'Fonctions › Rechercher les QSO en double', new Date().toISOString().slice(0, 10));
+        db.prepare('DELETE FROM qso_grp_qso WHERE grp = ?').run(gid); const ins = db.prepare('INSERT OR IGNORE INTO qso_grp_qso (grp, qso) VALUES (?, ?)'); for (const id of ids) ins.run(gid, id); };
+      const gidOf = (name) => (db.prepare('SELECT id FROM qso_grp WHERE name = ? AND id > 0').get(name) || {}).id || db.prepare('SELECT IFNULL(MAX(id), 0) + 1 n FROM qso_grp').get().n;
+      db.exec('BEGIN'); let g1, g2;
+      try { g1 = gidOf('QSO en double'); fill(g1, 'QSO en double', all); g2 = gidOf('QSO en double à supprimer'); fill(g2, 'QSO en double à supprimer', extra); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
+      return send(res, 200, { total: rows.length, groups: groups.length, dupes: extra.length, fromPc: rows.filter((r) => r.pc).length, grpAll: g1, grpExtra: g2, list });
+    }
+    if (p === '/api/dupes/delete' && req.method === 'POST') {
+      const b = JSON.parse((await readBody(req)).toString('utf8')), gid = +b.grp; const g = db.prepare('SELECT name FROM qso_grp WHERE id = ?').get(gid);
+      if (!g || g.name !== 'QSO en double à supprimer') return send(res, 400, { error: 'Relancez d’abord la recherche des QSO en double' });
+      let n = 0; db.exec('BEGIN');
+      try { n = Number(db.prepare('DELETE FROM qso WHERE id IN (SELECT qso FROM qso_grp_qso WHERE grp = ?)').run(gid).changes); try { db.prepare('DELETE FROM award_ctrl WHERE qso NOT IN (SELECT id FROM qso)').run(); } catch (_) {}
+        db.prepare('DELETE FROM qso_grp_qso WHERE qso NOT IN (SELECT id FROM qso)').run(); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
+      return send(res, 200, { n });
+    }
     // Fichier › Synchroniser avec Swisslog (PC)
     if (p.startsWith('/api/sync/')) {
       const isBearer = /^Bearer /i.test(String(req.headers.authorization || ''));
@@ -1271,7 +1302,7 @@ const server = http.createServer(async (req, res) => {
             t.exec(`CREATE TABLE ${name} (${cols.map((x) => `"${x}"`).join(', ')})`); const ins = t.prepare(`INSERT INTO ${name} VALUES (${cols.map(() => '?').join(', ')})`);
             t.exec('BEGIN'); for (const r of rows) ins.run(...cols.map((x) => { const val = r[x]; return val === undefined || val === null ? null : typeof val === 'object' ? JSON.stringify(val) : val; })); t.exec('COMMIT'); };
           put('LOGBOOK', b.logbook); put('PQTH', b.pqth); put('BANDS', b.bands); put('MODES', b.modes); put('MYQTH', b.myqth); t.close();
-          const r = importSwisslog({ src: tmp, ctry: fs.existsSync(CTRYDB) ? CTRYDB : null, data: DATA, carnet, mode: 'add', skipDup: true, markExtra: { app_on6dplog_src: 'pc' } });
+          const r = importSwisslog({ src: tmp, ctry: fs.existsSync(CTRYDB) ? CTRYDB : null, data: DATA, carnet, mode: 'add', skipDup: true, looseDup: true, markExtra: { app_on6dplog_src: 'pc' } });
           syncSave({ ...syncConf(), lastPush: new Date().toISOString(), pushed: (c.pushed || 0) + r.n });
           if (r.n && carnet === dbName) sse('udplog', { call: `${r.n} QSO venus de Swisslog (PC)`, src: 'pc' });
           return send(res, 200, { added: r.n, skipped: r.skipped, bad: r.bad });
