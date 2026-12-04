@@ -39,7 +39,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '1.76'; // à augmenter à chaque mise à jour publiée
+const VERSION = '1.77'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-04'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1145,7 +1145,7 @@ function lotwPcAck(c, b) {
     st.fails = 0; st.nextTry = 0; st.sent = (st.sent || 0) + marked;
   } else { st.fails = (st.fails || 0) + 1; if (st.fails >= 3) st.nextTry = Date.now() + 6 * 3600e3; }
   st.last = { t: new Date().toISOString(), station: p.station, n: p.ids.length, code, ok, msg, marked };
-  lotwPcSave(st); return { ok, marked };
+  lotwPcSave(st); if (marked && (c.carnet && NAME_RE.test(c.carnet) ? c.carnet : dbName) === dbName) sse('qslsync', { kind: 'lotwpc', done: true, marked }); return { ok, marked };
 }
 let dupPlan = null; // dernière recherche de doublons : modes à reprendre de Swisslog avant suppression
 const auth = new Auth(DATA);

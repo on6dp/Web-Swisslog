@@ -2019,7 +2019,7 @@ let clusterES = null; const clusterSubs = new Set();
 function clusterStream() {
   if (clusterES) return clusterES;
   clusterES = new EventSource('/api/cluster/stream');
-  for (const ev of ['spot', 'line', 'state', 'wsjtx', 'wsjtxst', 'wsjtxclr', 'udplog', 'olog']) clusterES.addEventListener(ev, (e) => { const d = JSON.parse(e.data); for (const f of clusterSubs) f(ev, d); });
+  for (const ev of ['spot', 'line', 'state', 'wsjtx', 'wsjtxst', 'wsjtxclr', 'udplog', 'olog', 'qslsync']) clusterES.addEventListener(ev, (e) => { const d = JSON.parse(e.data); for (const f of clusterSubs) f(ev, d); });
   return clusterES;
 }
 // enregistrement en temps réel (WSJT-X, JTDX, MSHV, JS8Call, DM780 / N1MM) : le carnet se recharge quand un QSO arrive
@@ -2028,6 +2028,8 @@ const udplogSub = (ev, d) => {
     if (st && ok.length) st.textContent = `${d.call} envoyé vers ${ok.join(', ')}`;
     for (const r of d.results) if (!r.ok && !r.silent) alertWin(`${r.svc} : le QSO avec ${d.call} n\u2019a pas été envoyé.\n${r.msg}`, 'Avertissement');
     return; }
+  // LoTW / eQSL (fenêtre, automatique, ou envoi par TQSL du PC) : le carnet se rafraîchit tout seul
+  if (ev === 'qslsync' && d.done) { clearTimeout(udplogSub.q); udplogSub.q = setTimeout(async () => { try { await load(); } catch (_) {} const s = document.getElementById('st-right'); if (s) s.textContent = d.kind === 'lotwpc' ? `LoTW : ${d.marked || 0} QSO marqués « LOTW envoyé »` : `Synchronisation ${d.kind === 'eqsl' ? 'eQSL' : 'LoTW'} terminée : carnet mis à jour`; }, 600); return; }
   if (ev !== 'udplog') return; clearTimeout(udplogSub.t); udplogSub.t = setTimeout(() => load(), 400); const s = document.getElementById('st-right'); if (s) s.textContent = `QSO enregistré en temps réel : ${d.call}`; };
 setTimeout(() => { clusterSubs.add(udplogSub); clusterStream(); }, 1500);
 // ---------------------------------------------------------------- Options › Carnets de trafic en ligne (CLUBLOG, eQSL, HAMLOG, HAMQTH, HRDLOG, QRZ, UDP)
@@ -6725,6 +6727,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.77'),
+    el('ul', {}, ['LoTW / eQSL : le carnet se rafraîchit tout seul à la fin de chaque synchronisation, aussi pour la synchronisation automatique (confirmations toutes les X heures) et pour l’envoi par TQSL du PC — plus besoin de rafraîchir à la main'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.76'),
     el('ul', {}, ['Synchronisation eQSL : « Démarrer sync » fait l’étape choisie et toutes les suivantes (avant : seulement « Obtenir les QSLs eQSL », puis plus rien) — comme « Synchronisation eQSL » quand la 1re étape est choisie'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.75'),
