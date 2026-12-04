@@ -517,8 +517,8 @@ body.carnet-off #st-right{display:none}
 .pgwin{display:flex;flex-direction:column;gap:8px}.pgpane{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pglist{height:160px;flex:none}.pgcol{display:flex;flex-direction:column;gap:6px;padding:6px}
 /* Affiche › Statistique (Ctrl+S) : tableau classique */
 .stshow.classic .stview{display:flex;flex-direction:column;overflow:hidden}.stcl-m{flex:1;min-height:0;overflow:auto}.stcl-t{flex:none;max-height:40%;overflow:auto;border-top:3px solid #1e293b}
-.stm.classic{font:12px Consolas,"Courier New",monospace}.stm.classic td.stk.kl,.stm.classic th.stk.kl{min-width:300px;font-weight:700}.stm.classic .stg{background:#e2e8f0;color:#000;text-align:left}
-.stm.classic .stsub.vert{background:#fff;vertical-align:bottom;height:56px;padding:2px 0;width:22px}.stm.classic .stsub.vert span{writing-mode:vertical-rl;transform:rotate(180deg);display:inline-block}
+.stm.classic{font:14px Consolas,"Courier New",monospace}.stm.classic td.stk.kl,.stm.classic th.stk.kl{min-width:300px;font-weight:700}.stm.classic .stg{background:#e2e8f0;color:#000;text-align:left}
+.stm.classic .stsub.vert{background:#fff;vertical-align:bottom;height:64px;padding:2px 0;width:24px}.stm.classic .stsub.vert span{writing-mode:vertical-rl;transform:rotate(180deg);display:inline-block}
 .stsearch{width:100%;font-weight:700}
 .stm.classic td.k-c{background:#00a000;color:#fff}.stm.classic td.k-w{background:#0000a0;color:#fff}.stm.classic td.k-n{background:#ff0000;color:#000}
 .stm.classic tr.hit td.stk{background:#4f46e5!important;color:#fff}.stm.tot.classic .stg{background:#e2e8f0;color:#000}.stm.tot.classic .stsub{background:#fff}

@@ -6760,6 +6760,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.96'),
+    el('ul', {}, ['Statistique (vue Swisslog) : caractères un peu plus grands (14 au lieu de 12)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.95'),
     el('ul', {}, ['Statistique : les modes (ou bandes) sous chaque bande sont de nouveau côte à côte, une colonne chacun, au lieu d’être empilés dans une seule case'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.94'),
