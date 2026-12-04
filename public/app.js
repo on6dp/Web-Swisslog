@@ -435,9 +435,9 @@ function buildToolbars() {
   for (const [txt, tip, fn, cls] of TB1) t1.append(el('button', { class: 'tb ' + (cls || ''), title: tip, 'aria-label': tip, disabled: !fn, onclick: () => fn && fn() }, txt));
   // Affiche › S-Meter : petit S-mètre à côté de l'afficheur de fréquence (transceiver 1 par le CAT)
   const smScale = el('div', { class: 'smscale' }, ...['1', '3', '5', '7', '9', '+20', '+40', '+60'].map((t) => el('span', {}, t)));
-  t1.append(el('div', { class: 'lcdbox lcdtrx', title: 'Fréquence / mode du dernier QSO saisi', onclick: () => winTrx() }, el('span', { class: 'red' }, '1'), el('span', { id: 'lcd-f' }, ''), el('span', { id: 'lcd-m' }, ''), el('span', { id: 'lcd-tx', class: 'lcdtx', hidden: true }, 'TX')),
+  t1.append(el('div', { class: 'lcdbox lcdtrx', id: 'lcd1', title: 'Fréquence / mode du dernier QSO saisi', onclick: () => (TRX.ok ? trxSelVfo(0) : winTrx()), ondblclick: () => winTrx() }, el('span', { class: 'red' }, '1'), el('span', { id: 'lcd-f' }, ''), el('span', { id: 'lcd-m' }, ''), el('span', { id: 'lcd-tx', class: 'lcdtx', hidden: true }, 'TX')),
     el('div', { class: 'smeter', id: 'smeter', title: 'S-mètre du transceiver 1 (Affiche › S-Meter)' }, smScale, el('div', { class: 'smbar' }, el('i', { id: 'smeter-i' })), el('span', { id: 'smeter-v', class: 'smv' }, 'S-')),
-    el('div', { class: 'lcdbox lcdtrx lcdb', id: 'lcd2', hidden: true, title: 'VFO B (SUB) du transceiver — clic : Interface Transceiver', onclick: () => winTrx() }, el('span', { class: 'red' }, '2'), el('span', { id: 'lcd2-f' }, ''), el('span', { id: 'lcd2-m' }, ''), el('span', { id: 'lcd2-tx', class: 'lcdtx', hidden: true }, 'TX')),
+    el('div', { class: 'lcdbox lcdtrx lcdb', id: 'lcd2', hidden: true, title: 'VFO B (SUB) — clic : choisir ce VFO ; double-clic : Interface Transceiver', onclick: () => trxSelVfo(1), ondblclick: () => winTrx() }, el('span', { class: 'red' }, '2'), el('span', { id: 'lcd2-f' }, ''), el('span', { id: 'lcd2-m' }, ''), el('span', { id: 'lcd2-tx', class: 'lcdtx', hidden: true }, 'TX')),
     el('div', { class: 'smeter', id: 'smeter2', hidden: true, title: 'S-mètre du VFO B / SUB (2)' }, smScale.cloneNode(true), el('div', { class: 'smbar' }, el('i', { id: 'smeter2-i' })), el('span', { id: 'smeter2-v', class: 'smv' }, '2 S-')),
     el('div', { class: 'lcdbox navy', title: 'Heure UTC' }, el('span', { id: 'utc' }, '--:--:--')), trxToolbar());
   for (const [txt, tip, fn] of TB2) t2.append(el('button', { class: 'tb ico', title: tip, 'aria-label': tip, onclick: fn }, txt));
@@ -6702,6 +6702,9 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.68'),
+    el('ul', {}, ['Transceiver à 2 VFO : un clic sur l’afficheur 1 ou 2 (barre d’outils ou Interface Transceiver) choisit le VFO ; son cadre devient vert, l’autre reste gris ; la fréquence du VFO 2 a la même police et la même taille que le VFO 1. Les boutons de mode, la bande et la carte de bande règlent le VFO choisi, et c’est sa fréquence qui suit dans l’Ajout de QSO. Double-clic sur l’afficheur : Interface Transceiver',
+      'Interface Transceiver : boutons TX 1 / TX 2 (VFO d’émission, split), A ⇄ B (échange des VFO) et A → B (copie du VFO A dans le B)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.67'),
     el('ul', {}, ['Interface Transceiver : le VFO B / SUB (2) est à droite du VFO A (1), sur la même ligne'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.66'),
@@ -7415,7 +7418,7 @@ function winKeyerMacros(done) {
 const TRX_MODES = [['LSB', '1'], ['USB', '2'], ['CW-U', '3'], ['FM', '4'], ['AM', '5'], ['RTTY-L', '6'], ['CW-L', '7'], ['DATA-L', '8'], ['RTTY-U', '9'], ['DATA-FM', 'A'], ['FM-N', 'B'], ['DATA-U', 'C'], ['AM-N', 'D'], ['PSK', 'E'], ['D-FM-N', 'F']];
 const TRX_FT8 = { '160m': 1840, '80m': 3573, '60m': 5357, '40m': 7074, '30m': 10136, '20m': 14074, '17m': 18100, '15m': 21074, '12m': 24915, '10m': 28074, '6m': 50313, '4m': 70154, '2m': 144174 }; // bande choisie : fréquence d'appel FT8
 const TRX_BTNS = ['USB', 'LSB', 'CW-U', 'CW-L', 'AM', 'FM', 'DATA-U', 'DATA-L', 'RTTY-U', 'RTTY-L', 'DATA-FM', 'D-FM-N'];
-const TRX = { port: null, writer: null, reader: null, buf: '', freq: 0, mode: '', smeter: 0, freqB: 0, modeB: '', smeterB: 0, tx: 0, ok: false, poll: null, subs: new Set() }; // freqB / modeB : VFO B (SUB) ; tx : VFO d'émission (0 = A, 1 = B)
+const TRX = { port: null, writer: null, reader: null, buf: '', freq: 0, mode: '', smeter: 0, freqB: 0, modeB: '', smeterB: 0, tx: 0, vs: 0, ok: false, poll: null, subs: new Set() }; // freqB / modeB : VFO B (SUB) ; tx : VFO d'émission (0 = A, 1 = B)
 // 8 transceivers (Options › Interface Transceiver) ; celui choisi comme actif est piloté par le CAT
 const TRX_NAMES = ['FTX-1', 'GUOHETEC PMR-171', 'Transceiver 3', 'Transceiver 4', 'Transceiver 5', 'Transceiver 6', 'Transceiver 7', 'Transceiver 8'];
 const trxActive = () => +store.get('trxActive', 1) || 1;
@@ -7427,9 +7430,10 @@ async function trxSend(cmd) { if (!TRX.writer) return; await TRX.writer.write(ne
 function lcdB() {
   const b = document.getElementById('lcd2'); if (!b) return; const on = TRX.ok && TRX.freqB > 0 && trxConf().vfoB !== false; b.hidden = !on;
   if (on) { $('#lcd2-f').textContent = lcdFreq(TRX.freqB); $('#lcd2-m').textContent = TRX.modeB; }
+  const a1 = document.getElementById('lcd1'); if (a1) a1.classList.toggle('vsel', TRX.ok && (!on || TRX.vs === 0)); b.classList.toggle('vsel', on && TRX.vs === 1);
   const ta = document.getElementById('lcd-tx'), tb = document.getElementById('lcd2-tx'); if (ta) ta.hidden = !(on && TRX.tx === 0); if (tb) tb.hidden = !(on && TRX.tx === 1);
 }
-function trxNotify() { for (const f of TRX.subs) f(); smeterDraw(); lcdB(); const tb = document.getElementById('tbtrx'); if (tb) { tb.hidden = !TRX.ok; tb.querySelectorAll('.trxmb').forEach((x) => x.classList.toggle('on', x.dataset.m === TRX.mode)); } const b = document.querySelector('.lcdbox'); if (b) { b.title = (TRX.ok ? `Transceiver 1 (${trxConf().name}) : fréquence et mode lus par le CAT` : 'Fréquence / mode du dernier QSO saisi') + ' — clic : Interface Transceiver'; b.classList.toggle('cat', TRX.ok); } }
+function trxNotify() { for (const f of TRX.subs) f(); smeterDraw(); lcdB(); const tb = document.getElementById('tbtrx'); if (tb) { tb.hidden = !TRX.ok; const cm = trxCur().mode; tb.querySelectorAll('.trxmb').forEach((x) => x.classList.toggle('on', x.dataset.m === cm)); } const b = document.querySelector('.lcdbox'); if (b) { b.title = TRX.ok ? `VFO A / MAIN (${trxConf().name}) — clic : choisir ce VFO ; double-clic : Interface Transceiver` : 'Fréquence / mode du dernier QSO saisi — clic : Interface Transceiver'; b.classList.toggle('cat', TRX.ok); } }
 // valeur Yaesu SM0 0…255 : 0 = S0, ~130 = S9, 255 = S9+60 dB
 const sText = (r) => (r <= 130 ? 'S' + Math.round(r / 130 * 9) : 'S9+' + Math.round((r - 130) / 125 * 60));
 function smeterDraw() {
@@ -7445,18 +7449,25 @@ function trxParse(r) {
   if ((m = /^FA(\d{8,11})$/.exec(r))) { const f = +m[1] / 1000; if (f !== TRX.freq) { TRX.freq = f; trxFollow(); } }
   else if ((m = /^MD0([0-9A-F])$/.exec(r))) { const md = (TRX_MODES.find((x) => x[1] === m[1]) || [''])[0]; if (md !== TRX.mode) { TRX.mode = md; trxFollow(); } }
   else if ((m = /^SM0(\d{3})$/.exec(r))) TRX.smeter = +m[1];
-  else if ((m = /^FB(\d{8,11})$/.exec(r))) TRX.freqB = +m[1] / 1000;
-  else if ((m = /^MD1([0-9A-F])$/.exec(r))) TRX.modeB = (TRX_MODES.find((x) => x[1] === m[1]) || [''])[0];
+  else if ((m = /^FB(\d{8,11})$/.exec(r))) { const f = +m[1] / 1000; if (f !== TRX.freqB) { TRX.freqB = f; if (TRX.vs) trxFollow(); } }
+  else if ((m = /^MD1([0-9A-F])$/.exec(r))) { const md = (TRX_MODES.find((x) => x[1] === m[1]) || [''])[0]; if (md !== TRX.modeB) { TRX.modeB = md; if (TRX.vs) trxFollow(); } }
+  else if ((m = /^VS([01])$/.exec(r))) { if (+m[1] !== TRX.vs) { TRX.vs = +m[1]; trxFollow(); } }
   else if ((m = /^SM1(\d{3})$/.exec(r))) TRX.smeterB = +m[1];
   else if ((m = /^FT([01])$/.exec(r))) TRX.tx = +m[1];
   trxNotify();
 }
 // la QRG du TRX suit dans le log : afficheur, Ajout de QSO (tant que l'indicatif n'est pas tapé)
+// VFO actif (choisi par un clic sur l'afficheur 1 ou 2) : c'est lui que règlent les boutons de mode, la bande et la carte de bande, et lui qui suit dans l'Ajout de QSO
+const trxTwo = () => TRX.ok && TRX.freqB > 0 && trxConf().vfoB !== false;
+const trxCur = () => (TRX.vs && trxTwo() ? { freq: TRX.freqB, mode: TRX.modeB } : { freq: TRX.freq, mode: TRX.mode });
+function trxSelVfo(v) { if (!TRX.ok) return; if (v && !trxTwo()) v = 0; trxSend('VS' + v + ';'); TRX.vs = v; trxFollow(); trxNotify(); }
+function trxSetTx(v) { if (!TRX.ok) return; trxSend('FT' + (v ? 3 : 2) + ';'); setTimeout(() => { if (TRX.tx !== v) trxSend('FT' + v + ';'); }, 900); }
 function trxFollow() {
-  if (!TRX.freq) return; const l = $('#lcd-f'); if (l) l.textContent = lcdFreq(TRX.freq); const lm = $('#lcd-m'); if (lm) lm.textContent = trxLogMode(TRX.mode) || TRX.mode; store.set('lastFreq', TRX.freq);
+  if (TRX.freq) { const l = $('#lcd-f'); if (l) l.textContent = lcdFreq(TRX.freq); const lm = $('#lcd-m'); if (lm) lm.textContent = trxLogMode(TRX.mode) || TRX.mode; }
+  const C = trxCur(); if (!C.freq) return; store.set('lastFreq', C.freq);
   const w = wins.get('add'); if (!w || !trxConf().follow) return; const call = w.querySelector('.callin'); if (call && call.value.trim()) return;
-  const fq = w.querySelector('input[aria-label="QRG en kHz"]'); if (fq && fq.value !== String(TRX.freq)) { fq.value = String(TRX.freq); fq.dispatchEvent(new Event('change', { bubbles: true })); }
-  const md = w.querySelector('[aria-label="Mode"]'), lm2 = trxLogMode(TRX.mode); if (md && lm2 && md.value !== lm2 && [...md.options].some((o) => o.value === lm2)) { md.value = lm2; md.dispatchEvent(new Event('change', { bubbles: true })); }
+  const fq = w.querySelector('input[aria-label="QRG en kHz"]'); if (fq && fq.value !== String(C.freq)) { fq.value = String(C.freq); fq.dispatchEvent(new Event('change', { bubbles: true })); }
+  const md = w.querySelector('[aria-label="Mode"]'), lm2 = trxLogMode(C.mode); if (md && lm2 && md.value !== lm2 && [...md.options].some((o) => o.value === lm2)) { md.value = lm2; md.dispatchEvent(new Event('change', { bubbles: true })); }
 }
 // port du TRX : celui déjà autorisé et retenu (même câble USB) sans redemander ; sinon la liste des ports du navigateur
 async function trxPickPort(auto) {
@@ -7475,7 +7486,7 @@ async function trxConnect(auto) {
     (async () => { const rd = TRX.port.readable.getReader(); TRX.reader = rd; const dec = new TextDecoder();
       try { for (;;) { const { value, done } = await rd.read(); if (done) break; TRX.buf += dec.decode(value); let i; while ((i = TRX.buf.indexOf(';')) >= 0) { const r = TRX.buf.slice(0, i).trim(); TRX.buf = TRX.buf.slice(i + 1); if (r) trxParse(r); } if (TRX.buf.length > 500) TRX.buf = ''; } }
       catch (_) {} finally { try { rd.releaseLock(); } catch (_) {} } })();
-    clearInterval(TRX.poll); TRX.freqB = 0; TRX.modeB = ''; TRX.smeterB = 0; TRX.tx = 0; TRX.poll = setInterval(() => trxSend('FA;MD0;SM0;' + (c.vfoB !== false ? 'FB;MD1;SM1;FT;' : '')).catch(() => trxDisconnect()), Math.max(150, +c.poll || 400));
+    clearInterval(TRX.poll); TRX.freqB = 0; TRX.modeB = ''; TRX.smeterB = 0; TRX.tx = 0; TRX.vs = 0; TRX.poll = setInterval(() => trxSend('FA;MD0;SM0;' + (c.vfoB !== false ? 'FB;MD1;SM1;FT;VS;' : '')).catch(() => trxDisconnect()), Math.max(150, +c.poll || 400));
     store.set('trxAuto', true);
   } catch (e) { if (!auto && e.name !== 'NotFoundError') alertWin('Connexion au transceiver impossible : ' + e.message + (/open|busy|access/i.test(e.message) ? '\nLe port est peut-être déjà utilisé par un autre programme (Swisslog, WSJT-X…) ou un autre onglet.' : '')); TRX.port = null; TRX.ok = false; trxNotify(); }
 }
@@ -7486,11 +7497,11 @@ async function trxDisconnect() {
 }
 // utilisée par la Carte de bande (CAT) et les clics sur les spots : règle le TRX sur la QRG (kHz) et le mode
 function trxTune(khz, logMode) {
-  if (!TRX.ok) return false; const hz = Math.round(khz * 1000); trxSend('FA' + String(hz).padStart(9, '0') + ';');
+  if (!TRX.ok) return false; const hz = Math.round(khz * 1000), b = TRX.vs && trxTwo() ? 1 : 0; trxSend((b ? 'FB' : 'FA') + String(hz).padStart(9, '0') + ';');
   const want = logMode === 'CW' ? 'CW-U' : logMode === 'SSB' ? (khz < 10000 ? 'LSB' : 'USB') : logMode === 'AM' ? 'AM' : logMode === 'FM' ? 'FM' : logMode === 'RTTY' ? 'RTTY-L' : /^(FT8|FT4|JT65|JT9|PSK|MFSK|Q65|FT2|JS8|OLIVIA)/.test(logMode || '') ? 'DATA-U' : '';
-  const code = (TRX_MODES.find((x) => x[0] === want) || [])[1]; if (code) trxSend('MD0' + code + ';'); return true;
+  const code = (TRX_MODES.find((x) => x[0] === want) || [])[1]; if (code) trxSend('MD' + b + code + ';'); return true;
 }
-function trxSetMode(m) { const code = (TRX_MODES.find((x) => x[0] === m) || [])[1]; if (code) trxSend('MD0' + code + ';'); }
+function trxSetMode(m) { const code = (TRX_MODES.find((x) => x[0] === m) || [])[1]; if (code) trxSend('MD' + (TRX.vs && trxTwo() ? 1 : 0) + code + ';'); }
 function winTrx() {
   const id = 'trx'; if (wins.has(id)) return makeWin(id);
   const c = trxConf();
@@ -7502,14 +7513,19 @@ function winTrx() {
   const FT8 = TRX_FT8;
   band.addEventListener('change', () => { const b = CONFIG.bands.find((x) => x[0] === band.value); if (b) trxTune(FT8[b[0]] || +b[1], ''); band.value = ''; });
   const toLog = el('button', { class: 'trxdown', title: 'Reporter la QRG et le mode du TRX dans la fenêtre Ajout de QSO', onclick: () => { if (!TRX.freq) return; winAdd(); setTimeout(() => { const w = wins.get('add'); const fq = w && w.querySelector('input[aria-label="QRG en kHz"]'); if (fq) { fq.value = String(TRX.freq); fq.dispatchEvent(new Event('change', { bubbles: true })); } const lm = trxLogMode(TRX.mode), mm = w && w.querySelector('[aria-label="Mode"]'); if (mm && lm) { mm.value = lm; mm.dispatchEvent(new Event('change', { bubbles: true })); } }, 80); } }, '⬇');
+  const p1 = el('div', { class: 'trxpane trxp1', title: 'VFO A / MAIN — clic : choisir ce VFO', onclick: () => trxSelVfo(0) }, nr, fr, el('span', { class: 'trxmw' }, md, l1t), sm);
+  l2.title = 'VFO B / SUB — clic : choisir ce VFO'; l2.classList.add('trxpane'); l2.addEventListener('click', () => trxSelVfo(1));
+  const tx1 = el('button', { class: 'trxmb', title: 'Émettre sur le VFO A / MAIN', onclick: () => trxSetTx(0) }, 'TX 1'), tx2 = el('button', { class: 'trxmb', title: 'Émettre sur le VFO B / SUB (split)', onclick: () => trxSetTx(1) }, 'TX 2');
+  const vfoBtns = el('span', { class: 'trxvb' }, tx1, tx2, el('button', { class: 'trxmb', title: 'Échanger les VFO A et B', onclick: () => trxSend('SV;') }, 'A ⇄ B'), el('button', { class: 'trxmb', title: 'Copier le VFO A dans le VFO B', onclick: () => trxSend('AB;') }, 'A → B'));
   const draw = () => {
     fr.textContent = TRX.freq ? TRX.freq.toLocaleString('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : TRX.ok ? '…' : '— — —'; md.textContent = TRX.mode;
     sm.querySelector('i').style.width = Math.min(100, TRX.smeter / 2.55) + '%'; bConn.textContent = TRX.ok ? '⛔ Déconnecte' : '🔌 Connecte le TRX';
-    btns.forEach((b) => b.classList.toggle('on', b.dataset.m === TRX.mode));
-    const two = TRX.ok && TRX.freqB > 0 && trxConf().vfoB !== false; l2.hidden = !two; if (two) { l2f.textContent = lcdFreq(TRX.freqB); l2m.textContent = TRX.modeB; l2s.firstChild.style.width = Math.min(100, TRX.smeterB / 2.55) + '%'; } l1t.hidden = !(two && TRX.tx === 0); l2t.hidden = !(two && TRX.tx === 1); const w = wins.get(id); if (w) w.setTitle(trxConf().name + (TRX.ok ? '' : ' (non connecté)'));
+    const cm = trxCur().mode; btns.forEach((b) => b.classList.toggle('on', b.dataset.m === cm));
+    const two = TRX.ok && TRX.freqB > 0 && trxConf().vfoB !== false; l2.hidden = !two; if (two) { l2f.textContent = lcdFreq(TRX.freqB); l2m.textContent = TRX.modeB; l2s.firstChild.style.width = Math.min(100, TRX.smeterB / 2.55) + '%'; } l1t.hidden = !(two && TRX.tx === 0); l2t.hidden = !(two && TRX.tx === 1);
+    p1.classList.toggle('vsel', TRX.ok && (!two || TRX.vs === 0)); l2.classList.toggle('vsel', two && TRX.vs === 1); vfoBtns.hidden = !two; tx1.classList.toggle('on', two && TRX.tx === 0); tx2.classList.toggle('on', two && TRX.tx === 1); const w = wins.get(id); if (w) w.setTitle(trxConf().name + (TRX.ok ? '' : ' (non connecté)'));
   };
-  makeWin(id, c.name, el('div', { class: 'trxwin' }, el('div', { class: 'trxlcd' }, nr, fr, el('span', { class: 'trxmw' }, md, l1t), sm, l2, toLog), el('div', { class: 'trxbtns' }, ...btns),
-    el('div', { class: 'trxbot' }, bConn, band, el('button', { title: 'Configuration de l’interface transceiver', onclick: () => winTrxConf() }, '⚙'))), { w: 860, x: Math.max(0, $('#desk').clientWidth - 880), y: 40 });
+  makeWin(id, c.name, el('div', { class: 'trxwin' }, el('div', { class: 'trxlcd' }, p1, l2, toLog), el('div', { class: 'trxbtns' }, ...btns),
+    el('div', { class: 'trxbot' }, bConn, vfoBtns, band, el('button', { title: 'Configuration de l’interface transceiver', onclick: () => winTrxConf() }, '⚙'))), { w: 860, x: Math.max(0, $('#desk').clientWidth - 880), y: 40 });
   TRX.subs.add(draw); wins.get(id).onclose = () => TRX.subs.delete(draw); draw();
 }
 // Options › Interface CW : CWType, K1EL WinKeyer, CWGet, CW Skimmer, MRP40, SDC Skimmer, Aucun

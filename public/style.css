@@ -832,3 +832,15 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:#dbeafe}
 .trxl2a{display:flex;align-items:center;gap:10px}.trxl2b{display:flex;align-items:center;gap:8px}
 .trxnr2{font-size:24px;margin-right:0}.trxf2{font-size:26px;flex:1;text-align:right}
 .trxl2b{width:100%}.trxl2b .trxbar{flex:1 1 auto;width:auto;min-width:120px}.trxs2{flex:0 0 auto}
+/* VFO choisi : cadre vert ; l'autre : cadre gris */
+.trxlcd{display:flex;align-items:stretch;gap:8px;padding:6px}
+.trxpane{border:3px solid #374151;border-radius:9px;padding:6px 10px;cursor:pointer}
+.trxp1{flex:1;display:grid;grid-template-columns:auto 1fr auto;grid-template-rows:auto auto;align-items:center;gap:2px 12px}
+.trxl2{border-left:3px solid #374151;margin:0;padding:6px 32px 6px 12px}
+.trxpane.vsel{border-color:#22c55e;box-shadow:0 0 8px #22c55e88}
+.lcdbox.lcdtrx{border:3px solid #475569;box-shadow:none}.lcdbox.lcdtrx.vsel{border-color:#22c55e;box-shadow:0 0 6px #22c55e99}
+.trxvb{display:flex;gap:3px}.trxvb[hidden]{display:none}.trxvb .trxmb{padding:4px 8px}
+/* VFO 2 : même police et même taille que le VFO 1 */
+.trxf2{font:900 30px Consolas,"DejaVu Sans Mono",monospace;color:#fde047}.trxm2{font:800 16px Arial}.trxnr2{font:900 30px Consolas,monospace;color:#ef4444}
+#lcd2-f{font:900 22px "JetBrains Mono",Consolas,"DejaVu Sans Mono",monospace;letter-spacing:.5px;color:#fde047}.lcdbox.lcdb .red{font-size:20px;font-weight:900}
+.lcdbox.lcdtrx{gap:8px;padding:0 8px}.smeter{min-width:120px}.lcdbox.navy{min-width:96px}
