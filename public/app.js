@@ -920,7 +920,9 @@ async function winQslSync(kind) {
   const stations = String(C.stations || '').split(/[\n,;]+/).map((s) => s.trim()).filter(Boolean), stCb = stations.map((s) => [s, el('input', { type: 'checkbox', checked: (O.stations || []).includes(s) })]);
   const bands = BANDS.map((b) => b[0]), bCb = bands.map((b) => [b, el('input', { type: 'checkbox', checked: (O.bands || []).includes(b) })]);
   const conf = el('input', { type: 'checkbox', checked: !!O.confirmed }), since = el('input', { type: 'checkbox', checked: O.sinceLast !== false });
-  if (!L) { const dis = () => { from.disabled = to.disabled = since.checked; }; since.addEventListener('change', dis); dis(); }
+  // eQSL : avec « depuis la dernière synchronisation », les dates sont grisées mais restent modifiables ; choisir une date décoche cette case
+  if (!L) { const dis = () => { from.classList.toggle('dim', since.checked); to.classList.toggle('dim', since.checked); }; since.addEventListener('change', dis);
+    for (const d of [from, to]) d.addEventListener('input', () => { if (d.value) { since.checked = false; dis(); } }); dis(); }
   const opts = () => { const o = L ? { from: from.value, to: to.value, localtime: loc.checked, stations: stCb.filter(([, c]) => c.checked).map(([s]) => ({ name: s, call: s.split('_')[0] })), bands: bCb.filter(([, c]) => c.checked).map(([b]) => b) }
     : { confirmed: conf.checked, sinceLast: since.checked, from: from.value, to: to.value }; store.set('qsyncOpts_' + kind, { ...o, stations: (o.stations || []).map((s) => s.name) }); return o; };
   const drawPanel = () => {
@@ -6722,6 +6724,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.75'),
+    el('ul', {}, ['Synchronisation eQSL : les dates « QSOs depuis » et « QSO jusqu’au » se remplissent toujours ; choisir une date décoche « Obtenir les QSL seulement depuis la dernière synchronisation » (avant : champs bloqués sans que ce soit visible)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.74'),
     el('ul', {}, ['Listes d’erreur (LoTW, eQSL, importation) : l’heure s’affiche 20:06:00 au lieu de 200600'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.73'),

@@ -856,3 +856,4 @@ a.btn{display:inline-flex;align-items:center;padding:5px 12px;border:1px solid #
 .qsbox > .qsopt{overflow:auto;flex:1;min-height:0}
 .qsbox > .qsopt .wbtns{position:sticky;bottom:-8px;background:#a9c6ea;padding:6px 0;z-index:1}
 .qsbox > .qsopt .wbtns{align-self:stretch;width:100%}
+input.dim{opacity:.55}
