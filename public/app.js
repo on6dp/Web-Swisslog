@@ -2061,8 +2061,8 @@ async function winOnlineLogs() {
       el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: () => { eq.user = u.value.trim(); eq.nick = n.value.trim(); if (p.value) eq.password = p.value; closeWin(wid); } }, '✔ OK'), el('button', { onclick: () => closeWin(wid) }, '✖ Annuler'))), { w: 460, x: 360, y: 140 }); };
   out.eqsl.user = () => eq.user; out.eqsl.nick = () => eq.nick; out.eqsl.password = () => eq.password;
   const P = [
-    ['CLUBLOG', el('div', { class: 'olp' }, auto('clublog'), ck('clublog', 'dxcc', 'Recherche et définition du DXCC à partir de Club Log'), silent('clublog'), el('div', { class: 'olf' }, tx('clublog', 'email', 'e-mail :'), sec('clublog', 'password', 'Mot de passe :'), sec('clublog', 'apikey', 'Clé API Club Log :'), tmo('clublog')),
-      el('p', { class: 'hint' }, 'Club Log exige une clé API par programme : demandez-la au support de Club Log (helpdesk) pour ce log web.'))],
+    ['CLUBLOG', el('div', { class: 'olp' }, auto('clublog'), ck('clublog', 'dxcc', 'Recherche et définition du DXCC à partir de Club Log'), silent('clublog'), el('div', { class: 'olf' }, tx('clublog', 'email', 'e-mail :'), sec('clublog', 'token', 'Token Club Log (cl_…) :'), tx('clublog', 'call', 'Indicatif du compte Club Log :'), el('p', { class: 'hint', style: 'flex-basis:100%;margin:2px 0 6px' }, 'Token : créez-le dans Club Log › Settings › API › Create token (Club Log ne l’affiche qu’une fois). Avec le token, l’e-mail, le mot de passe et la clé API ci-dessous ne servent plus (ancienne méthode).'), sec('clublog', 'password', 'Mot de passe :'), sec('clublog', 'apikey', 'Clé API Club Log (ancienne) :'), tmo('clublog')),
+      el('p', { class: 'hint' }, 'Le token suffit : collez-le, indiquez l’indicatif du compte Club Log, puis OK. Ne montrez jamais le token (capture d’écran, e-mail) : il vaut un mot de passe ; s’il a été vu, révoquez-le dans Club Log et créez-en un autre.'))],
     ['eQSL', el('div', { class: 'olp' }, el('div', { class: 'olr', style: 'justify-content:space-between' }, el('div', { class: 'olp', style: 'padding:0;background:none' }, auto('eqsl'), silent('eqsl')), tmo('eqsl')),
       el('button', { class: 'olbtn', onclick: eqslConf }, 'Configuration eQSL'))],
     ['HAMLOG', el('div', { class: 'olp' }, auto('hamlog'), silent('hamlog'), el('div', { class: 'olr', style: 'justify-content:flex-end' }, tmo('hamlog')), table('hamlog', 'Mot de passe'), el('p', { class: 'hint' }, 'L’envoi vers HAMLOG n’est pas encore pris en charge (les réglages sont gardés).'))],
@@ -6727,6 +6727,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.80'),
+    el('ul', {}, ['Club Log : nouvelle API avec Token (cl_…, créé dans Club Log › Settings › API) — champ « Token Club Log » dans Options › Carnets de trafic en ligne › CLUBLOG ; envoi en temps réel, envoi en lot par paquets de 100 QSO (1 requête par paquet) et définition du DXCC par 100 indicatifs à la fois ; quotas Club Log respectés (60 / minute, 500 recherches / jour, 10 000 envois / jour) ; un token refusé coupe l’envoi automatique'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.79'),
     el('ul', {}, ['Club Log : au premier refus (HTTP 403) d’un envoi en temps réel, l’envoi automatique vers Club Log est désactivé, comme Club Log le demande aux programmes (pour ne pas faire bloquer l’adresse du serveur) ; à recocher dans Options › Carnets de trafic en ligne › CLUBLOG une fois les identifiants corrigés'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.78'),

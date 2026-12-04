@@ -21,6 +21,7 @@ const { Cluster } = require('./lib/cluster');
 const { Wsjtx } = require('./lib/wsjtx');
 const { UdpLog } = require('./lib/udplog');
 const { OnlineLogs, clublogErr } = require('./lib/onlinelogs');
+const { dxccOf } = require('./lib/clublog-api');
 const { SwUpdates } = require('./lib/swupdates');
 const { QslSync } = require('./lib/qslsync');
 const { I18N, LANGS, LANG_IX } = require('./public/i18n.js');
@@ -39,7 +40,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '1.79'; // à augmenter à chaque mise à jour publiée
+const VERSION = '1.80'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-04'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -612,7 +613,7 @@ const N1MM_FILE = path.join(DATA, 'n1mm.json');
 const n1mmConf = () => { try { return { enabled: false, port: 12060, ...JSON.parse(fs.readFileSync(N1MM_FILE, 'utf8')) }; } catch (_) { return { enabled: false, port: 12060 }; } };
 // ports utilisés par l'enregistrement en temps réel (5 emplacements « mise en log » + DM780 / N1MM)
 const swup = new SwUpdates(path.join(DATA, 'swisslog-releases.json')); swup.start(); // nouvelles versions de Swisslog (Aide › Nouveautés)
-const olog = new OnlineLogs(path.join(DATA, 'onlinelogs.json'));
+const olog = new OnlineLogs(path.join(DATA, 'onlinelogs.json')); olog.product = `SWISSLOG-Web/${VERSION}`; olog.myCall = MY_CALL;
 // Outils › Synchronisation LOTW / eQSL
 const qsync = new QslSync({ db: () => db, dataDir: DATA, conf: () => olog.conf(), saveConf: (c) => olog.writeRaw(c), parseAdif, rowToAdif, bandOf: (khz) => bandOf(khz), sse: (e, d) => sse(e, d) });
 // LoTW automatique : confirmations téléchargées et importées toutes les X heures (Outils › Synchronisation LOTW › Configuration)
@@ -635,12 +636,29 @@ function onlineUpload(id) { try { const q = db.prepare('SELECT * FROM qso WHERE 
 // Outils › Club Log › Définir le DXCC à partir de Club Log : DXCC, pays, continent, zone CQ de chaque QSO selon Club Log (API dxcc, clé API requise)
 function clublogDxcc(o) {
   return qsync.run('cldxcc', async (j) => {
-    const c = olog.conf().clublog; if (!c.apikey) throw new Error('Club Log demande une clé API d\u2019application (Options › Carnets de trafic en ligne › CLUBLOG)');
+    const c = olog.conf().clublog; if (!c.apikey && !c.token) throw new Error('Club Log : collez votre Token (cl_…) dans Options › Carnets de trafic en ligne › CLUBLOG (à créer dans Club Log › Settings › API)');
     const w = [], a = {}; if (o.mode === 'never') w.push("IFNULL(json_extract(CASE WHEN json_valid(extra) THEN extra END, '$.app_on6dplog_clublog_dxcc'), '') = ''");
     if (o.mode === 'range') { if (o.from) { w.push('qso_date >= :f'); a.f = o.from; } if (o.to) { w.push('qso_date <= :t'); a.t = o.to; } }
     const rows = db.prepare(`SELECT id, call, qso_date, time_on, dxcc, country, cont, cqz, extra FROM qso ${w.length ? 'WHERE ' + w.join(' AND ') : ''} ORDER BY qso_date, time_on`).all(a);
     j.say(`${rows.length} QSO à vérifier auprès de Club Log…`); j.fixed = []; let fails = 0;
     const up = db.prepare('UPDATE qso SET dxcc=?, country=?, cont=?, cqz=?, extra=? WHERE id=?'), mark = db.prepare('UPDATE qso SET extra=? WHERE id=?');
+    if (c.token) { // API moderne : 100 indicatifs d'une même date par requête (500 requêtes / jour = 50 000 QSO / jour au plus)
+      const api = olog.clublogApi(c), byDate = new Map(); for (const q of rows) { const k = String(q.qso_date || ''); if (!byDate.has(k)) byDate.set(k, []); byDate.get(k).push(q); }
+      const chunks = []; for (const [d, l] of byDate) for (let i = 0; i < l.length; i += 100) chunks.push([d, l.slice(i, i + 100)]);
+      let done = 0;
+      for (const [d, part] of chunks) {
+        if (j.stop) break;
+        let res; try { res = await api.dxccBatch(part.map((q) => q.call), /^\d{4}-\d{2}-\d{2}$/.test(d) ? d + 'T12:00:00Z' : undefined); }
+        catch (e) { if (e.status === 429 && e.retryAfter && e.retryAfter <= 120) { j.say(`Club Log : quota de la minute atteint, attente ${e.retryAfter} s…`); await new Promise((r) => setTimeout(r, e.retryAfter * 1000)); res = await api.dxccBatch(part.map((q) => q.call), d + 'T12:00:00Z'); }
+          else { if (e.status === 429) j.say(e.message + ' — relancez plus tard avec « QSOs jamais traités » : les QSO déjà vérifiés ne sont pas refaits.'); throw e; } }
+        part.forEach((q, k) => { const r = dxccOf(res[k]); let x = {}; try { x = JSON.parse(q.extra || '{}') || {}; } catch (_) {}
+          if (!r.dxcc) { j.errors.push({ call: q.call, date: q.qso_date, msg: r.status || 'indicatif non reconnu par Club Log' }); return; } x.app_on6dplog_clublog_dxcc = 'Y';
+          if (r.dxcc !== +q.dxcc) { up.run(r.dxcc, r.name || q.country, r.cont || q.cont, r.cqz || q.cqz, JSON.stringify(x), q.id); const t = `${q.call}  ${q.qso_date}  ${q.country || '?'} (${q.dxcc || '-'})  →  ${r.name} (${r.dxcc})`; j.fixed.push(t); j.qsl.push({ id: q.id, call: q.call, date: q.qso_date, band: '', mode: '', qsl: '' }); j.say('Corrigé : ' + t); }
+          else mark.run(JSON.stringify(x), q.id); });
+        done += part.length; j.pct = Math.round(done / rows.length * 100); await new Promise((r) => setTimeout(r, 1100));
+      }
+      j.say(`Terminé : ${j.fixed.length} QSO corrigé(s).`); return;
+    }
     for (let i = 0; i < rows.length && !j.stop; i++) {
       const q = rows[i], dt = `${q.qso_date}T${String(q.time_on || '00:00:00').padEnd(8, ':00').slice(0, 8)}Z`;
       try {
@@ -833,6 +851,18 @@ function bulkUpload(svc, o) {
     if (o.call) { w.push("UPPER(IFNULL(station_callsign, '')) IN (:c, '')"); a.c = String(o.call).toUpperCase(); }
     const rows = db.prepare(`SELECT * FROM qso WHERE ${w.join(' AND ')} ORDER BY qso_date, time_on`).all(a);
     j.say(`${rows.length} QSO à envoyer${o.call ? ' pour ' + o.call : ''}.`); if (!rows.length) return;
+    if (svc === 'clublog' && olog.conf().clublog.token) { // Club Log, API moderne : paquets de 100 QSO (1 requête par paquet), 1 paquet par seconde au plus
+      const c = olog.conf().clublog, api = olog.clublogApi(c); let ok = 0, dup = 0, bad = 0;
+      for (let i = 0; i < rows.length && !j.stop; i += 100) {
+        const part = rows.slice(i, i + 100), items = part.map((q) => ({ call: String(o.call || q.station_callsign || c.call || MY_CALL).toUpperCase(), adif: rowToAdif(q) }));
+        let res; try { res = await api.batch(items); }
+        catch (e) { if (e.status === 429 && e.retryAfter && e.retryAfter <= 300 && !j.stop) { j.say(`Club Log : quota de la minute atteint, attente ${e.retryAfter} s…`); await new Promise((r) => setTimeout(r, e.retryAfter * 1000)); res = await api.batch(items); } else throw e; }
+        part.forEach((q, k) => { const r = res[k] || {}, st = String(r.status || ''); if (/created|duplicate|updated/i.test(st)) { markUploaded(q.id, [{ svc: 'Club Log', ok: true }]); if (/duplicate/i.test(st)) dup++; else ok++; } else { bad++; j.errors.push({ call: q.call, date: q.qso_date, time: q.time_on, band: q.band, mode: q.mode, msg: (r.message || (r.error && r.error.message) || st || 'refusé') }); } });
+        j.pct = Math.round(Math.min(rows.length, i + 100) / rows.length * 100); j.say(`Club Log : ${Math.min(rows.length, i + 100)} / ${rows.length} — ${ok} envoyés, ${dup} déjà présents, ${bad} refusés`);
+        if (i + 100 < rows.length) await new Promise((r) => setTimeout(r, 1100));
+      }
+      j.say(`Terminé : ${ok + dup} QSO marqués « envoyés à Club Log »${bad ? `, ${bad} refusés (onglet Liste d’erreur)` : ''}.`); return;
+    }
     if (svc === 'clublog') { // Club Log : tout le fichier en une fois (putlogs.php)
       const c = olog.conf().clublog; if (!c.email || !c.password || !c.apikey) throw new Error('Club Log : e-mail, mot de passe ou clé API manquant (Options › Carnets de trafic en ligne)');
       const fd = new FormData(); fd.append('email', c.email); fd.append('password', c.password); fd.append('callsign', o.call || rows[0].station_callsign || ''); fd.append('api', c.apikey); fd.append('clear', '0');
