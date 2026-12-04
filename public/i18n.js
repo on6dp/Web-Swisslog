@@ -167,6 +167,8 @@ const I18N = {
   'Développeur actuel': ['Current developer', 'Aktueller Entwickler', 'Desarrollador actual', 'Sviluppatore attuale', 'Programador atual'],
   'Version Web': ['Web version', 'Web-Version', 'Versión Web', 'Versione Web', 'Versão Web'],
   'Indicatif': ['Callsign', 'Rufzeichen', 'Indicativo', 'Nominativo', 'Indicativo'],
+  '(en majuscules, ex. ON6DP)': ['(in capitals, e.g. ON6DP)', '(in Großbuchstaben, z. B. ON6DP)', '(en mayúsculas, p. ej. ON6DP)', '(in maiuscolo, es. ON6DP)', '(em maiúsculas, ex. ON6DP)', '(in hoofdletters, bv. ON6DP)'],
+  '(majuscules et minuscules comptent)': ['(upper and lower case matter)', '(Groß- und Kleinschreibung beachten)', '(mayúsculas y minúsculas cuentan)', '(maiuscole e minuscole contano)', '(maiúsculas e minúsculas contam)', '(hoofd- en kleine letters tellen)'],
   'Mot de passe': ['Password', 'Passwort', 'Contraseña', 'Password', 'Palavra-passe'],
   'Rester connecté 30 jours sur cet appareil': ['Stay signed in for 30 days on this device', '30 Tage auf diesem Gerät angemeldet bleiben', 'Mantener la sesión 30 días en este dispositivo', 'Resta connesso 30 giorni su questo dispositivo', 'Manter sessão 30 dias neste dispositivo'],
   'Connexion': ['Sign in', 'Anmelden', 'Conectar', 'Accedi', 'Entrar'],

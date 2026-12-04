@@ -40,7 +40,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '1.85'; // à augmenter à chaque mise à jour publiée
+const VERSION = '1.86'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-04'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1253,18 +1253,18 @@ label{font-weight:800;font-size:14px;display:flex;flex-direction:column;gap:3px}
 .h{font-weight:700;font-size:13px}.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}input[type=email]{font:700 15px Arial;padding:7px 10px;border:1px solid #6f93c7;border-radius:9px;background:#f4f9ff;color:#00007f}
 .cap{display:flex;align-items:center;gap:8px}.cap img{display:block;width:200px;height:64px;max-width:none;margin:0;border:1px solid #6f93c7;border-radius:10px}.cap button{padding:4px 10px;font-size:18px}
 .gd{margin-top:12px}.gd a{font:800 14px Arial;color:#00007f}
-.lg{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:0 auto 12px;max-width:560px}.lg a{font:800 13px Arial;color:#00007f;background:#cfe0f5;border:1px solid #6f93c7;border-radius:9px;padding:4px 9px;text-decoration:none}.lg a.on{background:#00007f;color:#fff}</style></head><body><div class="sp">
+.lg{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:0 auto 12px;max-width:560px}.lg a{font:800 13px Arial;color:#00007f;background:#cfe0f5;border:1px solid #6f93c7;border-radius:9px;padding:4px 9px;text-decoration:none}.lg a.on{background:#00007f;color:#fff}#u,#rc{text-transform:uppercase}.cs{font:600 11px Arial;color:#475569}</style></head><body><div class="sp">
 <h1>${T('SWISSLOG Web')}</h1><div class="v">${T('Version')} ${VERSION}</div>
 <div class="c">© Copyright 1987-${y} Walter Baur, HB9BJS</div><div class="c">${T('Développeur actuel')}: Jordi Quintero, EA3GCV</div><div class="c">${T('Version Web')} : ON6DP</div>
 <img src="/splash.png" alt="">
 <div class="lg" role="group" aria-label="${T('Langue :')}">${LANGS.map(([c, n]) => `<a href="#" data-l="${c}" class="${c === lang ? 'on' : ''}" lang="${c}">${n}</a>`).join('')}</div>
 ${reg ? `<div class="tb" role="tablist"><button type="button" class="on" id="t1" role="tab">${T('Se connecter')}</button><button type="button" id="t2" role="tab">${T('S’inscrire')}</button></div>` : ''}
-<form id="f"><label>${T('Indicatif')}<input type="text" id="u" autocomplete="username" autocapitalize="characters" required></label>
-<label>${T('Mot de passe')}<input type="password" id="p" autocomplete="current-password" required autofocus></label>
+<form id="f"><label>${T('Indicatif')} <span class="cs">${T('(en majuscules, ex. ON6DP)')}</span><input type="text" id="u" autocomplete="username" autocapitalize="characters" spellcheck="false" required></label>
+<label>${T('Mot de passe')} <span class="cs">${T('(majuscules et minuscules comptent)')}</span><input type="password" id="p" autocomplete="current-password" required autofocus></label>
 <label class="k"><input type="checkbox" id="k" checked> ${T('Rester connecté 30 jours sur cet appareil')}</label>
 <button type="submit">${T('Connexion')}</button><div class="e" id="e" role="alert"></div></form>
 ${reg ? `<form id="r" hidden><div class="h">${T('Inscription : vous recevrez votre propre log SWISSLOG Web, séparé des autres.')}</div>
-<label>${T('Indicatif')}<input type="text" id="rc" autocomplete="username" autocapitalize="characters" maxlength="12" required></label>
+<label>${T('Indicatif')} <span class="cs">${T('(en majuscules, ex. ON6DP)')}</span><input type="text" id="rc" autocomplete="username" autocapitalize="characters" spellcheck="false" maxlength="12" required></label>
 <label>${T('Nom et prénom')}<input type="text" id="rn" autocomplete="name" maxlength="80" required></label>
 <label>${T('Adresse e-mail')}<input type="email" id="re" autocomplete="email" maxlength="120" required></label>
 <label>${T('Locator (facultatif)')}<input type="text" id="rg" autocapitalize="characters" maxlength="6" placeholder="JO20SM"></label>
@@ -1274,7 +1274,8 @@ ${reg ? `<form id="r" hidden><div class="h">${T('Inscription : vous recevrez vot
 <label>${T('Recopiez les caractères de l’image')}<span class="cap"><span id="ci"></span><button type="button" id="cr" title="${T('Autre image')}" aria-label="${T('Autre image')}">↻</button></span><input type="text" id="ca" autocapitalize="characters" autocomplete="off" maxlength="8" required></label>
 <button type="submit">${T('S’inscrire')}</button><div class="e" id="re2" role="alert"></div><div class="ok" id="ro" role="status"></div></form>` : ''}
 <div class="gd"><a href="/guide?lang=${lang}" target="_blank" rel="noopener">📖 ${T('Guide de l’utilisateur')}</a></div></div>
-<script>document.querySelectorAll('.lg a').forEach((a)=>a.onclick=(ev)=>{ev.preventDefault();document.cookie='lang='+a.dataset.l+'; path=/; max-age=315360000; SameSite=Lax';location.reload();});
+<script>document.querySelectorAll('#u,#rc').forEach((i)=>i.addEventListener('input',()=>{const a=i.selectionStart,b=i.selectionEnd;i.value=i.value.toUpperCase();try{i.setSelectionRange(a,b);}catch(_){}}));
+document.querySelectorAll('.lg a').forEach((a)=>a.onclick=(ev)=>{ev.preventDefault();document.cookie='lang='+a.dataset.l+'; path=/; max-age=315360000; SameSite=Lax';location.reload();});
 const $=(i)=>document.getElementById(i);
 if($('t1')){const sw=(r)=>{$('t1').classList.toggle('on',!r);$('t2').classList.toggle('on',r);$('f').hidden=r;$('r').hidden=!r;if(r&&!$('ci').firstChild)cap();(r?$('rc'):$('u')).focus();};$('t1').onclick=()=>sw(false);$('t2').onclick=()=>sw(true);
 let cid='';const cap=async()=>{try{const j=await (await fetch('/api/captcha')).json();cid=j.id;$('ci').innerHTML='<img alt="captcha" src="'+j.img+'">';$('ca').value='';}catch(_){}};$('cr').onclick=cap;

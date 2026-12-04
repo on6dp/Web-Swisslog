@@ -6745,6 +6745,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.86'),
+    el('ul', {}, ['Page de connexion : l’indicatif s’écrit tout seul en majuscules (Se connecter et S’inscrire), avec la mention « en majuscules, ex. ON6DP » ; rappel que le mot de passe tient compte des majuscules et minuscules (7 langues)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.85'),
     el('ul', {}, ['Guide de l’utilisateur (7 langues) mis à jour : transceiver à 2 VFO (choix du VFO, split TX / RX, VFO grisé, TX 1 / TX 2, A ⇄ B), Club Log avec Token (envoi, DXCC, confirmations, colonnes CLUBLOG_TX / RX, quotas), LoTW / eQSL (Arrêt, rafraîchissement, Page Request Limit)', 'Traductions des nouvelles fenêtres et options (transceiver, Club Log, eQSL)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.84'),
