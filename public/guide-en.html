@@ -280,7 +280,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li>The program starts at every <b>Windows session logon</b> (shortcut in the Startup folder, <code>shell:startup</code>), not before logging on. Nothing is lost while the PC is off: it resumes after the last QSO sent (<code>etat.json</code>).</li>
 <li>The <code>journal.txt</code> log shows each run (“x added, y already present, z modes refined”).</li>
 <li>Only new QSOs are transferred; a change to or deletion of an older QSO is not synchronised.</li>
-<li><b>Status</b>: boxes ticked in Swisslog (QSL sent / received, LoTW, eQSL, Club Log uploads…) are applied to QSOs already online: on every run for recent QSOs (last 3 days), and once a day for the whole log. A box is never unticked online (the online log may have received a confirmation itself).</li>
+<li><b>Status</b>: boxes ticked in Swisslog (QSL sent / received, LoTW, eQSL, Club Log uploads…) are applied to QSOs already online: on every run for the last 500 QSOs, plus a slice of 3000 QSOs in turn (the whole log is reviewed within a few hours, without slowing down Swisslog using the database over the network). A box is never unticked online (the online log may have received a confirmation itself).</li>
 </ul>
 <h3>Two networked PCs</h3>
 <p>If a 2nd PC uses the Swisslog database of the 1st PC (network share), install the program <b>only on the PC that holds the database</b>: QSOs entered from the 2nd PC are written to that database and also go online. That PC must be on, with the session open. Do not install a 2nd program for the same database.</p>

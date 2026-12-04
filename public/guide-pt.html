@@ -280,7 +280,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li>O programa arranca em cada <b>início de sessão do Windows</b> (atalho na pasta Arranque, <code>shell:startup</code>), não antes de iniciar sessão. Nada se perde com o PC desligado: retoma após o último QSO enviado (<code>etat.json</code>).</li>
 <li>O registo <code>journal.txt</code> mostra cada passagem («x acrescentados, y já presentes, z modos precisados»).</li>
 <li>Só passam os QSO novos; uma alteração ou eliminação de um QSO antigo não é sincronizada.</li>
-<li><b>Estados</b>: as caixas marcadas no Swisslog (QSL enviado / recebido, LoTW, eQSL, envios para o Club Log…) são aplicadas aos QSO já online: em cada passagem para os QSO recentes (últimos 3 dias) e uma vez por dia para todo o log. Online, uma caixa nunca é desmarcada (o log online pode ter recebido ele próprio uma confirmação).</li>
+<li><b>Estados</b>: as caixas marcadas no Swisslog (QSL enviado / recebido, LoTW, eQSL, envios para o Club Log…) são aplicadas aos QSO já online: em cada passagem para os últimos 500 QSO, mais uma fatia de 3000 QSO à vez (todo o log é revisto em poucas horas, sem tornar lento o Swisslog que usa a base pela rede). Online, uma caixa nunca é desmarcada (o log online pode ter recebido ele próprio uma confirmação).</li>
 </ul>
 <h3>Dois PC em rede</h3>
 <p>Se um 2.º PC usa a base Swisslog do 1.º PC (partilha de rede), instale o programa <b>apenas no PC que tem a base</b>: os QSO introduzidos a partir do 2.º PC são escritos nessa base e também vão para online. Esse PC tem de estar ligado, com a sessão aberta. Não instale um 2.º programa para a mesma base.</p>

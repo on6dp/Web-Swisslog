@@ -6760,6 +6760,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.93'),
+    el('ul', {}, ['Programme du PC version 5 (mise à jour automatique) : la reprise des statuts ne lit plus tout le log d’un coup (ce qui ralentissait Swisslog utilisé en réseau depuis un 2e PC) ; à chaque passage, les 500 derniers QSO et une tranche de 3000 QSO à tour de rôle — tout le log est revu en quelques heures'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.92'),
     el('ul', {}, ['Programme du PC version 4 (mise à jour automatique) : pendant la comparaison quotidienne de tout le log, le journal et la fenêtre noire montrent l’avancement tous les 10 000 QSO'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.91'),
