@@ -6745,6 +6745,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.85'),
+    el('ul', {}, ['Guide de l’utilisateur (7 langues) mis à jour : transceiver à 2 VFO (choix du VFO, split TX / RX, VFO grisé, TX 1 / TX 2, A ⇄ B), Club Log avec Token (envoi, DXCC, confirmations, colonnes CLUBLOG_TX / RX, quotas), LoTW / eQSL (Arrêt, rafraîchissement, Page Request Limit)', 'Traductions des nouvelles fenêtres et options (transceiver, Club Log, eQSL)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.84'),
     el('ul', {}, ['Outils › Club Log › Obtenir les confirmations Club Log : les QSO trouvés aussi dans le log du correspondant (« matches » de Club Log, à 15 minutes près) sont cochés CLUBLOG_RX ; avec le Token Club Log'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.83'),
