@@ -6727,6 +6727,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.81'),
+    el('ul', {}, ['Télécharger vers Club Log : le journal indique si l’envoi se fait avec le Token (nouvelle API) ou, faute de Token enregistré, avec l’ancienne méthode'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.80'),
     el('ul', {}, ['Club Log : nouvelle API avec Token (cl_…, créé dans Club Log › Settings › API) — champ « Token Club Log » dans Options › Carnets de trafic en ligne › CLUBLOG ; envoi en temps réel, envoi en lot par paquets de 100 QSO (1 requête par paquet) et définition du DXCC par 100 indicatifs à la fois ; quotas Club Log respectés (60 / minute, 500 recherches / jour, 10 000 envois / jour) ; un token refusé coupe l’envoi automatique'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.79'),

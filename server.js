@@ -40,7 +40,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '1.80'; // à augmenter à chaque mise à jour publiée
+const VERSION = '1.81'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-04'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -851,6 +851,7 @@ function bulkUpload(svc, o) {
     if (o.call) { w.push("UPPER(IFNULL(station_callsign, '')) IN (:c, '')"); a.c = String(o.call).toUpperCase(); }
     const rows = db.prepare(`SELECT * FROM qso WHERE ${w.join(' AND ')} ORDER BY qso_date, time_on`).all(a);
     j.say(`${rows.length} QSO à envoyer${o.call ? ' pour ' + o.call : ''}.`); if (!rows.length) return;
+    if (svc === 'clublog') j.say(olog.conf().clublog.token ? 'Club Log : envoi avec le Token (nouvelle API).' : 'Club Log : pas de Token enregistré — ancienne méthode (e-mail, mot de passe, clé API).');
     if (svc === 'clublog' && olog.conf().clublog.token) { // Club Log, API moderne : paquets de 100 QSO (1 requête par paquet), 1 paquet par seconde au plus
       const c = olog.conf().clublog, api = olog.clublogApi(c); let ok = 0, dup = 0, bad = 0;
       for (let i = 0; i < rows.length && !j.stop; i += 100) {
@@ -868,7 +869,7 @@ function bulkUpload(svc, o) {
       const fd = new FormData(); fd.append('email', c.email); fd.append('password', c.password); fd.append('callsign', o.call || rows[0].station_callsign || ''); fd.append('api', c.apikey); fd.append('clear', '0');
       fd.append('file', new Blob(['<ADIF_VER:5>3.1.0 <EOH>\n' + rows.map((q) => rowToAdif(q)).join('\n')], { type: 'text/plain' }), 'log.adi');
       const r = await fetch('https://clublog.org/putlogs.php', { method: 'POST', body: fd, signal: AbortSignal.timeout((+o.timeout || 60) * 1000) }), t = await r.text();
-      if (!r.ok) throw new Error(clublogErr(r.status, t)); j.say('Club Log : ' + (t.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 300) || 'OK'));
+      if (!r.ok) throw new Error('Aucun Token Club Log enregistré : ancienne méthode utilisée. ' + clublogErr(r.status, t) + ' — Le plus simple : collez un Token (cl_…) dans Options › Carnets de trafic en ligne › CLUBLOG › « Token Club Log », puis OK.'); j.say('Club Log : ' + (t.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 300) || 'OK'));
       for (const q of rows) markUploaded(q.id, [{ svc: 'Club Log', ok: true }]); j.say(`${rows.length} QSO marqués « envoyés à Club Log ».`); return;
     }
     const only = { hamlog: 'hamlog', hamqth: 'hamqth', hrdlog: 'hrdlog', qrz: 'qrz' }[svc]; let ok = 0; j.fails = 0;
