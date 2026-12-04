@@ -1,12 +1,13 @@
 ﻿# SWISSLOG Web — synchronisation avec Swisslog sur le PC (Windows)
 #  - PC -> en ligne : les nouveaux QSO de la base Swisslog (.mdb) sont envoyés au log en ligne (sans doublon)
 #  - en ligne -> PC : les QSO faits dans le log en ligne arrivent dans un fichier ADIF à importer dans Swisslog
+#  - statuts : les cases QSL / LoTW / eQSL cochées dans Swisslog (et les envois Club Log…) sont reprises par les QSO déjà en ligne
 #  - LoTW : les QSO préparés par le log en ligne sont signés et envoyés avec TQSL de ce PC, puis marqués « LOTW envoyé »
 #  - mise à jour : le programme se met à jour tout seul quand le serveur en a une version plus récente
 # Réglages : config.json (même dossier). Journal : journal.txt. État : etat.json (dernier QSO envoyé).
 # Lancement : Synchroniser-maintenant.cmd (une fois) ou Installer-synchro-automatique.cmd (toutes les X minutes).
 param([switch]$Once)
-$AGENT = '2'   # version du programme (comparée à celle du serveur)
+$AGENT = '3'   # version du programme (comparée à celle du serveur)
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $logFile = Join-Path $here 'journal.txt'
@@ -96,6 +97,59 @@ function Push {
   } finally { $cn.Close() }
 }
 
+# ---------------------------------------------------------------- statuts PC -> en ligne (QSL, LoTW, eQSL, Club Log… des QSO déjà en ligne)
+# On n'envoie que les QSO dont un statut a changé depuis le dernier envoi (signature gardée en mémoire) :
+#  - à chaque passage : les QSO récents (date du QSO ou date d'envoi / de réception de moins de 3 jours) ;
+#  - une fois par jour : tout le log, par paquets de 1000.
+$script:sigs = @{}
+$SIGF = @('L_QSL_SEND', 'L_QSL_RECEIVED', 'L_QSL_ACTION', 'L_LOTW_SENT', 'L_LOTW_RECEIVED', 'L_LOTW_Status', 'L_eQSL_SENT', 'L_eQSL_RECEIVED', 'L_eQSL_Status',
+  'L_QSL_Send_date', 'L_QSL_RECEIVED_date', 'L_LOTW_Send_date', 'L_LOTW_RECEIVED_date', 'L_eQSL_Send_date', 'L_eQSL_RECEIVED_date',
+  'L_CLUBLOG_QSO_UPLOAD_STATUS', 'L_HRDLOG_QSO_UPLOAD_STATUS', 'L_QRZCOM_QSO_UPLOAD_STATUS', 'L_HAMQTH_QSO_UPLOAD_STATUS', 'L_HAMLOG_QSO_UPLOAD_STATUS')
+function Sig($r) { $a = foreach ($f in $SIGF) { [string]$r[$f] }; return ($a -join '|') }
+function Send-Status($cn, $rows, $bands, $modes, $myqth) {
+  $chg = New-Object System.Collections.Generic.List[object]
+  foreach ($r in $rows) { $k = [int]$r['L_QSONR']; if ($script:sigs[$k] -ne (Sig $r)) { $chg.Add($r) } }
+  if ($chg.Count -eq 0) { return $null }
+  $ids = @($chg | ForEach-Object { $_['L_QTHID'] } | Where-Object { $_ -ne $null } | Sort-Object -Unique)
+  $pq = New-Object System.Collections.Generic.List[object]
+  for ($k = 0; $k -lt $ids.Count; $k += 300) {
+    $chunk = $ids[$k..([Math]::Min($k + 299, $ids.Count - 1))] -join ','
+    if ($chunk) { foreach ($x in (Query $cn ('SELECT * FROM PQTH WHERE P_QTHID IN (' + $chunk + ')'))) { $pq.Add($x) } }
+  }
+  $res = Post-Json '/api/sync/status' @{ logbook = $chg; pqth = $pq; bands = $bands; modes = $modes; myqth = $myqth }
+  foreach ($r in $chg) { $script:sigs[[int]$r['L_QSONR']] = (Sig $r) }
+  return $res
+}
+function Status {
+  $st = Load-State
+  $cn = Open-Mdb
+  try {
+    $bands = Query $cn 'SELECT * FROM BANDS'; $modes = Query $cn 'SELECT * FROM MODES'; $myqth = Query $cn 'SELECT * FROM MYQTH'
+    $today = (Get-Date).ToString('yyyy-MM-dd')
+    if ([string]$st.lastStatusDay -ne $today) {
+      # une fois par jour (et au premier passage) : tout le log
+      $last = 0; $upd = 0; $n = 0
+      while ($true) {
+        $part = Query $cn ('SELECT TOP 1000 * FROM LOGBOOK WHERE L_QSONR > ' + $last + ' ORDER BY L_QSONR')
+        if ($part.Count -eq 0) { break }
+        $r = Send-Status $cn $part $bands $modes $myqth; if ($r) { $upd += [int]$r.updated }
+        $n += $part.Count; $last = [int]$part[$part.Count - 1]['L_QSONR']
+        if ($part.Count -lt 1000) { break }
+      }
+      Log ("Statuts : tout le log comparé (" + $n + " QSO), " + $upd + " QSO mis à jour en ligne (QSL / LoTW / eQSL / Club Log…)")
+      $st = Load-State; $st | Add-Member -NotePropertyName lastStatusDay -NotePropertyValue $today -Force; Save-State $st
+      return
+    }
+    # à chaque passage : les QSO récents
+    $d = (Get-Date).AddDays(-3).ToString('yyyy-MM-dd')
+    $w = @('L_DATE', 'L_LOTW_Send_date', 'L_LOTW_RECEIVED_date', 'L_eQSL_Send_date', 'L_eQSL_RECEIVED_date', 'L_QSL_Send_date', 'L_QSL_RECEIVED_date') | ForEach-Object { $_ + ' >= #' + $d + '#' }
+    try { $rows = Query $cn ('SELECT TOP 3000 * FROM LOGBOOK WHERE ' + ($w -join ' OR ')) }
+    catch { $rows = Query $cn ('SELECT TOP 3000 * FROM LOGBOOK WHERE L_DATE >= #' + $d + '#') }
+    $r = Send-Status $cn $rows $bands $modes $myqth
+    if ($r -and [int]$r.updated -gt 0) { Log ("Statuts : " + $r.updated + " QSO mis à jour en ligne (QSL / LoTW / eQSL / Club Log…)") }
+  } finally { $cn.Close() }
+}
+
 # ---------------------------------------------------------------- en ligne -> PC
 function Pull {
   $r = Invoke-RestMethod -Uri ($base + '/api/sync/pull') -Method Get -Headers $headers -TimeoutSec 300
@@ -164,6 +218,7 @@ function ErrText($e) {
 function Cycle {
   try { [void](Push) } catch { Log ("ERREUR PC -> en ligne : " + (ErrText $_)) }
   try { [void](Pull) } catch { Log ("ERREUR en ligne -> PC : " + (ErrText $_)) }
+  try { Status } catch { Log ("ERREUR statuts : " + (ErrText $_)) }
   try { Lotw } catch { Log ("ERREUR LoTW : " + (ErrText $_)) }
 }
 $script:serverAgent = $null

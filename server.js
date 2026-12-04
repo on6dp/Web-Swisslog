@@ -40,7 +40,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '1.87'; // à augmenter à chaque mise à jour publiée
+const VERSION = '1.88'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-04'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1173,6 +1173,30 @@ function syncWho(tok) {
 }
 function syncDb(c) { const n = c.carnet && NAME_RE.test(c.carnet) ? c.carnet : dbName; return n === dbName ? { d: db, n, own: false } : { d: new DatabaseSync(dbFile(n)), n, own: true }; }
 const PC_MARK = '%"app_on6dplog_src":"pc"%';
+// statuts venus de Swisslog (PC) pour des QSO déjà en ligne : on ne fait qu'ajouter (une case cochée sur le PC se coche en ligne ; on ne décoche jamais,
+// car le log en ligne a pu recevoir lui-même une confirmation LoTW / eQSL) ; dates et statuts d'envoi aux carnets en ligne repris s'ils manquent
+function applyPcStatus(d, list) {
+  if (!list.length) return 0;
+  const FL = ['qsl_sent', 'qsl_rcvd', 'lotw_sent', 'lotw_rcvd', 'eqsl_sent', 'eqsl_rcvd'];
+  const XK = ['qslsdate', 'qslrdate', 'lotw_qslsdate', 'lotw_qslrdate', 'eqsl_qslsdate', 'eqsl_qslrdate', 'qsl_sent_via', 'app_swisslog_qsl_action',
+    ...['clublog', 'hrdlog', 'qrzcom', 'hamqth', 'hamlogeu'].flatMap((k) => [k + '_qso_upload_status', k + '_qso_upload_date'])];
+  const get = d.prepare('SELECT qsl_sent, qsl_rcvd, lotw_sent, lotw_rcvd, eqsl_sent, eqsl_rcvd, lotw_status, eqsl_status, extra FROM qso WHERE id = ?');
+  const up = d.prepare('UPDATE qso SET qsl_sent = :qsl_sent, qsl_rcvd = :qsl_rcvd, lotw_sent = :lotw_sent, lotw_rcvd = :lotw_rcvd, eqsl_sent = :eqsl_sent, eqsl_rcvd = :eqsl_rcvd, lotw_status = :lotw_status, eqsl_status = :eqsl_status, extra = :extra WHERE id = :id');
+  let n = 0; d.exec('BEGIN');
+  try {
+    for (const [id, q] of list) {
+      const cur = get.get(id); if (!cur) continue; const o = { ...cur, id }; let ch = false;
+      for (const f of FL) if (q[f] === 'Y' && cur[f] !== 'Y') { o[f] = 'Y'; ch = true; }
+      for (const f of ['lotw_status', 'eqsl_status']) { const v = q[f] || (f === 'lotw_status' && o.lotw_sent === 'Y' ? (o.lotw_rcvd === 'Y' ? 'Confirmed' : 'Uploaded') : f === 'eqsl_status' && o.eqsl_sent === 'Y' ? (o.eqsl_rcvd === 'Y' ? 'Confirmed' : 'Uploaded') : null);
+        if (v && v !== cur[f] && !/^confirmed$/i.test(cur[f] || '')) { o[f] = v; ch = true; } }
+      let cx = {}, qx = {}; try { cx = JSON.parse(cur.extra || '{}') || {}; } catch (_) {} try { qx = JSON.parse(q.extra || '{}') || {}; } catch (_) {}
+      for (const k of XK) if (qx[k] && qx[k] !== 'N' && !cx[k]) { cx[k] = qx[k]; ch = true; }
+      if (ch) { o.extra = JSON.stringify(cx); up.run(o); n++; }
+    }
+    d.exec('COMMIT');
+  } catch (e) { d.exec('ROLLBACK'); throw e; }
+  return n;
+}
 // LoTW signé par TQSL du PC : QSO remis au programme du PC (en attente de son accusé), dernier résultat, échecs
 const LOTWPC_FILE = path.join(DATA, 'lotw-pc.json');
 const lotwPc = () => { try { return { pending: {}, fails: 0, ...JSON.parse(fs.readFileSync(LOTWPC_FILE, 'utf8')) }; } catch (_) { return { pending: {}, fails: 0 }; } };
@@ -1435,7 +1459,8 @@ const server = http.createServer(async (req, res) => {
       }
       if (!isBearer) return send(res, 403, { error: 'clé requise' });
       // PC -> en ligne : lignes LOGBOOK (+ PQTH, BANDS, MODES, MYQTH) de la base Swisslog, converties comme « BD SWISSLOG »
-      if (p === '/api/sync/push' && req.method === 'POST') {
+      // /api/sync/status : mêmes lignes, mais seulement pour reprendre les statuts QSL / LoTW / eQSL / Club Log des QSO déjà en ligne (rien n'est ajouté)
+      if ((p === '/api/sync/push' || p === '/api/sync/status') && req.method === 'POST') { const stMode = p === '/api/sync/status';
         const b = JSON.parse((await readBody(req, 100 * 1024 * 1024)).toString('utf8')), carnet = c.carnet && NAME_RE.test(c.carnet) ? c.carnet : dbName;
         const tmp = path.join(DATA, '.sync-' + Date.now().toString(36) + '.sqlite'), t = new DatabaseSync(tmp);
         try {
@@ -1446,8 +1471,14 @@ const server = http.createServer(async (req, res) => {
           put('LOGBOOK', b.logbook); put('PQTH', b.pqth); put('BANDS', b.bands); put('MODES', b.modes); put('MYQTH', b.myqth); t.close();
           // QSO déjà présent : si Swisslog a un mode plus précis (PSK → PSK63…), il est repris dans le QSO en ligne (après l'import)
           const modeFix = []; const finer = (a, b) => !!b && b !== a && (!a || b.toUpperCase().startsWith(String(a).toUpperCase()));
-          const r = importSwisslog({ src: tmp, ctry: fs.existsSync(CTRYDB) ? CTRYDB : null, data: DATA, carnet, mode: 'add', skipDup: true, looseDup: true, markExtra: { app_on6dplog_src: 'pc' },
-            onMatch: (m, q) => { if (finer(m.mode, q.mode)) modeFix.push([q.mode, m.id]); } });
+          const stFix = [];
+          const r = importSwisslog({ src: tmp, ctry: fs.existsSync(CTRYDB) ? CTRYDB : null, data: DATA, carnet, mode: 'add', skipDup: true, looseDup: true, markExtra: { app_on6dplog_src: 'pc' }, noInsert: stMode,
+            onMatch: (m, q) => { if (finer(m.mode, q.mode)) modeFix.push([q.mode, m.id]); if (stMode) stFix.push([m.id, q]); } });
+          if (stMode) { const { d, own } = syncDb(c); let updated = 0;
+            try { updated = applyPcStatus(d, stFix); if (modeFix.length) { const up = d.prepare('UPDATE qso SET mode = ? WHERE id = ?'); d.exec('BEGIN'); for (const [m, id] of modeFix) up.run(m, id); d.exec('COMMIT'); } } finally { if (own) d.close(); }
+            syncSave({ ...syncConf(), lastStatus: new Date().toISOString(), statusUpdated: (c.statusUpdated || 0) + updated });
+            if (updated && carnet === dbName) sse('qslsync', { kind: 'pcstatus', done: true, marked: updated });
+            return send(res, 200, { compared: stFix.length, updated, unknown: r.skipped - stFix.length }); }
           if (modeFix.length) { const { d, own } = syncDb(c); try { const up = d.prepare('UPDATE qso SET mode = ? WHERE id = ?'); d.exec('BEGIN'); for (const [m, id] of modeFix) up.run(m, id); d.exec('COMMIT'); } finally { if (own) d.close(); } }
           syncSave({ ...syncConf(), lastPush: new Date().toISOString(), pushed: (c.pushed || 0) + r.n });
           if (r.n && carnet === dbName) sse('udplog', { call: `${r.n} QSO venus de Swisslog (PC)`, src: 'pc' });

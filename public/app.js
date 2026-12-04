@@ -2058,7 +2058,7 @@ const udplogSub = (ev, d) => {
     for (const r of d.results) if (!r.ok && !r.silent) alertWin(`${r.svc} : le QSO avec ${d.call} n\u2019a pas été envoyé.\n${r.msg}`, 'Avertissement');
     return; }
   // LoTW / eQSL (fenêtre, automatique, ou envoi par TQSL du PC) : le carnet se rafraîchit tout seul
-  if (ev === 'qslsync' && d.done) { clearTimeout(udplogSub.q); udplogSub.q = setTimeout(async () => { try { await load(); } catch (_) {} const s = document.getElementById('st-right'); const nm = { eqsl: 'eQSL', lotw: 'LoTW', clmatch: 'Club Log (confirmations)', cldxcc: 'Club Log (DXCC)', up_clublog: 'Club Log' }[d.kind]; if (s && (nm || d.kind === 'lotwpc')) s.textContent = d.kind === 'lotwpc' ? `LoTW : ${d.marked || 0} QSO marqués « LOTW envoyé »` : `Synchronisation ${nm} terminée : carnet mis à jour`; }, 600); return; }
+  if (ev === 'qslsync' && d.done) { clearTimeout(udplogSub.q); udplogSub.q = setTimeout(async () => { try { await load(); } catch (_) {} const s = document.getElementById('st-right'); const nm = { eqsl: 'eQSL', lotw: 'LoTW', clmatch: 'Club Log (confirmations)', cldxcc: 'Club Log (DXCC)', up_clublog: 'Club Log', pcstatus: 'des statuts avec Swisslog (PC)' }[d.kind]; if (s && (nm || d.kind === 'lotwpc')) s.textContent = d.kind === 'lotwpc' ? `LoTW : ${d.marked || 0} QSO marqués « LOTW envoyé »` : `Synchronisation ${nm} terminée : carnet mis à jour`; }, 600); return; }
   if (ev !== 'udplog') return; clearTimeout(udplogSub.t); udplogSub.t = setTimeout(() => load(), 400); const s = document.getElementById('st-right'); if (s) s.textContent = `QSO enregistré en temps réel : ${d.call}`; };
 setTimeout(() => { clusterSubs.add(udplogSub); clusterStream(); }, 1500);
 // ---------------------------------------------------------------- Options › Carnets de trafic en ligne (CLUBLOG, eQSL, HAMLOG, HAMQTH, HRDLOG, QRZ, UDP)
@@ -6756,6 +6756,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.88'),
+    el('ul', {}, ['Synchronisation avec Swisslog (PC), programme version 3 : les statuts cochés dans Swisslog (QSL envoyée / reçue, LoTW, eQSL, envois Club Log, QRZ, HRDLOG, HamQTH, HAMLOG) sont repris par les QSO déjà en ligne — à chaque passage pour les QSO récents (3 jours), une fois par jour pour tout le log ; rien n’est décoché en ligne. Le carnet se rafraîchit tout seul'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.87'),
     el('ul', {}, ['Carnet : clic droit sur une ligne = menu Fonctions comme Swisslog (Source des QSO\'s, Créer un groupe, Exporte les données, critères de recherche, Rafraîchit la liste, Imprime, Supprime, Edite, Place l\'indicateur QSL Envoyée, Rafraîchit les QSOs, réglages, Fenêtre autonome) ; la ligne cliquée est sélectionnée (la sélection multiple est gardée si on clique dedans)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.86'),
