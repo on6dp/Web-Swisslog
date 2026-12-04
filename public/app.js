@@ -6727,6 +6727,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.82'),
+    el('ul', {}, ['Club Log : un token (cl_…) collé par erreur dans « Clé API » ou « Mot de passe » est reconnu et utilisé comme token'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.81'),
     el('ul', {}, ['Télécharger vers Club Log : le journal indique si l’envoi se fait avec le Token (nouvelle API) ou, faute de Token enregistré, avec l’ancienne méthode'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.80'),
