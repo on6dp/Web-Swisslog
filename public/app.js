@@ -6720,6 +6720,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.73'),
+    el('ul', {}, ['Obtenir les QSOs LOTW : message clair quand LoTW répond « Page Request Limit » (une demande précédente est encore en cours chez LoTW) ; délai porté à 15 minutes pour les gros rapports ; sans date « Confirmations depuis le », reprise de la dernière confirmation LoTW du carnet (moins 7 jours) au lieu de 1990 ; en automatique, nouvel essai 30 minutes après un échec'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.72'),
     el('ul', {}, ['LoTW automatique : le programme de synchronisation du PC signe et envoie à LoTW, avec TQSL et le certificat du PC, les QSO pas encore « LOTW envoyé » à partir d’une date choisie, puis ils sont marqués « LOTW envoyé » (Uploaded) ; réglage dans Outils › Synchronisation LOTW › Configuration › Automatique, avec l’état du dernier envoi',
       'LoTW automatique : téléchargement et import des confirmations toutes les X heures sur le serveur (identifiant / mot de passe LoTW de la Configuration)',

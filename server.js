@@ -39,7 +39,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '1.72'; // à augmenter à chaque mise à jour publiée
+const VERSION = '1.73'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-04'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -618,7 +618,10 @@ const qsync = new QslSync({ db: () => db, dataDir: DATA, conf: () => olog.conf()
 // LoTW automatique : confirmations téléchargées et importées toutes les X heures (Outils › Synchronisation LOTW › Configuration)
 setInterval(() => { try { const c = olog.conf(), L = c.lotw; if (!L.autoGet || !L.user || !L.password || qsync.running('lotw')) return;
   if (L.lastAuto && Date.now() - Date.parse(L.lastAuto) < Math.max(1, +L.autoHours || 6) * 3600e3) return;
-  c.lotw.lastAuto = new Date().toISOString(); olog.writeRaw(c); qsync.start('lotw', ['get', 'import'], {}); } catch (_) {} }, 10 * 60e3).unref();
+  c.lotw.lastAuto = new Date().toISOString(); olog.writeRaw(c); const j = qsync.start('lotw', ['get', 'import'], {});
+  // échec (LoTW occupé, réseau…) : nouvel essai dans 30 minutes au lieu d'attendre X heures
+  const w = setInterval(() => { if (!j.done) return; clearInterval(w); if (j.errors.some((e) => !e.call)) { const c2 = olog.conf(); c2.lotw.lastAuto = new Date(Date.now() - Math.max(1, +c2.lotw.autoHours || 6) * 3600e3 + 30 * 60e3).toISOString(); olog.writeRaw(c2); } }, 30000); w.unref();
+  } catch (_) {} }, 10 * 60e3).unref();
 // Carnets de trafic en ligne : chaque nouveau QSO est envoyé (Club Log, eQSL, HamQTH, HRDLOG, QRZ, UDP) ; résultat aux navigateurs
 const UPKEY = { 'Club Log': 'clublog', HamQTH: 'hamqth', HRDLOG: 'hrdlog', 'QRZ Logbook': 'qrzcom', HAMLOG: 'hamlogeu' };
 // QSO envoyé à un carnet en ligne : <service>_qso_upload_status = Y et date (champs ADIF, comme Swisslog)
