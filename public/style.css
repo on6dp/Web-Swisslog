@@ -816,3 +816,13 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:#dbeafe}
 /* modes et bandes du TRX dans la barre d'outils */
 .tbtrx{display:flex;flex-wrap:wrap;gap:3px;align-items:center;margin-left:6px}.tbtrx[hidden]{display:none}
 .tbtrx .trxmb{padding:4px 7px;font-size:12px;min-width:46px}.tbtrx .tbband{font-weight:700;border-radius:8px;padding:4px 6px;max-width:110px}
+/* VFO B (SUB) : afficheur 2 et « TX » sur le VFO d'émission */
+.lcdbox.lcdb{min-width:200px}#lcd2-f{font:900 20px "JetBrains Mono",Consolas,"DejaVu Sans Mono",monospace;color:#fde047}#lcd2-m{font:800 14px Arial,sans-serif;color:#7dd3fc}.lcdbox[hidden]{display:none}
+.lcdtx{background:#dc2626;color:#fff;font:900 11px Arial,sans-serif;border-radius:5px;padding:1px 5px}.lcdtx[hidden]{display:none}
+.trxmw{display:flex;gap:6px;align-items:center}
+.trxl2{grid-column:2/4;display:flex;justify-content:flex-end;align-items:center;gap:10px;border-top:1px solid #374151;padding-top:4px;margin-top:2px}.trxl2[hidden]{display:none}
+.trxnr2{color:#ef4444;font:900 18px Consolas,monospace;margin-right:auto}.trxf2{color:#fde047;font:900 22px Consolas,"DejaVu Sans Mono",monospace}.trxm2{color:#7dd3fc;font:800 14px Arial}
+.trxs2{color:#fde047;font:800 13px Arial}.trxbar2{flex:1;min-width:80px}
+.trxl2{padding-right:30px}
+.tbtrx{gap:2px;margin-left:4px}.tbtrx .trxmb{padding:3px 5px;font-size:11px;min-width:0}.tbtrx .tbband{max-width:96px;font-size:12px}
+.lcdbox.lcdtrx{min-width:0}.lcdbox.lcdb{min-width:0}.smeter{min-width:130px}
