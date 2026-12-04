@@ -1254,14 +1254,16 @@ const server = http.createServer(async (req, res) => {
       }
       if (cur && cur.rows.length > 1) groups.push(cur);
       const all = [], extra = [], list = [];
-      for (const g of groups) { const keep = [...g.rows].sort((x, y) => x.pc - y.pc || x.id - y.id)[0]; for (const r of g.rows) { all.push(r.id); if (r !== keep) extra.push(r.id); }
+      const onlyPc = !!b.onlyPc; // seulement les QSO ajoutés par la synchronisation du PC (les autres doubles ne sont pas touchés)
+      for (const g0 of groups) { if (onlyPc && !(g0.rows.some((r) => r.pc) && g0.rows.some((r) => !r.pc))) continue; const g = g0;
+        const keep = [...g.rows].sort((x, y) => x.pc - y.pc || x.id - y.id)[0]; for (const r of g.rows) { all.push(r.id); if (r !== keep && (!onlyPc || r.pc)) extra.push(r.id); }
         if (list.length < 1000) list.push({ keep: keep.id, rows: g.rows.map((r) => ({ id: r.id, call: r.call, date: r.qso_date, time: r.time_on, band: r.band, mode: r.mode, pc: !!r.pc })) }); }
       const fill = (gid, name, ids) => { db.prepare('INSERT OR REPLACE INTO qso_grp (id, name, description, created) VALUES (?, ?, ?, ?)').run(gid, name, 'Fonctions › Rechercher les QSO en double', new Date().toISOString().slice(0, 10));
         db.prepare('DELETE FROM qso_grp_qso WHERE grp = ?').run(gid); const ins = db.prepare('INSERT OR IGNORE INTO qso_grp_qso (grp, qso) VALUES (?, ?)'); for (const id of ids) ins.run(gid, id); };
       const gidOf = (name) => (db.prepare('SELECT id FROM qso_grp WHERE name = ? AND id > 0').get(name) || {}).id || db.prepare('SELECT IFNULL(MAX(id), 0) + 1 n FROM qso_grp').get().n;
       db.exec('BEGIN'); let g1, g2;
       try { g1 = gidOf('QSO en double'); fill(g1, 'QSO en double', all); g2 = gidOf('QSO en double à supprimer'); fill(g2, 'QSO en double à supprimer', extra); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
-      return send(res, 200, { total: rows.length, groups: groups.length, dupes: extra.length, fromPc: rows.filter((r) => r.pc).length, grpAll: g1, grpExtra: g2, list });
+      return send(res, 200, { total: rows.length, groups: onlyPc ? groups.filter((g) => g.rows.some((r) => r.pc) && g.rows.some((r) => !r.pc)).length : groups.length, dupes: extra.length, fromPc: rows.filter((r) => r.pc).length, grpAll: g1, grpExtra: g2, list });
     }
     if (p === '/api/dupes/delete' && req.method === 'POST') {
       const b = JSON.parse((await readBody(req)).toString('utf8')), gid = +b.grp; const g = db.prepare('SELECT name FROM qso_grp WHERE id = ?').get(gid);

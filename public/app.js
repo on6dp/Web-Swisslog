@@ -1307,6 +1307,7 @@ async function winDupes() {
   const id = 'dupes'; if (wins.has(id)) closeWin(id, true);
   const tol = el('select', { 'aria-label': 'Heure' }, ...[[0, 'identique (à la seconde)'], [1, 'à 1 minute près'], [2, 'à 2 minutes près'], [5, 'à 5 minutes près'], [10, 'à 10 minutes près']].map(([v, t]) => el('option', { value: v, selected: v === store.get('dupTol', 2) }, t)));
   const noMode = el('input', { type: 'checkbox', checked: store.get('dupNoMode', true) });
+  const onlyPc = el('input', { type: 'checkbox', checked: store.get('dupOnlyPc', true) });
   const out = el('div', { class: 'qptw', style: 'flex:1' }), sum = el('div', { class: 'olr awbar', style: 'flex-wrap:wrap' }, 'Choisissez les critères puis « Rechercher ».');
   let R = null;
   const act = el('div', { class: 'olr', hidden: true }, el('button', { onclick: () => openGroup(R.grpAll) }, '👁 Afficher tous les doubles dans le carnet'),
@@ -1314,7 +1315,7 @@ async function winDupes() {
     el('button', { class: 'danger', onclick: () => warnYesNo(`Supprimer définitivement ${R.dupes.toLocaleString('fr-BE')} QSO en double (un exemplaire de chaque QSO est gardé) ? Faites d’abord une sauvegarde (Fichier › Sauvegarde…).`,
       async () => { try { const r = await jpost('/api/dupes/delete', { grp: R.grpExtra }); infoWin(`${r.n.toLocaleString('fr-BE')} QSO en double supprimés.`); load(); search(); } catch (e) { alertWin(e.message); } }) }, '🗑 Supprimer les doubles'));
   const search = async () => { store.set('dupTol', +tol.value); store.set('dupNoMode', noMode.checked); sum.textContent = 'Recherche… (quelques secondes pour un grand carnet)'; act.hidden = true;
-    try { R = await jpost('/api/dupes', { tol: +tol.value, ignoreMode: noMode.checked }); } catch (e) { return (sum.textContent = 'Erreur : ' + e.message); }
+    try { R = await jpost('/api/dupes', { tol: +tol.value, ignoreMode: noMode.checked, onlyPc: onlyPc.checked }); store.set('dupOnlyPc', onlyPc.checked); } catch (e) { return (sum.textContent = 'Erreur : ' + e.message); }
     sum.replaceChildren(el('b', {}, `${R.total.toLocaleString('fr-BE')} QSO dans le carnet — ${R.groups.toLocaleString('fr-BE')} QSO présents plusieurs fois — ${R.dupes.toLocaleString('fr-BE')} exemplaires en trop`),
       el('span', { class: 'hint', style: 'flex-basis:100%' }, `Dont ${R.fromPc.toLocaleString('fr-BE')} QSO ajoutés par la synchronisation avec Swisslog (PC). Gardé : de préférence celui qui n’a pas été ajouté par la synchronisation, sinon le plus ancien N° (en gras ci-dessous, les autres en rouge).`));
     act.hidden = !R.dupes; loadGroups();
@@ -1324,7 +1325,7 @@ async function winDupes() {
     if (R.groups > R.list.length) out.append(el('div', { class: 'hint' }, `… ${R.list.length} premiers groupes affichés sur ${R.groups.toLocaleString('fr-BE')}.`)); };
   makeWin(id, 'Rechercher / supprimer les QSO en double', el('div', { class: 'qsw', style: 'gap:8px;height:100%' },
     el('div', { class: 'qph' }, 'Un QSO est en double quand le même indicatif apparaît à la même date, sur la même bande (et le même mode), à une heure identique ou très proche. Les doubles sont mis dans les groupes de QSO « QSO en double » et « QSO en double à supprimer », pour les contrôler dans le carnet avant de supprimer.'),
-    el('div', { class: 'olr' }, el('b', {}, 'Heure :'), tol, el('label', { class: 'chk' }, noMode, ' Ignorer le mode (SSB / USB, PSK / PSK31…)'), el('button', { class: 'ok', onclick: search }, '🔍 Rechercher')),
+    el('div', { class: 'olr' }, el('b', {}, 'Heure :'), tol, el('label', { class: 'chk' }, noMode, ' Ignorer le mode (SSB / USB, PSK / PSK31…)'), el('label', { class: 'chk' }, onlyPc, ' Seulement les doubles créés par la synchronisation du PC'), el('button', { class: 'ok', onclick: search }, '🔍 Rechercher')),
     sum, act, out, el('div', { class: 'wbtns' }, el('span', { style: 'flex:1' }), el('button', { onclick: () => closeWin(id) }, 'Fermer'))), { w: 860, h: 620, x: 200, y: 30 });
 }
 async function openGroup(gid) { await loadGroups(); store.set('grpTarget', String(gid)); const s = $('#grp-target'); if (s) s.value = String(gid); showGroupView(); }
