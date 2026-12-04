@@ -1307,25 +1307,26 @@ async function winDupes() {
   const id = 'dupes'; if (wins.has(id)) closeWin(id, true);
   const tol = el('select', { 'aria-label': 'Heure' }, ...[[0, 'identique (à la seconde)'], [1, 'à 1 minute près'], [2, 'à 2 minutes près'], [5, 'à 5 minutes près'], [10, 'à 10 minutes près']].map(([v, t]) => el('option', { value: v, selected: v === store.get('dupTol', 2) }, t)));
   const noMode = el('input', { type: 'checkbox', checked: store.get('dupNoMode', true) });
-  const onlyPc = el('input', { type: 'checkbox', checked: store.get('dupOnlyPc', true) });
+  const onlyPc = el('input', { type: 'checkbox', checked: store.get('dupOnlyPc', true) }), fixMode = el('input', { type: 'checkbox', checked: store.get('dupFixMode', true) });
   const out = el('div', { class: 'qptw', style: 'flex:1' }), sum = el('div', { class: 'olr awbar', style: 'flex-wrap:wrap' }, 'Choisissez les critères puis « Rechercher ».');
   let R = null;
   const act = el('div', { class: 'olr', hidden: true }, el('button', { onclick: () => openGroup(R.grpAll) }, '👁 Afficher tous les doubles dans le carnet'),
     el('button', { onclick: () => openGroup(R.grpExtra) }, '👁 Afficher ceux qui seront supprimés'),
     el('button', { class: 'danger', onclick: () => warnYesNo(`Supprimer définitivement ${R.dupes.toLocaleString('fr-BE')} QSO en double (un exemplaire de chaque QSO est gardé) ? Faites d’abord une sauvegarde (Fichier › Sauvegarde…).`,
-      async () => { try { const r = await jpost('/api/dupes/delete', { grp: R.grpExtra }); infoWin(`${r.n.toLocaleString('fr-BE')} QSO en double supprimés.`); load(); search(); } catch (e) { alertWin(e.message); } }) }, '🗑 Supprimer les doubles'));
+      async () => { try { const r = await jpost('/api/dupes/delete', { grp: R.grpExtra }); infoWin(`${r.n.toLocaleString('fr-BE')} QSO en double supprimés${r.nf ? `, ${r.nf.toLocaleString('fr-BE')} QSO avec le mode précis de Swisslog` : ''}.`); load(); search(); } catch (e) { alertWin(e.message); } }) }, '🗑 Supprimer les doubles'));
   const search = async () => { store.set('dupTol', +tol.value); store.set('dupNoMode', noMode.checked); sum.textContent = 'Recherche… (quelques secondes pour un grand carnet)'; act.hidden = true;
-    try { R = await jpost('/api/dupes', { tol: +tol.value, ignoreMode: noMode.checked, onlyPc: onlyPc.checked }); store.set('dupOnlyPc', onlyPc.checked); } catch (e) { return (sum.textContent = 'Erreur : ' + e.message); }
+    try { R = await jpost('/api/dupes', { tol: +tol.value, ignoreMode: noMode.checked, onlyPc: onlyPc.checked, fixMode: fixMode.checked }); store.set('dupOnlyPc', onlyPc.checked); store.set('dupFixMode', fixMode.checked); } catch (e) { return (sum.textContent = 'Erreur : ' + e.message); }
     sum.replaceChildren(el('b', {}, `${R.total.toLocaleString('fr-BE')} QSO dans le carnet — ${R.groups.toLocaleString('fr-BE')} QSO présents plusieurs fois — ${R.dupes.toLocaleString('fr-BE')} exemplaires en trop`),
-      el('span', { class: 'hint', style: 'flex-basis:100%' }, `Dont ${R.fromPc.toLocaleString('fr-BE')} QSO ajoutés par la synchronisation avec Swisslog (PC). Gardé : de préférence celui qui n’a pas été ajouté par la synchronisation, sinon le plus ancien N° (en gras ci-dessous, les autres en rouge).`));
+      el('span', { class: 'hint', style: 'flex-basis:100%' }, `Dont ${R.fromPc.toLocaleString('fr-BE')} QSO ajoutés par la synchronisation avec Swisslog (PC).${R.fixes ? ` ${R.fixes.toLocaleString('fr-BE')} QSO gardés recevront le mode précis de Swisslog.` : ''} En gras : gardé ; en rouge : supprimé.`));
     act.hidden = !R.dupes; loadGroups();
     out.replaceChildren(el('table', { class: 'mini-table notr' }, el('thead', {}, el('tr', {}, ...['N°', 'Indicatif', 'Date', 'Heure', 'Bande', 'Mode', 'Origine'].map((h) => el('th', {}, h)))),
-      el('tbody', {}, ...R.list.flatMap((g, gi) => g.rows.map((r) => el('tr', { class: gi % 2 ? 'alt' : '', style: r.id === g.keep ? 'font-weight:700' : 'color:#b91c1c' }, el('td', {}, String(r.id)), el('td', { class: 'call' }, r.call), el('td', {}, fmtDate(r.date)),
-        el('td', {}, r.time || ''), el('td', {}, r.band), el('td', {}, r.mode), el('td', {}, r.id === g.keep ? 'gardé' : (r.pc ? 'synchro PC — à supprimer' : 'à supprimer'))))))));
+      el('tbody', {}, ...R.list.flatMap((g, gi) => g.rows.map((r) => el('tr', { class: gi % 2 ? 'alt' : '', style: r.del ? 'color:#b91c1c' : r.id === g.keep ? 'font-weight:700' : '' }, el('td', {}, String(r.id)), el('td', { class: 'call' }, r.call), el('td', {}, fmtDate(r.date)),
+        el('td', {}, r.time || ''), el('td', {}, r.band), el('td', {}, r.id === g.keep && g.fix ? `${r.mode} → ${g.fix}` : r.mode), el('td', {}, r.del ? (r.pc ? 'synchro PC — à supprimer' : 'à supprimer') : r.id === g.keep ? (g.fix ? 'gardé, mode corrigé' : 'gardé') : 'pas touché')))))));
     if (R.groups > R.list.length) out.append(el('div', { class: 'hint' }, `… ${R.list.length} premiers groupes affichés sur ${R.groups.toLocaleString('fr-BE')}.`)); };
   makeWin(id, 'Rechercher / supprimer les QSO en double', el('div', { class: 'qsw', style: 'gap:8px;height:100%' },
     el('div', { class: 'qph' }, 'Un QSO est en double quand le même indicatif apparaît à la même date, sur la même bande (et le même mode), à une heure identique ou très proche. Les doubles sont mis dans les groupes de QSO « QSO en double » et « QSO en double à supprimer », pour les contrôler dans le carnet avant de supprimer.'),
     el('div', { class: 'olr' }, el('b', {}, 'Heure :'), tol, el('label', { class: 'chk' }, noMode, ' Ignorer le mode (SSB / USB, PSK / PSK31…)'), el('label', { class: 'chk' }, onlyPc, ' Seulement les doubles créés par la synchronisation du PC'), el('button', { class: 'ok', onclick: search }, '🔍 Rechercher')),
+    el('label', { class: 'chk' }, fixMode, ' Garder le mode précis de Swisslog (PSK31, PSK63, PSK125, PSK250, PSK500…) : il remplace le mode général (PSK) du QSO gardé'),
     sum, act, out, el('div', { class: 'wbtns' }, el('span', { style: 'flex:1' }), el('button', { onclick: () => closeWin(id) }, 'Fermer'))), { w: 860, h: 620, x: 200, y: 30 });
 }
 async function openGroup(gid) { await loadGroups(); store.set('grpTarget', String(gid)); const s = $('#grp-target'); if (s) s.value = String(gid); showGroupView(); }
@@ -6690,6 +6691,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.63'),
+    el('ul', {}, ['QSO en double créés par la synchronisation du PC : chaque copie est appariée à son QSO d’origine (le plus proche dans le temps) ; option « Garder le mode précis de Swisslog » : PSK31, PSK63, PSK125… remplace le mode général PSK du QSO gardé (qui garde ses statuts LoTW / eQSL / QSL), puis la copie est supprimée', 'Synchronisation du PC : quand un QSO est déjà en ligne avec un mode général (PSK) et que Swisslog a le mode précis (PSK63…), ce mode précis est repris dans le QSO en ligne'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.62'),
     el('ul', {}, ['Fonctions › Supprime › Rechercher / supprimer les QSO en double : même indicatif, date, bande (et mode), heure identique ou à quelques minutes près ; liste des doubles, groupes « QSO en double » / « … à supprimer » à voir dans le carnet, puis suppression des exemplaires en trop (on garde de préférence celui qui n’a pas été ajouté par la synchronisation du PC)',
       'Synchronisation avec Swisslog (PC) : comparaison souple pour ne plus recopier un QSO déjà présent — même indicatif, date et bande, heure à 2 minutes près, mode ignoré (avant : il fallait exactement la même heure et le même mode, d’où des QSO en double)'].map((t) => el('li', {}, t))),

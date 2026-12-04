@@ -39,7 +39,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '1.62'; // à augmenter à chaque mise à jour publiée
+const VERSION = '1.63'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-02'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1102,6 +1102,7 @@ function syncWho(tok) {
 }
 function syncDb(c) { const n = c.carnet && NAME_RE.test(c.carnet) ? c.carnet : dbName; return n === dbName ? { d: db, n, own: false } : { d: new DatabaseSync(dbFile(n)), n, own: true }; }
 const PC_MARK = '%"app_on6dplog_src":"pc"%';
+let dupPlan = null; // dernière recherche de doublons : modes à reprendre de Swisslog avant suppression
 const auth = new Auth(DATA);
 // ---------------------------------------------------------------- comptes inscrits (SWISSLOG Web) : un log séparé par inscrit
 // le processus d'un inscrit reçoit SWL_TENANT=<indicatif> : pas de gestion des comptes chez lui
@@ -1253,25 +1254,41 @@ const server = http.createServer(async (req, res) => {
         if (cur && cur.rows.length > 1) groups.push(cur); cur = { k, last: s, rows: [r] };
       }
       if (cur && cur.rows.length > 1) groups.push(cur);
-      const all = [], extra = [], list = [];
-      const onlyPc = !!b.onlyPc; // seulement les QSO ajoutés par la synchronisation du PC (les autres doubles ne sont pas touchés)
-      for (const g0 of groups) { if (onlyPc && !(g0.rows.some((r) => r.pc) && g0.rows.some((r) => !r.pc))) continue; const g = g0;
-        const keep = [...g.rows].sort((x, y) => x.pc - y.pc || x.id - y.id)[0]; for (const r of g.rows) { all.push(r.id); if (r !== keep && (!onlyPc || r.pc)) extra.push(r.id); }
-        if (list.length < 1000) list.push({ keep: keep.id, rows: g.rows.map((r) => ({ id: r.id, call: r.call, date: r.qso_date, time: r.time_on, band: r.band, mode: r.mode, pc: !!r.pc })) }); }
+      const all = [], extra = [], list = [], fixes = new Map(); const onlyPc = !!b.onlyPc, fixMode = b.fixMode !== false;
+      // mode précis de Swisslog (PSK63, PSK125…) quand l'original en ligne n'a qu'un mode général (PSK) ou rien
+      const finer = (o, n) => !!n && n !== o && (!o || n.toUpperCase().startsWith(o.toUpperCase()));
+      if (onlyPc) {
+        // copies faites par la synchronisation : chaque copie est appariée au QSO d'origine le plus proche (même indicatif, date, bande ; heure dans la tolérance)
+        const byKey = new Map(); for (const r of rows) { const k = [r.call, r.qso_date, String(r.band).toLowerCase()].join('|'); if (!byKey.has(k)) byKey.set(k, []); byKey.get(k).push(r); }
+        let nPairs = 0;
+        for (const l of byKey.values()) { const pcs = l.filter((r) => r.pc), orig = l.filter((r) => !r.pc); if (!pcs.length || !orig.length) continue; const used = new Set();
+          for (const c of pcs) { const sc = secs(c.time_on); let best = null, bd = Infinity;
+            for (const o of orig) { if (used.has(o.id) || (!noMode && o.mode !== c.mode && !finer(o.mode, c.mode))) continue; const so = secs(o.time_on), d = so < 0 || sc < 0 ? 0 : Math.abs(so - sc); if (d <= tol * 60 && d < bd) { best = o; bd = d; } }
+            if (!best) continue; used.add(best.id); nPairs++; all.push(best.id, c.id); extra.push(c.id);
+            const fx = fixMode && finer(best.mode, c.mode) ? c.mode : null; if (fx) fixes.set(best.id, fx);
+            if (list.length < 1000) list.push({ keep: best.id, fix: fx, rows: [best, c].map((r) => ({ id: r.id, call: r.call, date: r.qso_date, time: r.time_on, band: r.band, mode: r.mode, pc: !!r.pc, del: r === c })) }); } }
+        groups.length = 0; groups.push(...Array(nPairs));
+      } else for (const g of groups) {
+        const keep = [...g.rows].sort((x, y) => x.pc - y.pc || x.id - y.id)[0]; for (const r of g.rows) { all.push(r.id); if (r !== keep) extra.push(r.id); }
+        if (list.length < 1000) list.push({ keep: keep.id, rows: g.rows.map((r) => ({ id: r.id, call: r.call, date: r.qso_date, time: r.time_on, band: r.band, mode: r.mode, pc: !!r.pc, del: r !== keep })) }); }
+      dupPlan = { fixes };
       const fill = (gid, name, ids) => { db.prepare('INSERT OR REPLACE INTO qso_grp (id, name, description, created) VALUES (?, ?, ?, ?)').run(gid, name, 'Fonctions › Rechercher les QSO en double', new Date().toISOString().slice(0, 10));
         db.prepare('DELETE FROM qso_grp_qso WHERE grp = ?').run(gid); const ins = db.prepare('INSERT OR IGNORE INTO qso_grp_qso (grp, qso) VALUES (?, ?)'); for (const id of ids) ins.run(gid, id); };
       const gidOf = (name) => (db.prepare('SELECT id FROM qso_grp WHERE name = ? AND id > 0').get(name) || {}).id || db.prepare('SELECT IFNULL(MAX(id), 0) + 1 n FROM qso_grp').get().n;
       db.exec('BEGIN'); let g1, g2;
       try { g1 = gidOf('QSO en double'); fill(g1, 'QSO en double', all); g2 = gidOf('QSO en double à supprimer'); fill(g2, 'QSO en double à supprimer', extra); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
-      return send(res, 200, { total: rows.length, groups: onlyPc ? groups.filter((g) => g.rows.some((r) => r.pc) && g.rows.some((r) => !r.pc)).length : groups.length, dupes: extra.length, fromPc: rows.filter((r) => r.pc).length, grpAll: g1, grpExtra: g2, list });
+      dupPlan.grp = g2;
+      return send(res, 200, { total: rows.length, groups: groups.length, fixes: fixes.size, dupes: extra.length, fromPc: rows.filter((r) => r.pc).length, grpAll: g1, grpExtra: g2, list });
     }
     if (p === '/api/dupes/delete' && req.method === 'POST') {
       const b = JSON.parse((await readBody(req)).toString('utf8')), gid = +b.grp; const g = db.prepare('SELECT name FROM qso_grp WHERE id = ?').get(gid);
       if (!g || g.name !== 'QSO en double à supprimer') return send(res, 400, { error: 'Relancez d’abord la recherche des QSO en double' });
-      let n = 0; db.exec('BEGIN');
-      try { n = Number(db.prepare('DELETE FROM qso WHERE id IN (SELECT qso FROM qso_grp_qso WHERE grp = ?)').run(gid).changes); try { db.prepare('DELETE FROM award_ctrl WHERE qso NOT IN (SELECT id FROM qso)').run(); } catch (_) {}
+      let n = 0, nf = 0; db.exec('BEGIN');
+      try { if (dupPlan && dupPlan.grp === gid) { const up = db.prepare('UPDATE qso SET mode = ? WHERE id = ?'); for (const [id, m] of dupPlan.fixes) nf += Number(up.run(m, id).changes); }
+        n = Number(db.prepare('DELETE FROM qso WHERE id IN (SELECT qso FROM qso_grp_qso WHERE grp = ?)').run(gid).changes); try { db.prepare('DELETE FROM award_ctrl WHERE qso NOT IN (SELECT id FROM qso)').run(); } catch (_) {}
         db.prepare('DELETE FROM qso_grp_qso WHERE qso NOT IN (SELECT id FROM qso)').run(); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
-      return send(res, 200, { n });
+      dupPlan = null;
+      return send(res, 200, { n, nf });
     }
     // Fichier › Synchroniser avec Swisslog (PC)
     if (p.startsWith('/api/sync/')) {
@@ -1304,10 +1321,14 @@ const server = http.createServer(async (req, res) => {
             t.exec(`CREATE TABLE ${name} (${cols.map((x) => `"${x}"`).join(', ')})`); const ins = t.prepare(`INSERT INTO ${name} VALUES (${cols.map(() => '?').join(', ')})`);
             t.exec('BEGIN'); for (const r of rows) ins.run(...cols.map((x) => { const val = r[x]; return val === undefined || val === null ? null : typeof val === 'object' ? JSON.stringify(val) : val; })); t.exec('COMMIT'); };
           put('LOGBOOK', b.logbook); put('PQTH', b.pqth); put('BANDS', b.bands); put('MODES', b.modes); put('MYQTH', b.myqth); t.close();
-          const r = importSwisslog({ src: tmp, ctry: fs.existsSync(CTRYDB) ? CTRYDB : null, data: DATA, carnet, mode: 'add', skipDup: true, looseDup: true, markExtra: { app_on6dplog_src: 'pc' } });
+          // QSO déjà présent : si Swisslog a un mode plus précis (PSK → PSK63…), il est repris dans le QSO en ligne (après l'import)
+          const modeFix = []; const finer = (a, b) => !!b && b !== a && (!a || b.toUpperCase().startsWith(String(a).toUpperCase()));
+          const r = importSwisslog({ src: tmp, ctry: fs.existsSync(CTRYDB) ? CTRYDB : null, data: DATA, carnet, mode: 'add', skipDup: true, looseDup: true, markExtra: { app_on6dplog_src: 'pc' },
+            onMatch: (m, q) => { if (finer(m.mode, q.mode)) modeFix.push([q.mode, m.id]); } });
+          if (modeFix.length) { const { d, own } = syncDb(c); try { const up = d.prepare('UPDATE qso SET mode = ? WHERE id = ?'); d.exec('BEGIN'); for (const [m, id] of modeFix) up.run(m, id); d.exec('COMMIT'); } finally { if (own) d.close(); } }
           syncSave({ ...syncConf(), lastPush: new Date().toISOString(), pushed: (c.pushed || 0) + r.n });
           if (r.n && carnet === dbName) sse('udplog', { call: `${r.n} QSO venus de Swisslog (PC)`, src: 'pc' });
-          return send(res, 200, { added: r.n, skipped: r.skipped, bad: r.bad });
+          return send(res, 200, { added: r.n, skipped: r.skipped, bad: r.bad, modes: modeFix.length });
         } catch (e) { try { t.close(); } catch (_) {} return send(res, 400, { error: e.message }); } finally { fs.rm(tmp, { force: true }, () => {}); }
       }
       // en ligne -> PC : QSO faits dans le log en ligne depuis la dernière synchronisation (ADIF), confirmés ensuite par /ack

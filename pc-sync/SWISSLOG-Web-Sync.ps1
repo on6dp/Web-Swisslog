@@ -86,7 +86,7 @@ function Push {
       $r = Post-Json '/api/sync/push' @{ logbook = $part; pqth = $pq; bands = $bands; modes = $modes; myqth = $myqth }
       $st.lastQsonr = [int]$part[$part.Count - 1]['L_QSONR']; Save-State $st
       $sent += [int]$r.added; $done += $part.Count
-      Log ("  " + $done + " / " + $total + " : " + $r.added + " ajoutés, " + $r.skipped + " déjà présents" + $(if ($r.bad) { ", " + $r.bad + " illisibles" } else { "" }))
+      Log ("  " + $done + " / " + $total + " : " + $r.added + " ajoutés, " + $r.skipped + " déjà présents" + $(if ($r.modes) { " (" + $r.modes + " modes précisés)" } else { "" }) + $(if ($r.bad) { ", " + $r.bad + " illisibles" } else { "" }))
       if ($part.Count -lt 1000) { break }
     }
     return $sent
