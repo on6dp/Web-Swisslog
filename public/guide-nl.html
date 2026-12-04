@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="nl" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gebruikershandleiding — SWISSLOG Web</title>
+<style>
+:root{--bleu:#00007f;--fond:#a4c4eb;--clair:#eef4fb}
+*{box-sizing:border-box}
+body{margin:0;font:600 15px/1.55 Arial,Helvetica,sans-serif;color:#0f172a;background:#fff;display:flex;min-height:100vh}
+nav{width:270px;flex:0 0 270px;background:var(--fond);padding:14px 10px;position:sticky;top:0;height:100vh;overflow:auto;border-right:2px solid #6f93c7}
+nav h2{font-size:17px;color:var(--bleu);background:none;padding:0;margin:0 0 8px 6px}
+nav a{display:block;padding:4px 8px;border-radius:8px;color:var(--bleu);text-decoration:none;font-weight:800;font-size:14px}
+nav a:hover{background:#cfe0f5}
+.lgs{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 12px 4px}.lgs a{display:inline-block;padding:2px 7px;font-size:12px;border:1px solid #6f93c7;background:#fff;border-radius:7px}.lgs a.on{background:var(--bleu);color:#fff}
+main{flex:1;padding:18px 34px 60px;max-width:980px}
+h1{color:var(--bleu);margin:0 0 4px;font-size:28px}
+h2{color:#fff;background:var(--bleu);padding:4px 12px;border-radius:8px;margin:34px 0 10px;font-size:20px}
+h3{color:var(--bleu);margin:18px 0 6px;font-size:16px}
+.k{display:inline-block;font:800 12px Consolas,monospace;background:var(--clair);border:1px solid #6f93c7;border-radius:6px;padding:0 5px}
+.note{background:#fff7d6;border:1px solid #e7c24a;border-radius:10px;padding:8px 12px;margin:10px 0}
+.ok{background:#e7f7ea;border:1px solid #6cbf7b;border-radius:10px;padding:8px 12px;margin:10px 0}
+table{border-collapse:collapse;margin:8px 0}td,th{border:1px solid #94a3b8;padding:4px 8px;text-align:left;vertical-align:top}th{background:var(--clair)}
+code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:6px}pre{padding:8px 12px;overflow:auto;border:1px solid #c7d7ee}
+@media print{nav{display:none}main{max-width:none;padding:0}h2{break-after:avoid}}
+@media (max-width:760px){body{display:block}nav{position:static;width:auto;height:auto}}
+</style>
+</head>
+<body>
+<nav aria-label="Inhoud">
+<div class="lgs"><a href="/guide?lang=fr" title="Français">FR</a><a href="/guide?lang=nl" title="Nederlands" class="on">NL</a><a href="/guide?lang=en" title="English">EN</a><a href="/guide?lang=de" title="Deutsch">DE</a><a href="/guide?lang=es" title="Español">ES</a><a href="/guide?lang=it" title="Italiano">IT</a><a href="/guide?lang=pt" title="Português">PT</a></div>
+<h2>Inhoud</h2>
+<a href="#demarrer">1. Aan de slag</a>
+<a href="#ecran">2. Het hoofdscherm</a>
+<a href="#saisie">3. QSO's toevoegen</a>
+<a href="#carnet">4. Het logboek</a>
+<a href="#fichier">5. Bestand: logboeken, import, back-up</a>
+<a href="#edite">6. Bewerken en Functies</a>
+<a href="#stats">7. Statistieken en diploma's</a>
+<a href="#cluster">8. DX-cluster en bandkaarten</a>
+<a href="#digital">9. WSJT-X, JTDX, MSHV, JS8Call, N1MM</a>
+<a href="#materiel">10. Transceiver, WinKeyer, rotor</a>
+<a href="#options">11. Opties</a>
+<a href="#enligne">12. Internetdatabanken en online logboeken</a>
+<a href="#assistance">13. Assistent</a>
+<a href="#fenetre">14. Vensters en bureaus</a>
+<a href="#aide">15. Help en nieuwigheden</a>
+<a href="#raccourcis">16. Sneltoetsen</a>
+<a href="#securite">17. Veiligheid en privacy</a>
+<a href="#maj">18. De server bijwerken</a>
+<a href="#depannage">19. Probleemoplossing</a>
+<a href="#comptes">20. Inschrijving en accounts</a>
+<a href="#pcsync">21. Synchronisatie met Swisslog (pc)</a>
+</nav>
+<main>
+<h1>Gebruikershandleiding</h1>
+<p><b>SWISSLOG Web</b> (weblog ON6DP) neemt de menu's, vensters en bediening van SWISSLOG voor Windows 5 over, maar werkt in een browser: het logboek staat op de server (VPS) en is bereikbaar vanaf elke pc, tablet of telefoon.</p>
+<p class="note">Aanbevolen browser: <b>Chrome</b> of <b>Edge</b> op de pc. Die zijn nodig voor alles wat via USB op de pc is aangesloten (transceiver, WinKeyer, rotor). De rest werkt ook met Firefox en Safari.</p>
+
+<h2 id="demarrer">1. Aan de slag</h2>
+<h3>Aanmelden</h3>
+<p>Open <b>https://swisslog.on6dp.be</b>. Kies onder het logo de <b>taal</b> (Français, Nederlands, English, Deutsch, Español, Italiano, Português), dan <b>Aanmelden</b> met uw <b>roepnaam</b> en <b>wachtwoord</b>, of <b>Inschrijven</b> om een account aan te vragen (hoofdstuk 20). „30 dagen aangemeld blijven op dit toestel” bespaart het opnieuw intikken van het wachtwoord. Na 5 fouten wordt aanmelden 15 minuten geblokkeerd.</p>
+<p class="note">De aanmeldpagina, de menu's, de statusbalk en de vensters verschijnen in de gekozen taal (enkele lange uitlegteksten blijven in het Frans). Deze handleiding bestaat in de 7 talen: knoppen bovenaan de inhoud. De taal wijzigt u ook via <b>Opties › Taal</b>. De automatische vertaling van de browser is uitgeschakeld: de log heeft zijn eigen talen.</p>
+<h3>Afsluiten</h3>
+<p><b>Bestand › Afsluiten</b> (of de knop ⏻) bewaart het bureau als „Bureau bewaren bij afsluiten” is aangevinkt, en meldt u af. Ook het tabblad sluiten bewaart het bureau.</p>
+
+<h2 id="ecran">2. Het hoofdscherm</h2>
+<ul>
+<li><b>Titelbalk</b>: SWISSLOG Web, versie en „licentie op” (de roepnaam geregistreerd in Help › Informatie… › Registratie).</li>
+<li><b>Menubalk</b>: Bestand, Bewerken, Functies, Weergave, Opties, Assistent, Extra, Venster, Help — zoals in Swisslog.</li>
+<li><b>Werkbalk</b>: Sluiten, afdrukken, <b>+QSO</b>, netwerk, opzoekingen <b>QRZ / HAMQTH / HAMCALL / QRZCQ</b> van de geselecteerde roepnaam, actieve QSO-groep, S-meter en UTC-klok.</li>
+<li><b>Het logboek</b> (Weergave: Logboek), met eigen werkbalken en de navigatiebalk onderaan.</li>
+<li><b>Statusbalk</b>: aantal QSO's en roepnamen, geopend logboek, aantal getoonde records en meldingen (QSO in realtime opgeslagen, upload naar online logboeken…).</li>
+</ul>
+
+<h2 id="saisie">3. QSO's toevoegen</h2>
+<p><b>F2</b>, de knop <b>+QSO</b> of <b>Weergave › QSO's toevoegen</b>. Het beginuur wordt gezet bij de eerste letter van de roepnaam; <b>Enter</b> of <b>Bewaar</b> slaat op; <b>Afbreken</b> wist.</p>
+<ul>
+<li><b>Tabblad QTH</b>: land, continent, zones, berekende afstand en azimut; QTH-naam, regio, IOTA, WWFF, QSL-manager.</li>
+<li><b>Kader Statistiek / Waarde</b> (tabblad QTH): alleen de statistieken die gelden voor het <b>land van het station</b> (bv. JCG, JIIA, WAKU voor een Japans station; POTA, SOTA, WCA… voor iedereen). Referentie kiezen: knop <b>▾</b> naast de waarde, of tik minstens 2 tekens — bv. <b>BE-</b> bij POTA toont de POTA-parken die met BE- beginnen. Pijlen <span class="k">↓</span> <span class="k">↑</span> en dan <span class="k">Enter</span> (of klik) om te kiezen, <span class="k">Esc</span> sluit de lijst.</li>
+<li><b>Station</b>: operator, vermogen, antenne en de <b>lidnummers van clubs</b> van het station (ledenstatistieken gekozen in Opties › Actieve statistieken). Een melding zegt of de ledenlijsten nog niet geladen zijn, of dat de roepnaam van geen enkele club lid is.</li>
+<li><b>Vor.QSO's</b>: de vorige QSO's met hetzelfde station; <b>Nieuwe QSO's</b>: de QSO's van vandaag.</li>
+<li><b>QSL-info</b>: QSL-kaart, LOTW, eQSL (verzonden / ontvangen + datums), QSL-actie (altijd met de QSO-datum) en de QSL-informatie per band en mode: <b>S</b> = verzonden, ontvangen <b>C</b> = kaart, <b>L</b> = LoTW, <b>E</b> = eQSL (bv. S/C, S/LE).</li>
+<li><b>Mijn QTH</b>: de locatie van uw station (meerdere QTH's mogelijk, bv. HomeQTH).</li>
+<li><b>Callbook</b>: de fiche uit de gekozen internetdatabank (QRZ, QRZCQ, HamQTH). <b>Kopie</b> vult lege velden, <b>Alles kopiëren</b> vervangt ze. Met <b>Automatische kopie</b> (Opties › Callbook CD / Internetdatabanken) worden de aangevinkte velden vanzelf ingevuld na de roepnaam.</li>
+</ul>
+<p>Is een transceiver via CAT verbonden, dan volgen QRG en mode de TRX. <b>Functies › Opties</b> (<span class="k">Ctrl+O</span>) regelt de invoer (realtime, UTC, dubbels, QSL-acties…).</p>
+<p>QSO's boven 2 400 000 kHz: propagatiemode <b>SAT</b> en satelliet <b>QO-100</b> worden automatisch ingevuld.</p>
+
+<h2 id="carnet">4. Het logboek</h2>
+<ul>
+<li><b>Sorteren</b>: klik op een kolomtitel (nog eens klikken = omgekeerd). <b>Filteren</b>: knop ▾ in de titel (lijst van waarden, datums, roepnamen).</li>
+<li><b>Groeperen</b>: een kolomtitel naar de grijze balk erboven slepen.</li>
+<li><b>Kolom verplaatsen</b>: de titel naar links of rechts slepen; <b>breedte</b>: de rand van de titel slepen.</li>
+<li><b>Selectie</b>: klik, <span class="k">Ctrl</span>+klik, <span class="k">Shift</span>+klik. <b>Dubbelklik</b>: QSO bewerken. De pijl ► in de marge volgt de laatst aangeklikte rij.</li>
+<li><b>Verwijderen</b>: toets <span class="k">Delete</span> = de geselecteerde QSO('s) verwijderen (met bevestiging), zoals Functies › Verwijder › Geselecteerde QSO's verwijderen.</li>
+<li><b>Vakjes QSLR / QSLS / LOTW / eQSL</b>: één klik zet of verwijdert het vinkje rechtstreeks.</li>
+<li><b>Knoppen A… Z / 0… 9</b> (onderste balk): tonen alleen de QSO's waarvan de sorteerkolom met dat teken begint (bv. <b>J</b>: alleen roepnamen met J). De gekozen knop is <b>rood</b>; een 2e klik toont weer alles. Bij numerieke kolommen (recordnr., datum, frequentie) springt de knop naar het eerste QSO. 1, 10, 100… gaat naar het n-de QSO.</li>
+<li><b>Pagina's</b>: naast „Pagina x / y”: <b>⏮</b> eerste, <b>◄</b> vorige, paginanummer intikken en <span class="k">Enter</span>, <b>►</b> volgende, <b>⏭</b> laatste; toetsen <span class="k">Page Up</span> / <span class="k">Page Down</span>.</li>
+<li><b>Grootte</b>: het logboek verschuift u via de titelbalk en vergroot of verkleint u via de randen (Venster › Logboek: volledig scherm / linkerhelft / twee derde).</li>
+</ul>
+
+<h2 id="fichier">5. Bestand: logboeken, import, back-up</h2>
+<ul>
+<li><b>Openen / Aanmaken</b>: meerdere logboeken (bv. ON6DP, OP0P) op dezelfde server.</li>
+<li><b>QSO's importeren</b>: ADIF, CSV, Cabrillo, tekstbestanden en de Swisslog-databank (Access); dubbels worden overgeslagen.</li>
+<li><b>Gegevens exporteren</b>: ADIF, CSV, Cabrillo; <b>Log exporteren naar WSJT-X/JTDX</b>.</li>
+<li><b>Synchroniseren met Swisslog (pc)…</b>: zie hoofdstuk 21.</li>
+<li><b>Back-up…</b> downloadt het logboek (.db); <b>Herstellen…</b> zet het terug. Doe dit regelmatig, en altijd vóór een massaverwijdering.</li>
+<li><b>Afdrukken</b>: de geselecteerde of alle QSO's, met voorbeeld.</li>
+</ul>
+
+<h2 id="edite">6. Bewerken en Functies</h2>
+<p><b>Bewerken</b>: banden, bandplan, modes, landentabel, statistieken, sorteerregels, QSL Pse/Tnx, kopiëren / plakken. <b>Functies</b>: bewerken, verwijderen, massawijziging van geselecteerde of alle QSO's, vlag QSL verzonden, bijwerken vanuit de landentabel of het Callbook, QSO-groepen, SQL-query (voor experts), databank comprimeren.</p>
+<h3>Functies › Verwijder › Dubbele QSO's zoeken / verwijderen…</h3>
+<p>Een QSO is dubbel als dezelfde roepnaam op dezelfde datum, op dezelfde band (en in dezelfde mode) voorkomt, op een identiek of zeer dicht bij elkaar liggend uur.</p>
+<ul>
+<li><b>Uur</b>: identiek (tot op de seconde), of binnen 1, 2, 5 of 10 minuten.</li>
+<li><b>Mode negeren</b>: SSB en USB, PSK en PSK31… tellen als dezelfde mode.</li>
+<li><b>Alleen dubbels gemaakt door de pc-synchronisatie</b>: elke kopie die het pc-programma stuurde, wordt aan zijn oorspronkelijk QSO gekoppeld (het dichtst in tijd); andere QSO's worden niet aangeraakt.</li>
+<li><b>De precieze mode van Swisslog behouden</b> (PSK31, PSK63, PSK125, PSK250, PSK500…): die vervangt de algemene mode (PSK) van het behouden QSO, dat zijn LoTW- / eQSL- / QSL-status behoudt; daarna wordt de kopie verwijderd.</li>
+</ul>
+<p><b>🔍 Zoeken</b> toont de lijst: <b>vet</b> het behouden QSO (bv. „PSK → PSK63”), <b>rood</b> het QSO dat verwijderd wordt. De dubbels komen ook in de QSO-groepen „Dubbele QSO's” en „Te verwijderen dubbele QSO's”, zichtbaar in het logboek. <b>🗑 Dubbels verwijderen</b> verwijdert de overtollige exemplaren — maak eerst een <b>Bestand › Back-up…</b>.</p>
+
+<h2 id="stats">7. Statistieken en diploma's</h2>
+<ul>
+<li><b>Weergave › Statistiek (nieuw)</b>: tabellen band × mode. Letters: <b>W</b> = gewerkt, <b>C</b> = kaart, <b>L</b> = LoTW, <b>CL</b> = kaart + LoTW. Een klik op een cel toont de betrokken stations. De kolommen zijn verplaatsbaar. „Zelfstandig venster” opent de statistiek in een eigen browservenster.</li>
+<li><b>Snelle weergave van de statistieken</b> (<span class="k">Ctrl+U</span>), <b>Snelle statistiekinfo</b>, <b>Kruistabel</b> (<span class="k">Ctrl+K</span>, Swisslog-definities .PVT).</li>
+<li><b>Opties › Actieve statistieken</b>: de statistieken die bij de invoer gecontroleerd worden (Alles activeren / Alles deactiveren).</li>
+<li><b>Extra › Diploma-informatie bijwerken (internet)</b>: downloadt de referentielijsten en de ledenlijsten van clubs (informatietabellen van Swisslog). De <b>lidnummers</b> worden daarna vanzelf overgenomen in de QSO's en de Callbook-fiches (tabblad Station). Deze lijsten worden ook elke nacht bijgewerkt (hoofdstuk 18).</li>
+<li><b>Extra › Conflicten van statistiekvelden oplossen</b>: een privéstatistiek die hetzelfde veld gebruikt als een standaardstatistiek; haar waarden kunnen naar een vrij veld verplaatst worden (maak eerst een back-up).</li>
+</ul>
+
+<h2 id="cluster">8. DX-cluster en bandkaarten</h2>
+<ul>
+<li><b>DX-clusterberichten</b> (<span class="k">Ctrl+D</span>): spots sorteerbaar op QRG, DX-station, mode; kolom DXCC: groene <b>C</b> = bevestigd land. <b>Telnet-controlevenster</b>: keuze en verbinding van de server.</li>
+<li><b>Bandkaart</b>: de spots op de frequentieschaal; bandknoppen, zoom, duur; <b>CAT</b> zet de TRX op de aangeklikte roepnaam.</li>
+<li><b>Bandkaart WSJTX / JTDX / MSHV</b>: de via UDP ontvangen decoderingen.</li>
+<li><b>Wereldkaart</b> en <b>Richtingaanwijzer (azimut)</b>.</li>
+</ul>
+
+<h2 id="digital">9. WSJT-X, JTDX, MSHV, JS8Call, N1MM</h2>
+<p><b>Opties › Interface digitale modes › WSJT-X / JTDX / MSHV / JS8Call UDP-instellingen</b>:</p>
+<ul>
+<li><b>Hoofd</b>: vink <b>Actief</b> aan, poort <b>2237</b>. In WSJT-X / JTDX: Settings → Reporting → UDP Server = <b>swisslog.on6dp.be</b>, poort 2237. De decoderingen gaan naar de WSJT-bandkaart en <b>elk gelogd QSO komt rechtstreeks in het logboek</b> (dubbels overgeslagen). <b>Doorsturen</b> stuurt een kopie van de pakketten naar een ander programma (GridTracker…).</li>
+<li><b>ALLEEN QSO-logverzoeken</b>: 5 plaatsen voor andere programma's (2e instantie, JS8Call, ADIF „Secondary UDP server”); de 1e kan TCP zijn.</li>
+<li><b>Digital Master 780 / N1MM</b>: QSO's ontvangen in XML op poort <b>12060</b>. Is de poort al bezet, dan verschijnt een waarschuwing.</li>
+</ul>
+<p class="note">Open op de VPS de gebruikte poorten, bv. <code>sudo ufw allow 2237/udp</code> en <code>sudo ufw allow 12060/udp</code>.</p>
+<p>HamScope, MixW, TrueTTY, FLDIGI, MultiPSK: hun opties (programmalocatie…) blijven bewaard; deze Windows-programma's kunnen niet vanaf de server gestart worden.</p>
+
+<h2 id="materiel">10. Transceiver, WinKeyer, rotor</h2>
+<p>Deze toestellen worden via USB aangesloten op de <b>pc waar de browser open is</b> (Chrome of Edge); de browser vraagt de eerste keer naar de seriële poort.</p>
+<ul>
+<li><b>Opties › Interface transceiver</b>: 8 transceivers (FTX-1, GUOHETEC PMR-171, Transceiver 3…8); de actieve TRX is aangevinkt. Protocol Yaesu CAT, snelheid = CAT RATE van de TRX. <b>Weergave › Interface transceiver</b> toont QRG, mode en S-meter; de knop <b>🔌 Verbind de TRX</b> onderaan vraagt de poort.</li>
+<li><b>Verbinding</b>: <b>Weergave › Interface transceiver</b> (of Opties › Interface transceiver › Transceiver tonen / verbinden, of klik op de frequentieaanduiding in de werkbalk), knop <b>🔌 Verbind de TRX</b>. De browser vraagt de poort: kies bij Yaesu-toestellen met twee poorten (FTDX101, FTDX10, FT-710, FTX-1) <b>„Enhanced COM Port”</b>. De poort moet vrij zijn (Swisslog gesloten). Daarna verbindt de log op deze pc <b>vanzelf</b> bij het opstarten en wanneer de USB-kabel opnieuw wordt ingeplugd; <b>⛔ Verbreken</b> stopt dit automatisch verbinden. De frequentie van de TRX staat groot in de werkbalk, naast de S-meter en de UTC-klok.</li>
+<li><b>K1EL WinKeyer</b>: Weergave › K1EL WinKeyer; instellingen (2e icoon) en macro's (3e icoon, toetsen F1…F12).</li>
+<li><b>Rotor</b>: Opties › Interface rotor › Rotor 1…4 (interface, poort, banden, Start / Stop); <b>Weergave › Interface rotor</b>: pijlen, stop, azimut in rood, gewenste azimut + Enter. Huidig protocol: Yaesu GS-232A/B.</li>
+</ul>
+
+<h2 id="options">11. Opties</h2>
+<ul>
+<li><b>Taal</b>, <b>doorgestreepte 0</b>, <b>lettertypes</b> (alle vensters of het actieve venster), <b>Achtergrondkleur</b>, <b>Windows-kleuren</b> (titelbalk van het actieve venster).</li>
+<li><b>QSL-managerdefinities</b>, interfaces Transceiver / CW / Digitale modes / Rotor.</li>
+<li>Vinkjes: koppeling DX Atlas, Amerikaanse staat FCC, activators LLOTA en POTA, QSOMAP.COM, Bureau bewaren bij afsluiten, Netwerk activeren.</li>
+<li><b>Venstereigenschappen bewaren</b>, <b>Bureau bewaren / oproepen</b>: zie hoofdstuk 14.</li>
+<li><b>Gebruikersaccounts (inschrijvingen)</b>: alleen beheerder, zie hoofdstuk 20.</li>
+</ul>
+
+<h2 id="enligne">12. Internetdatabanken en online logboeken</h2>
+<h3>Opties › Callbook CD / Internetdatabanken</h3>
+<p>Kies de databank (<b>HAMQTH</b> gratis, <b>QRZ</b> XML-abonnement, <b>QRZCQ</b> Premium; HamCall nog niet) en geef gebruiker en wachtwoord in. Het tabblad „Instructies voor het kopiëren van velden” kiest wat gekopieerd wordt en activeert de <b>Automatische kopie</b>.</p>
+<h3>Opties › Online logboeken</h3>
+<p>Tabbladen <b>CLUBLOG, eQSL, HAMLOG, HAMQTH, HRDLOG, QRZ, UDP</b>. Met „QSO's automatisch uploaden” gaat elk nieuw QSO (ingevoerd of in realtime ontvangen) naar de dienst; het resultaat staat in de statusbalk, een fout opent een waarschuwing (behalve als uitgeschakeld). Club Log vereist een API-sleutel van de toepassing; HRDLOG kan de „on-air-status” sturen als CAT verbonden is.</p>
+
+<h2 id="assistance">13. Assistent</h2>
+<h3>QSL-kaarten afdrukken (assistent „Hulp bij QSL-afdruk”)</h3>
+<ol>
+<li><b>Selectie van QSO's</b>: criteria (datums, QSL ontvangen / verzonden, LOTW, eQSL, Mijn QTH, QSL-actie, Mode, Band). Niets aangevinkt in een lijst = geen filter. <b>Doorgaan</b>.</li>
+<li><b>De QSL-kaarten afdrukken</b>: links de stappen — 1) kies het <b>QSL-rapport</b> (kaarten of etiketten), 2) <b>Afdrukken</b> van de rechts geselecteerde QSO's (klik, Ctrl+klik, Shift+klik) of van alle, 3) <b>QSL verz. zetten</b> markeert de kaarten als verzonden.</li>
+<li><b>Er zijn al QSO's geselecteerd</b>: <b>Einde</b> leegt de selectie, <b>Behouden</b> bewaart ze voor de volgende afdruk.</li>
+</ol>
+<p>De assistent <b>Kruistabel aanmaken</b> volgt binnenkort.</p>
+
+<h2 id="fenetre">14. Vensters en bureaus</h2>
+<ul>
+<li>Blauwe balk: verplaatsen; dubbelklik of —: minimaliseren; randen en hoek: grootte wijzigen.</li>
+<li><b>Venster › Trapsgewijs</b>, <b>Naast elkaar</b>, <b>Pictogrammen schikken</b>, <b>Alles minimaliseren</b> (ook het logboek wordt een pictogram linksonder) en de genummerde lijst van open vensters.</li>
+<li><b>Opties › Venstereigenschappen bewaren…</b>: klik eerst op een venster; „Standaard” = positie en grootte bij het openen; andere sets roept u op met dubbelklik.</li>
+<li><b>Opties › Bureau bewaren… / Bureau oproepen…</b>: bureaus met een naam (bv. LOGBOOK, ON6DP) met de open vensters, hun plaats, de grootte van het logboek en de achtergrondkleur.</li>
+</ul>
+
+<h2 id="aide">15. Help en nieuwigheden</h2>
+<ul>
+<li><b>Inhoud</b>: deze handleiding, in de gekozen taal (afdrukbaar: <span class="k">Ctrl+P</span>). Ze is ook openbaar, zonder wachtwoord: <b>https://swisslog.on6dp.be/guide</b> (link „Gebruikershandleiding” op de aanmeldpagina, of Help › Gebruikershandleiding).</li>
+<li><b>Nieuwigheden in versie 5.xxx</b>: de nieuwigheden van SWISSLOG voor Windows, dagelijks gelezen op swisslogforwindows.com. Een nieuwe versie wordt bij het opstarten gemeld; haar nieuwigheden worden daarna in de weblog overgenomen, gevolgd door „Laatste versie als overgenomen markeren”. Dit venster regelt ook de automatische bijwerking van de gegevens (hoofdstuk 18).</li>
+<li><b>Nieuwigheden van de weblog</b>: de versiegeschiedenis van de weblog.</li>
+<li><b>Homepage / Forum SWISSLOG</b>, <b>Informatie…</b> (versie, registratie, credits).</li>
+</ul>
+
+<h2 id="raccourcis">16. Sneltoetsen</h2>
+<table>
+<tr><th>Toets</th><th>Actie</th></tr>
+<tr><td><span class="k">F2</span> / <span class="k">Ctrl+A</span></td><td>QSO's toevoegen</td></tr>
+<tr><td><span class="k">Enter</span></td><td>QSO opslaan (venster Toevoegen)</td></tr>
+<tr><td><span class="k">Delete</span></td><td>Geselecteerde QSO's uit het logboek verwijderen</td></tr>
+<tr><td><span class="k">Page Up</span> / <span class="k">Page Down</span></td><td>Vorige / volgende pagina van het logboek</td></tr>
+<tr><td><span class="k">Ctrl+L</span></td><td>Laatste QSO bovenaan</td></tr>
+<tr><td><span class="k">Alt+W</span></td><td>Een periode kiezen</td></tr>
+<tr><td><span class="k">Ctrl+S</span> / <span class="k">Ctrl+U</span></td><td>Statistieken / snelle weergave</td></tr>
+<tr><td><span class="k">Ctrl+B</span></td><td>Callbook</td></tr>
+<tr><td><span class="k">Ctrl+D</span></td><td>DX-clusterberichten</td></tr>
+<tr><td><span class="k">Ctrl+K</span></td><td>Kruistabel</td></tr>
+<tr><td><span class="k">Ctrl+O</span></td><td>Opties van het venster QSO toevoegen</td></tr>
+<tr><td><span class="k">F1…F12</span></td><td>CW-macro's van de WinKeyer</td></tr>
+</table>
+
+<h2 id="securite">17. Veiligheid en privacy</h2>
+<ul>
+<li>De wachtwoorden van internetdatabanken en online logboeken (QRZ, HamQTH, Club Log, eQSL, HRDLOG, API-sleutels) en van de e-mailserver blijven <b>op de server</b>, in beveiligde bestanden; ze worden nooit naar de browser teruggestuurd (getoond als ●●●●●●).</li>
+<li>De <b>sleutel van de pc-synchronisatie</b> is persoonlijk: toon hem niet (schermafdruk, e-mail). Is hij gezien, maak dan een nieuwe aan (hoofdstuk 21).</li>
+<li>Geef uw wachtwoorden nooit door via e-mail of berichten; wijzig ze als ze gezien zijn.</li>
+<li>Maak regelmatig <b>Bestand › Back-up…</b>.</li>
+</ul>
+
+<h2 id="maj">18. De server bijwerken (beheerder)</h2>
+<p><b>Swisslog-gegevens</b> (landentabel, statistiekdatabank, leden- / referentielijsten): worden <b>elke nacht automatisch</b> rond 03:30 bijgewerkt als swisslogforwindows.com nieuwe publiceert; de beheerder krijgt een e-mail. Instelling en knop „Gegevens nu bijwerken” in <b>Help › Nieuwigheden van de versie</b>. De logs van ingeschrevenen krijgen deze gegevens bij het openen (hun privéstatistieken blijven behouden).</p>
+<p>Nieuwe functies van een Swisslog-versie vragen daarentegen een programma-update. Op de VPS:</p>
+<pre>cd /home/on6dp/web-swisslog &amp;&amp; git pull &amp;&amp; bash install.sh</pre>
+<p>en dan <span class="k">Ctrl+F5</span> in de browser. De versie staat in de titelbalk en in Help › Nieuwigheden van de weblog.</p>
+
+<h2 id="depannage">19. Probleemoplossing</h2>
+<ul>
+<li><b>Een nieuwigheid verschijnt niet</b>: <span class="k">Ctrl+F5</span>; controleer de versie in de titelbalk.</li>
+<li><b>De TRX, WinKeyer of rotor verbindt niet</b>: gebruik Chrome of Edge op de pc waaraan het toestel hangt; sluit andere programma's die dezelfde COM-poort gebruiken (Swisslog op de pc bijvoorbeeld).</li>
+<li><b>QSO's van WSJT-X komen niet aan</b>: UDP-instellingen „Actief”, adres van de VPS in WSJT-X, poort open op de VPS (ufw).</li>
+<li><b>Een upload naar een online logboek mislukt</b>: de waarschuwing geeft de reden (wachtwoord, API-sleutel, time-out); controleer Opties › Online logboeken.</li>
+<li><b>Pc-synchronisatie</b>: lees <code>journal.txt</code> in de programmamap. „Swisslog-databank niet gevonden”: verbeter het pad van de databank in <code>config.json</code>. „401” / ongeldige sleutel: de sleutel is vervangen, download het programma opnieuw. Meer QSO's online dan in Swisslog: Functies › Verwijder › Dubbele QSO's zoeken / verwijderen (hoofdstuk 6).</li>
+</ul>
+<p class="ok">Een vraag, een idee? Stuur een schermafdruk van het betrokken venster naar ON6DP.</p>
+
+<h2 id="comptes">20. Inschrijving en accounts</h2>
+<p>De aanmeldpagina biedt <b>Aanmelden</b> of <b>Inschrijven</b>. Elke ingeschrevene krijgt <b>een eigen log</b>, gescheiden van alle andere: zijn logboeken, instellingen, QRZ- / LoTW-wachtwoorden… Hij ziet nooit de log van de eigenaar of van andere ingeschrevenen.</p>
+<ol>
+<li><b>Inschrijven</b>: roepnaam, voor- en achternaam, e-mailadres, locator (facultatief), wachtwoord (minstens 8 tekens, twee keer) en de tekens van de afbeelding (captcha).</li>
+<li>Er wordt een <b>bevestigingsmail</b> gestuurd: klik op de link erin (48 uur geldig).</li>
+<li>De beheerder krijgt een e-mail en <b>keurt</b> het account <b>goed</b> (Opties › Gebruikersaccounts). De ingeschrevene krijgt dan een e-mail „uw account is actief”.</li>
+<li>Aanmelden met de gekozen roepnaam en het gekozen wachtwoord.</li>
+</ol>
+<p><b>Beheerder</b>: Opties › <b>Gebruikersaccounts (inschrijvingen)</b>.</p>
+<ul>
+<li>Tabblad <b>Accounts</b>: lijst van ingeschrevenen (status: wacht op e-mail, goed te keuren, actief, geweigerd, uitgeschakeld, opgeschort); knoppen Goedkeuren, Weigeren, Uitschakelen, Opnieuw activeren, Wachtwoord wijzigen, Account verwijderen (log blijft bewaard) of Account en log verwijderen.</li>
+<li>Tabblad <b>Instellingen</b>: inschrijvingen open of gesloten, goedkeuring door de beheerder verplicht of niet, e-mail van de beheerder, opschorting na X dagen, server voor het verzenden van e-mails (SMTP). Voor een one.com-mailbox: server <code>send.one.com</code>, poort 465, SSL/TLS, gebruiker = het volledige e-mailadres. <b>Testmail versturen</b> (naar een adres naar keuze) controleert de instellingen en toont het antwoord van de server.</li>
+<li>Zonder verzendserver geen bevestigingsmail: nieuwe accounts gaan meteen naar „goed te keuren”.</li>
+<li>De beheerder (standaard <b>on6dp@on6dp.be</b>) krijgt een e-mail telkens als een inschrijving op goedkeuring wacht.</li>
+<li>Een account <b>zonder enige activiteit sinds 30 dagen</b> (instelbaar, 0 = nooit) wordt <b>opgeschort</b>: de ingeschrevene en de beheerder krijgen een e-mail, de log blijft bewaard; knop <b>Opnieuw activeren</b> in het tabblad Accounts.</li>
+<li>De logs van de ingeschrevenen staan op de server in <code>data/users/&lt;roepnaam&gt;</code>.</li>
+</ul>
+
+<h2 id="pcsync">21. Synchronisatie met Swisslog (pc)</h2>
+<p><b>Bestand › Synchroniseren met Swisslog (pc)…</b>: synchronisatie in beide richtingen tussen Swisslog op uw Windows-pc en de online log, via een klein Windows-programma.</p>
+<h3>Installatie</h3>
+<ol>
+<li>Geef het pad van uw Swisslog-databank op (bv. <code>C:\Swisslog5\DB\ON6DP\on6dp.mdb</code>), de map waar de ADIF-bestanden terechtkomen en het interval in minuten, dan <b>Sleutel aanmaken en programma downloaden</b>.</li>
+<li>Pak <code>SWISSLOG-Web-Sync.zip</code> uit op de pc (bv. <code>C:\Swisslog5</code>) en lees <code>LISEZMOI.txt</code>. De instellingen staan in <code>config.json</code> (pad van de databank, importmap, interval), aan te passen met Kladblok.</li>
+<li><b>Synchroniser-maintenant.cmd</b>: een eerste, zichtbare doorgang. De eerste keer wordt de hele Swisslog-log vergeleken in pakketten van 1000 QSO's (enkele minuten voor 165 000 QSO's); QSO's die al online staan, worden niet opnieuw gekopieerd.</li>
+<li><b>Installer-synchro-automatique.cmd</b>: het programma draait daarna op de achtergrond, elke X minuten. <b>Desinstaller-synchro.cmd</b> stopt en verwijdert het.</li>
+</ol>
+<h3>Werking</h3>
+<ul>
+<li><b>pc → online</b>: nieuwe QSO's uit de Swisslog-databank worden aan de online log toegevoegd. Een QSO dat er al is (zelfde roepnaam, datum en band, uur binnen 2 minuten, mode genegeerd) wordt niet opnieuw gekopieerd; heeft Swisslog een preciezere mode (PSK63 in plaats van PSK), dan wordt die in het online QSO overgenomen.</li>
+<li><b>online → pc</b>: QSO's gemaakt in de online log (of ontvangen van WSJT-X, N1MM…) komen in een ADIF-bestand in de importmap, te importeren in Swisslog (Bestand › Importeren › ADIF); een Windows-ballon meldt het. Alleen QSO's die online gemaakt zijn na het aanmaken van de sleutel worden gestuurd.</li>
+<li>U hoeft <b>noch de webpagina noch Swisslog</b> te openen: de Windows-sessie moet open zijn en de pc internet hebben. Het programma leest de databank ook terwijl Swisslog open is.</li>
+<li>Het programma start bij elke <b>aanmelding in Windows</b> (snelkoppeling in de map Opstarten, <code>shell:startup</code>), niet vóór het aanmelden. Er gaat niets verloren als de pc uit staat: het gaat verder na het laatst verzonden QSO (<code>etat.json</code>).</li>
+<li>Het logbestand <code>journal.txt</code> toont elke doorgang („x toegevoegd, y al aanwezig, z modes verfijnd”).</li>
+<li>Alleen nieuwe QSO's gaan over; een wijziging of verwijdering van een ouder QSO wordt niet gesynchroniseerd.</li>
+</ul>
+<h3>Twee pc's in netwerk</h3>
+<p>Gebruikt een 2e pc de Swisslog-databank van de 1e pc (netwerkshare), installeer het programma dan <b>alleen op de pc met de databank</b>: QSO's ingevoerd op de 2e pc worden in die databank geschreven en gaan ook online. Die pc moet aan staan, met open sessie. Installeer geen 2e programma voor dezelfde databank.</p>
+<h3>Van pc veranderen</h3>
+<ol>
+<li>Op de oude pc: <b>Desinstaller-synchro.cmd</b>; importeer in Swisslog de ADIF-bestanden die nog in de importmap staan.</li>
+<li>Kopieer de volledige programmamap (met <code>config.json</code> en <code>etat.json</code>) naar de nieuwe pc; verbeter de paden in <code>config.json</code> indien nodig.</li>
+<li><b>Synchroniser-maintenant.cmd</b> om te controleren, daarna <b>Installer-synchro-automatique.cmd</b>.</li>
+</ol>
+<p>Zonder de oude map: maak een nieuwe sleutel aan en download het programma; de eerste doorgang vergelijkt de hele log opnieuw, zonder dubbels te maken.</p>
+<h3>De sleutel</h3>
+<ul>
+<li>De sleutel is persoonlijk en geeft toegang tot uw log: toon hem niet. <b>Nieuwe sleutel + programma downloaden</b> schakelt de oude uit (het geïnstalleerde programma moet vervangen worden); <b>Sleutel verwijderen</b> sluit de toegang af.</li>
+<li>Meer QSO's online dan in Swisslog na een synchronisatie: <b>Functies › Verwijder › Dubbele QSO's zoeken / verwijderen</b> met „binnen 2 minuten”, „Mode negeren”, „Alleen dubbels gemaakt door de pc-synchronisatie” en „De precieze mode van Swisslog behouden” (hoofdstuk 6).</li>
+</ul>
+</main>
+</body>
+</html>

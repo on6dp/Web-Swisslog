@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>User guide — SWISSLOG Web</title>
+<style>
+:root{--bleu:#00007f;--fond:#a4c4eb;--clair:#eef4fb}
+*{box-sizing:border-box}
+body{margin:0;font:600 15px/1.55 Arial,Helvetica,sans-serif;color:#0f172a;background:#fff;display:flex;min-height:100vh}
+nav{width:270px;flex:0 0 270px;background:var(--fond);padding:14px 10px;position:sticky;top:0;height:100vh;overflow:auto;border-right:2px solid #6f93c7}
+nav h2{font-size:17px;color:var(--bleu);background:none;padding:0;margin:0 0 8px 6px}
+nav a{display:block;padding:4px 8px;border-radius:8px;color:var(--bleu);text-decoration:none;font-weight:800;font-size:14px}
+nav a:hover{background:#cfe0f5}
+.lgs{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 12px 4px}.lgs a{display:inline-block;padding:2px 7px;font-size:12px;border:1px solid #6f93c7;background:#fff;border-radius:7px}.lgs a.on{background:var(--bleu);color:#fff}
+main{flex:1;padding:18px 34px 60px;max-width:980px}
+h1{color:var(--bleu);margin:0 0 4px;font-size:28px}
+h2{color:#fff;background:var(--bleu);padding:4px 12px;border-radius:8px;margin:34px 0 10px;font-size:20px}
+h3{color:var(--bleu);margin:18px 0 6px;font-size:16px}
+.k{display:inline-block;font:800 12px Consolas,monospace;background:var(--clair);border:1px solid #6f93c7;border-radius:6px;padding:0 5px}
+.note{background:#fff7d6;border:1px solid #e7c24a;border-radius:10px;padding:8px 12px;margin:10px 0}
+.ok{background:#e7f7ea;border:1px solid #6cbf7b;border-radius:10px;padding:8px 12px;margin:10px 0}
+table{border-collapse:collapse;margin:8px 0}td,th{border:1px solid #94a3b8;padding:4px 8px;text-align:left;vertical-align:top}th{background:var(--clair)}
+code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:6px}pre{padding:8px 12px;overflow:auto;border:1px solid #c7d7ee}
+@media print{nav{display:none}main{max-width:none;padding:0}h2{break-after:avoid}}
+@media (max-width:760px){body{display:block}nav{position:static;width:auto;height:auto}}
+</style>
+</head>
+<body>
+<nav aria-label="Contents">
+<div class="lgs"><a href="/guide?lang=fr" title="Français">FR</a><a href="/guide?lang=nl" title="Nederlands">NL</a><a href="/guide?lang=en" title="English" class="on">EN</a><a href="/guide?lang=de" title="Deutsch">DE</a><a href="/guide?lang=es" title="Español">ES</a><a href="/guide?lang=it" title="Italiano">IT</a><a href="/guide?lang=pt" title="Português">PT</a></div>
+<h2>Contents</h2>
+<a href="#demarrer">1. Getting started</a>
+<a href="#ecran">2. The main screen</a>
+<a href="#saisie">3. Adding QSOs</a>
+<a href="#carnet">4. The logbook</a>
+<a href="#fichier">5. File: logbooks, import, backup</a>
+<a href="#edite">6. Edit and Functions</a>
+<a href="#stats">7. Statistics and awards</a>
+<a href="#cluster">8. DX cluster and band maps</a>
+<a href="#digital">9. WSJT-X, JTDX, MSHV, JS8Call, N1MM</a>
+<a href="#materiel">10. Transceiver, WinKeyer, rotator</a>
+<a href="#options">11. Options</a>
+<a href="#enligne">12. Internet databases and online logbooks</a>
+<a href="#assistance">13. Assistance</a>
+<a href="#fenetre">14. Windows and desktops</a>
+<a href="#aide">15. Help and what's new</a>
+<a href="#raccourcis">16. Keyboard shortcuts</a>
+<a href="#securite">17. Security and privacy</a>
+<a href="#maj">18. Updating the server</a>
+<a href="#depannage">19. Troubleshooting</a>
+<a href="#comptes">20. Registration and accounts</a>
+<a href="#pcsync">21. Synchronisation with Swisslog (PC)</a>
+</nav>
+<main>
+<h1>User guide</h1>
+<p><b>SWISSLOG Web</b> (ON6DP web log) reproduces the menus, windows and look and feel of SWISSLOG for Windows 5, but runs in a web browser: the log is on the server (VPS) and can be reached from any PC, tablet or phone.</p>
+<p class="note">Recommended browser: <b>Chrome</b> or <b>Edge</b> on a PC. They are required for everything plugged into the PC by USB (transceiver, WinKeyer, rotator). Everything else also works with Firefox and Safari.</p>
+
+<h2 id="demarrer">1. Getting started</h2>
+<h3>Log in</h3>
+<p>Open <b>https://swisslog.on6dp.be</b>. Below the logo, choose the <b>language</b> (Français, Nederlands, English, Deutsch, Español, Italiano, Português), then <b>Log in</b> with your <b>callsign</b> and <b>password</b>, or <b>Register</b> to request an account (chapter 20). “Stay logged in for 30 days on this device” saves retyping the password. After 5 failed attempts, login is blocked for 15 minutes.</p>
+<p class="note">The login page, menus, status bar and windows are shown in the chosen language (a few long explanations remain in French). This guide exists in all 7 languages: buttons at the top of the contents. The language can also be changed with <b>Options › Language</b>. The browser's automatic translation is disabled: the log has its own languages.</p>
+<h3>Quit</h3>
+<p><b>File › Exit</b> (or the ⏻ button) saves the desktop if “Save desktop on exit” is ticked, then logs you out. Simply closing the tab also saves the desktop.</p>
+
+<h2 id="ecran">2. The main screen</h2>
+<ul>
+<li><b>Title bar</b>: SWISSLOG Web, version and “licensed to” (the callsign registered in Help › Information… › Registration).</li>
+<li><b>Menu bar</b>: File, Edit, Functions, View, Options, Assistance, Tools, Window, Help — as in Swisslog.</li>
+<li><b>Toolbar</b>: Close, print, <b>+QSO</b>, network, <b>QRZ / HAMQTH / HAMCALL / QRZCQ</b> lookups of the selected callsign, active QSO group, S-meter and UTC clock.</li>
+<li><b>The logbook</b> (View: Logbook), with its own toolbars and the navigation bar at the bottom.</li>
+<li><b>Status bar</b>: number of QSOs and callsigns, open logbook, number of records shown and messages (QSO logged in real time, upload to online logbooks…).</li>
+</ul>
+
+<h2 id="saisie">3. Adding QSOs</h2>
+<p><b>F2</b>, the <b>+QSO</b> button or <b>View › Add QSOs</b>. The start time is set at the first letter of the callsign; <b>Enter</b> or <b>Save</b> logs the QSO; <b>Abort</b> clears it.</p>
+<ul>
+<li><b>QTH tab</b>: country, continent, zones, computed distance and azimuth; QTH name, region, IOTA, WWFF, QSL manager.</li>
+<li><b>Statistic / Value frame</b> (QTH tab): only the statistics valid for the <b>station's country</b> (e.g. JCG, JIIA, WAKU for a Japanese station; POTA, SOTA, WCA… for everyone). To pick the reference: <b>▾</b> button next to the value, or type at least 2 characters — e.g. <b>BE-</b> in POTA lists the POTA parks starting with BE-. Arrows <span class="k">↓</span> <span class="k">↑</span> then <span class="k">Enter</span> (or click) to choose, <span class="k">Esc</span> to close the list.</li>
+<li><b>Station</b>: operator, power, antenna and the station's <b>club membership numbers</b> (member statistics chosen in Options › Active statistics). A message tells you when the member lists are not loaded yet, or when the callsign is not a member of any club.</li>
+<li><b>Prev.QSOs</b>: earlier QSOs with the same station; <b>New QSOs</b>: today's QSOs.</li>
+<li><b>QSL info</b>: QSL card, LOTW, eQSL (sent / received + dates), QSL action (always dated with the QSO) and the QSL information by band and mode: <b>S</b> = sent, received <b>C</b> = card, <b>L</b> = LoTW, <b>E</b> = eQSL (e.g. S/C, S/LE).</li>
+<li><b>My QTH</b>: your station location (several QTHs possible, e.g. HomeQTH).</li>
+<li><b>Callbook</b>: the record from the chosen Internet database (QRZ, QRZCQ, HamQTH). <b>Copy</b> fills the empty fields, <b>Copy all</b> replaces them. With <b>Automatic copy</b> (Options › Callbook CD / Internet databases), the ticked fields are filled automatically after the callsign.</li>
+</ul>
+<p>If a transceiver is connected by CAT, the QRG and mode follow the rig. <b>Functions › Options</b> (<span class="k">Ctrl+O</span>) sets up data entry (real time, UTC, duplicates, QSL actions…).</p>
+<p>QSOs above 2,400,000 kHz: propagation mode <b>SAT</b> and satellite <b>QO-100</b> are set automatically.</p>
+
+<h2 id="carnet">4. The logbook</h2>
+<ul>
+<li><b>Sort</b>: click a column header (click again = reverse order). <b>Filter</b>: ▾ button of the header (list of values, dates, callsigns).</li>
+<li><b>Group</b>: drag a column header into the grey bar above.</li>
+<li><b>Move a column</b>: drag its header left or right; <b>width</b>: drag the edge of the header.</li>
+<li><b>Selection</b>: click, <span class="k">Ctrl</span>+click, <span class="k">Shift</span>+click. <b>Double-click</b>: edit the QSO. The ► arrow in the margin follows the last row clicked.</li>
+<li><b>Delete</b>: the <span class="k">Del</span> key deletes the selected QSO(s) (with confirmation), like Functions › Delete › Delete selected QSOs.</li>
+<li><b>QSLR / QSLS / LOTW / eQSL boxes</b>: one click marks or unmarks directly.</li>
+<li><b>A… Z / 0… 9 buttons</b> (bottom bar): show only the QSOs whose sort column starts with that character (e.g. <b>J</b>: only callsigns starting with J). The chosen button is <b>red</b>; a 2nd click shows everything again. For numeric columns (record no., date, frequency), the button jumps to the first QSO. 1, 10, 100… goes to the n-th QSO.</li>
+<li><b>Pages</b>: next to “Page x / y”: <b>⏮</b> first, <b>◄</b> previous, type a page number then <span class="k">Enter</span>, <b>►</b> next, <b>⏭</b> last; keyboard keys <span class="k">Page Up</span> / <span class="k">Page Down</span>.</li>
+<li><b>Size</b>: the logbook is moved by its title bar and resized by its edges (Window › Logbook: full screen / left half / two thirds).</li>
+</ul>
+
+<h2 id="fichier">5. File: logbooks, import, backup</h2>
+<ul>
+<li><b>Open / Create</b>: several logbooks (e.g. ON6DP, OP0P) on the same server.</li>
+<li><b>Import QSOs</b>: ADIF, CSV, Cabrillo, text files and the Swisslog database (Access); duplicates are skipped.</li>
+<li><b>Export data</b>: ADIF, CSV, Cabrillo; <b>Export log to WSJT-X/JTDX</b>.</li>
+<li><b>Synchronise with Swisslog (PC)…</b>: see chapter 21.</li>
+<li><b>Backup…</b> downloads the logbook (.db); <b>Restore…</b> puts it back. Do it regularly, and always before a mass deletion.</li>
+<li><b>Print</b>: the selected QSOs or all of them, with preview.</li>
+</ul>
+
+<h2 id="edite">6. Edit and Functions</h2>
+<p><b>Edit</b>: bands, band plan, modes, country table, statistics, sort rules, QSL Pse/Tnx, copy / paste. <b>Functions</b>: edit, delete, bulk change of the selected QSOs or all QSOs, QSL sent flag, refresh from the country table or the callbook, QSO groups, SQL query (experts), database compaction.</p>
+<h3>Functions › Delete › Find / delete duplicate QSOs…</h3>
+<p>A QSO is a duplicate when the same callsign appears on the same date, on the same band (and in the same mode), at the same or a very close time.</p>
+<ul>
+<li><b>Time</b>: identical (to the second), or within 1, 2, 5 or 10 minutes.</li>
+<li><b>Ignore the mode</b>: SSB and USB, PSK and PSK31… count as the same mode.</li>
+<li><b>Only duplicates created by the PC synchronisation</b>: each copy sent by the PC program is paired with its original QSO (the closest in time); other QSOs are not touched.</li>
+<li><b>Keep Swisslog's precise mode</b> (PSK31, PSK63, PSK125, PSK250, PSK500…): it replaces the generic mode (PSK) of the kept QSO, which keeps its LoTW / eQSL / QSL status; the copy is then deleted.</li>
+</ul>
+<p><b>🔍 Search</b> shows the list: <b>in bold</b> the QSO kept (e.g. “PSK → PSK63”), <b>in red</b> the one that will be deleted. Duplicates are also put in the QSO groups “Duplicate QSOs” and “Duplicate QSOs to delete”, visible in the logbook. <b>🗑 Delete duplicates</b> removes the extra copies — make a <b>File › Backup…</b> first.</p>
+
+<h2 id="stats">7. Statistics and awards</h2>
+<ul>
+<li><b>View › Statistic (new)</b>: band × mode tables. Letters: <b>W</b> = worked, <b>C</b> = card, <b>L</b> = LoTW, <b>CL</b> = card + LoTW. Clicking a cell shows the stations concerned. Columns can be moved. “Standalone window” opens the statistic in its own browser window.</li>
+<li><b>Quick statistics display</b> (<span class="k">Ctrl+U</span>), <b>Quick statistic info</b>, <b>Cross-reference table</b> (<span class="k">Ctrl+K</span>, Swisslog .PVT definitions).</li>
+<li><b>Options › Active statistics</b>: the statistics checked during data entry (Enable all / Disable all).</li>
+<li><b>Tools › Update award information (internet)</b>: downloads the reference lists and club member lists (Swisslog information tables). The <b>membership numbers</b> are then copied automatically into the QSOs and callbook records (Station tab). These lists are also updated every night (chapter 18).</li>
+<li><b>Tools › Resolve statistic field conflicts</b>: a private statistic that uses the same field as a standard statistic; its values can be moved to a free field (make a backup first).</li>
+</ul>
+
+<h2 id="cluster">8. DX cluster and band maps</h2>
+<ul>
+<li><b>DX cluster messages</b> (<span class="k">Ctrl+D</span>): spots sortable by QRG, DX station, mode; DXCC column: green <b>C</b> = confirmed country. <b>Telnet control window</b>: choose and connect the server.</li>
+<li><b>Band map</b>: the spots on the frequency scale; band buttons, zoom, duration; <b>CAT</b> tunes the rig to the clicked callsign.</li>
+<li><b>WSJTX / JTDX / MSHV band map</b>: decodes received over UDP.</li>
+<li><b>World map</b> and <b>Beam heading (azimuth)</b>.</li>
+</ul>
+
+<h2 id="digital">9. WSJT-X, JTDX, MSHV, JS8Call, N1MM</h2>
+<p><b>Options › Digital modes interface › WSJT-X / JTDX / MSHV / JS8Call UDP settings</b>:</p>
+<ul>
+<li><b>Main</b>: tick <b>Active</b>, port <b>2237</b>. In WSJT-X / JTDX: Settings → Reporting → UDP server = <b>swisslog.on6dp.be</b>, port 2237. Decodes go to the WSJT band map and <b>every logged QSO arrives directly in the logbook</b> (duplicates skipped). <b>Forwarding</b> sends a copy of the packets to another program (GridTracker…).</li>
+<li><b>ONLY QSO logging requests</b>: 5 slots for other programs (2nd instance, JS8Call, ADIF “Secondary UDP server”); the 1st can use TCP.</li>
+<li><b>Digital Master 780 / N1MM</b>: QSOs received as XML on port <b>12060</b>. If the port is already in use, a warning says so.</li>
+</ul>
+<p class="note">On the VPS, open the ports used, e.g. <code>sudo ufw allow 2237/udp</code> and <code>sudo ufw allow 12060/udp</code>.</p>
+<p>HamScope, MixW, TrueTTY, FLDIGI, MultiPSK: their options (program location…) are kept; these Windows programs cannot be started from the server.</p>
+
+<h2 id="materiel">10. Transceiver, WinKeyer, rotator</h2>
+<p>These devices are plugged by USB into the <b>PC where the browser is open</b> (Chrome or Edge); the browser asks for the serial port the first time.</p>
+<ul>
+<li><b>Options › Transceiver interface</b>: 8 transceivers (FTX-1, GUOHETEC PMR-171, Transceiver 3…8); the active rig is ticked. Yaesu CAT protocol, speed = the rig's CAT RATE. <b>View › Transceiver</b> shows the QRG, mode and S-meter.</li>
+<li><b>Connection</b>: <b>View › Transceiver interface</b> (or Options › Transceiver interface › Show / connect the transceiver, or click the frequency display in the toolbar), button <b>🔌 Connect the rig</b>. The browser asks for the port: for Yaesu rigs with two ports (FTDX101, FTDX10, FT-710, FTX-1), choose <b>“Enhanced COM Port”</b>. The port must be free (Swisslog closed). After that, on this PC, the log reconnects <b>by itself</b> at start-up and when the USB cable is plugged back in; <b>⛔ Disconnect</b> stops this reconnection. The rig frequency is shown large in the toolbar, next to the S-meter and the UTC clock.</li>
+<li><b>K1EL WinKeyer</b>: View › K1EL WinKeyer; settings (2nd icon) and macros (3rd icon, keys F1…F12).</li>
+<li><b>Rotator</b>: Options › Rotator interface › Rotator 1…4 (interface, port, bands, Start / Stop); <b>View › Rotator interface</b>: arrows, stop, azimuth in red, target azimuth + Enter. Current protocol: Yaesu GS-232A/B.</li>
+</ul>
+
+<h2 id="options">11. Options</h2>
+<ul>
+<li><b>Language</b>, <b>slashed zero</b>, <b>fonts</b> (all windows or the active window), <b>Desktop background colour</b>, <b>Windows colours</b> (title bar of the active window).</li>
+<li><b>QSL manager definitions</b>, Transceiver / CW / Digital modes / Rotator interfaces.</li>
+<li>Check boxes: DX Atlas link, FCC US state, LLOTA and POTA activators, QSOMAP.COM, Save desktop on exit, Enable network.</li>
+<li><b>Save window properties</b>, <b>Save / Recall desktop</b>: see chapter 14.</li>
+<li><b>User accounts (registrations)</b>: administrator only, see chapter 20.</li>
+</ul>
+
+<h2 id="enligne">12. Internet databases and online logbooks</h2>
+<h3>Options › Callbook CD / Internet databases</h3>
+<p>Choose the database (<b>HAMQTH</b> free, <b>QRZ</b> XML subscription, <b>QRZCQ</b> Premium; HamCall not yet) and enter the user name and password. The “Field copy instructions” tab chooses what is copied and enables <b>Automatic copy</b>.</p>
+<h3>Options › Online logbooks</h3>
+<p>Tabs <b>CLUBLOG, eQSL, HAMLOG, HAMQTH, HRDLOG, QRZ, UDP</b>. With “Upload QSOs automatically”, every new QSO (entered or received in real time) is sent to the service; the result is shown in the status bar, an error opens a warning (unless disabled). Club Log requires an application API key; HRDLOG can send the “on air status” when CAT is connected.</p>
+
+<h2 id="assistance">13. Assistance</h2>
+<h3>Print QSL cards (“QSL print help” wizard)</h3>
+<ol>
+<li><b>QSO selection</b>: criteria (dates, QSL received / sent, LOTW, eQSL, My QTH, QSL action, Mode, Band). Nothing ticked in a list = no filter. <b>Continue</b>.</li>
+<li><b>Print the QSL cards</b>: on the left the steps — 1) choose the <b>QSL report</b> (cards or labels), 2) <b>Print</b> the QSOs selected on the right (click, Ctrl+click, Shift+click) or all of them, 3) <b>Set QSL sent</b> marks the cards as sent.</li>
+<li><b>QSOs are already selected</b>: <b>End</b> clears the selection, <b>Keep</b> keeps it for the next print run.</li>
+</ol>
+<p>The <b>Cross-reference table creation</b> wizard is coming soon.</p>
+
+<h2 id="fenetre">14. Windows and desktops</h2>
+<ul>
+<li>Blue bar: move; double-click or —: minimise; edges and corner: resize.</li>
+<li><b>Window › Cascade</b>, <b>Tile</b>, <b>Arrange icons</b>, <b>Minimise all</b> (the logbook also becomes an icon at the bottom left) and the numbered list of open windows.</li>
+<li><b>Options › Save window properties…</b>: first click on a window; “Default” = position and size when opened; other sets are recalled by double-click.</li>
+<li><b>Options › Save desktop… / Recall desktop…</b>: named desktops (e.g. LOGBOOK, ON6DP) with the open windows, their positions, the logbook size and the background colour.</li>
+</ul>
+
+<h2 id="aide">15. Help and what's new</h2>
+<ul>
+<li><b>Contents</b>: this guide, in the chosen language (printable: <span class="k">Ctrl+P</span>). It is also public, without a password: <b>https://swisslog.on6dp.be/guide</b> (“User guide” link on the login page, or Help › User guide).</li>
+<li><b>What's new in version 5.xxx</b>: the news of SWISSLOG for Windows, read daily from swisslogforwindows.com. A new version is reported at start-up; its new features are then added to the web log, followed by “Mark the latest version as reproduced”. This window also sets up the automatic data update (chapter 18).</li>
+<li><b>What's new in the web log</b>: the version history of the web log.</li>
+<li><b>SWISSLOG home page / forum</b>, <b>Information…</b> (version, registration, credits).</li>
+</ul>
+
+<h2 id="raccourcis">16. Keyboard shortcuts</h2>
+<table>
+<tr><th>Key</th><th>Action</th></tr>
+<tr><td><span class="k">F2</span> / <span class="k">Ctrl+A</span></td><td>Add QSOs</td></tr>
+<tr><td><span class="k">Enter</span></td><td>Save the QSO (Add window)</td></tr>
+<tr><td><span class="k">Del</span></td><td>Delete the selected QSOs from the logbook</td></tr>
+<tr><td><span class="k">Page Up</span> / <span class="k">Page Down</span></td><td>Previous / next page of the logbook</td></tr>
+<tr><td><span class="k">Ctrl+L</span></td><td>Last QSO on top</td></tr>
+<tr><td><span class="k">Alt+W</span></td><td>Select a period</td></tr>
+<tr><td><span class="k">Ctrl+S</span> / <span class="k">Ctrl+U</span></td><td>Statistics / quick statistics display</td></tr>
+<tr><td><span class="k">Ctrl+B</span></td><td>Callbook</td></tr>
+<tr><td><span class="k">Ctrl+D</span></td><td>DX cluster messages</td></tr>
+<tr><td><span class="k">Ctrl+K</span></td><td>Cross-reference table</td></tr>
+<tr><td><span class="k">Ctrl+O</span></td><td>Options of the Add QSO window</td></tr>
+<tr><td><span class="k">F1…F12</span></td><td>WinKeyer CW macros</td></tr>
+</table>
+
+<h2 id="securite">17. Security and privacy</h2>
+<ul>
+<li>The passwords of Internet databases and online logbooks (QRZ, HamQTH, Club Log, eQSL, HRDLOG, API keys) and of the e-mail server stay <b>on the server</b>, in protected files; they are never sent back to the browser (shown as ●●●●●●).</li>
+<li>The <b>PC synchronisation key</b> is personal: do not show it (screenshot, e-mail). If it has been seen, create a new one (chapter 21).</li>
+<li>Never send your passwords by e-mail or messaging; change them if they have been seen.</li>
+<li>Remember <b>File › Backup…</b> regularly.</li>
+</ul>
+
+<h2 id="maj">18. Updating the server (administrator)</h2>
+<p><b>Swisslog data</b> (country table, statistics database, member / reference lists): updated <b>automatically every night</b> around 03:30 when swisslogforwindows.com publishes new ones; an e-mail is sent to the administrator. Setting and “Update the data now” button in <b>Help › What's new in the version</b>. Registered users' logs receive these data when they are opened (their private statistics are kept).</p>
+<p>New features of a Swisslog version require a program update. On the VPS:</p>
+<pre>cd /home/on6dp/web-swisslog &amp;&amp; git pull &amp;&amp; bash install.sh</pre>
+<p>then <span class="k">Ctrl+F5</span> in the browser. The version is shown in the title bar and in Help › What's new in the web log.</p>
+
+<h2 id="depannage">19. Troubleshooting</h2>
+<ul>
+<li><b>A new feature does not appear</b>: <span class="k">Ctrl+F5</span>; check the version in the title bar.</li>
+<li><b>The rig, WinKeyer or rotator does not connect</b>: use Chrome or Edge on the PC where the device is plugged in; close other programs using the same COM port.</li>
+<li><b>WSJT-X QSOs do not arrive</b>: UDP settings “Active”, VPS address in WSJT-X, port open on the VPS (ufw).</li>
+<li><b>An upload to an online logbook fails</b>: the warning gives the reason (password, API key, timeout); check Options › Online logbooks.</li>
+<li><b>PC synchronisation</b>: read <code>journal.txt</code> in the program folder. “Swisslog database not found”: correct the database path in <code>config.json</code>. “401” / invalid key: the key has been replaced, download the program again. More QSOs online than in Swisslog: Functions › Delete › Find / delete duplicate QSOs (chapter 6).</li>
+</ul>
+<p class="ok">A question, an idea? Send a screenshot of the window concerned to ON6DP.</p>
+
+<h2 id="comptes">20. Registration and accounts</h2>
+<p>The login page offers <b>Log in</b> or <b>Register</b>. Each registered user gets <b>their own log</b>, separate from all others: their logbooks, settings, QRZ / LoTW passwords… They never see the owner's log or those of other users.</p>
+<ol>
+<li><b>Register</b>: callsign, first and last name, e-mail address, locator (optional), password (at least 8 characters, twice) and the characters of the image (captcha).</li>
+<li>A <b>confirmation e-mail</b> is sent: click the link it contains (valid 48 hours).</li>
+<li>The administrator receives an e-mail and <b>approves</b> the account (Options › User accounts). The user then receives a “your account is active” e-mail.</li>
+<li>Log in with the chosen callsign and password.</li>
+</ol>
+<p><b>Administrator</b>: Options › <b>User accounts (registrations)</b>.</p>
+<ul>
+<li><b>Accounts</b> tab: list of users (status: waiting for e-mail, to approve, active, refused, disabled, suspended); buttons Approve, Refuse, Disable, Re-enable, Change password, Delete account (the log is kept) or Delete account and its log.</li>
+<li><b>Settings</b> tab: registrations open or closed, administrator approval required or not, administrator e-mail, suspension after X days, e-mail sending server (SMTP). For a one.com mailbox: server <code>send.one.com</code>, port 465, SSL/TLS, user = the full e-mail address. <b>Send a test e-mail</b> (to the address of your choice) checks the settings and shows the server's reply.</li>
+<li>Without a sending server, no confirmation e-mail: new accounts go straight to “to approve”.</li>
+<li>The administrator (by default <b>on6dp@on6dp.be</b>) receives an e-mail every time a registration awaits approval.</li>
+<li>An account with <b>no activity for 30 days</b> (adjustable in Settings, 0 = never) is <b>suspended</b>: the user and the administrator receive an e-mail, the log is kept; <b>Re-enable</b> button in the Accounts tab.</li>
+<li>Users' logs are in <code>data/users/&lt;callsign&gt;</code> on the server.</li>
+</ul>
+
+<h2 id="pcsync">21. Synchronisation with Swisslog (PC)</h2>
+<p><b>File › Synchronise with Swisslog (PC)…</b>: two-way synchronisation between Swisslog on your Windows PC and the online log, through a small Windows program.</p>
+<h3>Installation</h3>
+<ol>
+<li>Enter the path of your Swisslog database (e.g. <code>C:\Swisslog5\DB\ON6DP\on6dp.mdb</code>), the folder where ADIF files are dropped and the interval in minutes, then <b>Create the key and download the program</b>.</li>
+<li>Unzip <code>SWISSLOG-Web-Sync.zip</code> on the PC (e.g. <code>C:\Swisslog5</code>) and read <code>LISEZMOI.txt</code>. Settings are in <code>config.json</code> (database path, import folder, interval): editable with Notepad.</li>
+<li><b>Synchroniser-maintenant.cmd</b>: a first, visible run. The first time, the whole Swisslog log is compared in batches of 1000 QSOs (a few minutes for 165,000 QSOs); QSOs already online are not copied again.</li>
+<li><b>Installer-synchro-automatique.cmd</b>: the program then runs in the background every X minutes. <b>Desinstaller-synchro.cmd</b> stops and removes it.</li>
+</ol>
+<h3>How it works</h3>
+<ul>
+<li><b>PC → online</b>: new QSOs of the Swisslog database are added to the online log. A QSO already present (same callsign, date and band, time within 2 minutes, mode ignored) is not copied again; if Swisslog has a more precise mode (PSK63 instead of PSK), that mode is applied to the online QSO.</li>
+<li><b>online → PC</b>: QSOs made in the online log (or received from WSJT-X, N1MM…) arrive in an ADIF file in the import folder, to be imported into Swisslog (File › Import › ADIF); a Windows balloon tells you. Only QSOs made online after the key was created are sent.</li>
+<li>You need to open <b>neither the web page nor Swisslog</b>: the Windows session just has to be open and the PC online. The program reads the database even while Swisslog is open.</li>
+<li>The program starts at every <b>Windows session logon</b> (shortcut in the Startup folder, <code>shell:startup</code>), not before logging on. Nothing is lost while the PC is off: it resumes after the last QSO sent (<code>etat.json</code>).</li>
+<li>The <code>journal.txt</code> log shows each run (“x added, y already present, z modes refined”).</li>
+<li>Only new QSOs are transferred; a change to or deletion of an older QSO is not synchronised.</li>
+</ul>
+<h3>Two networked PCs</h3>
+<p>If a 2nd PC uses the Swisslog database of the 1st PC (network share), install the program <b>only on the PC that holds the database</b>: QSOs entered from the 2nd PC are written to that database and also go online. That PC must be on, with the session open. Do not install a 2nd program for the same database.</p>
+<h3>Changing PC</h3>
+<ol>
+<li>On the old PC: <b>Desinstaller-synchro.cmd</b>; import into Swisslog any ADIF files still in the import folder.</li>
+<li>Copy the whole program folder (with <code>config.json</code> and <code>etat.json</code>) to the new PC; correct the paths in <code>config.json</code> if needed.</li>
+<li><b>Synchroniser-maintenant.cmd</b> to check, then <b>Installer-synchro-automatique.cmd</b>.</li>
+</ol>
+<p>Without the old folder: generate a new key and download the program; the first run compares the whole log again, without creating duplicates.</p>
+<h3>The key</h3>
+<ul>
+<li>The key is personal and gives access to your log: do not show it. <b>New key + download the program</b> disables the old one (the installed program must be replaced); <b>Delete the key</b> cuts access.</li>
+<li>More QSOs online than in Swisslog after a synchronisation: <b>Functions › Delete › Find / delete duplicate QSOs</b> with “within 2 minutes”, “Ignore the mode”, “Only duplicates created by the PC synchronisation” and “Keep Swisslog's precise mode” (chapter 6).</li>
+</ul>
+</main>
+</body>
+</html>

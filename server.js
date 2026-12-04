@@ -39,8 +39,8 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '1.63'; // à augmenter à chaque mise à jour publiée
-const VERSION_DATE = '2026-12-02'; // date de la version (Aide › Information…)
+const VERSION = '1.64'; // à augmenter à chaque mise à jour publiée
+const VERSION_DATE = '2026-12-04'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -1164,7 +1164,7 @@ ${reg ? `<form id="r" hidden><div class="h">${T('Inscription : vous recevrez vot
 <label class="hp" aria-hidden="true">Website<input type="text" id="rw" tabindex="-1" autocomplete="off"></label>
 <label>${T('Recopiez les caractères de l’image')}<span class="cap"><span id="ci"></span><button type="button" id="cr" title="${T('Autre image')}" aria-label="${T('Autre image')}">↻</button></span><input type="text" id="ca" autocapitalize="characters" autocomplete="off" maxlength="8" required></label>
 <button type="submit">${T('S’inscrire')}</button><div class="e" id="re2" role="alert"></div><div class="ok" id="ro" role="status"></div></form>` : ''}
-<div class="gd"><a href="/guide" target="_blank" rel="noopener">📖 ${T('Guide de l’utilisateur')}</a></div></div>
+<div class="gd"><a href="/guide?lang=${lang}" target="_blank" rel="noopener">📖 ${T('Guide de l’utilisateur')}</a></div></div>
 <script>document.querySelectorAll('.lg a').forEach((a)=>a.onclick=(ev)=>{ev.preventDefault();document.cookie='lang='+a.dataset.l+'; path=/; max-age=315360000; SameSite=Lax';location.reload();});
 const $=(i)=>document.getElementById(i);
 if($('t1')){const sw=(r)=>{$('t1').classList.toggle('on',!r);$('t2').classList.toggle('on',r);$('f').hidden=r;$('r').hidden=!r;if(r&&!$('ci').firstChild)cap();(r?$('rc'):$('u')).focus();};$('t1').onclick=()=>sw(false);$('t2').onclick=()=>sw(true);
@@ -1182,7 +1182,12 @@ const server = http.createServer(async (req, res) => {
   const p = u.pathname;
   try {
     // le guide de l'utilisateur est public : https://swisslog.on6dp.be/guide (lien sur la page de connexion)
-    if (p === '/guide' || p === '/guide.html') return send(res, 200, fs.readFileSync(path.join(__dirname, 'public', 'guide.html')), 'text/html; charset=utf-8');
+    // dans la langue choisie : ?lang=xx, sinon le cookie « lang » de la page de connexion (guide-en.html, guide-nl.html… ; français = guide.html)
+    if (p === '/guide' || /^\/guide(-[a-z]{2})?\.html$/.test(p)) {
+      const m = p.match(/^\/guide-([a-z]{2})\.html$/), ck = String(req.headers.cookie || '').match(/(?:^|;\s*)lang=([a-z]{2})/);
+      const lg = (m && m[1]) || u.searchParams.get('lang') || (ck && ck[1]) || 'fr';
+      const f = path.join(__dirname, 'public', /^(en|de|es|it|pt|nl)$/.test(lg) ? `guide-${lg}.html` : 'guide.html');
+      return send(res, 200, fs.readFileSync(fs.existsSync(f) ? f : path.join(__dirname, 'public', 'guide.html')), 'text/html; charset=utf-8'); }
     if (auth.enabled) {
       const ip = String(req.headers['x-real-ip'] || req.socket.remoteAddress || '');
       const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';

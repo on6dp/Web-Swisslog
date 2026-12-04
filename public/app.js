@@ -47,6 +47,7 @@ const utcNow = () => simDate().toISOString();
 const fmtDate = (d) => (d && d.length === 10 ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : d || '');
 const toIsoDate = (d) => { const m = (d || '').match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? `${m[3]}-${m[2]}-${m[1]}` : d; };
 const fmtFreq = (k) => (k ? (Math.round(k * 1000) / 1000).toString() : '');
+const lcdFreq = (k) => (k ? (+k).toLocaleString('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ''); // afficheur : 10 102,61
 const fmtSize = (n) => (n > 1048576 ? (n / 1048576).toFixed(1) + ' Mo' : Math.ceil(n / 1024) + ' Ko');
 let BANDS = [['160m',1800,2000],['80m',3500,4000],['60m',5060,5450],['40m',7000,7300],['30m',10100,10150],['20m',14000,14350],
   ['17m',18068,18168],['15m',21000,21450],['12m',24890,24990],['10m',28000,29700],['6m',50000,54000],['4m',70000,71000],
@@ -203,7 +204,7 @@ const MENUS = () => ({
     ['Callbook CD / Bases de donnés Internet', () => winCallbookOpts()],
     ['Définitions QSL-Manager', () => winQslMgr()],
     ['Interface Rotor', null, { subFn: () => [1, 2, 3, 4].map((n) => [rotConf(n).name || `Rotor ${n}`, () => winRotor(n), { chkFn: () => !!(ROT[n] && ROT[n].port) }]) }],
-    ['Interface Transceiver', null, { subFn: () => [1, 2, 3, 4, 5, 6, 7, 8].map((n) => [trxConfN(n).name, () => winTrxConf(n), { chkFn: () => trxActive() === n }]) }],
+    ['Interface Transceiver', null, { subFn: () => [['Afficher / connecter le transceiver', () => winTrx()], SEP, ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => [trxConfN(n).name, () => winTrxConf(n), { chkFn: () => trxActive() === n }])] }],
     ['Interface CW', null, { subFn: () => [...[['CWType', 'cwtype'], ['K1EL WinKeyer', 'winkeyer']].map(([t, k]) => [t, () => cwIface(k, t), { chkFn: () => store.get('cwIface', 'winkeyer') === k }]), SEP,
       ...[['CWGet', 'cwget'], ['CW Skimmer', 'cwskimmer'], ['MRP40', 'mrp40'], ['SDC Skimmer', 'sdc'], ['Aucun', 'none']].map(([t, k]) => [t, () => cwIface(k, t), { chkFn: () => store.get('cwIface', 'winkeyer') === k }])] }],
     ['Interface Modes Numériques', null, { subFn: () => { const it = ([t, k]) => [t, () => digIface(k, t), { chkFn: () => store.get('digIface', 'fldigi') === k }];
@@ -286,7 +287,7 @@ const MENUS = () => ({
   ],
   'Aide': [
     ['Contenu', () => winHelp()],
-    ['Guide de l’utilisateur', () => window.open('/guide', '_blank', 'noopener')],
+    ['Guide de l’utilisateur', () => window.open('/guide?lang=' + langCode(), '_blank', 'noopener')],
     [`Nouveautés dans Version ${(SWV.latest && SWV.latest.version) || SWV.base || '5.118'}`, () => winSwNews()], [`Nouveautés du log web (version ${S.info.version || ''})`, () => winNews()], SEP,
     ['Home Page SWISSLOG', () => window.open('https://swisslogforwindows.com', '_blank', 'noopener')],
     ['Forum SWISSLOG', () => window.open('https://www.swisslogforwindows.com/forum/', '_blank', 'noopener')], SEP,
@@ -426,7 +427,7 @@ function buildToolbars() {
   for (const [txt, tip, fn, cls] of TB1) t1.append(el('button', { class: 'tb ' + (cls || ''), title: tip, 'aria-label': tip, disabled: !fn, onclick: () => fn && fn() }, txt));
   // Affiche › S-Meter : petit S-mètre à côté de l'afficheur de fréquence (transceiver 1 par le CAT)
   const smScale = el('div', { class: 'smscale' }, ...['1', '3', '5', '7', '9', '+20', '+40', '+60'].map((t) => el('span', {}, t)));
-  t1.append(el('div', { class: 'lcdbox', title: 'Fréquence / mode du dernier QSO saisi' }, el('span', { class: 'red' }, '1'), el('span', { id: 'lcd-f' }, ''), el('span', { id: 'lcd-m' }, '')),
+  t1.append(el('div', { class: 'lcdbox lcdtrx', title: 'Fréquence / mode du dernier QSO saisi', onclick: () => winTrx() }, el('span', { class: 'red' }, '1'), el('span', { id: 'lcd-f' }, ''), el('span', { id: 'lcd-m' }, '')),
     el('div', { class: 'smeter', id: 'smeter', title: 'S-mètre du transceiver 1 (Affiche › S-Meter)' }, smScale, el('div', { class: 'smbar' }, el('i', { id: 'smeter-i' })), el('span', { id: 'smeter-v', class: 'smv' }, 'S-')),
     el('div', { class: 'lcdbox navy', title: 'Heure UTC' }, el('span', { id: 'utc' }, '--:--:--')));
   for (const [txt, tip, fn] of TB2) t2.append(el('button', { class: 'tb ico', title: tip, 'aria-label': tip, onclick: fn }, txt));
@@ -1286,7 +1287,7 @@ async function winPcSync() {
         const r = await fetch('/api/sync/agent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: k.key, mdb: mdb.value.trim(), dir: dir.value.trim(), every: every.value }) });
         if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.statusText);
         const a = el('a', { href: URL.createObjectURL(await r.blob()), download: 'SWISSLOG-Web-Sync.zip' }); document.body.append(a); a.click(); a.remove();
-        st.textContent = 'SWISSLOG-Web-Sync.zip téléchargé (carnet ' + k.carnet + ') : décompressez-le sur le PC et lisez LISEZMOI.txt.'; winPcSync(); } catch (e) { alertWin(e.message); } };
+        st.textContent = `SWISSLOG-Web-Sync.zip ${t('téléchargé')} (${t('carnet')} ${k.carnet}) : ${t('décompressez-le sur le PC et lisez LISEZMOI.txt')}.`; winPcSync(); } catch (e) { alertWin(e.message); } };
     if (C.hasKey) warnYesNo('Une clé existe déjà : en créer une nouvelle désactive l’ancienne (le programme déjà installé sur le PC devra être remplacé par ce nouveau téléchargement). Continuer ?', go); else go(); };
   makeWin(id, 'Synchroniser avec Swisslog (PC)', el('div', { class: 'qsw', style: 'gap:8px' },
     el('div', { class: 'qph' }, 'Synchronisation dans les deux sens entre Swisslog sur votre PC (Windows) et ce log en ligne. Un petit programme pour Windows, à télécharger ici, tourne sur le PC toutes les X minutes :'),
@@ -1295,8 +1296,8 @@ async function winPcSync() {
     el('div', { class: 'olf', style: 'align-items:stretch;gap:6px' },
       row('Base Swisslog sur le PC :', mdb, 'fichier .mdb de votre carnet Swisslog'), row('Fichiers ADIF à importer :', dir, 'dossier sur le PC'), row('Synchroniser toutes les :', every, 'minutes')),
     el('div', { class: 'olr awbar', style: 'flex-wrap:wrap' }, el('b', {}, 'État : '),
-      el('span', {}, C.hasKey ? `clé active depuis le ${fdt(C.created)} — carnet ${C.carnet}` : 'pas encore de clé'),
-      el('span', { style: 'flex-basis:100%' }, `Dernier envoi du PC : ${fdt(C.lastPush)} (${C.pushed || 0} QSO reçus au total) — dernière demande du PC : ${fdt(C.lastPull)} (${C.pulled || 0} QSO envoyés au PC)`)),
+      el('span', {}, C.hasKey ? `${t('clé active depuis le')} ${fdt(C.created)} — ${t('carnet')} ${C.carnet}` : 'pas encore de clé'),
+      el('span', { style: 'flex-basis:100%' }, `${t('Dernier envoi du PC')} : ${fdt(C.lastPush)} (${C.pushed || 0} ${t('QSO reçus au total')}) — ${t('dernière demande du PC')} : ${fdt(C.lastPull)} (${C.pulled || 0} ${t('QSO envoyés au PC')})`)),
     st,
     el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: dl }, C.hasKey ? '⬇ Nouvelle clé + télécharger le programme' : '⬇ Créer la clé et télécharger le programme'),
       C.hasKey ? el('button', { onclick: () => warnYesNo('Supprimer la clé ? Le programme du PC ne pourra plus se synchroniser.', async () => { await jpost('/api/sync/key', {}, 'DELETE'); winPcSync(); }) }, '🗑 Supprimer la clé') : '',
@@ -1312,17 +1313,17 @@ async function winDupes() {
   let R = null;
   const act = el('div', { class: 'olr', hidden: true }, el('button', { onclick: () => openGroup(R.grpAll) }, '👁 Afficher tous les doubles dans le carnet'),
     el('button', { onclick: () => openGroup(R.grpExtra) }, '👁 Afficher ceux qui seront supprimés'),
-    el('button', { class: 'danger', onclick: () => warnYesNo(`Supprimer définitivement ${R.dupes.toLocaleString('fr-BE')} QSO en double (un exemplaire de chaque QSO est gardé) ? Faites d’abord une sauvegarde (Fichier › Sauvegarde…).`,
-      async () => { try { const r = await jpost('/api/dupes/delete', { grp: R.grpExtra }); infoWin(`${r.n.toLocaleString('fr-BE')} QSO en double supprimés${r.nf ? `, ${r.nf.toLocaleString('fr-BE')} QSO avec le mode précis de Swisslog` : ''}.`); load(); search(); } catch (e) { alertWin(e.message); } }) }, '🗑 Supprimer les doubles'));
+    el('button', { class: 'danger', onclick: () => warnYesNo(`${t('Supprimer définitivement')} ${R.dupes.toLocaleString('fr-BE')} ${t('QSO en double (un exemplaire de chaque QSO est gardé)')} ? ${t('Faites d’abord une sauvegarde (Fichier › Sauvegarde…)')}.`,
+      async () => { try { const r = await jpost('/api/dupes/delete', { grp: R.grpExtra }); infoWin(`${r.n.toLocaleString('fr-BE')} ${t('QSO en double supprimés')}${r.nf ? `, ${r.nf.toLocaleString('fr-BE')} ${t('QSO avec le mode précis de Swisslog')}` : ''}.`); load(); search(); } catch (e) { alertWin(e.message); } }) }, '🗑 Supprimer les doubles'));
   const search = async () => { store.set('dupTol', +tol.value); store.set('dupNoMode', noMode.checked); sum.textContent = 'Recherche… (quelques secondes pour un grand carnet)'; act.hidden = true;
     try { R = await jpost('/api/dupes', { tol: +tol.value, ignoreMode: noMode.checked, onlyPc: onlyPc.checked, fixMode: fixMode.checked }); store.set('dupOnlyPc', onlyPc.checked); store.set('dupFixMode', fixMode.checked); } catch (e) { return (sum.textContent = 'Erreur : ' + e.message); }
-    sum.replaceChildren(el('b', {}, `${R.total.toLocaleString('fr-BE')} QSO dans le carnet — ${R.groups.toLocaleString('fr-BE')} QSO présents plusieurs fois — ${R.dupes.toLocaleString('fr-BE')} exemplaires en trop`),
-      el('span', { class: 'hint', style: 'flex-basis:100%' }, `Dont ${R.fromPc.toLocaleString('fr-BE')} QSO ajoutés par la synchronisation avec Swisslog (PC).${R.fixes ? ` ${R.fixes.toLocaleString('fr-BE')} QSO gardés recevront le mode précis de Swisslog.` : ''} En gras : gardé ; en rouge : supprimé.`));
+    sum.replaceChildren(el('b', {}, `${R.total.toLocaleString('fr-BE')} ${t('QSO dans le carnet')} — ${R.groups.toLocaleString('fr-BE')} ${t('QSO présents plusieurs fois')} — ${R.dupes.toLocaleString('fr-BE')} ${t('exemplaires en trop')}`),
+      el('span', { class: 'hint', style: 'flex-basis:100%' }, `${t('Dont')} ${R.fromPc.toLocaleString('fr-BE')} ${t('QSO ajoutés par la synchronisation avec Swisslog (PC)')}.${R.fixes ? ` ${R.fixes.toLocaleString('fr-BE')} ${t('QSO gardés recevront le mode précis de Swisslog')}.` : ''} ${t('En gras : gardé ; en rouge : supprimé')}.`));
     act.hidden = !R.dupes; loadGroups();
     out.replaceChildren(el('table', { class: 'mini-table notr' }, el('thead', {}, el('tr', {}, ...['N°', 'Indicatif', 'Date', 'Heure', 'Bande', 'Mode', 'Origine'].map((h) => el('th', {}, h)))),
       el('tbody', {}, ...R.list.flatMap((g, gi) => g.rows.map((r) => el('tr', { class: gi % 2 ? 'alt' : '', style: r.del ? 'color:#b91c1c' : r.id === g.keep ? 'font-weight:700' : '' }, el('td', {}, String(r.id)), el('td', { class: 'call' }, r.call), el('td', {}, fmtDate(r.date)),
         el('td', {}, r.time || ''), el('td', {}, r.band), el('td', {}, r.id === g.keep && g.fix ? `${r.mode} → ${g.fix}` : r.mode), el('td', {}, r.del ? (r.pc ? 'synchro PC — à supprimer' : 'à supprimer') : r.id === g.keep ? (g.fix ? 'gardé, mode corrigé' : 'gardé') : 'pas touché')))))));
-    if (R.groups > R.list.length) out.append(el('div', { class: 'hint' }, `… ${R.list.length} premiers groupes affichés sur ${R.groups.toLocaleString('fr-BE')}.`)); };
+    if (R.groups > R.list.length) out.append(el('div', { class: 'hint' }, `… ${R.list.length} ${t('premiers groupes affichés sur')} ${R.groups.toLocaleString('fr-BE')}.`)); };
   makeWin(id, 'Rechercher / supprimer les QSO en double', el('div', { class: 'qsw', style: 'gap:8px;height:100%' },
     el('div', { class: 'qph' }, 'Un QSO est en double quand le même indicatif apparaît à la même date, sur la même bande (et le même mode), à une heure identique ou très proche. Les doubles sont mis dans les groupes de QSO « QSO en double » et « QSO en double à supprimer », pour les contrôler dans le carnet avant de supprimer.'),
     el('div', { class: 'olr' }, el('b', {}, 'Heure :'), tol, el('label', { class: 'chk' }, noMode, ' Ignorer le mode (SSB / USB, PSK / PSK31…)'), el('label', { class: 'chk' }, onlyPc, ' Seulement les doubles créés par la synchronisation du PC'), el('button', { class: 'ok', onclick: search }, '🔍 Rechercher')),
@@ -1929,7 +1930,7 @@ async function winBandMap() {
   // CAT : un clic sur un indicatif règle l'émetteur sur sa QRG (et sa bande) ; sans interface transceiver, la QRG du log (Ajout de QSO) est réglée
   let cat = store.get('bmCat', false);
   const bCat = el('button', { class: 'bmb' + (cat ? ' on' : ''), title: 'CAT : un clic sur un indicatif règle le transceiver sur sa fréquence', onclick: () => { cat = !cat; store.set('bmCat', cat); bCat.classList.toggle('on', cat); st.textContent = cat ? 'CAT actif : cliquez un indicatif pour régler la QRG' : 'CAT arrêté'; } }, 'CAT');
-  const tune = (s) => { store.set('lastFreq', s.qrg); const l = $('#lcd-f'); if (l) l.textContent = fmtFreq(s.qrg); const lm = $('#lcd-m'); if (lm && s.mode) lm.textContent = s.mode;
+  const tune = (s) => { store.set('lastFreq', s.qrg); const l = $('#lcd-f'); if (l) l.textContent = lcdFreq(s.qrg); const lm = $('#lcd-m'); if (lm && s.mode) lm.textContent = s.mode;
     const w = wins.get('add'); if (w) { const fq = w.querySelector('input[aria-label="QRG en kHz"]'); if (fq) { fq.value = String(s.qrg); fq.dispatchEvent(new Event('change', { bubbles: true })); } const md = w.querySelector('[aria-label="Mode"]'); if (md && s.mode && [...md.options].some((o) => o.value === s.mode)) { md.value = s.mode; md.dispatchEvent(new Event('change', { bubbles: true })); } }
     if (typeof trxTune === 'function') trxTune(s.qrg, s.mode); };
   const age = el('select', { 'aria-label': 'Âge maximum des spots', title: 'Spots affichés : âge maximum' }, ...[10, 15, 30, 60, 120, 240].map((m) => el('option', { value: m, selected: m === maxAge }, m + ' min')));
@@ -3146,7 +3147,7 @@ function winAdd(pre) {
       const stx = Q.f['x:stx'].value.trim();
       store.set('lastMode', q.mode); store.set('lastFreq', q.freq); store.set('lastProp', q.prop_mode || ''); store.set('lastSat', q.sat_name || '');
       msg.textContent = `QSO n° ${r.id} avec ${q.call} sauvé.`;
-      $('#lcd-f').textContent = fmtFreq(q.freq); $('#lcd-m').textContent = q.mode || '';
+      $('#lcd-f').textContent = lcdFreq(q.freq); $('#lcd-m').textContent = q.mode || '';
       S.info.qsos = (S.info.qsos || 0) + 1;
       Q.reset(); if (AO().incRst && /^\d+$/.test(stx)) Q.f['x:stx'].value = String(+stx + 1).padStart(stx.length, '0'); if (pref('autoRefresh')) { S.page = 0; load(); }
     } catch (e) { msg.textContent = 'Erreur : ' + e.message; }
@@ -6651,8 +6652,8 @@ function winStatExport() {
 }
 // Aide › Contenu : guide de l'utilisateur (public/guide.html), avec sommaire ; s'ouvre aussi dans un onglet pour l'imprimer
 function winHelp(anchor) {
-  const id = 'help'; if (wins.has(id)) { const f = wins.get(id).querySelector('iframe'); if (anchor && f) f.src = 'guide.html?v=' + S.info.version + '#' + anchor; return makeWin(id); }
-  const src = 'guide.html?v=' + (S.info.version || '') + (anchor ? '#' + anchor : '');
+  const id = 'help'; if (wins.has(id)) { const f = wins.get(id).querySelector('iframe'); if (anchor && f) f.src = '/guide?lang=' + langCode() + '&v=' + S.info.version + '#' + anchor; return makeWin(id); }
+  const src = '/guide?lang=' + langCode() + '&v=' + (S.info.version || '') + (anchor ? '#' + anchor : '');
   makeWin(id, 'Aide SWISSLOG Web — Guide de l’utilisateur', el('div', { class: 'helpw' }, el('iframe', { src, title: 'Guide de l’utilisateur', class: 'helpf' }),
     el('div', { class: 'wbtns' }, el('button', { onclick: () => window.open(src, '_blank', 'noopener') }, '🗗 Ouvrir dans un onglet (impression)'), el('span', { style: 'flex:1' }), el('button', { class: 'ok', onclick: () => closeWin(id) }, 'Fermer'))),
     { w: 1000, h: 680, x: 120, y: 10 });
@@ -6691,6 +6692,12 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.64'),
+    el('ul', {}, ['Guide de l’utilisateur (Aide › Contenu, et https://swisslog.on6dp.be/guide) dans les 7 langues : français, nederlands, english, deutsch, español, italiano, português — il s’ouvre dans la langue choisie, boutons de langue en haut du sommaire ; mis à jour avec la synchronisation du PC (installation, 2 PC en réseau, changement de PC, clé), la recherche des QSO en double, le choix des références, les numéros de membre, le filtre par lettre, les pages et la touche Suppr',
+      'Fenêtres traduites : recherche des QSO en double, synchronisation avec Swisslog (PC), comptes des utilisateurs, aide impression QSL, choix des références, mise à jour automatique des données',
+      'Transceiver : la fréquence de la barre d’outils est plus grande et en gras (10 102,61, comme l’Interface Transceiver) ; un clic dessus ouvre l’Interface Transceiver',
+      'Transceiver : Options › Interface Transceiver propose aussi « Afficher / connecter le transceiver » (comme Affiche › Interface Transceiver), et la configuration a un bouton « OK + Connecte le TRX »',
+      'Transceiver : le port choisi est retenu ; sur ce PC, le log se reconnecte tout seul au démarrage et quand le câble USB est rebranché (⛔ Déconnecte arrête la reconnexion automatique). Message plus clair si le port est déjà pris (Swisslog, WSJT-X…)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.63'),
     el('ul', {}, ['QSO en double créés par la synchronisation du PC : chaque copie est appariée à son QSO d’origine (le plus proche dans le temps) ; option « Garder le mode précis de Swisslog » : PSK31, PSK63, PSK125… remplace le mode général PSK du QSO gardé (qui garde ses statuts LoTW / eQSL / QSL), puis la copie est supprimée', 'Synchronisation du PC : quand un QSO est déjà en ligne avec un mode général (PSK) et que Swisslog a le mode précis (PSK63…), ce mode précis est repris dans le QSO en ligne'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.62'),
@@ -7399,7 +7406,7 @@ const trxConfN = (n) => ({ name: TRX_NAMES[n - 1], baud: 38400, poll: 400, follo
 const trxConf = () => trxConfN(trxActive());
 const trxLogMode = (m) => (/^(USB|LSB)$/.test(m) ? 'SSB' : /^CW/.test(m) ? 'CW' : /^RTTY/.test(m) ? 'RTTY' : /^(AM|AM-N)$/.test(m) ? 'AM' : /^(FM|FM-N)$/.test(m) ? 'FM' : '');
 async function trxSend(cmd) { if (!TRX.writer) return; await TRX.writer.write(new TextEncoder().encode(cmd)); }
-function trxNotify() { for (const f of TRX.subs) f(); smeterDraw(); const b = document.querySelector('.lcdbox'); if (b) { b.title = TRX.ok ? `Transceiver 1 (${trxConf().name}) : fréquence et mode lus par le CAT` : 'Fréquence / mode du dernier QSO saisi'; b.classList.toggle('cat', TRX.ok); } }
+function trxNotify() { for (const f of TRX.subs) f(); smeterDraw(); const b = document.querySelector('.lcdbox'); if (b) { b.title = (TRX.ok ? `Transceiver 1 (${trxConf().name}) : fréquence et mode lus par le CAT` : 'Fréquence / mode du dernier QSO saisi') + ' — clic : Interface Transceiver'; b.classList.toggle('cat', TRX.ok); } }
 // valeur Yaesu SM0 0…255 : 0 = S0, ~130 = S9, 255 = S9+60 dB
 function smeterDraw() {
   const i = document.getElementById('smeter-i'), v = document.getElementById('smeter-v'); if (!i || !v) return;
@@ -7415,21 +7422,31 @@ function trxParse(r) {
 }
 // la QRG du TRX suit dans le log : afficheur, Ajout de QSO (tant que l'indicatif n'est pas tapé)
 function trxFollow() {
-  if (!TRX.freq) return; const l = $('#lcd-f'); if (l) l.textContent = fmtFreq(TRX.freq); const lm = $('#lcd-m'); if (lm) lm.textContent = trxLogMode(TRX.mode) || TRX.mode; store.set('lastFreq', TRX.freq);
+  if (!TRX.freq) return; const l = $('#lcd-f'); if (l) l.textContent = lcdFreq(TRX.freq); const lm = $('#lcd-m'); if (lm) lm.textContent = trxLogMode(TRX.mode) || TRX.mode; store.set('lastFreq', TRX.freq);
   const w = wins.get('add'); if (!w || !trxConf().follow) return; const call = w.querySelector('.callin'); if (call && call.value.trim()) return;
   const fq = w.querySelector('input[aria-label="QRG en kHz"]'); if (fq && fq.value !== String(TRX.freq)) { fq.value = String(TRX.freq); fq.dispatchEvent(new Event('change', { bubbles: true })); }
   const md = w.querySelector('[aria-label="Mode"]'), lm2 = trxLogMode(TRX.mode); if (md && lm2 && md.value !== lm2 && [...md.options].some((o) => o.value === lm2)) { md.value = lm2; md.dispatchEvent(new Event('change', { bubbles: true })); }
 }
-async function trxConnect() {
-  if (!('serial' in navigator)) return alertWin('Ce navigateur ne permet pas de piloter un transceiver : utilisez Chrome ou Edge (Web Serial).');
+// port du TRX : celui déjà autorisé et retenu (même câble USB) sans redemander ; sinon la liste des ports du navigateur
+async function trxPickPort(auto) {
+  const saved = store.get('trxPort' + trxActive(), null), ports = await navigator.serial.getPorts().catch(() => []);
+  const same = saved ? ports.filter((p) => { const i = p.getInfo(); return i.usbVendorId === saved.v && i.usbProductId === saved.p; }) : [];
+  if (same.length) return same[Math.min(saved.i || 0, same.length - 1)];
+  if (auto) return null;
+  const port = await navigator.serial.requestPort(); const i = port.getInfo(), all = (await navigator.serial.getPorts()).filter((x) => { const j = x.getInfo(); return j.usbVendorId === i.usbVendorId && j.usbProductId === i.usbProductId; });
+  store.set('trxPort' + trxActive(), { v: i.usbVendorId, p: i.usbProductId, i: Math.max(0, all.indexOf(port)) }); return port;
+}
+async function trxConnect(auto) {
+  if (!('serial' in navigator)) return auto ? null : alertWin('Ce navigateur ne permet pas de piloter un transceiver : utilisez Chrome ou Edge (Web Serial).');
   try {
-    const c = trxConf(); TRX.port = await navigator.serial.requestPort(); await TRX.port.open({ baudRate: +c.baud || 38400, dataBits: 8, stopBits: 1, parity: 'none' });
+    const c = trxConf(); TRX.port = await trxPickPort(auto); if (!TRX.port) return; await TRX.port.open({ baudRate: +c.baud || 38400, dataBits: 8, stopBits: 1, parity: 'none' });
     TRX.writer = TRX.port.writable.getWriter(); TRX.ok = true; trxNotify();
     (async () => { const rd = TRX.port.readable.getReader(); TRX.reader = rd; const dec = new TextDecoder();
       try { for (;;) { const { value, done } = await rd.read(); if (done) break; TRX.buf += dec.decode(value); let i; while ((i = TRX.buf.indexOf(';')) >= 0) { const r = TRX.buf.slice(0, i).trim(); TRX.buf = TRX.buf.slice(i + 1); if (r) trxParse(r); } if (TRX.buf.length > 500) TRX.buf = ''; } }
       catch (_) {} finally { try { rd.releaseLock(); } catch (_) {} } })();
     clearInterval(TRX.poll); TRX.poll = setInterval(() => trxSend('FA;MD0;SM0;').catch(() => trxDisconnect()), Math.max(150, +c.poll || 400));
-  } catch (e) { if (e.name !== 'NotFoundError') alertWin('Connexion au transceiver impossible : ' + e.message); TRX.ok = false; trxNotify(); }
+    store.set('trxAuto', true);
+  } catch (e) { if (!auto && e.name !== 'NotFoundError') alertWin('Connexion au transceiver impossible : ' + e.message + (/open|busy|access/i.test(e.message) ? '\nLe port est peut-être déjà utilisé par un autre programme (Swisslog, WSJT-X…) ou un autre onglet.' : '')); TRX.port = null; TRX.ok = false; trxNotify(); }
 }
 async function trxDisconnect() {
   clearInterval(TRX.poll); TRX.ok = false;
@@ -7447,7 +7464,7 @@ function winTrx() {
   const id = 'trx'; if (wins.has(id)) return makeWin(id);
   const c = trxConf();
   const nr = el('span', { class: 'trxnr' }, '1'), fr = el('span', { class: 'trxf' }, '— — —'), md = el('span', { class: 'trxm' }), sm = el('div', { class: 'trxs' }, el('span', {}, 'S'), el('div', { class: 'trxbar' }, el('i')));
-  const bConn = el('button', { onclick: () => (TRX.ok ? trxDisconnect() : trxConnect()) });
+  const bConn = el('button', { onclick: () => (TRX.ok ? (store.set('trxAuto', false), trxDisconnect()) : trxConnect()) });
   const btns = TRX_BTNS.map((m) => el('button', { class: 'trxmb', 'data-m': m, onclick: () => trxSetMode(m) }, m));
   const band = el('select', { 'aria-label': 'Bande', title: 'Aller sur la bande (fréquence d’appel FT8 si connue, sinon début de bande)' }, el('option', { value: '' }, 'Bande…'), ...(CONFIG ? CONFIG.bands : []).map((b) => el('option', { value: b[0] }, b[0])));
   const FT8 = { '160m': 1840, '80m': 3573, '60m': 5357, '40m': 7074, '30m': 10136, '20m': 14074, '17m': 18100, '15m': 21074, '12m': 24915, '10m': 28074, '6m': 50313, '4m': 70154, '2m': 144174 };
@@ -7572,12 +7589,14 @@ function winTrxConf(n) {
   const c = trxConfN(n), F = { name: el('input', { value: c.name, 'aria-label': 'Nom du transceiver' }), baud: el('select', { 'aria-label': 'Vitesse' }, ...[4800, 9600, 19200, 38400, 57600, 115200].map((b) => el('option', { value: b, selected: +c.baud === b }, b + ' bauds'))),
     poll: el('input', { value: c.poll, 'aria-label': 'Interrogation (ms)', style: 'width:90px' }), follow: el('input', { type: 'checkbox', checked: !!c.follow }) };
   const act = el('input', { type: 'checkbox', checked: trxActive() === n });
-  makeWin(id, `Interface Transceiver ${n} : configuration`, el('div', { class: 'cbedit' }, el('label', { class: 'agl' }, el('span', {}, `Transceiver ${n} :`), F.name), el('label', { class: 'chk' }, act, ' Transceiver actif (piloté par le log)'),
+  const save = () => { if (act.checked) store.set('trxActive', n); store.set('trx' + n, { name: F.name.value.trim() || TRX_NAMES[n - 1], baud: +F.baud.value, poll: +F.poll.value || 400, follow: F.follow.checked }); };
+  makeWin(id, `${t('Interface Transceiver')} ${n} : ${t('configuration')}`, el('div', { class: 'cbedit' }, el('label', { class: 'agl' }, el('span', {}, `Transceiver ${n} :`), F.name), el('label', { class: 'chk' }, act, ' Transceiver actif (piloté par le log)'),
     el('label', { class: 'agl' }, el('span', {}, 'Protocole :'), el('span', { style: 'font-weight:700' }, 'Yaesu CAT (FTX-1, FTDX10, FT-710, FTDX101)')), el('label', { class: 'agl' }, el('span', {}, 'Vitesse :'), F.baud),
     el('label', { class: 'agl' }, el('span', {}, 'Interrogation (ms) :'), F.poll), el('label', { class: 'chk' }, F.follow, ' La QRG et le mode du TRX suivent dans la fenêtre Ajout de QSO (avant de taper l’indicatif)'),
-    el('p', { class: 'hint' }, 'Le TRX est branché en USB sur le PC où le navigateur est ouvert (Chrome ou Edge). « Connecte le TRX » demande le port série (port « Enhanced » / CAT du FTX-1). Réglage du TRX : CAT RATE = la même vitesse.'),
-    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: () => { if (act.checked) store.set('trxActive', n); store.set('trx' + n, { name: F.name.value.trim() || TRX_NAMES[n - 1], baud: +F.baud.value, poll: +F.poll.value || 400, follow: F.follow.checked }); closeWin(id); trxNotify(); } }, '✔ OK'),
-      el('button', { onclick: () => closeWin(id) }, 'Annuler'))), { w: 470, x: 320, y: 80 });
+    el('p', { class: 'hint' }, 'Le TRX est branché en USB sur le PC où le navigateur est ouvert (Chrome ou Edge). « Connecte le TRX » demande le port série : pour les Yaesu à deux ports (FTDX101, FTDX10, FT-710, FTX-1), choisissez « Enhanced COM Port ». Réglage du TRX : CAT RATE = la même vitesse. Ensuite, le log se reconnecte tout seul sur ce PC.'),
+    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: () => { save(); closeWin(id); trxNotify(); } }, '✔ OK'),
+      el('button', { title: 'Enregistre, ouvre l’afficheur du transceiver et se connecte (comme Affiche › Interface Transceiver)', onclick: () => { act.checked = true; save(); closeWin(id); winTrx(); if (!TRX.ok) trxConnect(); } }, '🔌 OK + Connecte le TRX'),
+      el('button', { onclick: () => closeWin(id) }, 'Annuler'))), { w: 520, x: 320, y: 80 });
 }
 // ---------------------------------------------------------------- taille de l'affichage du carnet : on le réduit pour laisser la place à d'autres fenêtres (DX-Cluster, Carte de bande…)
 // taille gardée en fraction du bureau (w, h entre 0.2 et 1) ; null = plein écran
@@ -7659,5 +7678,8 @@ if (WINONLY) {
 applyPrefs();
 buildMenus();
 buildToolbars();
+// TRX déjà connecté une fois sur ce PC : reconnexion automatique au démarrage et quand le câble USB est rebranché (port déjà autorisé, sans fenêtre)
+if ('serial' in navigator) { if (store.get('trxAuto', false)) setTimeout(() => { if (!TRX.ok) trxConnect(true); }, 1500);
+  navigator.serial.addEventListener('connect', () => { if (store.get('trxAuto', false) && !TRX.ok) setTimeout(() => trxConnect(true), 800); }); }
 loadConfig().then(async () => { const vp = store.get('viewPath', ''); if (vp) { try { await openView(vp); return; } catch (_) { store.set('viewPath', ''); } } await load(); }).then(() => restoreDesk());
 }

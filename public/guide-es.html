@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="es" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Guía del usuario — SWISSLOG Web</title>
+<style>
+:root{--bleu:#00007f;--fond:#a4c4eb;--clair:#eef4fb}
+*{box-sizing:border-box}
+body{margin:0;font:600 15px/1.55 Arial,Helvetica,sans-serif;color:#0f172a;background:#fff;display:flex;min-height:100vh}
+nav{width:270px;flex:0 0 270px;background:var(--fond);padding:14px 10px;position:sticky;top:0;height:100vh;overflow:auto;border-right:2px solid #6f93c7}
+nav h2{font-size:17px;color:var(--bleu);background:none;padding:0;margin:0 0 8px 6px}
+nav a{display:block;padding:4px 8px;border-radius:8px;color:var(--bleu);text-decoration:none;font-weight:800;font-size:14px}
+nav a:hover{background:#cfe0f5}
+.lgs{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 12px 4px}.lgs a{display:inline-block;padding:2px 7px;font-size:12px;border:1px solid #6f93c7;background:#fff;border-radius:7px}.lgs a.on{background:var(--bleu);color:#fff}
+main{flex:1;padding:18px 34px 60px;max-width:980px}
+h1{color:var(--bleu);margin:0 0 4px;font-size:28px}
+h2{color:#fff;background:var(--bleu);padding:4px 12px;border-radius:8px;margin:34px 0 10px;font-size:20px}
+h3{color:var(--bleu);margin:18px 0 6px;font-size:16px}
+.k{display:inline-block;font:800 12px Consolas,monospace;background:var(--clair);border:1px solid #6f93c7;border-radius:6px;padding:0 5px}
+.note{background:#fff7d6;border:1px solid #e7c24a;border-radius:10px;padding:8px 12px;margin:10px 0}
+.ok{background:#e7f7ea;border:1px solid #6cbf7b;border-radius:10px;padding:8px 12px;margin:10px 0}
+table{border-collapse:collapse;margin:8px 0}td,th{border:1px solid #94a3b8;padding:4px 8px;text-align:left;vertical-align:top}th{background:var(--clair)}
+code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:6px}pre{padding:8px 12px;overflow:auto;border:1px solid #c7d7ee}
+@media print{nav{display:none}main{max-width:none;padding:0}h2{break-after:avoid}}
+@media (max-width:760px){body{display:block}nav{position:static;width:auto;height:auto}}
+</style>
+</head>
+<body>
+<nav aria-label="Índice">
+<div class="lgs"><a href="/guide?lang=fr" title="Français">FR</a><a href="/guide?lang=nl" title="Nederlands">NL</a><a href="/guide?lang=en" title="English">EN</a><a href="/guide?lang=de" title="Deutsch">DE</a><a href="/guide?lang=es" title="Español" class="on">ES</a><a href="/guide?lang=it" title="Italiano">IT</a><a href="/guide?lang=pt" title="Português">PT</a></div>
+<h2>Índice</h2>
+<a href="#demarrer">1. Primeros pasos</a>
+<a href="#ecran">2. La pantalla principal</a>
+<a href="#saisie">3. Añadir QSO</a>
+<a href="#carnet">4. El libro de guardia</a>
+<a href="#fichier">5. Archivo: libros, importación, copia</a>
+<a href="#edite">6. Editar y Funciones</a>
+<a href="#stats">7. Estadísticas y diplomas</a>
+<a href="#cluster">8. DX-Cluster y mapas de banda</a>
+<a href="#digital">9. WSJT-X, JTDX, MSHV, JS8Call, N1MM</a>
+<a href="#materiel">10. Transceptor, WinKeyer, rotor</a>
+<a href="#options">11. Opciones</a>
+<a href="#enligne">12. Bases de Internet y libros en línea</a>
+<a href="#assistance">13. Asistente</a>
+<a href="#fenetre">14. Ventanas y escritorios</a>
+<a href="#aide">15. Ayuda y novedades</a>
+<a href="#raccourcis">16. Atajos de teclado</a>
+<a href="#securite">17. Seguridad y privacidad</a>
+<a href="#maj">18. Actualizar el servidor</a>
+<a href="#depannage">19. Solución de problemas</a>
+<a href="#comptes">20. Registro y cuentas</a>
+<a href="#pcsync">21. Sincronización con Swisslog (PC)</a>
+</nav>
+<main>
+<h1>Guía del usuario</h1>
+<p><b>SWISSLOG Web</b> (log web ON6DP) reproduce los menús, ventanas y manejo de SWISSLOG para Windows 5, pero funciona en un navegador: el libro está en el servidor (VPS) y se accede a él desde cualquier PC, tableta o teléfono.</p>
+<p class="note">Navegador recomendado: <b>Chrome</b> o <b>Edge</b> en PC. Son necesarios para todo lo que se conecta por USB al PC (transceptor, WinKeyer, rotor). El resto funciona también con Firefox y Safari.</p>
+
+<h2 id="demarrer">1. Primeros pasos</h2>
+<h3>Conexión</h3>
+<p>Abra <b>https://swisslog.on6dp.be</b>. Bajo el logotipo, elija el <b>idioma</b> (Français, Nederlands, English, Deutsch, Español, Italiano, Português), luego <b>Conectarse</b> con su <b>indicativo</b> y <b>contraseña</b>, o <b>Registrarse</b> para pedir una cuenta (capítulo 20). «Mantener la sesión 30 días en este dispositivo» evita volver a escribir la contraseña. Tras 5 errores, la conexión queda bloqueada 15 minutos.</p>
+<p class="note">La página de conexión, los menús, la barra de estado y las ventanas se muestran en el idioma elegido (algunos textos largos de explicación siguen en francés). Esta guía existe en los 7 idiomas: botones arriba del índice. El idioma también se cambia con <b>Opciones › Idioma</b>. La traducción automática del navegador está desactivada: el log tiene sus propios idiomas.</p>
+<h3>Salir</h3>
+<p><b>Archivo › Salir</b> (o el botón ⏻) guarda el escritorio si «Guardar el escritorio al salir» está marcado, y cierra la sesión. Cerrar la pestaña también guarda el escritorio.</p>
+
+<h2 id="ecran">2. La pantalla principal</h2>
+<ul>
+<li><b>Barra de título</b>: SWISSLOG Web, versión y «licencia a» (el indicativo registrado en Ayuda › Información… › Registro).</li>
+<li><b>Barra de menús</b>: Archivo, Editar, Funciones, Ver, Opciones, Asistente, Herramientas, Ventana, Ayuda — como en Swisslog.</li>
+<li><b>Barra de herramientas</b>: Cerrar, imprimir, <b>+QSO</b>, red, búsquedas <b>QRZ / HAMQTH / HAMCALL / QRZCQ</b> del indicativo seleccionado, grupo de QSO activo, S-metro y reloj UTC.</li>
+<li><b>El libro</b> (Ver: Libro de guardia), con sus propias barras de herramientas y la barra de navegación abajo.</li>
+<li><b>Barra de estado</b>: número de QSO e indicativos, libro abierto, número de registros mostrados y mensajes (QSO registrado en tiempo real, envío a los libros en línea…).</li>
+</ul>
+
+<h2 id="saisie">3. Añadir QSO</h2>
+<p><b>F2</b>, el botón <b>+QSO</b> o <b>Ver › Añadir QSO</b>. La hora de inicio se pone con la primera letra del indicativo; <b>Intro</b> o <b>Guardar</b> registra; <b>Abandonar</b> borra.</p>
+<ul>
+<li><b>Pestaña QTH</b>: país, continente, zonas, distancia y azimut calculados; nombre del QTH, región, IOTA, WWFF, QSL manager.</li>
+<li><b>Marco Estadística / Valor</b> (pestaña QTH): solo las estadísticas válidas para el <b>país de la estación</b> (p. ej. JCG, JIIA, WAKU para una estación japonesa; POTA, SOTA, WCA… para todas). Para elegir la referencia: botón <b>▾</b> junto al valor, o escriba al menos 2 caracteres — p. ej. <b>BE-</b> en POTA muestra los parques POTA que empiezan por BE-. Flechas <span class="k">↓</span> <span class="k">↑</span> y luego <span class="k">Intro</span> (o clic) para elegir, <span class="k">Esc</span> para cerrar la lista.</li>
+<li><b>Estación</b>: operador, potencia, antena y los <b>números de socio de clubes</b> de la estación (estadísticas de socio elegidas en Opciones › Estadísticas activas). Un mensaje indica si las listas de socios aún no están cargadas, o si el indicativo no es socio de ningún club.</li>
+<li><b>QSO ant.</b>: los QSO anteriores con la misma estación; <b>QSO nuevos</b>: los QSO del día.</li>
+<li><b>Info QSL</b>: tarjeta QSL, LOTW, eQSL (enviada / recibida + fechas), Acción QSL (siempre con la fecha del QSO) y la información QSL por banda y modo: <b>S</b> = enviada, recibida <b>C</b> = tarjeta, <b>L</b> = LoTW, <b>E</b> = eQSL (p. ej. S/C, S/LE).</li>
+<li><b>Mi QTH</b>: la ubicación de su estación (varios QTH posibles, p. ej. HomeQTH).</li>
+<li><b>Callbook</b>: la ficha de la base de Internet elegida (QRZ, QRZCQ, HamQTH). <b>Copiar</b> rellena los campos vacíos, <b>Copiar todo</b> los reemplaza. Con la <b>Copia automática</b> (Opciones › Callbook CD / Bases de datos de Internet), los campos marcados se rellenan solos tras el indicativo.</li>
+</ul>
+<p>Si hay un transceptor conectado por CAT, la QRG y el modo siguen al equipo. <b>Funciones › Opciones</b> (<span class="k">Ctrl+O</span>) ajusta la entrada (tiempo real, UTC, duplicados, acciones QSL…).</p>
+<p>QSO por encima de 2 400 000 kHz: modo de propagación <b>SAT</b> y satélite <b>QO-100</b> se ponen automáticamente.</p>
+
+<h2 id="carnet">4. El libro de guardia</h2>
+<ul>
+<li><b>Ordenar</b>: clic en un título de columna (otro clic = orden inverso). <b>Filtrar</b>: botón ▾ del título (lista de valores, fechas, indicativos).</li>
+<li><b>Agrupar</b>: arrastrar un título de columna a la barra gris de arriba.</li>
+<li><b>Mover una columna</b>: arrastrar su título a izquierda o derecha; <b>anchura</b>: tirar del borde del título.</li>
+<li><b>Selección</b>: clic, <span class="k">Ctrl</span>+clic, <span class="k">Mayús</span>+clic. <b>Doble clic</b>: editar el QSO. La flecha ► del margen sigue la última línea pulsada.</li>
+<li><b>Suprimir</b>: tecla <span class="k">Supr</span> = borrar el o los QSO seleccionados (con confirmación), como Funciones › Suprimir › Suprimir los QSO seleccionados.</li>
+<li><b>Casillas QSLR / QSLS / LOTW / eQSL</b>: un clic marca o desmarca directamente.</li>
+<li><b>Botones A… Z / 0… 9</b> (barra inferior): muestran solo los QSO cuya columna de orden empieza por ese carácter (p. ej. <b>J</b>: solo los indicativos con J). El botón elegido está en <b>rojo</b>; un 2.º clic vuelve a mostrar todo. Para columnas numéricas (n.º de registro, fecha, frecuencia), el botón salta al primer QSO. 1, 10, 100… va al QSO n.º n.</li>
+<li><b>Páginas</b>: junto a «Página x / y»: <b>⏮</b> primera, <b>◄</b> anterior, escriba un número de página y <span class="k">Intro</span>, <b>►</b> siguiente, <b>⏭</b> última; teclas <span class="k">RePág</span> / <span class="k">AvPág</span>.</li>
+<li><b>Tamaño</b>: el libro se mueve por su barra de título y se redimensiona por sus bordes (Ventana › Libro: pantalla completa / mitad izquierda / dos tercios).</li>
+</ul>
+
+<h2 id="fichier">5. Archivo: libros, importación, copia</h2>
+<ul>
+<li><b>Abrir / Crear</b>: varios libros (p. ej. ON6DP, OP0P) en el mismo servidor.</li>
+<li><b>Importar QSO</b>: ADIF, CSV, Cabrillo, archivos de texto y la base Swisslog (Access); los duplicados se ignoran.</li>
+<li><b>Exportar datos</b>: ADIF, CSV, Cabrillo; <b>Exportar log a WSJT-X/JTDX</b>.</li>
+<li><b>Sincronizar con Swisslog (PC)…</b>: ver el capítulo 21.</li>
+<li><b>Copia de seguridad…</b> descarga el libro (.db); <b>Restaurar…</b> lo repone. Hágalo con regularidad, y siempre antes de un borrado masivo.</li>
+<li><b>Imprimir</b>: los QSO seleccionados o todos, con vista previa.</li>
+</ul>
+
+<h2 id="edite">6. Editar y Funciones</h2>
+<p><b>Editar</b>: bandas, plan de banda, modos, tabla de países, estadísticas, reglas de orden, QSL Pse/Tnx, copiar / pegar. <b>Funciones</b>: edición, borrado, modificación masiva de los QSO seleccionados o de todos, indicador QSL enviada, actualización desde la tabla de países o el Callbook, grupos de QSO, consulta SQL (expertos), compactación de la base.</p>
+<h3>Funciones › Suprimir › Buscar / suprimir QSO duplicados…</h3>
+<p>Un QSO está duplicado cuando el mismo indicativo aparece en la misma fecha, en la misma banda (y el mismo modo), a una hora idéntica o muy cercana.</p>
+<ul>
+<li><b>Hora</b>: idéntica (al segundo), o con 1, 2, 5 o 10 minutos de margen.</li>
+<li><b>Ignorar el modo</b>: SSB y USB, PSK y PSK31… cuentan como el mismo modo.</li>
+<li><b>Solo los duplicados creados por la sincronización del PC</b>: cada copia enviada por el programa del PC se asocia a su QSO original (el más cercano en hora); los demás QSO no se tocan.</li>
+<li><b>Conservar el modo preciso de Swisslog</b> (PSK31, PSK63, PSK125, PSK250, PSK500…): reemplaza el modo general (PSK) del QSO conservado, que mantiene su estado LoTW / eQSL / QSL; después se borra la copia.</li>
+</ul>
+<p><b>🔍 Buscar</b> muestra la lista: <b>en negrita</b> el QSO conservado (p. ej. «PSK → PSK63»), <b>en rojo</b> el que se borrará. Los duplicados también se ponen en los grupos «QSO duplicados» y «QSO duplicados a suprimir», visibles en el libro. <b>🗑 Suprimir los duplicados</b> borra los ejemplares sobrantes — haga antes <b>Archivo › Copia de seguridad…</b>.</p>
+
+<h2 id="stats">7. Estadísticas y diplomas</h2>
+<ul>
+<li><b>Ver › Estadística (nueva)</b>: tablas banda × modo. Letras: <b>W</b> = contactado, <b>C</b> = tarjeta, <b>L</b> = LoTW, <b>CL</b> = tarjeta + LoTW. Un clic en una celda muestra las estaciones correspondientes. Las columnas se pueden mover. «Ventana independiente» abre la estadística en su propia ventana del navegador.</li>
+<li><b>Visualización rápida de estadísticas</b> (<span class="k">Ctrl+U</span>), <b>Info rápida de estadística</b>, <b>Tabla de referencias cruzadas</b> (<span class="k">Ctrl+K</span>, definiciones .PVT de Swisslog).</li>
+<li><b>Opciones › Estadísticas activas</b>: las estadísticas comprobadas durante la entrada (Activar todo / Desactivar todo).</li>
+<li><b>Herramientas › Actualizar información de diplomas (internet)</b>: descarga las listas de referencias y de socios de clubes (tablas de información de Swisslog). Los <b>números de socio</b> se copian después solos en los QSO y en las fichas del Callbook (pestaña Estación). Estas listas también se actualizan cada noche (capítulo 18).</li>
+<li><b>Herramientas › Resolver conflictos de campo de estadística</b>: una estadística privada que usa el mismo campo que una estadística estándar; sus valores pueden moverse a un campo libre (haga antes una copia).</li>
+</ul>
+
+<h2 id="cluster">8. DX-Cluster y mapas de banda</h2>
+<ul>
+<li><b>Mensajes DX-Cluster</b> (<span class="k">Ctrl+D</span>): spots ordenables por QRG, estación DX, modo; columna DXCC: <b>C</b> verde = país confirmado. <b>Ventana de control Telnet</b>: elección y conexión del servidor.</li>
+<li><b>Mapa de banda</b>: los spots en la escala de frecuencias; botones de banda, zoom, duración; <b>CAT</b> sintoniza el equipo en el indicativo pulsado.</li>
+<li><b>Mapa de banda WSJTX / JTDX / MSHV</b>: las decodificaciones recibidas por UDP.</li>
+<li><b>Mapa del mundo</b> e <b>Indicador de dirección (azimut)</b>.</li>
+</ul>
+
+<h2 id="digital">9. WSJT-X, JTDX, MSHV, JS8Call, N1MM</h2>
+<p><b>Opciones › Interfaz de modos digitales › Ajustes UDP WSJT-X / JTDX / MSHV / JS8Call</b>:</p>
+<ul>
+<li><b>Principal</b>: marque <b>Activo</b>, puerto <b>2237</b>. En WSJT-X / JTDX: Settings → Reporting → UDP Server = <b>swisslog.on6dp.be</b>, puerto 2237. Las decodificaciones van al mapa de banda WSJT y <b>cada QSO registrado llega directamente al libro</b> (duplicados ignorados). <b>Redirección</b> envía una copia de los paquetes a otro programa (GridTracker…).</li>
+<li><b>SOLO las peticiones de registro de QSO</b>: 5 posiciones para otros programas (2.ª instancia, JS8Call, «Secondary UDP server» ADIF); la 1.ª puede ser TCP.</li>
+<li><b>Digital Master 780 / N1MM</b>: QSO recibidos en XML en el puerto <b>12060</b>. Si el puerto ya está ocupado, un aviso lo indica.</li>
+</ul>
+<p class="note">En el VPS, abra los puertos usados, p. ej. <code>sudo ufw allow 2237/udp</code> y <code>sudo ufw allow 12060/udp</code>.</p>
+<p>HamScope, MixW, TrueTTY, FLDIGI, MultiPSK: sus opciones (ubicación del programa…) se conservan; estos programas de Windows no pueden lanzarse desde el servidor.</p>
+
+<h2 id="materiel">10. Transceptor, WinKeyer, rotor</h2>
+<p>Estos aparatos se conectan por USB al <b>PC donde está abierto el navegador</b> (Chrome o Edge); el navegador pide el puerto serie la primera vez.</p>
+<ul>
+<li><b>Opciones › Interfaz del transceptor</b>: 8 transceptores (FTX-1, GUOHETEC PMR-171, Transceptor 3…8); el equipo activo está marcado. Protocolo Yaesu CAT, velocidad = CAT RATE del equipo. <b>Ver › Transceptor</b> muestra la QRG, el modo y el S-metro.</li>
+<li><b>Conexión</b>: <b>Ver › Interfaz del transceptor</b> (u Opciones › Interfaz del transceptor › Mostrar / conectar el transceptor, o clic en el visor de frecuencia de la barra de herramientas), botón <b>🔌 Conectar el equipo</b>. El navegador pide el puerto: para los Yaesu con dos puertos (FTDX101, FTDX10, FT-710, FTX-1), elija <b>«Enhanced COM Port»</b>. El puerto debe estar libre (Swisslog cerrado). Después, en este PC, el log se reconecta <b>solo</b> al arrancar y al volver a enchufar el cable USB; <b>⛔ Desconectar</b> detiene esta reconexión. La frecuencia del equipo se muestra en grande en la barra de herramientas, junto al S-metro y la hora UTC.</li>
+<li><b>K1EL WinKeyer</b>: Ver › K1EL WinKeyer; ajustes (2.º icono) y macros (3.er icono, teclas F1…F12).</li>
+<li><b>Rotor</b>: Opciones › Interfaz del rotor › Rotor 1…4 (interfaz, puerto, bandas, Inicio / Parada); <b>Ver › Interfaz del rotor</b>: flechas, parada, azimut en rojo, azimut deseado + Intro. Protocolo actual: Yaesu GS-232A/B.</li>
+</ul>
+
+<h2 id="options">11. Opciones</h2>
+<ul>
+<li><b>Idioma</b>, <b>0 tachado</b>, <b>fuentes</b> (todas las ventanas o la ventana activa), <b>Color de fondo</b>, <b>Colores de Windows</b> (barra de título de la ventana activa).</li>
+<li><b>Definiciones QSL manager</b>, interfaces Transceptor / CW / Modos digitales / Rotor.</li>
+<li>Casillas: enlace DX Atlas, estado de EE. UU. FCC, activadores LLOTA y POTA, QSOMAP.COM, Guardar el escritorio al salir, Activar la red.</li>
+<li><b>Guardar las propiedades de las ventanas</b>, <b>Guardar / Recuperar el escritorio</b>: ver el capítulo 14.</li>
+<li><b>Cuentas de usuarios (registros)</b>: solo administrador, ver el capítulo 20.</li>
+</ul>
+
+<h2 id="enligne">12. Bases de Internet y libros en línea</h2>
+<h3>Opciones › Callbook CD / Bases de datos de Internet</h3>
+<p>Elija la base (<b>HAMQTH</b> gratuita, <b>QRZ</b> suscripción XML, <b>QRZCQ</b> Premium; HamCall todavía no) e introduzca usuario y contraseña. La pestaña «Instrucciones de copia de campos» elige lo que se copia y activa la <b>Copia automática</b>.</p>
+<h3>Opciones › Libros de guardia en línea</h3>
+<p>Pestañas <b>CLUBLOG, eQSL, HAMLOG, HAMQTH, HRDLOG, QRZ, UDP</b>. Con «Subir los QSO automáticamente», cada QSO nuevo (introducido o recibido en tiempo real) se envía al servicio; el resultado aparece en la barra de estado, un error abre un aviso (salvo si está desactivado). Club Log exige una clave API de aplicación; HRDLOG puede enviar el «estado en el aire» cuando el CAT está conectado.</p>
+
+<h2 id="assistance">13. Asistente</h2>
+<h3>Imprimir tarjetas QSL (asistente «Ayuda impresión QSL»)</h3>
+<ol>
+<li><b>Selección de QSO</b>: criterios (fechas, QSL recibida / enviada, LOTW, eQSL, Mi QTH, Acción QSL, Modo, Banda). Nada marcado en una lista = sin filtro. <b>Continuar</b>.</li>
+<li><b>Imprimir las tarjetas QSL</b>: a la izquierda los pasos — 1) elija el <b>informe QSL</b> (tarjetas o etiquetas), 2) <b>Imprimir</b> los QSO seleccionados a la derecha (clic, Ctrl+clic, Mayús+clic) o todos, 3) <b>Poner QSL env.</b> marca las tarjetas como enviadas.</li>
+<li><b>Ya hay QSO seleccionados</b>: <b>Fin</b> vacía la selección, <b>Conservar</b> la guarda para la próxima impresión.</li>
+</ol>
+<p>El asistente <b>Creación de tabla de referencias cruzadas</b> llegará pronto.</p>
+
+<h2 id="fenetre">14. Ventanas y escritorios</h2>
+<ul>
+<li>Barra azul: mover; doble clic o —: minimizar; bordes y esquina: redimensionar.</li>
+<li><b>Ventana › Cascada</b>, <b>Mosaico</b>, <b>Organizar iconos</b>, <b>Minimizar todo</b> (el libro también se convierte en icono abajo a la izquierda) y la lista numerada de ventanas abiertas.</li>
+<li><b>Opciones › Guardar las propiedades de las ventanas…</b>: primero haga clic en una ventana; «Predeterminado» = posición y tamaño al abrir; otros juegos se recuperan con doble clic.</li>
+<li><b>Opciones › Guardar el escritorio… / Recuperar el escritorio…</b>: escritorios con nombre (p. ej. LOGBOOK, ON6DP) con las ventanas abiertas, sus posiciones, el tamaño del libro y el color de fondo.</li>
+</ul>
+
+<h2 id="aide">15. Ayuda y novedades</h2>
+<ul>
+<li><b>Contenido</b>: esta guía, en el idioma elegido (imprimible: <span class="k">Ctrl+P</span>). También es pública, sin contraseña: <b>https://swisslog.on6dp.be/guide</b> (enlace «Guía del usuario» en la página de conexión, o Ayuda › Guía del usuario).</li>
+<li><b>Novedades en la versión 5.xxx</b>: las novedades de SWISSLOG para Windows, leídas cada día en swisslogforwindows.com. Una nueva versión se señala al arrancar; sus novedades se añaden luego al log web, y después «Marcar la última versión como reproducida». Esta ventana también ajusta la actualización automática de datos (capítulo 18).</li>
+<li><b>Novedades del log web</b>: el historial de versiones del log web.</li>
+<li><b>Página / Foro de SWISSLOG</b>, <b>Información…</b> (versión, registro, créditos).</li>
+</ul>
+
+<h2 id="raccourcis">16. Atajos de teclado</h2>
+<table>
+<tr><th>Tecla</th><th>Acción</th></tr>
+<tr><td><span class="k">F2</span> / <span class="k">Ctrl+A</span></td><td>Añadir QSO</td></tr>
+<tr><td><span class="k">Intro</span></td><td>Guarda el QSO (ventana Añadir)</td></tr>
+<tr><td><span class="k">Supr</span></td><td>Borra los QSO seleccionados del libro</td></tr>
+<tr><td><span class="k">RePág</span> / <span class="k">AvPág</span></td><td>Página anterior / siguiente del libro</td></tr>
+<tr><td><span class="k">Ctrl+L</span></td><td>Último QSO arriba</td></tr>
+<tr><td><span class="k">Alt+W</span></td><td>Selección de un periodo</td></tr>
+<tr><td><span class="k">Ctrl+S</span> / <span class="k">Ctrl+U</span></td><td>Estadísticas / visualización rápida</td></tr>
+<tr><td><span class="k">Ctrl+B</span></td><td>Callbook</td></tr>
+<tr><td><span class="k">Ctrl+D</span></td><td>Mensajes DX-Cluster</td></tr>
+<tr><td><span class="k">Ctrl+K</span></td><td>Tabla de referencias cruzadas</td></tr>
+<tr><td><span class="k">Ctrl+O</span></td><td>Opciones de la ventana Añadir QSO</td></tr>
+<tr><td><span class="k">F1…F12</span></td><td>Macros CW del WinKeyer</td></tr>
+</table>
+
+<h2 id="securite">17. Seguridad y privacidad</h2>
+<ul>
+<li>Las contraseñas de las bases de Internet y de los libros en línea (QRZ, HamQTH, Club Log, eQSL, HRDLOG, claves API) y del servidor de correo se quedan <b>en el servidor</b>, en archivos protegidos; nunca se devuelven al navegador (se muestran ●●●●●●).</li>
+<li>La <b>clave de sincronización del PC</b> es personal: no la muestre (captura de pantalla, correo). Si alguien la ha visto, cree una nueva (capítulo 21).</li>
+<li>No comunique nunca sus contraseñas por correo o mensajería; cámbielas si alguien las ha visto.</li>
+<li>Haga <b>Archivo › Copia de seguridad…</b> con regularidad.</li>
+</ul>
+
+<h2 id="maj">18. Actualizar el servidor (administrador)</h2>
+<p><b>Datos de Swisslog</b> (tabla de países, base de estadísticas, listas de socios / referencias): se actualizan <b>automáticamente cada noche</b> hacia las 03:30 cuando swisslogforwindows.com publica nuevas; se envía un correo al administrador. Ajuste y botón «Actualizar los datos ahora» en <b>Ayuda › Novedades de la versión</b>. Los logs de los registrados reciben estos datos al abrirse (sus estadísticas privadas se conservan).</p>
+<p>Las nuevas funciones de una versión de Swisslog requieren, en cambio, una actualización del programa. En el VPS:</p>
+<pre>cd /home/on6dp/web-swisslog &amp;&amp; git pull &amp;&amp; bash install.sh</pre>
+<p>y luego <span class="k">Ctrl+F5</span> en el navegador. La versión aparece en la barra de título y en Ayuda › Novedades del log web.</p>
+
+<h2 id="depannage">19. Solución de problemas</h2>
+<ul>
+<li><b>Una novedad no aparece</b>: <span class="k">Ctrl+F5</span>; compruebe la versión en la barra de título.</li>
+<li><b>El equipo, el WinKeyer o el rotor no se conecta</b>: use Chrome o Edge en el PC donde está conectado el aparato; cierre los demás programas que usan el mismo puerto COM.</li>
+<li><b>Los QSO de WSJT-X no llegan</b>: ajustes UDP «Activo», dirección del VPS en WSJT-X, puerto abierto en el VPS (ufw).</li>
+<li><b>Falla un envío a un libro en línea</b>: el aviso da el motivo (contraseña, clave API, tiempo de espera); revise Opciones › Libros de guardia en línea.</li>
+<li><b>Sincronización del PC</b>: lea <code>journal.txt</code> en la carpeta del programa. «Base Swisslog no encontrada»: corrija la ruta de la base en <code>config.json</code>. «401» / clave no válida: la clave ha sido reemplazada, vuelva a descargar el programa. Más QSO en línea que en Swisslog: Funciones › Suprimir › Buscar / suprimir QSO duplicados (capítulo 6).</li>
+</ul>
+<p class="ok">¿Una pregunta, una idea? Envíe una captura de pantalla de la ventana en cuestión a ON6DP.</p>
+
+<h2 id="comptes">20. Registro y cuentas</h2>
+<p>La página de conexión ofrece <b>Conectarse</b> o <b>Registrarse</b>. Cada registrado recibe <b>su propio log</b>, separado de todos los demás: sus libros, ajustes, contraseñas QRZ / LoTW… Nunca ve el log del propietario ni el de otros registrados.</p>
+<ol>
+<li><b>Registrarse</b>: indicativo, nombre y apellidos, dirección de correo, locator (opcional), contraseña (8 caracteres mínimo, dos veces) y los caracteres de la imagen (captcha).</li>
+<li>Se envía un <b>correo de confirmación</b>: pulse el enlace que contiene (válido 48 horas).</li>
+<li>El administrador recibe un correo y <b>acepta</b> la cuenta (Opciones › Cuentas de usuarios). El registrado recibe entonces un correo «su cuenta está activa».</li>
+<li>Conexión con el indicativo y la contraseña elegidos.</li>
+</ol>
+<p><b>Administrador</b>: Opciones › <b>Cuentas de usuarios (registros)</b>.</p>
+<ul>
+<li>Pestaña <b>Cuentas</b>: lista de registrados (estado: esperando el correo, por aceptar, activo, rechazado, desactivado, suspendido); botones Aceptar, Rechazar, Desactivar, Reactivar, Cambiar la contraseña, Suprimir la cuenta (el log se conserva) o Suprimir la cuenta y su log.</li>
+<li>Pestaña <b>Ajustes</b>: registros abiertos o cerrados, aprobación del administrador obligatoria o no, correo del administrador, suspensión tras X días, servidor de envío de correo (SMTP). Para un buzón one.com: servidor <code>send.one.com</code>, puerto 465, SSL/TLS, usuario = la dirección de correo completa. <b>Enviar un correo de prueba</b> (a la dirección que quiera) comprueba los ajustes y muestra la respuesta del servidor.</li>
+<li>Sin servidor de envío, no hay correo de confirmación: las cuentas nuevas pasan directamente a «por aceptar».</li>
+<li>El administrador (por defecto <b>on6dp@on6dp.be</b>) recibe un correo cada vez que un registro espera su aprobación.</li>
+<li>Una cuenta <b>sin actividad desde hace 30 días</b> (ajustable, 0 = nunca) se <b>suspende</b>: el registrado y el administrador reciben un correo, el log se conserva; botón <b>Reactivar</b> en la pestaña Cuentas.</li>
+<li>Los logs de los registrados están en <code>data/users/&lt;indicativo&gt;</code> en el servidor.</li>
+</ul>
+
+<h2 id="pcsync">21. Sincronización con Swisslog (PC)</h2>
+<p><b>Archivo › Sincronizar con Swisslog (PC)…</b>: sincronización en ambos sentidos entre Swisslog en su PC Windows y el log en línea, mediante un pequeño programa para Windows.</p>
+<h3>Instalación</h3>
+<ol>
+<li>Indique la ruta de su base Swisslog (p. ej. <code>C:\Swisslog5\DB\ON6DP\on6dp.mdb</code>), la carpeta donde dejar los archivos ADIF y el intervalo en minutos, luego <b>Crear la clave y descargar el programa</b>.</li>
+<li>Descomprima <code>SWISSLOG-Web-Sync.zip</code> en el PC (p. ej. <code>C:\Swisslog5</code>) y lea <code>LISEZMOI.txt</code>. Los ajustes están en <code>config.json</code> (ruta de la base, carpeta de importación, intervalo), editable con el Bloc de notas.</li>
+<li><b>Synchroniser-maintenant.cmd</b>: una primera pasada, visible. La primera vez se compara todo el log Swisslog en paquetes de 1000 QSO (unos minutos para 165 000 QSO); los QSO ya presentes en línea no se copian de nuevo.</li>
+<li><b>Installer-synchro-automatique.cmd</b>: el programa funciona luego en segundo plano cada X minutos. <b>Desinstaller-synchro.cmd</b> lo detiene y lo retira.</li>
+</ol>
+<h3>Funcionamiento</h3>
+<ul>
+<li><b>PC → en línea</b>: los QSO nuevos de la base Swisslog se añaden al log en línea. Un QSO ya presente (mismo indicativo, fecha y banda, hora con 2 minutos de margen, modo ignorado) no se copia de nuevo; si Swisslog tiene un modo más preciso (PSK63 en lugar de PSK), ese modo se aplica al QSO en línea.</li>
+<li><b>en línea → PC</b>: los QSO hechos en el log en línea (o recibidos de WSJT-X, N1MM…) llegan en un archivo ADIF a la carpeta de importación, para importarlo en Swisslog (Archivo › Importación › ADIF); un globo de Windows avisa. Solo se envían los QSO hechos en línea después de crear la clave.</li>
+<li>No hace falta abrir <b>ni la página web ni Swisslog</b>: basta con que la sesión de Windows esté abierta y el PC tenga internet. El programa lee la base incluso con Swisslog abierto.</li>
+<li>El programa arranca en cada <b>inicio de sesión de Windows</b> (acceso directo en la carpeta Inicio, <code>shell:startup</code>), no antes de iniciar sesión. No se pierde nada con el PC apagado: continúa tras el último QSO enviado (<code>etat.json</code>).</li>
+<li>El registro <code>journal.txt</code> muestra cada pasada («x añadidos, y ya presentes, z modos precisados»).</li>
+<li>Solo pasan los QSO nuevos; una modificación o un borrado de un QSO antiguo no se sincroniza.</li>
+</ul>
+<h3>Dos PC en red</h3>
+<p>Si un 2.º PC usa la base Swisslog del 1.er PC (recurso compartido en red), instale el programa <b>solo en el PC que tiene la base</b>: los QSO introducidos desde el 2.º PC se escriben en esa base y también se envían en línea. Ese PC debe estar encendido, con la sesión abierta. No instale un 2.º programa para la misma base.</p>
+<h3>Cambiar de PC</h3>
+<ol>
+<li>En el PC antiguo: <b>Desinstaller-synchro.cmd</b>; importe en Swisslog los archivos ADIF que queden en la carpeta de importación.</li>
+<li>Copie toda la carpeta del programa (con <code>config.json</code> y <code>etat.json</code>) al nuevo PC; corrija las rutas en <code>config.json</code> si hace falta.</li>
+<li><b>Synchroniser-maintenant.cmd</b> para comprobar, luego <b>Installer-synchro-automatique.cmd</b>.</li>
+</ol>
+<p>Sin la carpeta antigua: genere una clave nueva y descargue el programa; la primera pasada vuelve a comparar todo el log, sin crear duplicados.</p>
+<h3>La clave</h3>
+<ul>
+<li>La clave es personal y da acceso a su log: no la muestre. <b>Nueva clave + descargar el programa</b> desactiva la antigua (el programa instalado debe reemplazarse); <b>Suprimir la clave</b> corta el acceso.</li>
+<li>Más QSO en línea que en Swisslog tras una sincronización: <b>Funciones › Suprimir › Buscar / suprimir QSO duplicados</b> con «con 2 minutos de margen», «Ignorar el modo», «Solo los duplicados creados por la sincronización del PC» y «Conservar el modo preciso de Swisslog» (capítulo 6).</li>
+</ul>
+</main>
+</body>
+</html>
