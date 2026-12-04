@@ -6727,6 +6727,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.78'),
+    el('ul', {}, ['Club Log : un refus (HTTP 403) affiche un message clair (e-mail, mot de passe d’application, clé API, ou adresse du serveur bloquée) au lieu de la page HTML ; la définition du DXCC s’arrête au premier refus pour ne pas faire bloquer le serveur par Club Log'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.77'),
     el('ul', {}, ['LoTW / eQSL : le carnet se rafraîchit tout seul à la fin de chaque synchronisation, aussi pour la synchronisation automatique (confirmations toutes les X heures) et pour l’envoi par TQSL du PC — plus besoin de rafraîchir à la main'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.76'),

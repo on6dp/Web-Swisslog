@@ -20,7 +20,7 @@ const statMatrix = require('./lib/statmatrix');
 const { Cluster } = require('./lib/cluster');
 const { Wsjtx } = require('./lib/wsjtx');
 const { UdpLog } = require('./lib/udplog');
-const { OnlineLogs } = require('./lib/onlinelogs');
+const { OnlineLogs, clublogErr } = require('./lib/onlinelogs');
 const { SwUpdates } = require('./lib/swupdates');
 const { QslSync } = require('./lib/qslsync');
 const { I18N, LANGS, LANG_IX } = require('./public/i18n.js');
@@ -39,7 +39,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '1.77'; // à augmenter à chaque mise à jour publiée
+const VERSION = '1.78'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-04'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -645,12 +645,13 @@ function clublogDxcc(o) {
       const q = rows[i], dt = `${q.qso_date}T${String(q.time_on || '00:00:00').padEnd(8, ':00').slice(0, 8)}Z`;
       try {
         const r = await fetch('https://clublog.org/dxcc?' + new URLSearchParams({ call: q.call, date: dt, api: c.apikey, full: '1' }), { signal: AbortSignal.timeout((+c.timeout || 15) * 1000) });
+        if (r.status === 403) throw Object.assign(new Error(clublogErr(403, '')), { fatal: true }); // pas d'autres essais : Club Log bloquerait l'adresse du serveur
         if (!r.ok) throw new Error('HTTP ' + r.status); const d = await r.json(); fails = 0;
         let x = {}; try { x = JSON.parse(q.extra || '{}') || {}; } catch (_) {} x.app_on6dplog_clublog_dxcc = 'Y';
         if (d && +d.DXCC && +d.DXCC !== +q.dxcc) { up.run(+d.DXCC, d.Name || q.country, d.Continent || q.cont, +d.CQZ || q.cqz, JSON.stringify(x), q.id);
           const t = `${q.call}  ${q.qso_date}  ${q.country || '?'} (${q.dxcc || '-'})  →  ${d.Name} (${d.DXCC})`; j.fixed.push(t); j.qsl.push({ id: q.id, call: q.call, date: q.qso_date, band: '', mode: '', qsl: '' }); j.say('Corrigé : ' + t); }
         else mark.run(JSON.stringify(x), q.id);
-      } catch (e) { j.errors.push({ call: q.call, date: q.qso_date, msg: e.message }); if (++fails >= 5) { j.say('Arrêt : Club Log ne répond pas (' + e.message + ').'); break; } }
+      } catch (e) { if (e.fatal) throw e; j.errors.push({ call: q.call, date: q.qso_date, msg: e.message }); if (++fails >= 5) { j.say('Arrêt : Club Log ne répond pas (' + e.message + ').'); break; } }
       j.pct = Math.round(((i + 1) / rows.length) * 100); await new Promise((ok) => setTimeout(ok, 250));
     }
     j.say(`Terminé : ${j.fixed.length} QSO corrigé(s).`);
@@ -837,7 +838,7 @@ function bulkUpload(svc, o) {
       const fd = new FormData(); fd.append('email', c.email); fd.append('password', c.password); fd.append('callsign', o.call || rows[0].station_callsign || ''); fd.append('api', c.apikey); fd.append('clear', '0');
       fd.append('file', new Blob(['<ADIF_VER:5>3.1.0 <EOH>\n' + rows.map((q) => rowToAdif(q)).join('\n')], { type: 'text/plain' }), 'log.adi');
       const r = await fetch('https://clublog.org/putlogs.php', { method: 'POST', body: fd, signal: AbortSignal.timeout((+o.timeout || 60) * 1000) }), t = await r.text();
-      j.say('Club Log : ' + t.slice(0, 300)); if (!r.ok) throw new Error('Club Log : HTTP ' + r.status);
+      if (!r.ok) throw new Error(clublogErr(r.status, t)); j.say('Club Log : ' + (t.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 300) || 'OK'));
       for (const q of rows) markUploaded(q.id, [{ svc: 'Club Log', ok: true }]); j.say(`${rows.length} QSO marqués « envoyés à Club Log ».`); return;
     }
     const only = { hamlog: 'hamlog', hamqth: 'hamqth', hrdlog: 'hrdlog', qrz: 'qrz' }[svc]; let ok = 0; j.fails = 0;
