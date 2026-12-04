@@ -2061,7 +2061,8 @@ const udplogSub = (ev, d) => {
     for (const r of d.results) if (!r.ok && !r.silent) alertWin(`${r.svc} : le QSO avec ${d.call} n\u2019a pas été envoyé.\n${r.msg}`, 'Avertissement');
     return; }
   // LoTW / eQSL (fenêtre, automatique, ou envoi par TQSL du PC) : le carnet se rafraîchit tout seul
-  if (ev === 'qslsync' && d.done) { clearTimeout(udplogSub.q); udplogSub.q = setTimeout(async () => { try { await load(); } catch (_) {} const s = document.getElementById('st-right'); const nm = { eqsl: 'eQSL', lotw: 'LoTW', clmatch: 'Club Log (confirmations)', cldxcc: 'Club Log (DXCC)', up_clublog: 'Club Log', pcstatus: 'des statuts avec Swisslog (PC)' }[d.kind]; if (s && (nm || d.kind === 'lotwpc')) s.textContent = d.kind === 'lotwpc' ? `LoTW : ${d.marked || 0} QSO marqués « LOTW envoyé »` : `Synchronisation ${nm} terminée : carnet mis à jour`; }, 600); return; }
+  if (ev === 'qslsync' && d.done && d.kind === 'pcstatus' && wins.has && wins.has('pcsync')) { clearTimeout(udplogSub.w); udplogSub.w = setTimeout(() => { try { winPcSync(); } catch (_) {} }, 1500); }
+  if (ev === 'qslsync' && d.done) { clearTimeout(udplogSub.q); udplogSub.q = setTimeout(async () => { try { await load(); } catch (_) {} const s = document.getElementById('st-right'); const nm = { eqsl: 'eQSL', lotw: 'LoTW', clmatch: 'Club Log (confirmations)', cldxcc: 'Club Log (DXCC)', up_clublog: 'Club Log', pcstatus: 'des statuts avec Swisslog (PC)' }[d.kind]; if (s && (nm || d.kind === 'lotwpc')) s.textContent = d.kind === 'lotwpc' ? `LoTW : ${d.marked || 0} QSO marqués « LOTW envoyé »` : d.kind === 'pcstatus' ? `${t('Statuts repris de Swisslog (PC)')} : ${d.marked || 0} ${t('QSO mis à jour')} — ${t('carnet rafraîchi')}` : `Synchronisation ${nm} terminée : carnet mis à jour`; }, 600); return; }
   if (ev !== 'udplog') return; clearTimeout(udplogSub.t); udplogSub.t = setTimeout(() => load(), 400); const s = document.getElementById('st-right'); if (s) s.textContent = `QSO enregistré en temps réel : ${d.call}`; };
 setTimeout(() => { clusterSubs.add(udplogSub); clusterStream(); }, 1500);
 // ---------------------------------------------------------------- Options › Carnets de trafic en ligne (CLUBLOG, eQSL, HAMLOG, HAMQTH, HRDLOG, QRZ, UDP)
@@ -6759,6 +6760,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.91'),
+    el('ul', {}, ['Synchronisation avec Swisslog (PC) : le message en bas à droite dit combien de QSO ont reçu leurs statuts à chaque paquet (« Statuts repris de Swisslog (PC) : N QSO mis à jour ») au lieu de « terminée », car le premier passage compare tout le log par paquets de 1000 ; la fenêtre Fichier › Synchroniser avec Swisslog (PC), si elle est ouverte, se met à jour toute seule'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.90'),
     el('ul', {}, ['Synchronisation avec Swisslog (PC) : un QSO est aussi vu « LoTW envoyé » / « eQSL envoyé » quand Swisslog a rempli la date d’envoi (et plus seulement la case ou le statut) ; noms de colonnes Swisslog reconnus quelle que soit leur écriture (majuscules / minuscules)', 'Fichier › Synchroniser avec Swisslog (PC) : détail des 5 derniers QSO reçus pour les statuts (champs LoTW / eQSL tels que Swisslog les donne), pour vérifier'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.89'),
