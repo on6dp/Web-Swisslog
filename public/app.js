@@ -6663,6 +6663,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.60'),
+    el('ul', {}, ['Synchronisation avec Swisslog (PC) : correction « Syntax error (missing operator) in query expression BAND » (BAND et MODE sont des mots réservés d’Access) ; le programme affiche le message du serveur en cas d’erreur (clé invalide…)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.59'),
     el('ul', {}, ['Assistance › Imprime les Cartes QSL, page 2 « Imprimer les cartes QSL » comme Swisslog : à gauche la marche à suivre, 1) rapport QSL, 2) Imprimer (QSO sélectionnés ou tous), 3) Place QSL Env. ; à droite le groupe « QSL Print intern » (clic, Ctrl+clic, Maj+clic). Page 3 « Il y a déjà des QSO’s sélectionnés » : Fin ou Conserver (la sélection est reproposée à la prochaine ouverture)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.58'),

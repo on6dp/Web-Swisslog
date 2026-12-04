@@ -65,8 +65,9 @@ function Push {
   $st = Load-State
   $cn = Open-Mdb
   try {
-    $bands = Query $cn 'SELECT BANDID, BAND FROM BANDS'
-    $modes = Query $cn 'SELECT MODEID, MODE FROM MODES'
+    # BAND et MODE sont des mots réservés pour Access (Jet) : SELECT *
+    $bands = Query $cn 'SELECT * FROM BANDS'
+    $modes = Query $cn 'SELECT * FROM MODES'
     $myqth = Query $cn 'SELECT * FROM MYQTH'
     $rows = Query $cn ('SELECT * FROM LOGBOOK WHERE L_QSONR > ' + [int]$st.lastQsonr + ' ORDER BY L_QSONR')
     if ($rows.Count -eq 0) { return 0 }
@@ -107,9 +108,16 @@ function Pull {
   return [int]$r.n
 }
 
+# message d'erreur du serveur (ex. « Clé de synchronisation invalide ») au lieu du seul code HTTP
+function ErrText($e) {
+  $m = $e.Exception.Message
+  try { $resp = $e.Exception.Response; if ($resp) { $sr = New-Object IO.StreamReader($resp.GetResponseStream()); $b = $sr.ReadToEnd(); $j = $b | ConvertFrom-Json; if ($j.error) { $m = $m + ' — ' + $j.error } } } catch {}
+  if ($m -match '401') { $m = $m + ' (la clé de config.json ne correspond plus : dans le log en ligne, Fichier › Synchroniser avec Swisslog (PC) › Nouvelle clé + télécharger le programme, puis remplacez ce dossier)' }
+  return $m
+}
 function Cycle {
-  try { [void](Push) } catch { Log ("ERREUR PC -> en ligne : " + $_.Exception.Message) }
-  try { [void](Pull) } catch { Log ("ERREUR en ligne -> PC : " + $_.Exception.Message) }
+  try { [void](Push) } catch { Log ("ERREUR PC -> en ligne : " + (ErrText $_)) }
+  try { [void](Pull) } catch { Log ("ERREUR en ligne -> PC : " + (ErrText $_)) }
 }
 
 Log ("Synchronisation avec " + $base + ($(if ($Once) { " (une fois)" } else { " toutes les $every minutes" })))
