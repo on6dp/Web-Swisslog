@@ -15,7 +15,7 @@ const api = async (url, opt = {}) => {
   const r = await fetch(url, opt);
   const j = await r.json().catch(() => ({}));
   if (r.status === 401 && j.login) { location.reload(); throw new Error('Connexion requise'); }
-  if (!r.ok) throw new Error(j.error || r.statusText);
+  if (!r.ok) throw Object.assign(new Error(j.error || r.statusText), { data: j });
   return j;
 };
 const jpost = (url, body, method = 'POST') => api(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -937,7 +937,9 @@ async function winQslSync(kind) {
     errT.replaceChildren(...j.errors.map((e) => el('tr', {}, ...[e.call || '', e.date ? fmtDate(e.date) : '', e.time || '', e.band || '', e.mode || '', e.msg || ''].map((v) => el('td', {}, String(v))))));
     qslT.replaceChildren(...j.qsl.map((q) => el('tr', {}, ...[q.call, fmtDate(q.date), q.band || '', q.mode || '', q.qsl ? fmtDate(q.qsl) : ''].map((v) => el('td', {}, String(v))))));
     if (j.done) { clearInterval(timer); timer = null; runB.disabled = stepB.disabled = false; stopB.disabled = true; loadFiles(); load(); if (j.manual) tab(2); } };
-  const run = async (steps) => { try { const r = await jpost('/api/qslsync/start', { kind, steps, opts: opts() }); job = r.id; runB.disabled = stepB.disabled = true; stopB.disabled = false; logBox.textContent = ''; timer = setInterval(poll, 1000); poll(); tab(0); } catch (e) { alertWin(e.message); } };
+  // se raccrocher à une synchronisation déjà en cours (fenêtre fermée puis rouverte) : son journal s'affiche et « Arrêt » l'interrompt
+  const attach = (jid) => { job = jid; runB.disabled = stepB.disabled = true; stopB.disabled = false; if (timer) clearInterval(timer); timer = setInterval(poll, 1000); poll(); tab(0); };
+  const run = async (steps) => { try { const r = await jpost('/api/qslsync/start', { kind, steps, opts: opts() }); job = r.id; runB.disabled = stepB.disabled = true; stopB.disabled = false; logBox.textContent = ''; timer = setInterval(poll, 1000); poll(); tab(0); } catch (e) { if (e.data && e.data.job) { attach(e.data.job); infoWin(e.message + ' : son journal s’affiche ci-dessous. « Arrêt » l’interrompt.'); } else alertWin(e.message); } };
   const loadFiles = async () => { const l = await api('/api/qslsync/files').catch(() => []);
     filesBox.replaceChildren(el('p', { class: 'hint' }, L ? 'Sans TQSL sur le serveur : téléchargez le fichier lotw-….adi, signez-le et envoyez-le avec TQSL sur votre PC, puis « Marquer envoyé ».' : 'Fichiers reçus d’eQSL.cc.'),
       el('table', { class: 'mini-table' }, el('thead', {}, el('tr', {}, ...['Fichier', 'Taille', 'Date', ''].map((h) => el('th', {}, h)))), el('tbody', {}, ...l.map((f) => el('tr', {}, el('td', {}, f.name), el('td', {}, (f.size / 1024).toFixed(1) + ' ko'), el('td', {}, new Date(f.date).toLocaleString('fr-BE')),
@@ -960,6 +962,7 @@ async function winQslSync(kind) {
   const runB = el('button', { class: 'ok', onclick: () => run(null) }, L ? 'Synchronisation LOTW' : 'Synchronisation eQSL'), stopB = el('button', { disabled: true, onclick: () => job && jpost('/api/qslsync/job/' + job, {}, 'DELETE') }, 'Arrêt');
   const stepB = el('button', { onclick: () => run([sel]) }, L ? 'Exécuter l’étape' : 'Démarrer sync');
   drawSteps(''); drawPanel();
+  api('/api/qslsync/running?kind=' + kind).then((r) => { if (r && r.id) attach(r.id); }).catch(() => {});
   makeWin(id, L ? 'Opérations LOTW' : 'Opérations eQSL', el('div', { class: 'qsw' }, el('div', { class: 'tabs' }, ...tabs),
     el('div', { class: 'wbtns', style: 'justify-content:flex-start' }, runB, stopB, el('button', { onclick: () => window.open(L ? 'https://lotw.arrl.org/lotwuser/default' : 'https://www.eqsl.cc/qslcard/Index.cfm', '_blank', 'noopener') }, L ? 'Ouvrir la page Web LOTW' : 'Ouvrir la page Web eQSL')),
     box, el('div', { class: 'wbtns' }, stepB, el('span', { style: 'flex:1' }), el('button', { onclick: () => { if (timer) clearInterval(timer); closeWin(id); } }, 'Fermer'))), { w: 1000, h: 640, x: 120, y: 20 });
@@ -6702,6 +6705,9 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.71'),
+    el('ul', {}, ['Synchronisation LOTW / eQSL : en rouvrant la fenêtre pendant une synchronisation, son journal s’affiche et « Arrêt » est actif (avant : « Une synchronisation est déjà en cours » sans pouvoir l’arrêter)',
+      '« Arrêt » interrompt vraiment le téléchargement en cours (LoTW, eQSL) ou TQSL, au plus tard après 3 secondes ; une synchronisation bloquée depuis 30 minutes est abandonnée d’elle-même'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.70'),
     el('ul', {}, ['Transceiver en split (le VFO d’émission n’est pas le VFO choisi) : « TX » en rouge sur le VFO qui émet et « RX » en vert sur celui qui reçoit, dans la barre d’outils et dans l’Interface Transceiver ; hors split, pas d’étiquette',
       'Transceiver : l’afficheur 2 (VFO B / SUB) devient gris quand le récepteur SUB est coupé sur le TRX (réception simple) ; pareil pour l’afficheur 1 si le MAIN est coupé (commande FR des Yaesu FTDX101 / FTX-1)',
