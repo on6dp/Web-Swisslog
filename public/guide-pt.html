@@ -51,6 +51,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <a href="#depannage">19. Resolução de problemas</a>
 <a href="#comptes">20. Registo e contas</a>
 <a href="#pcsync">21. Sincronização com o Swisslog (PC)</a>
+<a href="#urlink">22. Sincronização com o Ultimate Remote</a>
 </nav>
 <main>
 <h1>Guia do utilizador</h1>
@@ -106,6 +107,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li><b>Importação de QSO</b>: ADIF, CSV, Cabrillo, ficheiros de texto e a base Swisslog (Access); os duplicados são ignorados.</li>
 <li><b>Exportar dados</b>: ADIF, CSV, Cabrillo; <b>Exportar log para WSJT-X/JTDX</b>.</li>
 <li><b>Sincronizar com o Swisslog (PC)…</b>: ver o capítulo 21.</li>
+<li><b>Sincronizar com o Ultimate Remote…</b>: ver o capítulo 22.</li>
 <li><b>Cópia de segurança…</b> descarrega o livro (.db); <b>Restaurar…</b> repõe-no. Faça-o com regularidade, e sempre antes de apagar em massa.</li>
 <li><b>Imprimir</b>: os QSO selecionados ou todos, com pré-visualização.</li>
 </ul>
@@ -298,6 +300,18 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 </ul>
 <h3>LoTW automático</h3>
 <p>Em <b>Ferramentas › Sincronização LOTW › Configuração › Automático</b>: marque «Assinar e enviar para o LoTW com o TQSL do meu PC» e escolha <b>Enviar os QSO a partir de</b>. Em cada passagem, o programa do PC assina e envia para o LoTW, com o TQSL e o certificado do PC, os QSO ainda não «LOTW enviado» desde essa data; depois são marcados «LOTW enviado» no log. «Descarregar e importar as confirmações a cada X horas» obtém também as confirmações LoTW no servidor. O programa do PC atualiza-se sozinho (a partir da versão 2; para substituir uma versão 1: <b>Só o programa (atualização)</b>, descomprimido por cima da pasta antiga).</p>
+<h2 id="urlink">22. Sincronização com o Ultimate Remote</h2>
+<p><b>Ficheiro › Sincronizar com o Ultimate Remote…</b>: o <b>Ultimate Remote</b> (controlo remoto de uma estação, <code>github.com/on6dp/Ultimate-Remote</code>) recolhe os QSO deste livro e junta-os ao seu livro; no outro sentido, envia os seus QSO para este livro por UDP.</p>
+<h3>Este livro → Ultimate Remote</h3>
+<ol>
+<li><b>Criar a chave</b>, depois <b>📋</b> para a copiar: só é mostrada uma vez.</li>
+<li>No Ultimate Remote (administrador): <b>Logbooks › ⚙ Configuration › SWISSLOG WEB</b>: marque <b>Ativo</b>, cole o <b>endereço</b> indicado na janela (<code>http://127.0.0.1:9100</code> quando o Ultimate Remote corre no mesmo servidor; senão, o endereço internet do livro) e a <b>chave</b>, escolha <b>Todo o livro</b> ou <b>A partir de agora</b>, e <b>OK</b>.</li>
+<li>Cada QSO chega ao Ultimate Remote com o <b>indicativo que o fez</b> (STATION_CALLSIGN: ON6DP, OP0P, ON6DP/P…); um QSO sem indicativo de estação recebe o do livro.</li>
+<li>O Ultimate Remote recolhe os QSO em lotes de 1000 (primeira passagem com «Todo o livro»: alguns minutos para 165 000 QSO) e depois, a cada minuto, os novos. Os duplicados (mesmo indicativo, banda e modo com 30 minutos de margem) são ignorados; o Ultimate Remote não reenvia os QSO recolhidos para os livros online.</li>
+</ol>
+<p>A janela mostra a data da última recolha e o número de QSO recolhidos. As alterações e eliminações de QSO já recolhidos não são transmitidas. Esta chave é distinta da do programa do PC (capítulo 21): uma não incomoda a outra. <b>Nova chave</b> desativa a antiga; <b>Apagar a chave</b> para a recolha.</p>
+<h3>Ultimate Remote → este livro</h3>
+<p><b>Opções › Interface de modos digitais › Definições UDP WSJT-X / JTDX / MSHV / JS8Call</b>, quadro «SÓ os pedidos de registo de QSO»: uma posição <b>Ativa</b> numa porta livre (p. ex. <b>2238</b>). No Ultimate Remote, separador <b>UDP</b> da configuração: endereço <code>127.0.0.1</code> (mesmo servidor), porta 2238, formato «WSJT-X Logged ADIF», e os seus indicativos em <b>Indicatifs</b> (p. ex. <code>ON6DP OP0P</code>). Um QSO que volta assim a este livro não é copiado uma segunda vez no Ultimate Remote.</p>
 </main>
 </body>
 </html>

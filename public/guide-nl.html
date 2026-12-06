@@ -51,6 +51,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <a href="#depannage">19. Probleemoplossing</a>
 <a href="#comptes">20. Inschrijving en accounts</a>
 <a href="#pcsync">21. Synchronisatie met Swisslog (pc)</a>
+<a href="#urlink">22. Synchronisatie met Ultimate Remote</a>
 </nav>
 <main>
 <h1>Gebruikershandleiding</h1>
@@ -106,6 +107,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li><b>QSO's importeren</b>: ADIF, CSV, Cabrillo, tekstbestanden en de Swisslog-databank (Access); dubbels worden overgeslagen.</li>
 <li><b>Gegevens exporteren</b>: ADIF, CSV, Cabrillo; <b>Log exporteren naar WSJT-X/JTDX</b>.</li>
 <li><b>Synchroniseren met Swisslog (pc)…</b>: zie hoofdstuk 21.</li>
+<li><b>Synchroniseren met Ultimate Remote…</b>: zie hoofdstuk 22.</li>
 <li><b>Back-up…</b> downloadt het logboek (.db); <b>Herstellen…</b> zet het terug. Doe dit regelmatig, en altijd vóór een massaverwijdering.</li>
 <li><b>Afdrukken</b>: de geselecteerde of alle QSO's, met voorbeeld.</li>
 </ul>
@@ -298,6 +300,18 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 </ul>
 <h3>LoTW automatisch</h3>
 <p>In <b>Extra › LOTW-synchronisatie › Configuratie › Automatisch</b>: vink „Ondertekenen en naar LoTW sturen met TQSL van mijn pc” aan en kies <b>QSO’s versturen vanaf</b>. Bij elke doorgang ondertekent het pc-programma met TQSL en het certificaat van de pc de QSO’s die nog niet „LOTW verzonden” zijn sinds die datum en stuurt ze naar LoTW; daarna worden ze in de log als „LOTW verzonden” gemarkeerd. „Bevestigingen elke X uur downloaden en importeren” haalt ook de LoTW-bevestigingen op de server op. Het pc-programma werkt zichzelf bij (vanaf versie 2; om een versie 1 te vervangen: <b>Alleen programma (bijwerking)</b>, uitpakken over de oude map).</p>
+<h2 id="urlink">22. Synchronisatie met Ultimate Remote</h2>
+<p><b>Bestand › Synchroniseren met Ultimate Remote…</b>: <b>Ultimate Remote</b> (afstandsbediening van een station, <code>github.com/on6dp/Ultimate-Remote</code>) haalt de QSO's van dit log op en voegt ze toe aan zijn logboek; in de andere richting stuurt het zijn QSO's via UDP naar dit log.</p>
+<h3>Dit log → Ultimate Remote</h3>
+<ol>
+<li><b>Sleutel aanmaken</b>, dan <b>📋</b> om hem te kopiëren: hij wordt maar één keer getoond.</li>
+<li>In Ultimate Remote (beheerder): <b>Logbooks › ⚙ Configuration › SWISSLOG WEB</b>: vink <b>Actief</b> aan, plak het <b>adres</b> uit het venster (<code>http://127.0.0.1:9100</code> als Ultimate Remote op dezelfde server draait, anders het internetadres van het log) en de <b>sleutel</b>, kies <b>Heel het log</b> of <b>Vanaf nu</b>, en <b>OK</b>.</li>
+<li>Elk QSO komt in Ultimate Remote onder de <b>roepnaam die het maakte</b> (STATION_CALLSIGN: ON6DP, OP0P, ON6DP/P…); een QSO zonder stationsroepnaam krijgt die van het log.</li>
+<li>Ultimate Remote haalt de QSO's op per 1000 (eerste keer met „Heel het log”: enkele minuten voor 165 000 QSO's), daarna elke minuut de nieuwe. Dubbele (zelfde roepnaam, band en mode binnen 30 minuten) worden genegeerd; opgehaalde QSO's worden door Ultimate Remote niet opnieuw naar de online logs gestuurd.</li>
+</ol>
+<p>Het venster toont de datum van de laatste ophaling en het aantal opgehaalde QSO's. Wijzigingen en verwijderingen van reeds opgehaalde QSO's worden niet doorgegeven. Deze sleutel staat los van die van het pc-programma (hoofdstuk 21): de ene stoort de andere niet. <b>Nieuwe sleutel</b> schakelt de oude uit; <b>Sleutel verwijderen</b> stopt het ophalen.</p>
+<h3>Ultimate Remote → dit log</h3>
+<p><b>Opties › Interface digitale modes › WSJT-X / JTDX / MSHV / JS8Call UDP-instellingen</b>, kader „ALLEEN verzoeken om QSO's te loggen”: één <b>actieve</b> plaats op een vrije poort (bv. <b>2238</b>). In Ultimate Remote, tabblad <b>UDP</b> van de configuratie: adres <code>127.0.0.1</code> (zelfde server), poort 2238, formaat „WSJT-X Logged ADIF”, en uw roepnamen in <b>Indicatifs</b> (bv. <code>ON6DP OP0P</code>). Een QSO dat zo in dit log terugkomt, wordt geen tweede keer in Ultimate Remote gekopieerd.</p>
 </main>
 </body>
 </html>

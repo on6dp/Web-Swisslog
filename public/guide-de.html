@@ -51,6 +51,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <a href="#depannage">19. Fehlerbehebung</a>
 <a href="#comptes">20. Registrierung und Konten</a>
 <a href="#pcsync">21. Synchronisation mit Swisslog (PC)</a>
+<a href="#urlink">22. Synchronisation mit Ultimate Remote</a>
 </nav>
 <main>
 <h1>Benutzerhandbuch</h1>
@@ -106,6 +107,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li><b>QSO-Import</b>: ADIF, CSV, Cabrillo, Textdateien und die Swisslog-Datenbank (Access); Doppel werden übergangen.</li>
 <li><b>Daten exportieren</b>: ADIF, CSV, Cabrillo; <b>Log-Export nach WSJT-X/JTDX</b>.</li>
 <li><b>Mit Swisslog (PC) synchronisieren…</b>: siehe Kapitel 21.</li>
+<li><b>Mit Ultimate Remote synchronisieren…</b>: siehe Kapitel 22.</li>
 <li><b>Sicherung…</b> lädt das Logbuch herunter (.db); <b>Wiederherstellen…</b> spielt es zurück. Regelmäßig machen, und immer vor einem Massenlöschen.</li>
 <li><b>Drucken</b>: gewählte oder alle QSOs, mit Vorschau.</li>
 </ul>
@@ -298,6 +300,18 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 </ul>
 <h3>LoTW automatisch</h3>
 <p>Unter <b>Werkzeuge › LOTW-Synchronisation › Konfiguration › Automatisch</b>: „Mit TQSL meines PCs signieren und zu LoTW senden“ anhaken und <b>QSOs senden ab</b> wählen. Bei jedem Durchlauf signiert das PC-Programm mit TQSL und dem Zertifikat des PCs die noch nicht „LOTW gesendet“ QSOs ab diesem Datum und sendet sie zu LoTW; danach werden sie im Log als „LOTW gesendet“ markiert. „Bestätigungen alle X Stunden herunterladen und importieren“ holt zusätzlich die LoTW-Bestätigungen auf den Server. Das PC-Programm aktualisiert sich selbst (ab Version 2; um eine Version 1 zu ersetzen: <b>Nur Programm (Aktualisierung)</b>, über den alten Ordner entpacken).</p>
+<h2 id="urlink">22. Synchronisation mit Ultimate Remote</h2>
+<p><b>Datei › Mit Ultimate Remote synchronisieren…</b>: <b>Ultimate Remote</b> (Fernsteuerung einer Station, <code>github.com/on6dp/Ultimate-Remote</code>) holt die QSOs dieses Logs ab und fügt sie seinem Logbuch hinzu; in der anderen Richtung sendet es seine QSOs per UDP an dieses Log.</p>
+<h3>Dieses Log → Ultimate Remote</h3>
+<ol>
+<li><b>Schlüssel erstellen</b>, dann <b>📋</b> zum Kopieren: er wird nur einmal angezeigt.</li>
+<li>In Ultimate Remote (Administrator): <b>Logbooks › ⚙ Configuration › SWISSLOG WEB</b>: <b>Aktiv</b> ankreuzen, die im Fenster angegebene <b>Adresse</b> (<code>http://127.0.0.1:9100</code>, wenn Ultimate Remote auf demselben Server läuft, sonst die Internetadresse des Logs) und den <b>Schlüssel</b> einfügen, <b>Ganzes Log</b> oder <b>Ab jetzt</b>, und <b>OK</b>.</li>
+<li>Jedes QSO kommt in Ultimate Remote unter dem <b>Rufzeichen an, mit dem es gefahren wurde</b> (STATION_CALLSIGN: ON6DP, OP0P, ON6DP/P…); ein QSO ohne Stationsrufzeichen erhält das des Logs.</li>
+<li>Ultimate Remote holt die QSOs in Paketen zu 1000 ab (erster Durchgang mit „Ganzes Log“: einige Minuten für 165 000 QSOs), danach jede Minute die neuen. Doppelte (gleiches Rufzeichen, Band und Betriebsart innerhalb von 30 Minuten) werden ignoriert; abgeholte QSOs werden von Ultimate Remote nicht erneut an die Online-Logs gesendet.</li>
+</ol>
+<p>Das Fenster zeigt das Datum der letzten Abholung und die Zahl der abgeholten QSOs. Änderungen und Löschungen bereits abgeholter QSOs werden nicht übertragen. Dieser Schlüssel ist unabhängig vom Schlüssel des PC-Programms (Kapitel 21): der eine stört den anderen nicht. <b>Neuer Schlüssel</b> deaktiviert den alten; <b>Schlüssel löschen</b> beendet die Abholung.</p>
+<h3>Ultimate Remote → dieses Log</h3>
+<p><b>Optionen › Schnittstelle Digitale Betriebsarten › WSJT-X / JTDX / MSHV / JS8Call UDP-Einstellungen</b>, Rahmen „NUR QSO-Log-Anfragen“: ein <b>aktiver</b> Platz auf einem freien Port (z. B. <b>2238</b>). In Ultimate Remote, Reiter <b>UDP</b> der Konfiguration: Adresse <code>127.0.0.1</code> (derselbe Server), Port 2238, Format „WSJT-X Logged ADIF“ und Ihre Rufzeichen unter <b>Indicatifs</b> (z. B. <code>ON6DP OP0P</code>). Ein QSO, das so in dieses Log zurückkommt, wird nicht ein zweites Mal in Ultimate Remote kopiert.</p>
 </main>
 </body>
 </html>

@@ -51,6 +51,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <a href="#depannage">19. Dépannage</a>
 <a href="#comptes">20. Inscription et comptes</a>
 <a href="#pcsync">21. Synchronisation avec Swisslog (PC)</a>
+<a href="#urlink">22. Synchronisation avec Ultimate Remote</a>
 </nav>
 <main>
 <h1>Guide de l'utilisateur</h1>
@@ -106,6 +107,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li><b>Importation QSO's</b> : ADIF, CSV, Cabrillo, fichiers texte et la base Swisslog (Access) ; les doublons sont ignorés.</li>
 <li><b>Exporte les données</b> : ADIF, CSV, Cabrillo ; <b>Export de log vers WSJT-X/JTDX</b>.</li>
 <li><b>Synchroniser avec Swisslog (PC)…</b> : voir le chapitre 21.</li>
+<li><b>Synchroniser avec Ultimate Remote…</b> : voir le chapitre 22.</li>
 <li><b>Sauvegarde…</b> télécharge le carnet (.db) ; <b>Restaure…</b> le remet en place. Faites-en régulièrement, et toujours avant une suppression en masse.</li>
 <li><b>Imprime</b> : les QSO sélectionnés ou tous, avec aperçu.</li>
 </ul>
@@ -298,6 +300,18 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 </ul>
 <h3>LoTW automatique</h3>
 <p>Dans <b>Outils › Synchronisation LOTW › Configuration › Automatique</b> : cochez « Signer et envoyer à LoTW avec TQSL de mon PC » et choisissez <b>Envoyer les QSO à partir du</b>. À chaque passage, le programme du PC signe et envoie à LoTW, avec TQSL et le certificat du PC, les QSO pas encore « LOTW envoyé » depuis cette date ; ils sont ensuite marqués « LOTW envoyé » dans le log. « Télécharger et importer les confirmations toutes les X heures » récupère aussi les confirmations LoTW sur le serveur. Le programme du PC se met à jour tout seul (à partir de sa version 2 ; pour remplacer une version 1 : <b>Programme seul (mise à jour)</b>, à décompresser par-dessus l’ancien dossier).</p>
+<h2 id="urlink">22. Synchronisation avec Ultimate Remote</h2>
+<p><b>Fichier › Synchroniser avec Ultimate Remote…</b> : <b>Ultimate Remote</b> (pilotage à distance d’une station, <code>github.com/on6dp/Ultimate-Remote</code>) relève les QSO de ce log et les ajoute à son carnet ; dans l’autre sens, il envoie ses QSO à ce log par UDP.</p>
+<h3>Ce log → Ultimate Remote</h3>
+<ol>
+<li><b>Créer la clé</b>, puis <b>📋</b> pour la copier : elle n’est affichée qu’une fois.</li>
+<li>Dans Ultimate Remote (administrateur) : <b>Logbooks › ⚙ Configuration › SWISSLOG WEB</b> : cochez <b>Actif</b>, collez l’<b>adresse</b> donnée par la fenêtre (<code>http://127.0.0.1:9100</code> quand Ultimate Remote tourne sur le même serveur, sinon l’adresse internet du log) et la <b>clé</b>, choisissez <b>Tout le log</b> ou <b>À partir de maintenant</b>, et <b>OK</b>.</li>
+<li>Chaque QSO arrive dans Ultimate Remote sous l’<b>indicatif qui l’a fait</b> (STATION_CALLSIGN : ON6DP, OP0P, ON6DP/P…) ; un QSO sans indicatif de station prend celui du log.</li>
+<li>Ultimate Remote relève les QSO par lots de 1000 (premier passage avec « Tout le log » : quelques minutes pour 165 000 QSO), puis chaque minute les nouveaux. Les doublons (même indicatif, bande et mode à 30 minutes près) sont ignorés ; les QSO relevés ne repartent pas d’Ultimate Remote vers les logs en ligne.</li>
+</ol>
+<p>La fenêtre montre la date de la dernière relève et le nombre de QSO relevés. Les modifications et suppressions de QSO déjà relevés ne sont pas relayées. Cette clé est distincte de celle du programme du PC (chapitre 21) : l’une ne dérange pas l’autre. <b>Nouvelle clé</b> désactive l’ancienne ; <b>Supprimer la clé</b> arrête la relève.</p>
+<h3>Ultimate Remote → ce log</h3>
+<p><b>Options › Interface Modes Numériques › WSJT-X / JTDX / MSHV / JS8Call Réglages UDP</b>, cadre « SEULEMENT les requêtes de mise en log de QSO » : un emplacement <b>Actif</b> sur un port libre (ex. <b>2238</b>). Dans Ultimate Remote, onglet <b>UDP</b> de la configuration : adresse <code>127.0.0.1</code> (même serveur), port 2238, format « WSJT-X Logged ADIF », et vos indicatifs dans <b>Indicatifs</b> (ex. <code>ON6DP OP0P</code>). Un QSO revenu ainsi dans ce log n’est pas recopié une seconde fois dans Ultimate Remote.</p>
 </main>
 </body>
 </html>

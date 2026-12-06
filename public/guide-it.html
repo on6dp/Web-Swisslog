@@ -51,6 +51,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <a href="#depannage">19. Risoluzione dei problemi</a>
 <a href="#comptes">20. Registrazione e account</a>
 <a href="#pcsync">21. Sincronizzazione con Swisslog (PC)</a>
+<a href="#urlink">22. Sincronizzazione con Ultimate Remote</a>
 </nav>
 <main>
 <h1>Guida dell'utente</h1>
@@ -106,6 +107,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li><b>Importazione QSO</b>: ADIF, CSV, Cabrillo, file di testo e il database Swisslog (Access); i doppioni sono ignorati.</li>
 <li><b>Esporta i dati</b>: ADIF, CSV, Cabrillo; <b>Esportazione del log verso WSJT-X/JTDX</b>.</li>
 <li><b>Sincronizza con Swisslog (PC)…</b>: vedere il capitolo 21.</li>
+<li><b>Sincronizza con Ultimate Remote…</b>: vedere il capitolo 22.</li>
 <li><b>Backup…</b> scarica il registro (.db); <b>Ripristina…</b> lo rimette a posto. Fatelo regolarmente, e sempre prima di un'eliminazione in massa.</li>
 <li><b>Stampa</b>: i QSO selezionati o tutti, con anteprima.</li>
 </ul>
@@ -298,6 +300,18 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 </ul>
 <h3>LoTW automatico</h3>
 <p>In <b>Strumenti › Sincronizzazione LOTW › Configurazione › Automatico</b>: spuntate «Firma e invia a LoTW con TQSL del mio PC» e scegliete <b>Invia i QSO a partire dal</b>. A ogni passaggio, il programma del PC firma e invia a LoTW, con TQSL e il certificato del PC, i QSO non ancora «LOTW inviato» da quella data; poi sono segnati «LOTW inviato» nel log. «Scarica e importa le conferme ogni X ore» recupera anche le conferme LoTW sul server. Il programma del PC si aggiorna da solo (dalla versione 2; per sostituire una versione 1: <b>Solo programma (aggiornamento)</b>, da decomprimere sopra la vecchia cartella).</p>
+<h2 id="urlink">22. Sincronizzazione con Ultimate Remote</h2>
+<p><b>File › Sincronizza con Ultimate Remote…</b>: <b>Ultimate Remote</b> (controllo remoto di una stazione, <code>github.com/on6dp/Ultimate-Remote</code>) preleva i QSO di questo registro e li aggiunge al suo registro; nell’altro senso, invia i suoi QSO a questo registro via UDP.</p>
+<h3>Questo registro → Ultimate Remote</h3>
+<ol>
+<li><b>Crea la chiave</b>, poi <b>📋</b> per copiarla: viene mostrata una sola volta.</li>
+<li>In Ultimate Remote (amministratore): <b>Logbooks › ⚙ Configuration › SWISSLOG WEB</b>: spuntate <b>Attivo</b>, incollate l’<b>indirizzo</b> indicato nella finestra (<code>http://127.0.0.1:9100</code> se Ultimate Remote gira sullo stesso server, altrimenti l’indirizzo internet del registro) e la <b>chiave</b>, scegliete <b>Tutto il registro</b> o <b>Da adesso</b>, e <b>OK</b>.</li>
+<li>Ogni QSO arriva in Ultimate Remote con il <b>nominativo che l’ha fatto</b> (STATION_CALLSIGN: ON6DP, OP0P, ON6DP/P…); un QSO senza nominativo di stazione riceve quello del registro.</li>
+<li>Ultimate Remote preleva i QSO a lotti di 1000 (primo passaggio con «Tutto il registro»: qualche minuto per 165 000 QSO), poi ogni minuto i nuovi. I doppioni (stesso nominativo, banda e modo entro 30 minuti) sono ignorati; i QSO prelevati non vengono rinviati da Ultimate Remote ai registri online.</li>
+</ol>
+<p>La finestra mostra la data dell’ultimo prelievo e il numero di QSO prelevati. Le modifiche e le cancellazioni di QSO già prelevati non vengono trasmesse. Questa chiave è distinta da quella del programma del PC (capitolo 21): l’una non disturba l’altra. <b>Nuova chiave</b> disattiva la vecchia; <b>Elimina la chiave</b> ferma il prelievo.</p>
+<h3>Ultimate Remote → questo registro</h3>
+<p><b>Opzioni › Interfaccia modi digitali › Impostazioni UDP WSJT-X / JTDX / MSHV / JS8Call</b>, riquadro «SOLO le richieste di registrazione QSO»: una posizione <b>Attiva</b> su una porta libera (es. <b>2238</b>). In Ultimate Remote, scheda <b>UDP</b> della configurazione: indirizzo <code>127.0.0.1</code> (stesso server), porta 2238, formato «WSJT-X Logged ADIF», e i vostri nominativi in <b>Indicatifs</b> (es. <code>ON6DP OP0P</code>). Un QSO che torna così in questo registro non viene copiato una seconda volta in Ultimate Remote.</p>
 </main>
 </body>
 </html>

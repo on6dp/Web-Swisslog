@@ -133,7 +133,7 @@ const MENUS = () => ({
       ['Fichier Cabrillo', () => pickFile('.log,.cbr,.txt', 'Cabrillo')], ['Fichier CSV', () => pickFile('.csv,.txt', 'CSV')],
       ['Importe fichiers Access/DBase/Paradox', () => pickFile('.mdb,.MDB,.dbf,.DBF,.db,.DB', 'Access/DBase/Paradox')], ['Importe fichiers Texte', () => pickFile('.txt,.csv,.tsv,.prn', 'Texte')]] }],
     ['Importe / Exporte...Statistiques', null, { sub: [['Importe des statistiques...', () => winStatImport()], ['Exporte des statistiques...', () => winStatExport()]] }], SEP,
-    ['Synchroniser avec Swisslog (PC)…', () => winPcSync()], SEP,
+    ['Synchroniser avec Swisslog (PC)…', () => winPcSync()], ['Synchroniser avec Ultimate Remote…', () => winLink()], SEP,
     ['Prévisualise...', () => winReports()],
     ["Configuration de l'imprimante...", () => printTable()],
     ['Aperçu', () => winReports({ show: true })], SEP,
@@ -1367,6 +1367,38 @@ async function winPcSync() {
       C.hasKey ? el('a', { class: 'btn', href: '/api/sync/program', download: 'SWISSLOG-Web-Sync-programme.zip', title: 'Seulement le programme, sans config.json : votre clé et vos réglages du PC sont gardés. À décompresser par-dessus l’ancien dossier.' }, '⬇ Programme seul (mise à jour)') : '',
       C.hasKey ? el('button', { onclick: () => warnYesNo('Supprimer la clé ? Le programme du PC ne pourra plus se synchroniser.', async () => { await jpost('/api/sync/key', {}, 'DELETE'); winPcSync(); }) }, '🗑 Supprimer la clé') : '',
       el('span', { style: 'flex:1' }), el('button', { onclick: () => closeWin(id) }, 'Fermer'))), { w: 860, h: 520, x: 180, y: 40 });
+}
+// Fichier › Synchroniser avec Ultimate Remote : clé que Ultimate Remote utilise pour relever les QSO de ce log
+async function winLink() {
+  const id = 'urlink'; if (wins.has(id)) closeWin(id, true);
+  let C; try { C = await api('/api/link/status'); } catch (e) { return alertWin(e.message); }
+  const fdt = (d) => (d ? new Date(d).toLocaleString('fr-BE') : '—');
+  const st = el('div', { class: 'gmsg' });
+  const ro = (v, w) => el('input', { value: v, readonly: true, style: `width:${w}px;font-family:monospace`, onfocus: (e) => e.target.select() });
+  const copy = (inp) => el('button', { title: 'Copier', onclick: async () => { try { await navigator.clipboard.writeText(inp.value); } catch (_) { inp.select(); document.execCommand('copy'); } st.textContent = t('Copié.'); } }, '📋');
+  const here = ro(`http://127.0.0.1:${C.port || 9100}`, 230), web = ro(location.origin, 230);
+  const keyBox = el('div', { class: 'olr', hidden: true });
+  const make = () => { const go = async () => { try { const k = await jpost('/api/link/key', {}); const inp = ro(k.key, 470);
+      keyBox.replaceChildren(el('b', {}, 'Clé :'), inp, copy(inp)); keyBox.hidden = false; inp.focus();
+      st.replaceChildren(el('b', { style: 'color:#dc2626' }, 'Copiez la clé maintenant : elle n’est affichée qu’une fois.'), ' ', el('span', {}, 'Collez-la dans Ultimate Remote : Logbooks › ⚙ Configuration › SWISSLOG WEB.')); } catch (e) { alertWin(e.message); } };
+    if (C.hasKey) warnYesNo('Une clé existe déjà : en créer une nouvelle désactive l’ancienne (il faudra coller la nouvelle dans Ultimate Remote). Continuer ?', go); else go(); };
+  makeWin(id, 'Synchroniser avec Ultimate Remote', el('div', { class: 'qsw', style: 'gap:8px' },
+    el('div', { class: 'qph' }, 'Ultimate Remote (pilotage à distance de la station) relève ici les QSO de ce log qu’il n’a pas encore et les ajoute à son carnet :'),
+    el('ul', { class: 'hint', style: 'margin:0 0 0 18px' }, el('li', {}, el('b', {}, 'ce log → Ultimate Remote : '), 'toutes les minutes, les nouveaux QSO (saisis ici, venus de WSJT-X, N1MM ou de Swisslog sur le PC) ; au premier passage, tout le log si vous le choisissez dans Ultimate Remote. Doublons ignorés, rien n’est renvoyé aux logs en ligne.'),
+      el('li', {}, el('b', {}, 'Ultimate Remote → ce log : '), 'par UDP (Options › Interface Modes Numériques › WSJT-X / JTDX / MSHV / JS8Call Réglages UDP, « SEULEMENT les requêtes de mise en log de QSO », un port libre, par exemple 2238).'),
+      el('li', {}, el('b', {}, 'Indicatif : '), 'chaque QSO arrive dans Ultimate Remote sous l’indicatif qui l’a fait (STATION_CALLSIGN ; à défaut, celui du log).'),
+      el('li', {}, el('b', {}, 'Pas relayé : '), 'les modifications et suppressions de QSO déjà relevés.')),
+    el('div', { class: 'olf', style: 'align-items:stretch;gap:6px' },
+      el('div', { class: 'olr' }, el('b', {}, 'Adresse à indiquer :'), here, copy(here), el('span', { class: 'hint' }, 'Ultimate Remote sur ce même serveur')),
+      el('div', { class: 'olr' }, el('b', {}, 'ou :'), web, copy(web), el('span', { class: 'hint' }, 'Ultimate Remote sur un autre serveur'))),
+    keyBox,
+    el('div', { class: 'olr awbar', style: 'flex-wrap:wrap' }, el('b', {}, 'État : '),
+      el('span', {}, C.hasKey ? `${t('clé active depuis le')} ${fdt(C.created)} — ${t('carnet')} ${C.carnet}` : 'pas encore de clé'),
+      el('span', { style: 'flex-basis:100%' }, `${t('Dernière relève par Ultimate Remote')} : ${fdt(C.lastPull)} (${C.pulled || 0} ${t('QSO relevés au total')})`)),
+    st,
+    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: make }, C.hasKey ? '🔑 Nouvelle clé' : '🔑 Créer la clé'),
+      C.hasKey ? el('button', { onclick: () => warnYesNo('Supprimer la clé ? Ultimate Remote ne pourra plus relever les QSO de ce log.', async () => { await jpost('/api/link/key', {}, 'DELETE'); winLink(); }) }, '🗑 Supprimer la clé') : '',
+      el('span', { style: 'flex:1' }), el('button', { onclick: () => closeWin(id) }, 'Fermer'))), { w: 880, h: 520, x: 200, y: 50 });
 }
 // Fonctions › Supprime › Rechercher / supprimer les QSO en double
 async function winDupes() {
@@ -6760,6 +6792,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.97'),
+    el('ul', {}, ['Fichier › Synchroniser avec Ultimate Remote : clé pour qu’Ultimate Remote (pilotage à distance de la station) relève les QSO de ce log — toutes les minutes les nouveaux, et au premier passage tout le log s’il le demande ; sans toucher à la synchronisation du PC. Dans l’autre sens, Ultimate Remote envoie ses QSO par UDP (Réglages UDP, « SEULEMENT les requêtes de mise en log de QSO »)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.96'),
     el('ul', {}, ['Statistique (vue Swisslog) : caractères un peu plus grands (14 au lieu de 12)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.95'),

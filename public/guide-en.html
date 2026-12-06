@@ -51,6 +51,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <a href="#depannage">19. Troubleshooting</a>
 <a href="#comptes">20. Registration and accounts</a>
 <a href="#pcsync">21. Synchronisation with Swisslog (PC)</a>
+<a href="#urlink">22. Synchronisation with Ultimate Remote</a>
 </nav>
 <main>
 <h1>User guide</h1>
@@ -106,6 +107,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li><b>Import QSOs</b>: ADIF, CSV, Cabrillo, text files and the Swisslog database (Access); duplicates are skipped.</li>
 <li><b>Export data</b>: ADIF, CSV, Cabrillo; <b>Export log to WSJT-X/JTDX</b>.</li>
 <li><b>Synchronise with Swisslog (PC)…</b>: see chapter 21.</li>
+<li><b>Synchronise with Ultimate Remote…</b>: see chapter 22.</li>
 <li><b>Backup…</b> downloads the logbook (.db); <b>Restore…</b> puts it back. Do it regularly, and always before a mass deletion.</li>
 <li><b>Print</b>: the selected QSOs or all of them, with preview.</li>
 </ul>
@@ -298,6 +300,18 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 </ul>
 <h3>Automatic LoTW</h3>
 <p>In <b>Tools › LOTW synchronisation › Configuration › Automatic</b>: tick “Sign and upload to LoTW with TQSL on my PC” and choose <b>Upload QSOs from</b>. On each run, the PC program signs and uploads to LoTW, with the PC’s TQSL and certificate, the QSOs not yet “LOTW sent” since that date; they are then marked “LOTW sent” in the log. “Download and import confirmations every X hours” also fetches LoTW confirmations on the server. The PC program updates itself (from version 2; to replace a version 1: <b>Program only (update)</b>, unzipped over the old folder).</p>
+<h2 id="urlink">22. Synchronisation with Ultimate Remote</h2>
+<p><b>File › Synchronise with Ultimate Remote…</b>: <b>Ultimate Remote</b> (remote control of a station, <code>github.com/on6dp/Ultimate-Remote</code>) collects the QSOs of this log and adds them to its logbook; the other way round, it sends its QSOs to this log by UDP.</p>
+<h3>This log → Ultimate Remote</h3>
+<ol>
+<li><b>Create the key</b>, then <b>📋</b> to copy it: it is shown only once.</li>
+<li>In Ultimate Remote (administrator): <b>Logbooks › ⚙ Configuration › SWISSLOG WEB</b>: tick <b>Active</b>, paste the <b>address</b> shown in the window (<code>http://127.0.0.1:9100</code> when Ultimate Remote runs on the same server, otherwise the internet address of the log) and the <b>key</b>, choose <b>Whole log</b> or <b>From now on</b>, and <b>OK</b>.</li>
+<li>Each QSO arrives in Ultimate Remote under the <b>call that made it</b> (STATION_CALLSIGN: ON6DP, OP0P, ON6DP/P…); a QSO without a station call gets the log’s call.</li>
+<li>Ultimate Remote collects the QSOs in batches of 1000 (first pass with “Whole log”: a few minutes for 165,000 QSOs), then the new ones every minute. Duplicates (same call, band and mode within 30 minutes) are ignored; collected QSOs are not sent again from Ultimate Remote to the online logs.</li>
+</ol>
+<p>The window shows the date of the last collection and the number of QSOs collected. Changes and deletions of QSOs already collected are not relayed. This key is separate from the PC program’s key (chapter 21): one does not disturb the other. <b>New key</b> disables the old one; <b>Delete the key</b> stops the collection.</p>
+<h3>Ultimate Remote → this log</h3>
+<p><b>Options › Digital modes interface › WSJT-X / JTDX / MSHV / JS8Call UDP settings</b>, “ONLY Log QSO requests” frame: one <b>Active</b> slot on a free port (e.g. <b>2238</b>). In Ultimate Remote, <b>UDP</b> tab of the configuration: address <code>127.0.0.1</code> (same server), port 2238, format “WSJT-X Logged ADIF”, and your calls in <b>Indicatifs</b> (e.g. <code>ON6DP OP0P</code>). A QSO that comes back into this log this way is not copied a second time into Ultimate Remote.</p>
 </main>
 </body>
 </html>

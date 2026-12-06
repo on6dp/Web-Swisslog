@@ -40,7 +40,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '1.96'; // à augmenter à chaque mise à jour publiée
+const VERSION = '1.97'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-04'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1173,6 +1173,19 @@ function syncWho(tok) {
 }
 function syncDb(c) { const n = c.carnet && NAME_RE.test(c.carnet) ? c.carnet : dbName; return n === dbName ? { d: db, n, own: false } : { d: new DatabaseSync(dbFile(n)), n, own: true }; }
 const PC_MARK = '%"app_on6dplog_src":"pc"%';
+// ---------------------------------------------------------------- Ultimate Remote (pilotage à distance de la station, même VPS ou ailleurs)
+// relève les QSO de ce log qu'il n'a pas encore (« QSO après le n° N », son propre curseur : celui de la synchro du PC n'est pas touché)
+// DATA/link.json : { hash (sha256 de la clé), created, carnet, lastPull, pulled } ; clé = <owner|INDICATIF>.<secret>, autre clé que celle du PC
+const LINK_FILE = path.join(DATA, 'link.json');
+const linkConf = (dir = DATA) => readJson(path.join(dir, 'link.json'));
+const linkSave = (c) => fs.writeFileSync(LINK_FILE, JSON.stringify(c, null, 1), { mode: 0o600 });
+function linkWho(tok) {
+  const m = /^([A-Za-z0-9/_-]{1,20})\.([a-f0-9]{48})$/.exec(String(tok || '')); if (!m) return null;
+  const eq = (h) => h && h.length === 64 && crypto.timingSafeEqual(Buffer.from(h), Buffer.from(sha(tok)));
+  if (m[1] === syncPrefix()) return eq(linkConf().hash) ? 'self' : null;
+  if (!TENANT && typeof tenants !== 'undefined' && tenants) { const u = tenants.get(m[1]); if (u && u.status === 'active' && eq(linkConf(tenants.dirOf(u.call)).hash)) return { tenant: u.call }; }
+  return null;
+}
 // statuts venus de Swisslog (PC) pour des QSO déjà en ligne : on ne fait qu'ajouter (une case cochée sur le PC se coche en ligne ; on ne décoche jamais,
 // car le log en ligne a pu recevoir lui-même une confirmation LoTW / eQSL) ; dates et statuts d'envoi aux carnets en ligne repris s'ils manquent
 function applyPcStatus(d, list) {
@@ -1359,8 +1372,8 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/logout') { auth.logout(req); return send(res, 200, { ok: true }, undefined, { 'Set-Cookie': `sid=; Path=/; HttpOnly; SameSite=Strict${secure}; Max-Age=0` }); }
       // programme de synchronisation du PC : clé « Bearer » au lieu de la session
       let bearerOk = false;
-      if (p.startsWith('/api/sync/') && /^Bearer /i.test(String(req.headers.authorization || ''))) {
-        const who = syncWho(String(req.headers.authorization).slice(7).trim());
+      if ((p.startsWith('/api/sync/') || p.startsWith('/api/link/')) && /^Bearer /i.test(String(req.headers.authorization || ''))) {
+        const tok = String(req.headers.authorization).slice(7).trim(), who = p.startsWith('/api/link/') ? linkWho(tok) : syncWho(tok);
         if (!who) { await new Promise((ok) => setTimeout(ok, 500)); return send(res, 401, { error: 'Clé de synchronisation invalide' }); }
         if (who.tenant) return tenants.proxy(req, res, who.tenant);
         bearerOk = true;
@@ -1428,6 +1441,34 @@ const server = http.createServer(async (req, res) => {
         db.prepare('DELETE FROM qso_grp_qso WHERE qso NOT IN (SELECT id FROM qso)').run(); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
       dupPlan = null;
       return send(res, 200, { n, nf });
+    }
+    // Fichier › Synchroniser avec Ultimate Remote : clé (fenêtre) et relève des QSO par Ultimate Remote (clé « Bearer »)
+    if (p.startsWith('/api/link/')) {
+      const isBearer = /^Bearer /i.test(String(req.headers.authorization || ''));
+      if (isBearer && linkWho(String(req.headers.authorization).slice(7).trim()) !== 'self') return send(res, 401, { error: 'Clé Ultimate Remote invalide' });
+      const c = linkConf();
+      if (p === '/api/link/status' && req.method === 'GET' && !isBearer) { const { hash, ...pub } = c; return send(res, 200, { ...pub, hasKey: !!hash, carnet: c.carnet || dbName, port: PORT }); }
+      if (p === '/api/link/key' && req.method === 'POST' && !isBearer) {
+        const tok = `${syncPrefix()}.${crypto.randomBytes(24).toString('hex')}`;
+        linkSave({ ...c, hash: sha(tok), created: new Date().toISOString(), carnet: dbName }); return send(res, 200, { key: tok, carnet: dbName });
+      }
+      if (p === '/api/link/key' && req.method === 'DELETE' && !isBearer) { delete c.hash; linkSave(c); return send(res, 200, { ok: true }); }
+      if (!isBearer) return send(res, 403, { error: 'clé requise' });
+      // QSO dont le n° est plus grand que « after » (ordre des n°, 2000 au plus) en ADIF ; after < 0 : seulement le n° le plus grand
+      // (Ultimate Remote démarre alors « à partir de maintenant »). Modifications et suppressions ne sont pas relayées. STATION_CALLSIGN toujours
+      // rempli (l'indicatif qui a fait le QSO ; à défaut celui du log) : Ultimate Remote range chaque QSO sous cet indicatif.
+      if (p === '/api/link/qso' && req.method === 'GET') {
+        const { d, own } = syncDb(c), after = parseInt(u.searchParams.get('after'), 10), lim = Math.max(1, Math.min(2000, parseInt(u.searchParams.get('limit'), 10) || 500));
+        try {
+          const max = d.prepare('SELECT IFNULL(MAX(id), 0) m FROM qso').get().m;
+          if (!(after >= 0)) { linkSave({ ...c, lastPull: new Date().toISOString() }); return send(res, 200, { n: 0, upto: max, max, carnet: c.carnet || dbName, version: VERSION }); }
+          const rows = d.prepare('SELECT * FROM qso WHERE id > ? ORDER BY id LIMIT ?').all(after, lim), upto = rows.length ? rows[rows.length - 1].id : after;
+          const adif = rows.map((q) => rowToAdif({ ...q, station_callsign: String(q.station_callsign || stationCall()).toUpperCase().trim() })).join(''); // chaque QSO sous l'indicatif qui l'a fait
+          linkSave({ ...c, lastPull: new Date().toISOString(), pulled: (c.pulled || 0) + rows.length });
+          return send(res, 200, { n: rows.length, upto, max, carnet: c.carnet || dbName, version: VERSION, adif });
+        } finally { if (own) d.close(); }
+      }
+      return send(res, 404, { error: 'inconnu' });
     }
     // Fichier › Synchroniser avec Swisslog (PC)
     if (p.startsWith('/api/sync/')) {

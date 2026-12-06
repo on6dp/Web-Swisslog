@@ -51,6 +51,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <a href="#depannage">19. Solución de problemas</a>
 <a href="#comptes">20. Registro y cuentas</a>
 <a href="#pcsync">21. Sincronización con Swisslog (PC)</a>
+<a href="#urlink">22. Sincronización con Ultimate Remote</a>
 </nav>
 <main>
 <h1>Guía del usuario</h1>
@@ -106,6 +107,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li><b>Importar QSO</b>: ADIF, CSV, Cabrillo, archivos de texto y la base Swisslog (Access); los duplicados se ignoran.</li>
 <li><b>Exportar datos</b>: ADIF, CSV, Cabrillo; <b>Exportar log a WSJT-X/JTDX</b>.</li>
 <li><b>Sincronizar con Swisslog (PC)…</b>: ver el capítulo 21.</li>
+<li><b>Sincronizar con Ultimate Remote…</b>: ver el capítulo 22.</li>
 <li><b>Copia de seguridad…</b> descarga el libro (.db); <b>Restaurar…</b> lo repone. Hágalo con regularidad, y siempre antes de un borrado masivo.</li>
 <li><b>Imprimir</b>: los QSO seleccionados o todos, con vista previa.</li>
 </ul>
@@ -298,6 +300,18 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 </ul>
 <h3>LoTW automático</h3>
 <p>En <b>Herramientas › Sincronización LOTW › Configuración › Automático</b>: marque «Firmar y enviar a LoTW con TQSL de mi PC» y elija <b>Enviar los QSO a partir del</b>. En cada pasada, el programa del PC firma y envía a LoTW, con TQSL y el certificado del PC, los QSO aún no «LOTW enviado» desde esa fecha; después se marcan «LOTW enviado» en el log. «Descargar e importar las confirmaciones cada X horas» recupera además las confirmaciones LoTW en el servidor. El programa del PC se actualiza solo (desde su versión 2; para sustituir una versión 1: <b>Solo el programa (actualización)</b>, descomprimido sobre la carpeta antigua).</p>
+<h2 id="urlink">22. Sincronización con Ultimate Remote</h2>
+<p><b>Archivo › Sincronizar con Ultimate Remote…</b>: <b>Ultimate Remote</b> (control remoto de una estación, <code>github.com/on6dp/Ultimate-Remote</code>) recoge los QSO de este libro y los añade a su libro; en el otro sentido, envía sus QSO a este libro por UDP.</p>
+<h3>Este libro → Ultimate Remote</h3>
+<ol>
+<li><b>Crear la clave</b>, luego <b>📋</b> para copiarla: solo se muestra una vez.</li>
+<li>En Ultimate Remote (administrador): <b>Logbooks › ⚙ Configuration › SWISSLOG WEB</b>: marque <b>Activo</b>, pegue la <b>dirección</b> indicada en la ventana (<code>http://127.0.0.1:9100</code> si Ultimate Remote funciona en el mismo servidor; si no, la dirección de internet del libro) y la <b>clave</b>, elija <b>Todo el libro</b> o <b>A partir de ahora</b>, y <b>OK</b>.</li>
+<li>Cada QSO llega a Ultimate Remote con el <b>indicativo que lo hizo</b> (STATION_CALLSIGN: ON6DP, OP0P, ON6DP/P…); un QSO sin indicativo de estación recibe el del libro.</li>
+<li>Ultimate Remote recoge los QSO por lotes de 1000 (primera pasada con «Todo el libro»: unos minutos para 165 000 QSO) y después, cada minuto, los nuevos. Los duplicados (mismo indicativo, banda y modo con 30 minutos de margen) se ignoran; Ultimate Remote no reenvía los QSO recogidos a los libros en línea.</li>
+</ol>
+<p>La ventana muestra la fecha de la última recogida y el número de QSO recogidos. Las modificaciones y supresiones de QSO ya recogidos no se transmiten. Esta clave es distinta de la del programa del PC (capítulo 21): una no molesta a la otra. <b>Nueva clave</b> desactiva la anterior; <b>Borrar la clave</b> detiene la recogida.</p>
+<h3>Ultimate Remote → este libro</h3>
+<p><b>Opciones › Interfaz de modos digitales › Ajustes UDP WSJT-X / JTDX / MSHV / JS8Call</b>, marco «SOLO las solicitudes de registro de QSO»: un emplazamiento <b>Activo</b> en un puerto libre (p. ej. <b>2238</b>). En Ultimate Remote, pestaña <b>UDP</b> de la configuración: dirección <code>127.0.0.1</code> (mismo servidor), puerto 2238, formato «WSJT-X Logged ADIF», y sus indicativos en <b>Indicatifs</b> (p. ej. <code>ON6DP OP0P</code>). Un QSO que vuelve así a este libro no se copia una segunda vez en Ultimate Remote.</p>
 </main>
 </body>
 </html>
