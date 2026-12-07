@@ -247,7 +247,8 @@ const MENUS = () => ({
     ['Synchronisation LOTW', () => winQslSync('lotw')],
     ['Synchronisation eQSL', () => winQslSync('eqsl')], SEP,
     ['Club Log', null, { sub: [['Obtenir les confirmations Club Log (CLUBLOG_RX)', async () => { try { const r = await jpost('/api/clublog-matches', {}); jobWin('Confirmations Club Log', r.id); } catch (e) { alertWin(e.message); } }], ['Définir le DXCC à partir de Club Log', () => clublogDxccAsk()], ['Télécharger le log', () => winUploadLog('clublog')], ['Traiter le fichier ADIF OQRS', NA]] }], SEP,
-    ['HAMLOG', null, { sub: [['Télécharger le log', () => winUploadLog('hamlog')]] }], SEP,
+    ['HAMLOG.EU', null, { sub: [['Télécharger le log', () => winUploadLog('hamlog')]] }], SEP,
+    ['HAMLOG.ONLINE', null, { sub: [['Télécharger le log', () => winUploadLog('hamlogon')]] }], SEP,
     ['HAMQTH', null, { sub: [['Télécharger le log', () => winUploadLog('hamqth')]] }], SEP,
     ['HRDLOG', null, { sub: [['Télécharger le log', () => winUploadLog('hrdlog')]] }], SEP,
     ['QRZ', null, { sub: [['Télécharger le log', () => winUploadLog('qrz')]] }], SEP,
@@ -1017,8 +1018,9 @@ async function winQslSync(kind) {
 // onglets Détails (indicatif, fourchette de dates, temporisation) et Traitement (progression + journal) ; seuls les QSO pas encore envoyés partent
 async function winUploadLog(svc) {
   const id = 'upl' + svc; if (wins.has(id)) return makeWin(id);
-  const NAME = { clublog: 'Club Log', hamlog: 'HAMLOG.EU', hamqth: 'HAMQTH', hrdlog: 'HRDLOG', qrz: 'QRZ' }[svc], c = await api('/api/onlinelogs'), cs = c[svc] || {};
-  const calls = [...new Set([...(cs.rows || []).map((r) => r.call), ...(svc === 'hamqth' && cs.call ? [cs.call] : []), ...(svc === 'hrdlog' && cs.user ? [cs.user] : []), ...(CONFIG.myCalls || []), S.info.myCall].filter(Boolean))];
+  const NAME = { clublog: 'Club Log', hamlog: 'HAMLOG.EU', hamlogon: 'HAMLOG.ONLINE', hamqth: 'HAMQTH', hrdlog: 'HRDLOG', qrz: 'QRZ' }[svc], c = await api('/api/onlinelogs'), cs = c[svc] || {};
+  const hs = svc === 'hamlogon' ? await api('/api/hamlogon/status').catch(() => ({})) : {};
+  const calls = [...new Set([...(hs.calls || []), ...(cs.rows || []).map((r) => r.call), ...(svc === 'hamqth' && cs.call ? [cs.call] : []), ...(svc === 'hrdlog' && cs.user ? [cs.user] : []), ...(CONFIG.myCalls || []), S.info.myCall].filter(Boolean))];
   const O = store.get('upl_' + svc, {}), call = el('select', { 'aria-label': 'Indicatif à télécharger' }, el('option', { value: '' }, ''), ...calls.map((x) => el('option', { selected: O.call === x }, x)));
   const rng = el('input', { type: 'checkbox', checked: !!O.range }), from = el('input', { type: 'date', value: O.from || '' }), to = el('input', { type: 'date', value: O.to || '' }), tmo = el('input', { value: cs.timeout || 15, style: 'width:60px', 'aria-label': 'Temporisation' });
   const dis = () => { from.disabled = to.disabled = !rng.checked; }; rng.addEventListener('change', dis); dis();
@@ -1028,7 +1030,7 @@ async function winUploadLog(svc) {
     el('fieldset', { class: 'uplf' }, el('label', { class: 'chk' }, rng, ' Sélectionnez une fourchette de dates :'), el('div', { class: 'olr' }, el('b', {}, 'QSOs depuis :'), from), el('div', { class: 'olr' }, el('b', {}, 'QSO jusqu\u2019au :'), to)),
     el('fieldset', { class: 'uplf' }, el('legend', {}, 'Réponse du Serveur'), el('div', { class: 'olr' }, el('b', {}, 'Temporisation (secondes) :'), tmo)),
     el('label', { class: 'chk' }, all, ` Renvoyer aussi les QSO déjà envoyés à ${NAME} (tout le log, ou la fourchette de dates)`),
-    el('p', { class: 'hint' }, `Sinon, seuls les QSO pas encore envoyés à ${NAME} partent.` + (svc === 'clublog' ? ' Club Log ignore les doublons, mais accepte au plus 10 000 QSO par jour : pour un très grand log, envoyez plutôt un fichier ADIF sur clublog.org (Upload).' : svc === 'hamqth' ? ' HamQTH : « Renvoyer aussi… » sans fourchette de dates envoie tout le log en un seul fichier, qui REMPLACE le log présent sur HamQTH.' : '') + ' Identifiants : Options › Carnets de trafic en ligne.'));
+    el('p', { class: 'hint' }, `Sinon, seuls les QSO pas encore envoyés à ${NAME} partent.` + (svc === 'clublog' ? ' Club Log ignore les doublons, mais accepte au plus 10 000 QSO par jour : pour un très grand log, envoyez plutôt un fichier ADIF sur clublog.org (Upload).' : svc === 'hamqth' ? ' HamQTH : « Renvoyer aussi… » sans fourchette de dates envoie tout le log en un seul fichier, qui REMPLACE le log présent sur HamQTH.' : svc === 'hamlogon' ? ' HAMLOG.ONLINE reconnaît les doublons (même indicatif, date, minute, bande et mode) : renvoyer ne crée pas de second QSO. Plus de 500 QSO partent en un fichier ADIF importé en arrière-plan. Indicatif vide = celui de chaque QSO.' + (hs.linked ? '' : ' ⚠ SWISSLOG Web n’est pas encore associé à HAMLOG.ONLINE : Options › Carnets de trafic en ligne › HAMLOG.ONLINE › 🔗 Associer.') : '') + ' Identifiants : Options › Carnets de trafic en ligne.'));
   const trt = el('div', { class: 'uplt' }, el('div', { class: 'uplbar' }, bar, pct), log);
   const box = el('div', { class: 'qsbox' }, det), tabs = [['Détails', det], ['Traitement', trt]].map(([t, e], i) => el('button', { class: 'tab' + (i ? '' : ' on'), onclick: () => tab(i) }, t));
   const tab = (i) => { tabs.forEach((b, k) => b.classList.toggle('on', i === k)); box.replaceChildren(i ? trt : det); };
@@ -2159,6 +2161,33 @@ async function winOnlineLogs() {
     out[k].rows = () => rows.filter((r) => r.cl.value.trim()).map((r) => ({ call: r.cl.value.trim(), key: r.ky.value, clear: r.clear }));
     return el('div', { class: 'oltw' }, el('table', { class: 'oltab' }, el('thead', {}, el('tr', {}, el('th', {}, 'Callsign'), el('th', {}, h2))), tb),
       el('button', { title: 'Afficher / cacher ce que vous tapez', onclick: () => { show = !show; rows.forEach((r) => (r.ky.type = show ? 'text' : 'password')); } }, '👁')); };
+  // HAMLOG.ONLINE : association par code (pas de mot de passe) — le code s'affiche ici, vous l'approuvez sur hamlog.online avec WWPass
+  const hloTab = () => {
+    const st = el('div', { class: 'hlost' }), code = el('div', { class: 'hlocode' }); let poll = null;
+    const btn = (t, f, ti) => el('button', { title: ti || '', onclick: async (ev) => { ev.target.disabled = true; try { await f(); } catch (e) { alertWin(e.message); } ev.target.disabled = false; } }, t);
+    const show = (h) => {
+      st.className = 'hlost ' + (h.linked ? 'ok' : 'ko');
+      st.textContent = h.linked ? `✔ SWISSLOG Web est associé à votre compte HAMLOG.ONLINE${h.since ? ' depuis le ' + h.since.slice(0, 10) : ''}${(h.calls || []).length ? ' — indicatifs autorisés : ' + h.calls.join(', ') : ''}`
+        : h.lost ? '✖ L’association a expiré ou a été révoquée : cliquez sur « 🔗 Associer ».' : '✖ Pas encore associé : cliquez sur « 🔗 Associer à mon compte HAMLOG.ONLINE ».';
+      const p = h.pend; code.replaceChildren();
+      if (p && p.state === 'pending') code.append(el('div', {}, '1. Ouvrez la page d’approbation HAMLOG.ONLINE (le code y est déjà rempli) :'), el('div', { class: 'olr', style: 'justify-content:center' }, el('button', { class: 'primary', onclick: () => window.open(p.full, '_blank', 'noopener') }, '🌐 Ouvrir hamlog.online')),
+        el('div', {}, `   ou allez sur ${p.uri} et tapez ce code :`), el('div', { class: 'hlouc' }, p.user_code),
+        el('div', {}, '2. Connectez-vous avec WWPass, cochez vos indicatifs (ON6DP, OP0P…) et approuvez.'), el('div', { class: 'hint' }, `⏳ En attente de votre approbation… (code valable jusqu’à ${new Date(p.expires).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' })})`));
+      else if (p && p.state === 'error') code.append(el('div', { class: 'hloerr' }, '✖ ' + p.msg));
+      clearTimeout(poll); if (p && p.state === 'pending' && wins.has('onlinelogs')) poll = setTimeout(refresh, 3000);
+    };
+    const refresh = async () => show(await api('/api/hamlogon/status'));
+    refresh().catch(() => {});
+    return el('div', { class: 'olp' }, auto('hamlogon'), silent('hamlogon'),
+      el('div', { class: 'olf' }, tx('hamlogon', 'station', 'Indicatif par défaut :', 120), tmo('hamlogon')),
+      el('p', { class: 'hint', style: 'margin:0' }, 'Indicatif par défaut : utilisé quand un QSO n’a pas d’indicatif de station (vide = le premier indicatif autorisé).'),
+      st, code,
+      el('div', { class: 'olr', style: 'justify-content:center;flex-wrap:wrap' },
+        btn('🔗 Associer à mon compte HAMLOG.ONLINE', async () => show({ ...(await api('/api/hamlogon/status')), pend: await jpost('/api/hamlogon/link', {}) }), 'Affiche un code à approuver sur hamlog.online'),
+        btn('🧪 Tester la connexion', async () => { const r = await jpost('/api/hamlogon/test', {}); infoWin(r.lines.join('\n')); await refresh(); }),
+        btn('✖ Dissocier', async () => { const r = await jpost('/api/hamlogon/unlink', {}); infoWin(r.msg); await refresh(); }, 'Supprime l’association (ici et sur HAMLOG.ONLINE)')),
+      el('p', { class: 'hint' }, 'HAMLOG.ONLINE (différent de HAMLOG.EU) : aucun mot de passe n’est tapé ici. « Associer » affiche un code ; vous l’approuvez sur hamlog.online avec WWPass, en cochant les indicatifs autorisés. SWISSLOG Web reçoit alors un jeton, gardé sur le serveur et renouvelé tout seul (l’association reste valable tant qu’elle sert au moins une fois tous les 90 jours). Vous pouvez la révoquer à tout moment dans les paramètres de votre compte HAMLOG.ONLINE (logiciels connectés). Les cases et l’indicatif ci-dessus s’enregistrent avec OK ; l’association, elle, est immédiate.'));
+  };
   const eq = { user: c.eqsl.user, nick: c.eqsl.nick, password: '' };
   const eqslConf = () => { const wid = 'eqslconf'; if (wins.has(wid)) return makeWin(wid);
     const u = el('input', { value: eq.user, 'aria-label': 'Utilisateur eQSL' }), p = el('input', { type: 'password', autocomplete: 'new-password', placeholder: c.eqsl.has_password ? '●●●●●● (enregistré)' : '', 'aria-label': 'Mot de passe eQSL' }), n = el('input', { value: eq.nick, 'aria-label': 'Surnom du QTH', placeholder: 'QTH Nickname' });
@@ -2171,7 +2200,8 @@ async function winOnlineLogs() {
       el('p', { class: 'hint' }, 'Le token suffit : collez-le, indiquez l’indicatif du compte Club Log, puis OK. Ne montrez jamais le token (capture d’écran, e-mail) : il vaut un mot de passe ; s’il a été vu, révoquez-le dans Club Log et créez-en un autre.'))],
     ['eQSL', el('div', { class: 'olp' }, el('div', { class: 'olr', style: 'justify-content:space-between' }, el('div', { class: 'olp', style: 'padding:0;background:none' }, auto('eqsl'), silent('eqsl')), tmo('eqsl')),
       el('button', { class: 'olbtn', onclick: eqslConf }, 'Configuration eQSL'))],
-    ['HAMLOG', el('div', { class: 'olp' }, auto('hamlog'), silent('hamlog'), el('div', { class: 'olr', style: 'justify-content:flex-end' }, tmo('hamlog')), table('hamlog', 'Mot de passe'), el('p', { class: 'hint' }, 'HAMLOG.EU (comme dans Swisslog) : l’envoi n’est pas encore pris en charge (les réglages sont gardés).'))],
+    ['HAMLOG.EU', el('div', { class: 'olp' }, auto('hamlog'), silent('hamlog'), el('div', { class: 'olr', style: 'justify-content:flex-end' }, tmo('hamlog')), table('hamlog', 'Mot de passe'), el('p', { class: 'hint' }, 'HAMLOG.EU (comme dans Swisslog) : l’envoi n’est pas encore pris en charge (les réglages sont gardés).'))],
+    ['HAMLOG.ONLINE', hloTab()],
     ['HAMQTH', el('div', { class: 'olp' }, auto('hamqth'), silent('hamqth'), el('div', { class: 'olf' }, tx('hamqth', 'call', 'Indicatif :'), sec('hamqth', 'password', 'Mot de passe :'), tmo('hamqth')))],
     ['HRDLOG', el('div', { class: 'olp' }, auto('hrdlog'), silent('hrdlog'), ck('hrdlog', 'onair', 'Statut sur l’air : envoyer périodiquement la fréquence, le mode, l’indicatif, le transceiver et l’antenne utilisés'),
       el('div', { class: 'olf' }, tx('hrdlog', 'user', 'Nom d’utilisateur :'), sec('hrdlog', 'code', 'Code d’Upload :'), tmo('hrdlog')))],
@@ -2179,7 +2209,7 @@ async function winOnlineLogs() {
     ['UDP', el('div', { class: 'olp' }, auto('udp'), ck('udp', 'n1mm', 'Format N1MM XML'), ck('udp', 'adif', 'Format ADIF'), el('div', { class: 'olf' }, tx('udp', 'ip', 'Adresse IP :', 160), tx('udp', 'port', 'Port :', 80)),
       el('p', { class: 'hint' }, 'Les paquets partent du serveur du log (le VPS) : 127.0.0.1 est le VPS lui-même.'))],
   ];
-  const keys = ['clublog', 'eqsl', 'hamlog', 'hamqth', 'hrdlog', 'qrz', 'udp'], box = el('div', {}, P[0][1]);
+  const keys = ['clublog', 'eqsl', 'hamlog', 'hamlogon', 'hamqth', 'hrdlog', 'qrz', 'udp'], box = el('div', {}, P[0][1]);
   const tabs = P.map(([t], i) => el('button', { class: 'tab' + (i ? '' : ' on'), onclick: () => { tabs.forEach((b, j) => b.classList.toggle('on', i === j)); box.replaceChildren(P[i][1]); } }, t));
   const msg = el('span', { class: 'gmsg' });
   makeWin(id, 'Configuration de carnets de trafic en ligne', el('div', { class: 'olw' }, el('div', { class: 'tabs' }, ...tabs), box, msg,
@@ -6862,6 +6892,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.25'),
+    el('ul', {}, ['HAMLOG.ONLINE ajouté, en plus de HAMLOG.EU : Options › Carnets de trafic en ligne › HAMLOG.ONLINE › « 🔗 Associer » (code à approuver sur hamlog.online avec WWPass, pas de mot de passe gardé)', 'Envoi automatique de chaque nouveau QSO vers HAMLOG.ONLINE (case « Télécharger les QSO automatiquement »)', 'Outils › HAMLOG.ONLINE › Télécharger le log : paquets de 50 QSO, ou un fichier ADIF importé en arrière-plan au-delà de 500 QSO ; les doublons sont reconnus par HAMLOG.ONLINE', 'Menu Outils : « HAMLOG » devient « HAMLOG.EU » pour ne pas confondre les deux sites'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.24'),
     el('ul', {}, ['QRZ : un QSO « Unable to add QSO to database: duplicate » compte comme déjà présent dans le logbook QRZ (plus une erreur, plus d’arrêt après 5)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.23'),

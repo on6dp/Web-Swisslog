@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '2.24'; // à augmenter à chaque mise à jour publiée
+const VERSION = '2.25'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -646,7 +646,7 @@ setInterval(() => { try { const c = olog.conf(), L = c.lotw; if (!L.autoGet || !
   const w = setInterval(() => { if (!j.done) return; clearInterval(w); if (j.errors.some((e) => !e.call)) { const c2 = olog.conf(); c2.lotw.lastAuto = new Date(Date.now() - Math.max(1, +c2.lotw.autoHours || 6) * 3600e3 + 30 * 60e3).toISOString(); olog.writeRaw(c2); } }, 30000); w.unref();
   } catch (_) {} }, 10 * 60e3).unref();
 // Carnets de trafic en ligne : chaque nouveau QSO est envoyé (Club Log, eQSL, HamQTH, HRDLOG, QRZ, UDP) ; résultat aux navigateurs
-const UPKEY = { 'Club Log': 'clublog', HamQTH: 'hamqth', HRDLOG: 'hrdlog', 'QRZ Logbook': 'qrzcom', HAMLOG: 'hamlogeu' };
+const UPKEY = { 'Club Log': 'clublog', HamQTH: 'hamqth', HRDLOG: 'hrdlog', 'QRZ Logbook': 'qrzcom', HAMLOG: 'hamlogeu', 'HAMLOG.ONLINE': 'hamlogonline' };
 // QSO envoyé à un carnet en ligne : <service>_qso_upload_status = Y et date (champs ADIF, comme Swisslog)
 function markUploaded(id, results) {
   const ok = results.filter((r) => r.ok && UPKEY[r.svc]); if (!ok.length) return;
@@ -919,7 +919,7 @@ function spainSync(kind) {
 }
 // Outils › Club Log / HAMLOG / HAMQTH / HRDLOG / QRZ › Télécharger le log : QSO pas encore envoyés (fourchette de dates, indicatif)
 function bulkUpload(svc, o) {
-  const key = { clublog: 'clublog', hamlog: 'hamlogeu', hamqth: 'hamqth', hrdlog: 'hrdlog', qrz: 'qrzcom' }[svc]; if (!key) throw new Error('service inconnu');
+  const key = { clublog: 'clublog', hamlog: 'hamlogeu', hamlogon: 'hamlogonline', hamqth: 'hamqth', hrdlog: 'hrdlog', qrz: 'qrzcom' }[svc]; if (!key) throw new Error('service inconnu');
   return qsync.run('up_' + svc, async (j) => {
     const w = o.all ? ['1'] : [`IFNULL(json_extract(CASE WHEN json_valid(extra) THEN extra END, '$.${key}_qso_upload_status'), '') <> 'Y'`], a = {};
     if (o.range && o.from) { w.push('qso_date >= :f'); a.f = o.from; } if (o.range && o.to) { w.push('qso_date <= :t'); a.t = o.to; }
@@ -949,6 +949,34 @@ function bulkUpload(svc, o) {
       const r = await fetch('https://clublog.org/putlogs.php', { method: 'POST', body: fd, signal: AbortSignal.timeout((+o.timeout || 60) * 1000) }), t = await r.text();
       if (!r.ok) throw new Error('Aucun Token Club Log enregistré : ancienne méthode utilisée. ' + clublogErr(r.status, t) + ' — Le plus simple : collez un Token (cl_…) dans Options › Carnets de trafic en ligne › CLUBLOG › « Token Club Log », puis OK.'); j.say('Club Log : ' + (t.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 300) || 'OK'));
       for (const q of rows) markUploaded(q.id, [{ svc: 'Club Log', ok: true }]); j.say(`${rows.length} QSO marqués « envoyés à Club Log ».`); return;
+    }
+    if (svc === 'hamlogon') { // HAMLOG.ONLINE : par indicatif ; plus de 500 QSO → fichier ADIF importé en arrière-plan, sinon paquets de 50 QSO
+      const s = olog.conf().hamlogon, def = String(s.station || (olog.hloStatus().calls || [])[0] || stationCall()).toUpperCase(), groups = new Map();
+      for (const q of rows) { const st = String(o.call || q.station_callsign || def).toUpperCase(); if (!groups.has(st)) groups.set(st, []); groups.get(st).push(q); }
+      let ok = 0, bad = 0, done = 0; const tm = Math.max(20, +o.timeout || 20);
+      for (const [st, list] of groups) { if (j.stop) break;
+        if (list.length > 500) {
+          j.say(`HAMLOG.ONLINE : ${list.length} QSO de ${st} envoyés en un fichier ADIF (import en arrière-plan chez HAMLOG.ONLINE)…`);
+          const r = await olog.hloImport(st, `Export SWISSLOG Web v${VERSION}\n<ADIF_VER:5>3.1.4 <EOH>\n` + list.map((q) => rowToAdif(q)).join(''), (m) => j.say(m), () => j.stop), c = r.counts || {};
+          db.exec('BEGIN'); try { for (const q of list) markUploaded(q.id, [{ svc: 'HAMLOG.ONLINE', ok: true }]); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
+          ok += list.length; done += list.length; j.pct = Math.round(done / rows.length * 100);
+          j.say(`HAMLOG.ONLINE (${st}) : ${c.added ?? '?'} ajoutés, ${c.updated ?? 0} complétés, ${c.duplicates ?? 0} déjà présents, ${c.rejected ?? 0} refusés (sur ${c.total ?? list.length}).`);
+          if (c.rejected) j.say('  Les QSO refusés sont ceux hors des périodes de vos indicatifs sur HAMLOG.ONLINE ou incomplets ; HAMLOG.ONLINE ne dit pas lesquels.');
+          continue;
+        }
+        for (let i = 0; i < list.length && !j.stop; i += 50) {
+          const part = list.slice(i, i + 50); let r = null;
+          for (let k = 0; k < 4; k++) { r = await olog.hloSend(st, part.map((q) => rowToAdif(q)), tm); if ((r.status === 429 || r.status === 503) && !(r.j.results || []).length && !j.stop) { const w = Math.min(120, r.retry || 10 * (k + 1)); j.say(`HAMLOG.ONLINE occupé (HTTP ${r.status}), attente ${w} s…`); await new Promise((x) => setTimeout(x, w * 1000)); continue; } break; }
+          const res = r.j.results || []; if (!res.length) throw new Error(olog.hloErr(r));
+          part.forEach((q, k) => { const e = res.find((x) => +x.record === k + 1) || {}; if (e.status === 'saved') { ok++; markUploaded(q.id, [{ svc: 'HAMLOG.ONLINE', ok: true }]); }
+            else { bad++; j.errors.push({ call: q.call, date: q.qso_date, time: q.time_on, band: q.band, mode: q.mode, msg: `${e.message || e.status || 'pas de réponse'}${e.http_status ? ' (HTTP ' + e.http_status + ')' : ''}${e.retryable ? ' — à réessayer' : ''}` }); } });
+          done += part.length; j.pct = Math.round(done / rows.length * 100); j.say(`HAMLOG.ONLINE (${st}) : ${done} / ${rows.length} — ${ok} enregistrés, ${bad} refusés`);
+          if (i + 50 < list.length) await new Promise((x) => setTimeout(x, 500));
+        }
+      }
+      j.say(`Terminé : ${ok} QSO marqués « envoyés à HAMLOG.ONLINE »${bad ? `, ${bad} refusé(s) :` : '.'} (HAMLOG.ONLINE reconnaît les doublons : renvoyer ne crée pas de second QSO.)`);
+      for (const e of j.errors.slice(0, 50)) j.say(`  ✖ ${e.call || '?'} — ${e.date || ''} ${String(e.time || '').slice(0, 5)} ${e.band || ''} ${e.mode || ''} : ${e.msg}`);
+      return;
     }
     if (svc === 'hamqth' && o.all && !o.range) { // HamQTH : tout le log en un seul fichier (remplace le log sur HamQTH) au lieu de QSO par QSO
       j.say('HamQTH : envoi de tout le log en un seul fichier (il remplace le log présent sur HamQTH)…');
@@ -2501,6 +2529,10 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/spain' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')); try { return send(res, 200, { id: spainSync(b.kind === 'tpea' ? 'tpea' : 'dme').id }); } catch (e) { return send(res, 409, { error: e.message }); } }
     if (p === '/api/castle' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')); try { return send(res, 200, { id: castleSync(!!b.toNational).id }); } catch (e) { return send(res, 409, { error: e.message }); } }
     // Options › Carnets de trafic en ligne › CLUBLOG › « Tester le Token » : 3 petites lectures, pour savoir si c'est le token ou Club Log
+    if (p === '/api/hamlogon/status' && req.method === 'GET') return send(res, 200, olog.hloStatus());
+    if (p === '/api/hamlogon/link' && req.method === 'POST') { try { return send(res, 200, await olog.hloLink(`${stationCall()} — SWISSLOG Web`)); } catch (e) { return send(res, 502, { error: e.message }); } }
+    if (p === '/api/hamlogon/test' && req.method === 'POST') { try { return send(res, 200, { lines: await olog.hloTest() }); } catch (e) { return send(res, 200, { lines: ['✖ ' + e.message] }); } }
+    if (p === '/api/hamlogon/unlink' && req.method === 'POST') return send(res, 200, { msg: await olog.hloUnlink() });
     if (p === '/api/qrz/test' && req.method === 'POST') return send(res, 200, { lines: await olog.qrzTest() });
     if (p === '/api/clublog/test' && req.method === 'POST') {
       const c = olog.conf().clublog; if (!c.token) return send(res, 200, { lines: ['✖ Aucun Token enregistré (collez-le, puis OK, puis refaites le test).'] });
