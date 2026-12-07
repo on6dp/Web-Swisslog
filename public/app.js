@@ -6862,6 +6862,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.24'),
+    el('ul', {}, ['QRZ : un QSO « Unable to add QSO to database: duplicate » compte comme déjà présent dans le logbook QRZ (plus une erreur, plus d’arrêt après 5)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.23'),
     el('ul', {}, ['Options › Carnets de trafic en ligne › QRZ : bouton « 🧪 Tester les clés QRZ » (pour chaque indicatif : clé valable ou non, à quel logbook QRZ elle appartient, nombre de QSO) ; bouton 🗑 sur chaque ligne pour effacer une clé (aussi pour HAMLOG)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.22'),
