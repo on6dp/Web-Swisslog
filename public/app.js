@@ -6856,6 +6856,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.18'),
+    el('ul', {}, ['Club Log : 🗑 sur le Token l’efface vraiment — une copie du token restée dans « Clé API » ou « Mot de passe » était reprise comme token ; un token collé dans ces champs est maintenant rangé dans « Token Club Log »'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.17'),
     el('ul', {}, ['Options › Carnets de trafic en ligne : fenêtre plus haute, et le bouton ✔ OK reste toujours visible en bas (le contenu défile au-dessus)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.16'),
