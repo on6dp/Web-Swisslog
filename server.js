@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '2.00'; // à augmenter à chaque mise à jour publiée
+const VERSION = '2.01'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1268,7 +1268,7 @@ const tenantLogin = (call, pw) => { if (!tenants) return null; const r = tenants
   if (r.user) { tenants.touch(call, true); return { ok: true }; } if (r.error === 'bad') return null;
   return { error: { email: 'Confirmez d’abord votre adresse e-mail (lien reçu par e-mail)', admin: 'Votre inscription attend l’accord de l’administrateur', refused: 'Inscription refusée', disabled: 'Compte désactivé', suspended: 'Compte suspendu (aucune activité depuis 1 mois) : demandez à l’administrateur de le réactiver' }[r.error] || 'Compte inactif' }; };
 // e-mail de bienvenue (compte actif), dans la langue de l'inscription : lien de connexion, guide, premiers pas
-const sendWelcome = (u, req) => { const m = welcomeMail(u.lang || 'fr', { name: u.name, call: u.call, base: baseUrl(req) }); return mailTo(u.email, m.subject, m.text).catch((e) => console.error('e-mail bienvenue :', e.message)); };
+const sendWelcome = (u, req, byAdmin) => { const m = welcomeMail(u.lang || 'fr', { name: u.name, call: u.call, base: baseUrl(req), byAdmin }); return mailTo(u.email, m.subject, m.text).then(() => true).catch((e) => { console.error('e-mail bienvenue :', e.message); return false; }); };
 async function notifyAdmin(u, req) { const c = tenants.conf(); if (!c.adminEmail || !smtpOk()) return;
   await mailTo(c.adminEmail, `SWISSLOG Web : nouvelle inscription ${u.call}`, `Nouvelle inscription sur SWISSLOG Web (${baseUrl(req)}) :\n\nIndicatif : ${u.call}\nNom : ${u.name}\nE-mail : ${u.email}\nLocator : ${u.grid || '-'}\n\n` +
     (u.status === 'admin' ? 'Le compte attend votre accord : connectez-vous avec ON6DP, puis Options › Comptes des utilisateurs (inscriptions) › Accepter.' : u.status === 'email' ? 'L’inscrit doit encore confirmer son adresse e-mail.' : 'Le compte est actif.')).catch((e) => console.error('e-mail admin :', e.message)); }
@@ -1562,6 +1562,12 @@ const server = http.createServer(async (req, res) => {
         const wm = welcomeMail(String(b.lang || 'fr'), { name: 'ON6DP', call: 'ON6DP', base: baseUrl(req) });
         try { const r = await mailTo(to, '[Essai] ' + wm.subject, `Ceci est un e-mail d’essai envoyé par SWISSLOG Web le ${new Date().toLocaleString('fr-BE', { timeZone: 'Europe/Brussels' })}, avec le texte de bienvenue reçu par chaque nouvel inscrit (dans sa langue).\n\n----------------------------------------\n\n` + wm.text); return send(res, 200, { ok: true, to, reply: r }); }
         catch (e) { return send(res, 502, { error: e.message }); } }
+      // compte créé par l'administrateur : actif tout de suite, e-mail de bienvenue si demandé
+      if (p === '/api/users/add' && req.method === 'POST') { const b = JSON.parse((await readBody(req, 10000)).toString('utf8') || '{}');
+        let nu; try { nu = tenants.register({ call: b.call, name: b.name, email: b.email, grid: b.grid, password: b.password, lang: b.lang }, { reserved: [...auth.users().keys()], emailPossible: false }); } catch (e) { return send(res, 400, { error: e.message }); }
+        tenants.setStatus(nu.call, 'active'); let mailed = false;
+        if (b.welcome && smtpOk()) mailed = await sendWelcome(nu, req, true);
+        return send(res, 200, { users: tenants.list(), call: nu.call, mailed }); }
       if (p === '/api/users/action' && req.method === 'POST') {
         const b = JSON.parse((await readBody(req)).toString('utf8')), call = String(b.call || '').toUpperCase(), uu = tenants.get(call); if (!uu) return send(res, 404, { error: 'compte inconnu' });
         const act = String(b.action || '');

@@ -1281,6 +1281,36 @@ async function winStatConflicts() {
 // message « Information » (ℹ️) comme Swisslog
 // Options › Comptes des utilisateurs (inscriptions) : comptes inscrits sur la page de connexion, chacun avec son propre log
 const ACC_ST = { email: 'Attente de l’e-mail', admin: 'À accepter', active: 'Actif', refused: 'Refusé', disabled: 'Désactivé', suspended: 'Suspendu (inactif)' };
+// Options › Comptes des utilisateurs › « Ajouter un compte » : l'administrateur crée lui-même un compte, actif tout de suite
+function winAccountAdd(done, smtp) {
+  const id = 'accadd'; if (wins.has(id)) closeWin(id, true);
+  const I = (a = {}) => el('input', { style: 'width:240px', ...a });
+  const F = { call: I({ 'aria-label': 'Indicatif', style: 'width:140px' }), name: I({ 'aria-label': 'Nom et prénom' }), email: I({ type: 'email', 'aria-label': 'Adresse e-mail' }),
+    grid: I({ 'aria-label': 'Locator', placeholder: 'facultatif', style: 'width:110px' }), password: I({ 'aria-label': 'Mot de passe', autocomplete: 'off', style: 'width:200px' }),
+    lang: el('select', { 'aria-label': 'Langue' }, ...[['fr', 'Français'], ['nl', 'Nederlands'], ['en', 'English'], ['de', 'Deutsch'], ['es', 'Español'], ['it', 'Italiano'], ['pt', 'Português']].map(([v, t]) => el('option', { value: v }, t))),
+    welcome: el('input', { type: 'checkbox', checked: !!smtp, disabled: !smtp }) };
+  const gen = () => { const c = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = crypto.getRandomValues(new Uint32Array(10)); F.password.value = [...r].map((x) => c[x % c.length]).join(''); };
+  gen();
+  const msg = el('span', { class: 'gmsg' });
+  const row = (l, e, h) => el('div', { style: 'display:grid;grid-template-columns:150px auto 1fr;gap:8px;align-items:center;align-self:stretch' }, el('b', { style: 'text-align:right' }, l), e, el('span', { class: 'hint' }, h || ''));
+  for (const k of ['call', 'grid']) F[k].addEventListener('input', () => { const p0 = F[k].selectionStart; F[k].value = F[k].value.toUpperCase(); F[k].setSelectionRange(p0, p0); });
+  const ok = async () => { msg.textContent = 'Création…';
+    try { const r = await jpost('/api/users/add', { call: F.call.value.trim().toUpperCase(), name: F.name.value, email: F.email.value, grid: F.grid.value.trim().toUpperCase(), password: F.password.value, lang: F.lang.value, welcome: F.welcome.checked });
+      done(r.users); closeWin(id);
+      infoWin(`Compte ${r.call} créé et actif.\n\n` + (r.mailed ? `L’e-mail de bienvenue est parti à ${F.email.value} (sans le mot de passe).\n\n` : F.welcome.checked ? 'L’e-mail de bienvenue n’a pas pu partir : voyez l’onglet Réglages (serveur d’envoi).\n\n' : '') +
+        `Communiquez-lui son mot de passe vous-même : ${F.password.value}`); }
+    catch (e) { msg.textContent = ''; alertWin(e.message); } };
+  makeWin(id, 'Ajouter un compte',
+    el('div', { class: 'qsw olf', style: 'gap:8px;padding:10px' },
+      el('div', { class: 'qph' }, 'Le compte est actif tout de suite (pas de confirmation de l’e-mail ni d’acceptation). Il a son propre log, séparé du vôtre.'),
+      row('Indicatif :', F.call), row('Nom et prénom :', F.name), row('Adresse e-mail :', F.email), row('Locator :', F.grid),
+      row('Mot de passe :', el('span', { style: 'display:flex;gap:6px' }, F.password, el('button', { onclick: gen, title: 'Générer un autre mot de passe' }, '🎲')), '8 caractères minimum ; à lui communiquer vous-même'),
+      row('Langue :', F.lang, 'langue de l’e-mail de bienvenue et du guide'),
+      el('label', { class: 'chk', style: 'margin-left:158px;align-self:stretch' }, F.welcome, smtp ? ' Envoyer l’e-mail de bienvenue (lien de connexion, guide, premiers pas — sans le mot de passe)' : ' E-mail de bienvenue : serveur d’envoi pas configuré (onglet Réglages)'),
+      el('div', { class: 'wbtns' }, msg, el('span', { style: 'flex:1' }), el('button', { class: 'ok', onclick: ok }, '✔ Créer le compte'), el('button', { onclick: () => closeWin(id) }, 'Annuler'))),
+    { w: 640, h: 470 });
+  setTimeout(() => F.call.focus(), 50);
+}
 async function winAccounts(tab = 'Comptes') {
   const id = 'accounts'; if (wins.has(id)) closeWin(id, true);
   let D; try { D = await api('/api/users'); } catch (e) { return alertWin(e.message); }
@@ -1299,7 +1329,7 @@ async function winAccounts(tab = 'Comptes') {
     el('div', { class: 'olr awbar' }, el('button', { class: 'ok', onclick: () => act('approve') }, '✔ Accepter'), el('button', { onclick: () => act('refuse') }, '✖ Refuser'),
       el('button', { onclick: () => act('disable') }, '⏸ Désactiver'), el('button', { onclick: () => act('enable') }, '▶ Réactiver'),
       el('span', { style: 'flex:1' }), pwIn, el('button', { onclick: () => { if (pwIn.value.length < 8) return alertWin('Mot de passe trop court (8 caractères minimum).'); act('password', { password: pwIn.value }); pwIn.value = ''; } }, '🔑 Changer le mot de passe')),
-    el('div', { class: 'olr awbar' }, el('button', { onclick: () => sel && warnYesNo(`Supprimer le compte ${sel} ? Son log (dossier data/users/${sel}) est gardé sur le serveur.`, () => act('delete')) }, '🗑 Supprimer le compte'),
+    el('div', { class: 'olr awbar' }, el('button', { class: 'ok', onclick: () => winAccountAdd((users) => { D.users = users; draw(); }, D.smtp) }, '➕ Ajouter un compte'), el('button', { onclick: () => sel && warnYesNo(`Supprimer le compte ${sel} ? Son log (dossier data/users/${sel}) est gardé sur le serveur.`, () => act('delete')) }, '🗑 Supprimer le compte'),
       el('button', { onclick: () => sel && warnYesNo(`Supprimer le compte ${sel} ET tout son log (carnets, réglages) ? C’est définitif.`, () => act('deleteData')) }, '🗑 Supprimer le compte et son log'), el('span', { style: 'flex:1' }), info));
   // réglages : inscriptions, e-mail de l'administrateur, serveur d'envoi (SMTP)
   const C = D.conf, S2 = C.smtp || {}, inp = (v, a = {}) => el('input', { value: v || '', ...a });
@@ -6792,6 +6822,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.01'),
+    el('ul', {}, ['Options › Comptes des utilisateurs : bouton « ➕ Ajouter un compte » — l’administrateur crée lui-même un compte (indicatif, nom, e-mail, locator, mot de passe proposé, langue), actif tout de suite, avec l’e-mail de bienvenue dans la langue choisie (sans le mot de passe, à communiquer soi-même)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.00'),
     el('ul', {}, ['Inscriptions : e-mails dans la langue choisie à l’inscription (7 langues) — e-mail de confirmation plus complet (étapes suivantes, lien du guide) et nouvel e-mail de bienvenue quand le compte devient actif : lien de connexion, guide dans sa langue, premiers pas (import ADIF, Mon QTH, transceiver, WSJT-X/JTDX, LoTW/eQSL/Club Log, synchronisation avec Swisslog, sauvegarde)', 'Options › Comptes des utilisateurs › Réglages : « Envoyer un e-mail d’essai » envoie le texte de bienvenue, pour le relire'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.99'),
