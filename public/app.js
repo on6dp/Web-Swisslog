@@ -438,7 +438,7 @@ function trxToolbar() {
   const fill = () => { if (band.options.length > 1 || !CONFIG) return; band.append(...CONFIG.bands.map((b) => el('option', { value: b[0] }, b[0]))); };
   band.addEventListener('mousedown', fill); band.addEventListener('focus', fill);
   band.addEventListener('change', () => { const b = CONFIG && CONFIG.bands.find((x) => x[0] === band.value); if (b) trxTune(TRX_FT8[b[0]] || +b[1], ''); band.value = ''; });
-  return el('div', { class: 'tbtrx', id: 'tbtrx', hidden: true }, ...TRX_BTNS.map((m) => el('button', { class: 'trxmb', 'data-m': m, title: 'Mode du transceiver : ' + m, onclick: () => trxSetMode(m) }, m)), band);
+  return el('div', { class: 'tbtrx', id: 'tbtrx', hidden: true }, el('span', { class: 'tbtrxl' }, t('Modes')), ...TRX_BTNS.map((m) => el('button', { class: 'trxmb', 'data-m': m, title: 'Mode du transceiver : ' + m, onclick: () => trxSetMode(m) }, m)), el('span', { class: 'tbtrxl', style: 'margin-left:6px' }, t('Bandes')), band);
 }
 function buildToolbars() {
   const t1 = $('#tb1'), t2 = $('#tb2');
@@ -6851,6 +6851,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.08'),
+    el('ul', {}, ['Barre d’outils du transceiver : boutons de mode et liste des bandes plus grands et en gras, précédés de « Modes » et « Bandes » en jaune vif'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.07'),
     el('ul', {}, ['Options › Interface Transceiver : le bouton s’appelle « 🔁 Choisir un port COM »'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.06'),

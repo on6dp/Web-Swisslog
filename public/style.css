@@ -851,7 +851,9 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:#dbeafe}
 /* récepteur coupé sur le TRX (FR) : afficheur grisé */
 .voff{filter:grayscale(1);opacity:.4}
 .lcdtx.rx{background:#16a34a}
-.tbtrx .trxmb{padding:3px 4px;font-size:10.5px}.tbtrx .tbband{max-width:84px}.toolbar{gap:3px}.lcdbox.lcdtrx{gap:6px;padding:0 6px}
+.tbtrx .trxmb{padding:4px 6px;font-size:13px;font-weight:800}.tbtrx .tbband{max-width:96px;font-size:13px;font-weight:800}
+.tbtrx{flex:1 1 0;min-width:320px;row-gap:3px}
+.tbtrxl{background:#0f172a;color:#facc15;font-weight:900;font-size:13px;padding:4px 9px;border-radius:8px;letter-spacing:.3px;margin-right:2px}.toolbar{gap:3px}.lcdbox.lcdtrx{gap:6px;padding:0 6px}
 a.btn{display:inline-flex;align-items:center;padding:5px 12px;border:1px solid #94a3b8;border-radius:9px;background:linear-gradient(#fff,#e2e8f0);color:#0f172a;font-weight:700;text-decoration:none}a.btn:hover{background:#e0ecff}
 /* LoTW / eQSL : onglet Configuration défilant (bouton Enregistrer toujours atteignable) */
 .qsbox > .qsopt{overflow:auto;flex:1;min-height:0}
