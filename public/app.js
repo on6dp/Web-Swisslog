@@ -6853,6 +6853,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.11'),
+    el('ul', {}, ['Télécharger vers Club Log : à la fin, le journal liste les QSO refusés (indicatif, date, heure, bande, mode et raison donnée par Club Log)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.10'),
     el('ul', {}, ['Outils › Club Log / HAMLOG / HAMQTH / HRDLOG / QRZ › Télécharger le log : case « Renvoyer aussi les QSO déjà envoyés » (tout le log ou la fourchette de dates)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.09'),

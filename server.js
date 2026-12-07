@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '2.10'; // à augmenter à chaque mise à jour publiée
+const VERSION = '2.11'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -916,7 +916,10 @@ function bulkUpload(svc, o) {
         j.pct = Math.round(Math.min(rows.length, i + 100) / rows.length * 100); j.say(`Club Log : ${Math.min(rows.length, i + 100)} / ${rows.length} — ${ok} envoyés, ${dup} déjà présents, ${bad} refusés`);
         if (i + 100 < rows.length) await new Promise((r) => setTimeout(r, 1100));
       }
-      j.say(`Terminé : ${ok + dup} QSO marqués « envoyés à Club Log »${bad ? `, ${bad} refusés (onglet Liste d’erreur)` : ''}.`); return;
+      j.say(`Terminé : ${ok + dup} QSO marqués « envoyés à Club Log »${bad ? `, ${bad} refusé(s) :` : '.'}`);
+      for (const e of j.errors.slice(0, 50)) j.say(`  ✖ ${e.call || '?'} — ${e.date || ''} ${String(e.time || '').slice(0, 5)} ${e.band || ''} ${e.mode || ''} : ${e.msg || 'refusé'}`);
+      if (bad) j.say('Ces QSO ne sont pas marqués « envoyés » : corrigez-les dans le carnet, puis relancez TÉLÉCHARGER (sans « Renvoyer aussi… ») pour n’envoyer qu’eux.');
+      return;
     }
     if (svc === 'clublog') { // Club Log : tout le fichier en une fois (putlogs.php)
       const c = olog.conf().clublog; if (!c.email || !c.password || !c.apikey) throw new Error('Club Log : e-mail, mot de passe ou clé API manquant (Options › Carnets de trafic en ligne)');
