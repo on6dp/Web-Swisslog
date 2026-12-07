@@ -2179,7 +2179,7 @@ async function winOnlineLogs() {
   makeWin(id, 'Configuration de carnets de trafic en ligne', el('div', { class: 'olw' }, el('div', { class: 'tabs' }, ...tabs), box, msg,
     el('div', { class: 'wbtns', style: 'justify-content:center' }, el('button', { class: 'ok', onclick: async () => {
       const b = Object.fromEntries(keys.map((k) => [k, Object.fromEntries(Object.entries(out[k]).map(([f, g]) => [f, g()]))]));
-      try { await jpost('/api/onlinelogs', b, 'PUT'); await ologInfo(); closeWin(id); } catch (e) { msg.textContent = 'Erreur : ' + e.message; } } }, '✔ OK'))), { w: 640, x: 240, y: 40 });
+      try { await jpost('/api/onlinelogs', b, 'PUT'); await ologInfo(); closeWin(id); } catch (e) { msg.textContent = 'Erreur : ' + e.message; } } }, '✔ OK'))), { w: 660, h: Math.max(480, Math.min(820, window.innerHeight - 130)), x: 240, y: 20 });
 }
 function clusterUnsub(f) { clusterSubs.delete(f); if (!clusterSubs.size && clusterES) { clusterES.close(); clusterES = null; } }
 async function winCluster() {
@@ -6856,6 +6856,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.17'),
+    el('ul', {}, ['Options › Carnets de trafic en ligne : fenêtre plus haute, et le bouton ✔ OK reste toujours visible en bas (le contenu défile au-dessus)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.16'),
     el('ul', {}, ['Options › Carnets de trafic en ligne : bouton 🗑 à côté de chaque mot de passe, clé ou token enregistré, pour l’effacer (prend effet avec OK)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.15'),
