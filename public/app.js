@@ -1960,7 +1960,7 @@ async function winJtMap() {
   ageSel.addEventListener('change', () => { age = +ageSel.value; store.set('jtAge', age); draw(false); });
   sel.addEventListener('change', () => { cur = sel.value; store.set('jtInst', cur); draw(true); });
   const I = () => inst.find((x) => x.id === cur);
-  const title = () => { const i = I(); return `${cur}: ${i && i.active ? 'Actif' : 'Inactif'}`; };
+  const title = () => { const i = I(); return `${cur}: ${t(i && i.active ? 'Actif' : 'Inactif')}`; };
   const fillSel = () => { const ids = [...new Set([cur, ...inst.map((x) => x.id)])]; sel.replaceChildren(...ids.map((x) => { const i = inst.find((y) => y.id === x); return el('option', { value: x, selected: x === cur }, `${x}: ${i && i.active ? 'Actif' : 'Inactif'}`); })); };
   const COLOR = (d) => (d.st === 'N' ? '#dc2626' : d.bst === 'N' ? '#c2410c' : d.st === 'W' || d.bst === 'W' ? '#1d4ed8' : '#111827');
   function draw(scroll) {
@@ -2265,7 +2265,7 @@ async function winCluster() {
     { w: 760, h: Math.min(820, $('#desk').clientHeight - 20), x: 40, y: 6 });
   head();
   wins.get(id).onclose = () => clusterUnsub(sub);
-  try { const r = await api('/api/cluster/spots?n=' + (conf.maxRows || 300)); r.spots.forEach(add); draw(); scrollEnd(); st.textContent = r.state; if (!conf.enabled || !conf.call) st.textContent = 'Cluster non configuré : cliquez sur ⚙'; } catch (e) { st.textContent = 'Erreur : ' + e.message; }
+  try { const r = await api('/api/cluster/spots?n=' + (conf.maxRows || 300)); r.spots.forEach(add); draw(); scrollEnd(); st.textContent = r.state; if (!conf.enabled || !conf.call) st.textContent = t('Cluster non configuré : cliquez sur ⚙'); } catch (e) { st.textContent = 'Erreur : ' + e.message; }
   clusterSubs.add(sub); clusterStream();
 }
 function clusterToQso(s) {
@@ -3177,7 +3177,7 @@ function qsoForm(mode, data = {}) {
       { const o = AO(), dup = o.dupe && lastPrev.some((p) => p.band === f.band.value && (!o.dupeMode || p.mode === f.mode.value) && (mode === 'add' ? p.qso_date === toIsoDate(f.qso_date.value || fmtDate(utcNow().slice(0, 10))) : true));
         f.call.classList.toggle('dupe', !!(dup && o.dupeHow === 'color'));
         f.call.style.color = !lastPrev.length && o.firstColor && o.firstColor !== '#000000' ? o.firstColor : '';
-        if (dup && o.dupeHow === 'msg') setTimeout(() => { out.status.textContent = `QSO EN DOUBLE : ${call} déjà contacté sur ${f.band.value}${o.dupeMode ? ' en ' + f.mode.value : ''}`; out.status.className = 'qstatus new'; }, 0); }
+        if (dup && o.dupeHow === 'msg') setTimeout(() => { out.status.textContent = `${t('QSO EN DOUBLE')} : ${call} ${t('déjà contacté sur')} ${f.band.value}${o.dupeMode ? ' ' + t('en') + ' ' + f.mode.value : ''}`; out.status.className = 'qstatus new'; }, 0); }
       const prev = r.prev.filter((p) => p.id !== data.id);
       tabs.querySelector('[data-t="Préc.QSOs"]').classList.toggle('hot', prev.length > 0);
       const pk = (v) => el('td', { class: 'c' }, el('span', { class: 'pqck' + (v === 'Y' ? ' on' : '') }));
@@ -3186,7 +3186,7 @@ function qsoForm(mode, data = {}) {
           el('td', {}, `${p.rst_sent || ''} / ${p.rst_rcvd || ''}`), el('td', {}, p.name || ''), el('td', {}, p.qth || ''), pk(p.qsl_rcvd), pk(p.lotw_rcvd)))) : el('div', { class: 'msg' }, `Aucun QSO précédent avec ${call}.`));
       if (r.worked && r.entity) {
         const band = f.band.value, md = f.mode.value, nb = !r.worked.bands.includes(band), nm = !r.worked.modes.includes(md), nc = r.worked.qsos === 0;
-        out.status.textContent = nc ? `NOUVEAU PAYS : ${r.entity.country}` : nb || nm ? `${r.entity.country} : nouveau ${nb ? 'sur ' + band : ''}${nb && nm ? ' et ' : ''}${nm ? 'en ' + md : ''}` : `${r.entity.country} : ${r.worked.qsos} QSO dans le log`;
+        out.status.textContent = nc ? `${t('NOUVEAU PAYS')} : ${r.entity.country}` : nb || nm ? `${r.entity.country} : ${t('nouveau')} ${nb ? t('sur') + ' ' + band : ''}${nb && nm ? ' ' + t('et') + ' ' : ''}${nm ? t('en') + ' ' + md : ''}` : `${r.entity.country} : ${r.worked.qsos} ${t('QSO dans le log')}`;
         out.status.className = 'qstatus' + (nc || nb || nm ? ' new' : '');
       } else { out.status.textContent = ''; out.status.className = 'qstatus'; }
     } catch (e) { /* silencieux */ }
@@ -5594,7 +5594,7 @@ async function winExport() {
       closeWin(id);
     } catch (e) { msg.textContent = 'Erreur : ' + e.message; }
   };
-  makeWin(id, `${total.toLocaleString('fr-BE')} éléments d'exportation`, el('div', { class: 'expwin' },
+  makeWin(id, `${total.toLocaleString('fr-BE')} ${t('éléments d’exportation')}`, el('div', { class: 'expwin' },
     el('fieldset', { class: 'srfs' }, el('legend', {}, "Veuillez choisir un format d'exportation"), fmt,
       el('div', { class: 'exprow' }, el('div', { class: 'expdest' }, el('label', { class: 'chk' }, rView, " Vue sur l'écran"), el('label', { class: 'chk' }, rFile, ' Exportation vers le Fichier')), icon)),
     el('fieldset', { class: 'srfs' }, el('legend', {}, "Options d'exportation"), lNum, lSel, lHead, lDet, adHint), msg,
@@ -6893,7 +6893,9 @@ async function winSwNews() {
       el('span', { style: 'flex:1' }), el('button', { class: 'ok', onclick: () => closeWin(id) }, 'Fermer'))), { w: 900, h: 640, x: 160, y: 20 });
 }
 function winNews() {
-  makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+  makeWin('news', `${t('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.29'),
+    el('ul', {}, ['Guide (7 langues) mis à jour : HAMLOG.ONLINE, QRZ / HamQTH / Club Log (tests des clés, doublons, 🗑), choix du port COM (VSPE), progression de l’export ADIF, comptes (➕ Ajouter un compte, e-mail de bienvenue)', 'Traductions : HAMLOG.ONLINE, boutons de test, « Choisir un port COM », fenêtre d’ajout de QSO (nouveau pays, QSO dans le log, QSO en double), menus « Synchroniser avec… », titres Exportation / Nouveautés, WSJT-X Actif / Inactif ; « Italien » n’est plus traduit par « italique »'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.28'),
     el('ul', {}, ['HAMLOG.ONLINE › Télécharger le log : un gros log est découpé en fichiers ADIF de 40 Mo au plus (HAMLOG.ONLINE refuse au-delà de 50 Mo), importés l’un après l’autre ; chaque fichier importé est marqué « envoyé », on peut donc arrêter et reprendre'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.27'),
@@ -7388,7 +7390,7 @@ function winLang() {
   let cur = Object.keys(CODE).find((k) => CODE[k] === langCode()) || 'Français';
   const msg = el('p', { class: 'hint' }), list = el('div', { class: 'ctlist langlist', role: 'listbox', 'aria-label': 'Langue' });
   const draw = () => { list.replaceChildren(...L.map((l) => el('div', { class: 'cti' + (l === cur ? ' on' : ''), role: 'option', tabindex: 0, 'aria-selected': l === cur, onclick: () => { cur = l; draw(); }, ondblclick: ok }, l)));
-    msg.textContent = cur === 'Français' ? '' : `Traduction en cours : pour l'instant, la page de connexion, les menus et la barre d'état sont en « ${cur} » ; le reste suivra.`; };
+    msg.textContent = cur === 'Français' ? '' : t('Quelques textes (aide, nouveautés) restent en français.'); };
   function ok() { const c = CODE[cur]; closeWin(id); if (c !== langCode()) { setLang(c); if (pref('saveOnQuit')) saveDesk(); location.reload(); } }
   makeWin(id, 'Sélectionne la langue', el('div', { class: 'langwin' }, list, el('div', { class: 'langb' }, el('button', { class: 'ok', onclick: ok }, 'OK'), el('button', { onclick: () => closeWin(id) }, 'Annuler')), msg), { w: 380, x: 400, y: 120 });
   draw();

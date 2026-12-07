@@ -175,7 +175,7 @@ const I18N_WIN = {
 "Préfixe":["Prefix","Präfix","Prefijo","Prefisso","Prefixo","Prefix"],
 "Polices":["Fonts","Schriften","Fuentes","Caratteri","Tipos de letra","Lettertypen"],
 "Tailles":["Sizes","Größen","Tamaños","Dimensioni","Tamanhos","Groottes"],
-"Italien":["Italic","Kursiv","Cursiva","Corsivo","Itálico","Cursief"],
+"Italien":["Italian","Italienisch","Italiano","Italiano","Italiano","Italiaans"],
 "Log web":["Web log","Web-Log","Log web","Log web","Log web","Weblog"],
 "Feuille":["Sheet","Blatt","Hoja","Foglio","Folha","Blad"],
 "Données":["Data","Daten","Datos","Dati","Dados","Gegevens"],
@@ -1801,6 +1801,18 @@ const I18N_WIN = {
 "QSO relevés au total":["QSOs collected in total", "QSOs insgesamt abgeholt", "QSO recogidos en total", "QSO prelevati in totale", "QSO recolhidos no total", "QSO's in totaal opgehaald"],
 "Supprimer la clé ? Ultimate Remote ne pourra plus relever les QSO de ce log.":["Delete the key? Ultimate Remote will no longer be able to collect the QSOs of this log.", "Schlüssel löschen? Ultimate Remote kann die QSOs dieses Logs dann nicht mehr abholen.", "¿Borrar la clave? Ultimate Remote ya no podrá recoger los QSO de este libro.", "Eliminare la chiave? Ultimate Remote non potrà più prelevare i QSO di questo registro.", "Apagar a chave? O Ultimate Remote deixará de poder recolher os QSO deste livro.", "Sleutel verwijderen? Ultimate Remote kan de QSO's van dit log dan niet meer ophalen."],
 };
+// fenêtres ajoutées (HAMLOG.ONLINE, tests des clés, port COM)
+Object.assign(I18N_WIN, {
+"Associer à mon compte HAMLOG.ONLINE":["Link to my HAMLOG.ONLINE account","Mit meinem HAMLOG.ONLINE-Konto verbinden","Asociar a mi cuenta HAMLOG.ONLINE","Associa al mio account HAMLOG.ONLINE","Associar à minha conta HAMLOG.ONLINE","Koppelen aan mijn HAMLOG.ONLINE-account"],
+"Ouvrir hamlog.online":["Open hamlog.online","hamlog.online öffnen","Abrir hamlog.online","Apri hamlog.online","Abrir hamlog.online","hamlog.online openen"],
+"Tester la connexion":["Test the connection","Verbindung testen","Probar la conexión","Prova la connessione","Testar a ligação","Verbinding testen"],
+"Dissocier":["Unlink","Trennen","Desasociar","Dissocia","Dissociar","Ontkoppelen"],
+"Tester les clés QRZ":["Test the QRZ keys","QRZ-Schlüssel testen","Probar las claves QRZ","Prova le chiavi QRZ","Testar as chaves QRZ","QRZ-sleutels testen"],
+"Tester le Token Club Log":["Test the Club Log token","Club-Log-Token testen","Probar el token de Club Log","Prova il token Club Log","Testar o token Club Log","Club Log-token testen"],
+"Choisir un port COM":["Choose a COM port","COM-Port wählen","Elegir un puerto COM","Scegli una porta COM","Escolher uma porta COM","Een COM-poort kiezen"],
+"Indicatif par défaut":["Default callsign","Standard-Rufzeichen","Indicativo por defecto","Nominativo predefinito","Indicativo por defeito","Standaardroepnaam"],
+"Pas encore associé : cliquez sur « 🔗 Associer à mon compte HAMLOG.ONLINE ».":["Not linked yet: click « 🔗 Link to my HAMLOG.ONLINE account ».","Noch nicht verbunden: klicken Sie auf « 🔗 Mit meinem HAMLOG.ONLINE-Konto verbinden ».","Aún no asociado: haga clic en « 🔗 Asociar a mi cuenta HAMLOG.ONLINE ».","Non ancora associato: cliccate su « 🔗 Associa al mio account HAMLOG.ONLINE ».","Ainda não associado: clique em « 🔗 Associar à minha conta HAMLOG.ONLINE ».","Nog niet gekoppeld: klik op « 🔗 Koppelen aan mijn HAMLOG.ONLINE-account »."],
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire

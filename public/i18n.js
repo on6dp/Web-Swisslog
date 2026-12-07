@@ -385,6 +385,25 @@ const I18N_NL = {
 "Trop d’essais : réessayez dans 15 minutes": "Te veel pogingen: probeer opnieuw over 15 minuten"
 };
 for (const [k, v] of Object.entries(I18N_NL)) if (I18N[k]) I18N[k][5] = v;
+// textes ajoutés (6 langues : en, de, es, it, pt, nl)
+Object.assign(I18N, {
+  'Synchroniser avec Swisslog (PC)…': ['Synchronise with Swisslog (PC)…', 'Mit Swisslog (PC) synchronisieren…', 'Sincronizar con Swisslog (PC)…', 'Sincronizza con Swisslog (PC)…', 'Sincronizar com o Swisslog (PC)…', 'Synchroniseren met Swisslog (pc)…'],
+  'Synchroniser avec Ultimate Remote…': ['Synchronise with Ultimate Remote…', 'Mit Ultimate Remote synchronisieren…', 'Sincronizar con Ultimate Remote…', 'Sincronizza con Ultimate Remote…', 'Sincronizar com o Ultimate Remote…', 'Synchroniseren met Ultimate Remote…'],
+  'NOUVEAU PAYS': ['NEW COUNTRY', 'NEUES LAND', 'PAÍS NUEVO', 'NUOVO PAESE', 'NOVO PAÍS', 'NIEUW LAND'],
+  'nouveau': ['new', 'neu', 'nuevo', 'nuovo', 'novo', 'nieuw'],
+  'sur': ['on', 'auf', 'en', 'su', 'em', 'op'],
+  'et': ['and', 'und', 'y', 'e', 'e', 'en'],
+  'en': ['in', 'in', 'en', 'in', 'em', 'in'],
+  'QSO dans le log': ['QSOs in the log', 'QSOs im Log', 'QSOs en el log', 'QSO nel log', 'QSOs no log', 'QSO’s in het log'],
+  'QSO EN DOUBLE': ['DUPLICATE QSO', 'DOPPELTES QSO', 'QSO DUPLICADO', 'QSO DUPLICATO', 'QSO DUPLICADO', 'DUBBEL QSO'],
+  'déjà contacté sur': ['already worked on', 'bereits gearbeitet auf', 'ya contactado en', 'già collegato su', 'já contactado em', 'al gewerkt op'],
+  'éléments d’exportation': ['export items', 'Exportelemente', 'elementos de exportación', 'elementi di esportazione', 'elementos de exportação', 'exportelementen'],
+  'Nouveautés du log web — version': ['What’s new in the web log — version', 'Neuigkeiten im Web-Log — Version', 'Novedades del log web — versión', 'Novità del log web — versione', 'Novidades do log web — versão', 'Nieuw in het weblog — versie'],
+  'Actif': ['Active', 'Aktiv', 'Activo', 'Attivo', 'Ativo', 'Actief'],
+  'Inactif': ['Inactive', 'Inaktiv', 'Inactivo', 'Inattivo', 'Inativo', 'Inactief'],
+  'Quelques textes (aide, nouveautés) restent en français.': ['A few texts (help, what’s new) remain in French.', 'Einige Texte (Hilfe, Neuigkeiten) bleiben auf Französisch.', 'Algunos textos (ayuda, novedades) quedan en francés.', 'Alcuni testi (aiuto, novità) restano in francese.', 'Alguns textos (ajuda, novidades) ficam em francês.', 'Enkele teksten (hulp, nieuws) blijven in het Frans.'],
+  'Cluster non configuré : cliquez sur ⚙': ['Cluster not configured: click ⚙', 'Cluster nicht konfiguriert: auf ⚙ klicken', 'Cluster no configurado: haga clic en ⚙', 'Cluster non configurato: fare clic su ⚙', 'Cluster não configurado: clique em ⚙', 'Cluster niet geconfigureerd: klik op ⚙'],
+});
 function langCode() { const m = document.cookie.match(/(?:^|;\s*)lang=([a-z]{2})/); return m && (m[1] === 'fr' || LANG_IX[m[1]] !== undefined) ? m[1] : 'fr'; }
 function setLang(c) { document.cookie = `lang=${c}; path=/; max-age=${3600 * 24 * 3650}; SameSite=Lax`; }
 // t('texte français') → texte dans la langue choisie (ou le français s'il n'est pas encore traduit)
