@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '2.02'; // à augmenter à chaque mise à jour publiée
+const VERSION = '2.03'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1972,15 +1972,16 @@ const server = http.createServer(async (req, res) => {
       const fname = (u.searchParams.get('filename') || `${dbName}.${fmt === 'csv' ? 'csv' : 'adi'}`).replace(/[^\w.-]/g, '_');
       const it = db.prepare(`SELECT * FROM qso ${w} ORDER BY qso_date, time_on, id`).iterate(args);
       res.writeHead(200, { 'Content-Type': (fmt === 'csv' ? 'text/csv' : 'text/plain') + '; charset=utf-8', 'Content-Disposition': `attachment; filename="${fname}"` });
+      const cols = ['id', ...FIELDS.filter((f) => f !== 'extra')];
       if (fmt === 'csv') {
-        const cols = ['id', ...FIELDS.filter((f) => f !== 'extra')];
-        const esc = (v) => (v === null || v === undefined ? '' : /[;"\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+        var esc = (v) => (v === null || v === undefined ? '' : /[;"\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
         res.write('﻿' + cols.join(';') + '\n');
-        for (const q of it) res.write(cols.map((c) => esc(q[c])).join(';') + '\n');
-      } else {
-        res.write(`Export ON6DP Log v${VERSION}\n<ADIF_VER:5>3.1.4 <PROGRAMID:9>ON6DP-Log <EOH>\n`);
-        for (const q of it) res.write(rowToAdif(q));
-      }
+      } else res.write(`Export ON6DP Log v${VERSION}\n<ADIF_VER:5>3.1.4 <PROGRAMID:9>ON6DP-Log <EOH>\n`);
+      // envoi par paquets de 500 QSO, en laissant partir les données au fur et à mesure (fenêtre de progression du navigateur)
+      let buf = [], gone = false; res.on('close', () => { gone = true; });
+      for (const q of it) { buf.push(fmt === 'csv' ? cols.map((c) => esc(q[c])).join(';') + '\n' : rowToAdif(q));
+        if (buf.length >= 500) { const okw = res.write(buf.join('')); buf = []; if (gone) break; await new Promise((r) => (okw ? setImmediate(r) : res.once('drain', r))); } }
+      if (buf.length && !gone) res.write(buf.join(''));
       return res.end();
     }
 

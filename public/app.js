@@ -5529,9 +5529,12 @@ async function winExport() {
     try {
       if (F === 'adif') {
         const fl = filters(), p = new URLSearchParams({ fmt: 'adif' }); for (const [k, v] of Object.entries(fl)) if (v && (!Array.isArray(v) || v.length)) p.set(k, Array.isArray(v) ? v.join(',') : v);
-        if (!view) { p.set('filename', name); closeWin(id); location.href = '/api/export?' + p; return; }
-        msg.textContent = 'Préparation de l’export ADIF…';
-        const t = await (await fetch('/api/export?' + p)).text(); closeWin(id); return expView('ADIF', t);
+        closeWin(id);
+        const n = fl.ids ? fl.ids.length : total, t = await adifProgress('/api/export?' + p, n);
+        if (t === null) return; // annulé
+        if (view) return expView('ADIF', t);
+        const a = el('a', { href: URL.createObjectURL(new Blob([t], { type: 'text/plain;charset=utf-8' })), download: name.replace(/\.[^.]*$/, '') + '.adi' }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+        return;
       }
       // autres formats : colonnes de la grille du carnet (toutes en mode détail), dans l'ordre affiché
       const cols = oDet.checked ? COLS : shownCols();
@@ -5556,6 +5559,31 @@ async function winExport() {
       el('button', { onclick: () => alertWin("Vue sur l'écran : le résultat s'affiche dans une fenêtre. Exportation vers le Fichier : le fichier est téléchargé. ADIF exporte tous les champs ; les autres formats exportent les colonnes affichées du carnet (toutes les colonnes en Mode détail). « Sélectionne les lignes seulement » : seulement les QSO sélectionnés (Ctrl+clic, Maj+clic).") }, '? Aide'))),
     { w: 420, x: 300, y: 60 });
   sync();
+}
+// export ADIF avec une petite fenêtre de progression (QSO lus / total, %, Annuler) ; renvoie le texte, ou null si annulé
+async function adifProgress(url, total) {
+  const id = 'expprog'; if (wins.has(id)) closeWin(id, true);
+  const ctl = new AbortController(), fmt = (x) => x.toLocaleString('fr-BE');
+  const pfill = el('div', { class: 'pfill' }), ptxt = el('span', { class: 'ptxt' }, '0 %'), pbar = el('div', { class: 'pbar big' }, pfill, ptxt);
+  const info = el('div', { class: 'gmsg', style: 'font-weight:700' }, `0 / ${fmt(total)} QSO`);
+  makeWin(id, 'Exportation ADIF', el('div', { class: 'qsw', style: 'gap:10px;padding:12px' }, el('b', {}, 'Exportation des QSO au format ADIF…'), pbar, info,
+    el('div', { class: 'wbtns' }, el('span', { style: 'flex:1' }), el('button', { onclick: () => ctl.abort() }, '✖ Annuler'))), { w: 440, h: 200, x: 320, y: 140 });
+  const t0 = Date.now(); let n = 0, tail = '', last = 0; const parts = [];
+  const show = (done) => { const pc = total ? Math.min(100, Math.floor((n * 100) / total)) : 0, s = (Date.now() - t0) / 1000;
+    pfill.style.width = (done ? 100 : pc) + '%'; ptxt.textContent = (done ? 100 : pc) + ' %';
+    const left = !done && n > 50 && total > n ? Math.round(((total - n) * s) / n) : 0;
+    info.textContent = `${fmt(n)} / ${fmt(total)} QSO` + (left ? ` — encore ± ${left < 60 ? left + ' s' : Math.round(left / 60) + ' min'}` : '') + (done ? ` — terminé en ${s < 60 ? s.toFixed(1) + ' s' : Math.round(s / 60) + ' min'}` : ''); };
+  try {
+    const r = await fetch(url, { signal: ctl.signal }); if (!r.ok) throw new Error('HTTP ' + r.status);
+    const rd = r.body.getReader(), dec = new TextDecoder();
+    for (;;) { const { done, value } = await rd.read(); if (done) break;
+      const chunk = dec.decode(value, { stream: true }); parts.push(chunk);
+      const m = (tail + chunk).match(/<EOR>/gi); n += m ? m.length : 0; tail = chunk.slice(-4);
+      if (Date.now() - last > 120) { last = Date.now(); show(false); } }
+    parts.push(dec.decode()); show(true);
+    setTimeout(() => closeWin(id), 1200);
+    return parts.join('');
+  } catch (e) { closeWin(id); if (e.name === 'AbortError') { infoWin('Exportation ADIF annulée.'); return null; } alertWin('Exportation ADIF : ' + e.message); return null; }
 }
 function expView(title, text, html) {
   const id = 'expview', MAX = 2_000_000, cut = text.length > MAX;
@@ -6823,6 +6851,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.03'),
+    el('ul', {}, ['Exporter en ADIF : petite fenêtre de progression (QSO exportés / total, pourcentage, temps restant estimé, bouton Annuler), pour la vue à l’écran comme pour le fichier'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.02'),
     el('ul', {}, ['Exporter : quand le format ADIF est choisi, une ligne explique pourquoi N° de lignes, titre des colonnes et Mode détail sont grisés (ADIF exporte déjà tous les champs) ; ils s’activent avec CSV, Excel, texte, HTML…'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.01'),
