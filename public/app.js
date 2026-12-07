@@ -5515,9 +5515,10 @@ async function winExport() {
   const o = (k, t) => { const c = el('input', { type: 'checkbox', checked: !!store.get('exp_' + k, false), onchange: () => store.set('exp_' + k, c.checked) }); return [c, el('label', { class: 'chk' }, c, ' ' + t)]; };
   const [oNum, lNum] = o('num', 'N° de lignes'), [oSel, lSel] = o('sel', 'Sélectionne les lignes seulement'), [oHead, lHead] = o('head', 'Exporter le titre des colonnes'), [oDet, lDet] = o('det', 'Mode détail');
   const icon = el('div', { class: 'expico', 'aria-hidden': 'true' }, '🗎');
+  const adHint = el('div', { class: 'hint', style: 'margin-top:4px' }, 'Avec ADIF, tous les champs de chaque QSO sont exportés : N° de lignes, titre des colonnes et Mode détail servent aux autres formats (CSV, Excel, texte, HTML…). Choisissez un de ces formats pour les activer.');
   const msg = el('div', { class: 'gmsg', 'aria-live': 'polite' });
   const sync = () => { const ad = fmt.value === 'adif', bin = fmt.value === 'xlsx', clip = fmt.value === 'clip'; rView.disabled = bin || clip; rFile.disabled = clip; if (bin && rView.checked) rFile.checked = true;
-    for (const c of [oNum, oHead, oDet]) c.disabled = ad; icon.textContent = clip ? '📋' : bin ? '📊' : '🗎'; };
+    for (const c of [oNum, oHead, oDet]) c.disabled = ad; adHint.style.display = ad ? '' : 'none'; icon.textContent = clip ? '📋' : bin ? '📊' : '🗎'; };
   fmt.addEventListener('change', () => { store.set('expFmt', fmt.value); sync(); });
   rView.addEventListener('change', () => store.set('expDest', 'view')); rFile.addEventListener('change', () => store.set('expDest', 'file'));
   const filters = () => (oSel.checked ? { ids: [...(S.selIds.size ? S.selIds : S.selId ? [S.selId] : [])] } : f0);
@@ -5550,7 +5551,7 @@ async function winExport() {
   makeWin(id, `${total.toLocaleString('fr-BE')} éléments d'exportation`, el('div', { class: 'expwin' },
     el('fieldset', { class: 'srfs' }, el('legend', {}, "Veuillez choisir un format d'exportation"), fmt,
       el('div', { class: 'exprow' }, el('div', { class: 'expdest' }, el('label', { class: 'chk' }, rView, " Vue sur l'écran"), el('label', { class: 'chk' }, rFile, ' Exportation vers le Fichier')), icon)),
-    el('fieldset', { class: 'srfs' }, el('legend', {}, "Options d'exportation"), lNum, lSel, lHead, lDet), msg,
+    el('fieldset', { class: 'srfs' }, el('legend', {}, "Options d'exportation"), lNum, lSel, lHead, lDet, adHint), msg,
     el('div', { class: 'expbtns' }, el('button', { class: 'ok', onclick: ok }, '✔ Ok'), el('button', { onclick: () => closeWin(id) }, '✖ Annuler'),
       el('button', { onclick: () => alertWin("Vue sur l'écran : le résultat s'affiche dans une fenêtre. Exportation vers le Fichier : le fichier est téléchargé. ADIF exporte tous les champs ; les autres formats exportent les colonnes affichées du carnet (toutes les colonnes en Mode détail). « Sélectionne les lignes seulement » : seulement les QSO sélectionnés (Ctrl+clic, Maj+clic).") }, '? Aide'))),
     { w: 420, x: 300, y: 60 });
@@ -6822,6 +6823,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.02'),
+    el('ul', {}, ['Exporter : quand le format ADIF est choisi, une ligne explique pourquoi N° de lignes, titre des colonnes et Mode détail sont grisés (ADIF exporte déjà tous les champs) ; ils s’activent avec CSV, Excel, texte, HTML…'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.01'),
     el('ul', {}, ['Options › Comptes des utilisateurs : bouton « ➕ Ajouter un compte » — l’administrateur crée lui-même un compte (indicatif, nom, e-mail, locator, mot de passe proposé, langue), actif tout de suite, avec l’e-mail de bienvenue dans la langue choisie (sans le mot de passe, à communiquer soi-même)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.00'),
