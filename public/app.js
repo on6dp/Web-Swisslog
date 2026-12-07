@@ -6851,6 +6851,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.06'),
+    el('ul', {}, ['Interface Transceiver : « Accès refusé » s’affiche correctement (plus de caractères bizarres) et le message explique que le port COM est déjà ouvert par un autre programme (JTDX, WSJT-X, un autre onglet…), avec la solution du répartiteur de port (VSPE)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.05'),
     el('ul', {}, ['Options › Interface Transceiver : bouton « 🔁 Choisir un autre port COM » — oublie le port retenu par le navigateur et rouvre la liste des ports du PC (COM3, COM5…), pour changer de port ou de câble'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.04'),
@@ -7722,7 +7724,7 @@ async function trxConnect(auto) {
       catch (_) {} finally { try { rd.releaseLock(); } catch (_) {} } })();
     clearInterval(TRX.poll); TRX.freqB = 0; TRX.modeB = ''; TRX.smeterB = 0; TRX.tx = 0; TRX.vs = 0; TRX.muteA = TRX.muteB = false; TRX.poll = setInterval(() => trxSend('FA;MD0;SM0;' + (c.vfoB !== false ? 'FB;MD1;SM1;FT;VS;FR;' : '')).catch(() => trxDisconnect()), Math.max(150, +c.poll || 400));
     store.set('trxAuto', true);
-  } catch (e) { if (!auto && e.name !== 'NotFoundError') alertWin('Connexion au transceiver impossible : ' + e.message + (/open|busy|access/i.test(e.message) ? '\nLe port est peut-être déjà utilisé par un autre programme (Swisslog, WSJT-X…) ou un autre onglet.' : '')); TRX.port = null; TRX.ok = false; trxNotify(); }
+  } catch (e) { const em = String(e.message || e).replace(/Acc\uFFFDs refus\uFFFD/g, 'Accès refusé'); if (!auto && e.name !== 'NotFoundError') alertWin('Connexion au transceiver impossible : ' + em + (/open|busy|access|refus|denied|\(128\)|\(5\)/i.test(em) ? '\nLe port est déjà ouvert par un autre programme (JTDX, WSJT-X, Swisslog, VSPE…) ou un autre onglet.\nAvec un répartiteur (VSPE), choisissez son port virtuel : Options › Interface Transceiver › « 🔁 Choisir un autre port COM ».' : '')); TRX.port = null; TRX.ok = false; trxNotify(); }
 }
 async function trxDisconnect() {
   clearInterval(TRX.poll); TRX.ok = false;
