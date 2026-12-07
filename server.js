@@ -33,6 +33,7 @@ const { Auth } = require('./lib/auth');
 const { Tenants } = require('./lib/tenants');
 const { Captcha } = require('./lib/captcha');
 const { sendMail } = require('./lib/smtp');
+const { confirmMail, welcomeMail } = require('./lib/mails');
 
 const PORT = parseInt(process.env.PORT || '9100', 10);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -40,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '1.99'; // à augmenter à chaque mise à jour publiée
+const VERSION = '2.00'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1266,6 +1267,8 @@ const mailTo = (to, subject, text) => sendMail(tenants.conf().smtp, { to, subjec
 const tenantLogin = (call, pw) => { if (!tenants) return null; const r = tenants.verify(call, pw);
   if (r.user) { tenants.touch(call, true); return { ok: true }; } if (r.error === 'bad') return null;
   return { error: { email: 'Confirmez d’abord votre adresse e-mail (lien reçu par e-mail)', admin: 'Votre inscription attend l’accord de l’administrateur', refused: 'Inscription refusée', disabled: 'Compte désactivé', suspended: 'Compte suspendu (aucune activité depuis 1 mois) : demandez à l’administrateur de le réactiver' }[r.error] || 'Compte inactif' }; };
+// e-mail de bienvenue (compte actif), dans la langue de l'inscription : lien de connexion, guide, premiers pas
+const sendWelcome = (u, req) => { const m = welcomeMail(u.lang || 'fr', { name: u.name, call: u.call, base: baseUrl(req) }); return mailTo(u.email, m.subject, m.text).catch((e) => console.error('e-mail bienvenue :', e.message)); };
 async function notifyAdmin(u, req) { const c = tenants.conf(); if (!c.adminEmail || !smtpOk()) return;
   await mailTo(c.adminEmail, `SWISSLOG Web : nouvelle inscription ${u.call}`, `Nouvelle inscription sur SWISSLOG Web (${baseUrl(req)}) :\n\nIndicatif : ${u.call}\nNom : ${u.name}\nE-mail : ${u.email}\nLocator : ${u.grid || '-'}\n\n` +
     (u.status === 'admin' ? 'Le compte attend votre accord : connectez-vous avec ON6DP, puis Options › Comptes des utilisateurs (inscriptions) › Accepter.' : u.status === 'email' ? 'L’inscrit doit encore confirmer son adresse e-mail.' : 'Le compte est actif.')).catch((e) => console.error('e-mail admin :', e.message)); }
@@ -1353,10 +1356,10 @@ const server = http.createServer(async (req, res) => {
         if (b.website) return send(res, 200, { ok: true, message: tr(L, 'Inscription enregistrée.') }); // piège à robots
         if (!captcha.check(b.captchaId, b.captcha)) { await new Promise((ok) => setTimeout(ok, 600)); return E('Caractères de l’image incorrects : recopiez la nouvelle image'); }
         recent.push(Date.now()); regHits.set(ip, recent);
-        let u; try { u = tenants.register(b, { reserved: [...auth.users().keys()], emailPossible: smtpOk() }); } catch (e) { return E(e.message); }
+        let u; try { u = tenants.register({ ...b, lang: L }, { reserved: [...auth.users().keys()], emailPossible: smtpOk() }); } catch (e) { return E(e.message); }
         if (u.status === 'email') {
           const link = `${baseUrl(req)}/register/confirm?t=${u.token}`;
-          try { await mailTo(u.email, 'SWISSLOG Web : confirmez votre inscription / confirm your registration', `Bonjour ${u.name},\n\nPour confirmer votre inscription à SWISSLOG Web (${u.call}), cliquez sur ce lien (valable 48 heures) :\n${link}\n\nTo confirm your SWISSLOG Web registration (${u.call}), open this link (valid 48 hours):\n${link}\n\nSi vous n’êtes pas à l’origine de cette demande, ignorez ce message.\n73\n`); }
+          try { const m = confirmMail(u.lang || L, { name: u.name, call: u.call, base: baseUrl(req), link, approval: tenants.conf().approval }); await mailTo(u.email, m.subject, m.text); }
           catch (e) { tenants.remove(u.call); console.error('e-mail inscription :', e.message); return E('L’e-mail de confirmation n’a pas pu être envoyé : réessayez plus tard', 502); }
           return send(res, 200, { ok: true, message: tr(L, 'Inscription enregistrée. Un e-mail de confirmation vient d’être envoyé : cliquez sur le lien qu’il contient (vérifiez aussi le dossier des courriers indésirables).') });
         }
@@ -1366,7 +1369,7 @@ const server = http.createServer(async (req, res) => {
       if (tenants && p === '/register/confirm' && req.method === 'GET') {
         const L = reqLang(req), cu = tenants.confirm(u.searchParams.get('t'));
         if (!cu) return send(res, 400, msgPage('Lien invalide', 'Ce lien de confirmation est invalide ou a expiré (48 heures). Inscrivez-vous à nouveau.', L), 'text/html; charset=utf-8');
-        notifyAdmin(cu, req);
+        notifyAdmin(cu, req); if (cu.status === 'active' && smtpOk()) sendWelcome(cu, req);
         return send(res, 200, msgPage('Adresse e-mail confirmée', cu.status === 'active' ? 'Votre compte est actif : vous pouvez vous connecter.' : 'Votre compte sera actif dès que l’administrateur l’aura accepté. Vous recevrez un e-mail.', L), 'text/html; charset=utf-8');
       }
       if (p === '/api/logout') { auth.logout(req); return send(res, 200, { ok: true }, undefined, { 'Set-Cookie': `sid=; Path=/; HttpOnly; SameSite=Strict${secure}; Max-Age=0` }); }
@@ -1555,13 +1558,15 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/users' && req.method === 'GET') return send(res, 200, { users: tenants.list(), conf: tenants.publicConf(), smtp: smtpOk() });
       if (p === '/api/users/conf' && req.method === 'PUT') { tenants.setConf(JSON.parse((await readBody(req)).toString('utf8'))); return send(res, 200, { conf: tenants.publicConf(), smtp: smtpOk() }); }
       if (p === '/api/users/testmail' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')), to = String(b.to || tenants.conf().adminEmail || '').trim();
-        try { const r = await mailTo(to, 'SWISSLOG Web : e-mail d’essai', `Ceci est un e-mail d’essai envoyé par SWISSLOG Web (${baseUrl(req)}) le ${new Date().toLocaleString('fr-BE', { timeZone: 'Europe/Brussels' })}.\nLes e-mails d’inscription partiront avec ces réglages.\n73\n`); return send(res, 200, { ok: true, to, reply: r }); }
+        // essai : l'e-mail de bienvenue tel que le reçoit un nouvel inscrit (langue de l'interface), pour le relire
+        const wm = welcomeMail(String(b.lang || 'fr'), { name: 'ON6DP', call: 'ON6DP', base: baseUrl(req) });
+        try { const r = await mailTo(to, '[Essai] ' + wm.subject, `Ceci est un e-mail d’essai envoyé par SWISSLOG Web le ${new Date().toLocaleString('fr-BE', { timeZone: 'Europe/Brussels' })}, avec le texte de bienvenue reçu par chaque nouvel inscrit (dans sa langue).\n\n----------------------------------------\n\n` + wm.text); return send(res, 200, { ok: true, to, reply: r }); }
         catch (e) { return send(res, 502, { error: e.message }); } }
       if (p === '/api/users/action' && req.method === 'POST') {
         const b = JSON.parse((await readBody(req)).toString('utf8')), call = String(b.call || '').toUpperCase(), uu = tenants.get(call); if (!uu) return send(res, 404, { error: 'compte inconnu' });
         const act = String(b.action || '');
         if (act === 'approve' || act === 'enable') { const was = uu.status; tenants.setStatus(call, 'active');
-          if (was !== 'active' && smtpOk()) mailTo(uu.email, 'SWISSLOG Web : votre compte est actif / your account is active', `Bonjour ${uu.name},\n\nVotre compte SWISSLOG Web ${call} est actif : connectez-vous sur ${baseUrl(req)} avec votre indicatif et votre mot de passe.\n\nYour SWISSLOG Web account ${call} is active: log in at ${baseUrl(req)}.\n73\n`).catch(() => {}); }
+          if (was !== 'active' && smtpOk()) sendWelcome(uu, req); }
         else if (act === 'refuse') { tenants.setStatus(call, 'refused'); auth.dropUser(call); }
         else if (act === 'disable') { tenants.setStatus(call, 'disabled'); auth.dropUser(call); }
         else if (act === 'delete' || act === 'deleteData') { tenants.remove(call, act === 'deleteData'); auth.dropUser(call); }

@@ -1324,7 +1324,7 @@ async function winAccounts(tab = 'Comptes') {
   // boutons de l'onglet Réglages : dans la barre du bas de la fenêtre (toujours visibles)
   const testTo = el('input', { type: 'email', 'aria-label': 'Envoyer l’essai à', placeholder: C.adminEmail || 'adresse', value: C.adminEmail || '', style: 'width:200px' });
   const confBtns = el('span', { style: 'display:flex;gap:8px' }, el('button', { class: 'ok', onclick: save }, '💾 Enregistrer'),
-    el('span', { class: 'olr' }, el('b', {}, 'à :'), testTo), el('button', { onclick: async () => { await save(); st.textContent = 'Envoi de l’e-mail d’essai…'; try { const r = await jpost('/api/users/testmail', { to: testTo.value.trim() }); st.textContent = `E-mail d’essai envoyé à ${r.to} — réponse du serveur : ${r.reply || 'OK'}. S’il n’arrive pas, regardez dans les courriers indésirables.`; } catch (e) { st.textContent = 'Échec : ' + e.message; } } }, '✉ Envoyer un e-mail d’essai'));
+    el('span', { class: 'olr' }, el('b', {}, 'à :'), testTo), el('button', { onclick: async () => { await save(); st.textContent = 'Envoi de l’e-mail d’essai…'; try { const r = await jpost('/api/users/testmail', { to: testTo.value.trim(), lang: langCode() }); st.textContent = `E-mail d’essai envoyé à ${r.to} — réponse du serveur : ${r.reply || 'OK'}. S’il n’arrive pas, regardez dans les courriers indésirables.`; } catch (e) { st.textContent = 'Échec : ' + e.message; } } }, '✉ Envoyer un e-mail d’essai'));
   const panes = { 'Comptes': pAcc, 'Réglages': pConf }, box = el('div', { style: 'flex:1;min-height:0;display:flex;flex-direction:column;overflow:auto' }), slot = el('span');
   const tabs = el('div', { class: 'tabs' }), show = (k) => { box.replaceChildren(panes[k]); slot.replaceChildren(k === 'Réglages' ? confBtns : ''); tabs.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.t === k)); };
   for (const k of Object.keys(panes)) tabs.append(el('button', { class: 'tab', 'data-t': k, onclick: () => show(k) }, k));
@@ -6792,6 +6792,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.00'),
+    el('ul', {}, ['Inscriptions : e-mails dans la langue choisie à l’inscription (7 langues) — e-mail de confirmation plus complet (étapes suivantes, lien du guide) et nouvel e-mail de bienvenue quand le compte devient actif : lien de connexion, guide dans sa langue, premiers pas (import ADIF, Mon QTH, transceiver, WSJT-X/JTDX, LoTW/eQSL/Club Log, synchronisation avec Swisslog, sauvegarde)', 'Options › Comptes des utilisateurs › Réglages : « Envoyer un e-mail d’essai » envoie le texte de bienvenue, pour le relire'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.99'),
     el('ul', {}, ['Envoi des e-mails : l’adresse IPv4 du serveur SMTP est cherchée d’abord, puis la connexion se fait directement sur elle (plus aucun passage par IPv6)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.98'),
