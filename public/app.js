@@ -2158,7 +2158,7 @@ async function winOnlineLogs() {
       el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: () => { eq.user = u.value.trim(); eq.nick = n.value.trim(); if (p.value) eq.password = p.value; closeWin(wid); } }, '✔ OK'), el('button', { onclick: () => closeWin(wid) }, '✖ Annuler'))), { w: 460, x: 360, y: 140 }); };
   out.eqsl.user = () => eq.user; out.eqsl.nick = () => eq.nick; out.eqsl.password = () => eq.password;
   const P = [
-    ['CLUBLOG', el('div', { class: 'olp' }, auto('clublog'), ck('clublog', 'dxcc', 'Recherche et définition du DXCC à partir de Club Log'), silent('clublog'), el('div', { class: 'olf' }, tx('clublog', 'email', 'e-mail :'), sec('clublog', 'token', 'Token Club Log (cl_…) :'), tx('clublog', 'call', 'Indicatif du compte Club Log :'), el('p', { class: 'hint', style: 'flex-basis:100%;margin:2px 0 6px' }, 'Token : créez-le dans Club Log › Settings › API › Create token (Club Log ne l’affiche qu’une fois). Avec le token, l’e-mail, le mot de passe et la clé API ci-dessous ne servent plus (ancienne méthode).'), sec('clublog', 'password', 'Mot de passe :'), sec('clublog', 'apikey', 'Clé API Club Log (ancienne) :'), tmo('clublog')),
+    ['CLUBLOG', el('div', { class: 'olp' }, auto('clublog'), ck('clublog', 'dxcc', 'Recherche et définition du DXCC à partir de Club Log'), silent('clublog'), el('div', { class: 'olf' }, tx('clublog', 'email', 'e-mail :'), sec('clublog', 'token', 'Token Club Log (cl_…) :'), tx('clublog', 'call', 'Indicatif du compte Club Log :'), el('p', { class: 'hint', style: 'flex-basis:100%;margin:2px 0 6px' }, 'Token : créez-le dans Club Log › Settings › API › Create token (Club Log ne l’affiche qu’une fois). Avec le token, l’e-mail, le mot de passe et la clé API ci-dessous ne servent plus, sauf en secours pour « Obtenir les confirmations » quand la nouvelle API de Club Log est en panne (ancienne méthode : mot de passe d’application Club Log, pas celui de connexion).'), sec('clublog', 'password', 'Mot de passe :'), sec('clublog', 'apikey', 'Clé API Club Log (ancienne) :'), tmo('clublog')),
       el('p', { class: 'hint' }, 'Le token suffit : collez-le, indiquez l’indicatif du compte Club Log, puis OK. Ne montrez jamais le token (capture d’écran, e-mail) : il vaut un mot de passe ; s’il a été vu, révoquez-le dans Club Log et créez-en un autre.'))],
     ['eQSL', el('div', { class: 'olp' }, el('div', { class: 'olr', style: 'justify-content:space-between' }, el('div', { class: 'olp', style: 'padding:0;background:none' }, auto('eqsl'), silent('eqsl')), tmo('eqsl')),
       el('button', { class: 'olbtn', onclick: eqslConf }, 'Configuration eQSL'))],
@@ -6853,6 +6853,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.12'),
+    el('ul', {}, ['Outils › Club Log › Obtenir les confirmations : quand la nouvelle API de Club Log répond « HTTP 500 » (panne chez Club Log), l’ancienne méthode (getmatches.php) prend le relais si l’e-mail, le mot de passe d’application et la clé API Club Log sont enregistrés ; sinon, un message clair explique la panne'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.11'),
     el('ul', {}, ['Télécharger vers Club Log : à la fin, le journal liste les QSO refusés (indicatif, date, heure, bande, mode et raison donnée par Club Log)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.10'),

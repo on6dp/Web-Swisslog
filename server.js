@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '2.11'; // à augmenter à chaque mise à jour publiée
+const VERSION = '2.12'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -707,10 +707,8 @@ function clublogMatches() {
     const secs = (t) => { const d = String(t || '').replace(/\D/g, '').padEnd(6, '0'); return +d.slice(0, 2) * 3600 + +d.slice(2, 4) * 60 + +d.slice(4, 6); };
     const st = db.prepare("SELECT id, time_on, extra FROM qso WHERE call = ? AND REPLACE(qso_date, '-', '') = ? AND (? = '' OR LOWER(IFNULL(band, '')) = ?)"), up = db.prepare('UPDATE qso SET extra = ? WHERE id = ?');
     let cursor = '', page = 0, seen = 0, ok = 0, already = 0, lost = 0; j.qsl = []; j.say(`Obtenir les confirmations Club Log pour ${owner} (QSO trouvés aussi dans le log du correspondant)…`);
-    do {
-      const r = await api.req('GET', `/logs/${encodeURIComponent(owner)}/matches` + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''));
-      const items = (r && (r.matches || r.results || r.qsos || r.data || r.items)) || (Array.isArray(r) ? r : []);
-      if (!page && items.length) j.say('Champs reçus : ' + Object.keys(items[0]).join(', '));
+    let legacy = false;
+    const take = (items) => {
       db.exec('BEGIN');
       try { for (const it of items) { seen++;
         const call = String(g(it, /^(call|dxcall|worked|worked_?call|their_?call|callsign|call_?worked)$/i) || '').toUpperCase(), dt = String(g(it, /^(datetime|qso_?datetime|timestamp|date_?time|time_on|time)$/i) || ''), dd = String(g(it, /^(date|qso_?date)$/i) || dt).replace(/\D/g, '').slice(0, 8);
@@ -722,7 +720,23 @@ function clublogMatches() {
         if (x.clublog_qsl_rcvd === 'Y') { already++; continue; }
         x.clublog_qsl_rcvd = 'Y'; x.clublog_qslrdate = new Date().toISOString().slice(0, 10).replace(/-/g, ''); up.run(JSON.stringify(x), best.id); ok++; j.qsl.push({ id: best.id, call, date: dd, band, mode: String(g(it, /^mode$/i) || ''), qsl: '' });
       } db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
-      cursor = (r && (r.next_cursor || (r.meta && r.meta.next_cursor) || (r.pagination && r.pagination.next_cursor))) || ''; page++;
+    };
+    do {
+      let r;
+      try { r = await api.req('GET', `/logs/${encodeURIComponent(owner)}/matches` + (cursor ? '?cursor=' + encodeURIComponent(cursor) : '')); }
+      catch (e) { if (page || !(e.status >= 500 || e.status === 404)) throw e;
+        // l'API moderne des confirmations ne répond pas (HTTP 500 chez Club Log) : ancienne méthode getmatches.php si e-mail + mot de passe d'application + clé API sont enregistrés
+        if (!(c.email && c.password && c.apikey)) throw new Error(`Club Log : le service des confirmations de la nouvelle API ne répond pas (HTTP ${e.status} — panne chez Club Log, pas chez vous). Réessayez plus tard ; ou bien, dans Options › Carnets de trafic en ligne › CLUBLOG, remplissez aussi l’e-mail, le mot de passe d’application Club Log (pas le mot de passe de connexion) et la clé API : l’ancienne méthode sera alors utilisée.`);
+        j.say(`Nouvelle API indisponible (HTTP ${e.status}) : ancienne méthode getmatches.php…`); legacy = true;
+        const u = 'https://clublog.org/getmatches.php?' + new URLSearchParams({ api: c.apikey, email: c.email, password: c.password, callsign: owner });
+        const rr = await fetch(u, { signal: AbortSignal.timeout(120000) }), tx = await rr.text();
+        if (!rr.ok) throw new Error('Club Log (ancienne méthode) : ' + clublogErr(rr.status, tx));
+        let arr; try { arr = JSON.parse(tx); } catch (_) { throw new Error('Club Log (ancienne méthode) : réponse illisible — ' + tx.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 160)); }
+        r = (Array.isArray(arr) ? arr : []).map((x) => ({ call: x[0], date: String(x[2] || '').slice(0, 10), time: String(x[2] || '').slice(11), band: x[3], mode: x[4] === 'false' ? '' : x[4] })); }
+      const items = (r && (r.matches || r.results || r.qsos || r.data || r.items)) || (Array.isArray(r) ? r : []);
+      if (!page && items.length && !legacy) j.say('Champs reçus : ' + Object.keys(items[0]).join(', '));
+      take(items);
+      cursor = legacy ? '' : (r && (r.next_cursor || (r.meta && r.meta.next_cursor) || (r.pagination && r.pagination.next_cursor))) || ''; page++;
       j.say(`Page ${page} : ${seen} confirmations lues — ${ok} nouvelles, ${already} déjà cochées, ${lost} introuvables`);
       if (cursor) await new Promise((res) => setTimeout(res, 1100));
     } while (cursor && page < 300 && !j.stop);
