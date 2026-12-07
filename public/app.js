@@ -6896,6 +6896,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.30'),
+    el('ul', {}, ['Guide vidéo complet en ligne, sans connexion : /video (français, anglais, allemand, espagnol, néerlandais), lecture dans le navigateur ou téléchargement MP4 ; lien en tête du guide écrit'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.29'),
     el('ul', {}, ['Guide (7 langues) mis à jour : HAMLOG.ONLINE, QRZ / HamQTH / Club Log (tests des clés, doublons, 🗑), choix du port COM (VSPE), progression de l’export ADIF, comptes (➕ Ajouter un compte, e-mail de bienvenue)', 'Traductions : barre de titre et barre d’état, fenêtres Ajout / Edition de QSO, import de fichier, statistiques (contactés / confirmés), HAMLOG.ONLINE, boutons de test, « Choisir un port COM », fenêtre d’ajout de QSO (nouveau pays, QSO dans le log, QSO en double), menus « Synchroniser avec… », titres Exportation / Nouveautés, WSJT-X Actif / Inactif ; « Italien » n’est plus traduit par « italique »'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.28'),

@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '2.29'; // à augmenter à chaque mise à jour publiée
+const VERSION = '2.30'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1368,6 +1368,20 @@ function msgPage(title, text, lang) { const T = (s) => tr(lang, s).replace(/[<>&
 .b{background:#cfe0f5;border:1px solid #6f93c7;border-radius:14px;padding:22px 26px;max-width:460px;text-align:center;box-shadow:0 4px 14px rgba(0,0,60,.15)}h1{font-size:24px;margin:0 0 10px}p{font-weight:700}a{font:800 15px Arial;color:#fff;background:#00007f;border-radius:10px;padding:8px 16px;text-decoration:none;display:inline-block;margin-top:8px}</style></head>
 <body><div class="b"><h1>${T(title)}</h1><p>${T(text)}</p><a href="/">${T('Page de connexion')}</a></div></body></html>`; }
 // page de connexion : comme l'écran de démarrage de Swisslog, la connexion sous l'image (version du log web à jour)
+// page publique du guide vidéo : lecteur dans la langue demandée + liens vers les autres langues et téléchargement
+function videoPage(lang) {
+  const V = { fr: ['Français', 'Guide vidéo complet', 'Télécharger', 'Autres langues', 'Guide écrit'], en: ['English', 'Complete video guide', 'Download', 'Other languages', 'Written guide'],
+    de: ['Deutsch', 'Vollständige Video-Anleitung', 'Herunterladen', 'Andere Sprachen', 'Schriftliche Anleitung'], es: ['Español', 'Guía en vídeo completa', 'Descargar', 'Otros idiomas', 'Guía escrita'],
+    nl: ['Nederlands', 'Volledige videohandleiding', 'Downloaden', 'Andere talen', 'Geschreven handleiding'] };
+  const L = V[lang] ? lang : lang === 'it' || lang === 'pt' ? 'en' : 'fr', t = V[L];
+  const others = Object.keys(V).filter((k) => k !== L).map((k) => `<a href="/video?lang=${k}">${V[k][0]}</a>`).join(' · ');
+  return `<!DOCTYPE html><html lang="${L}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SWISSLOG Web — ${t[1]}</title>
+<style>body{margin:0;background:#a9c6ea;font:bold 16px system-ui,Segoe UI,sans-serif;color:#0f172a}main{max-width:1100px;margin:0 auto;padding:18px}h1{color:#0b2f8a;margin:6px 0 14px}
+video{width:100%;border-radius:12px;background:#000;box-shadow:0 8px 30px rgba(0,0,0,.3)}.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:14px 0}
+a{color:#0b2f8a}.btn{background:#0b2f8a;color:#fff;text-decoration:none;padding:9px 16px;border-radius:10px}.box{background:#fff;border-radius:12px;padding:10px 14px}</style></head>
+<body><main><h1>SWISSLOG Web — ${t[1]}</h1><video controls preload="metadata" src="/videos/guide-${L}.mp4"></video>
+<div class="bar"><a class="btn" href="/videos/guide-${L}.mp4?dl=1">⬇ ${t[2]} (MP4)</a><span class="box">${t[3]} : ${others}</span><a class="box" href="/guide?lang=${L}">📖 ${t[4]}</a></div></main></body></html>`;
+}
 function loginPage(lang = 'fr') {
   const reg = !!(tenants && auth.enabled && tenants.conf().open);
   const y = new Date().getFullYear(), T = (s) => tr(lang, s).replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
@@ -1423,6 +1437,16 @@ const server = http.createServer(async (req, res) => {
   try {
     // le guide de l'utilisateur est public : https://swisslog.on6dp.be/guide (lien sur la page de connexion)
     // dans la langue choisie : ?lang=xx, sinon le cookie « lang » de la page de connexion (guide-en.html, guide-nl.html… ; français = guide.html)
+    // guide vidéo (public, sans connexion) : page /video?lang=xx et fichiers /videos/guide-xx.mp4 (lecture par morceaux : Range)
+    if (p === '/video') return send(res, 200, videoPage(u.searchParams.get('lang') || (String(req.headers.cookie || '').match(/(?:^|;\s*)lang=([a-z]{2})/) || [])[1] || 'fr'), 'text/html; charset=utf-8');
+    if (/^\/videos\/guide-(fr|en|de|es|nl)\.mp4$/.test(p)) {
+      const f = path.join(__dirname, 'public', p); if (!fs.existsSync(f)) return send(res, 404, 'introuvable', 'text/plain');
+      const size = fs.statSync(f).size, rg = String(req.headers.range || '').match(/^bytes=(\d*)-(\d*)$/), H = { 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=86400' };
+      if (u.searchParams.get('dl')) H['Content-Disposition'] = `attachment; filename="SWISSLOG-Web-${path.basename(p)}"`;
+      if (rg && (rg[1] || rg[2])) { let a = rg[1] ? +rg[1] : size - +rg[2], b = rg[1] && rg[2] ? Math.min(+rg[2], size - 1) : size - 1; if (a >= size || a > b) { res.writeHead(416, { 'Content-Range': `bytes */${size}` }); return res.end(); }
+        res.writeHead(206, { ...H, 'Content-Range': `bytes ${a}-${b}/${size}`, 'Content-Length': b - a + 1 }); if (req.method === 'HEAD') return res.end(); return fs.createReadStream(f, { start: a, end: b }).pipe(res); }
+      res.writeHead(200, { ...H, 'Content-Length': size }); if (req.method === 'HEAD') return res.end(); return fs.createReadStream(f).pipe(res);
+    }
     if (p === '/guide' || /^\/guide(-[a-z]{2})?\.html$/.test(p)) {
       const m = p.match(/^\/guide-([a-z]{2})\.html$/), ck = String(req.headers.cookie || '').match(/(?:^|;\s*)lang=([a-z]{2})/);
       const lg = (m && m[1]) || u.searchParams.get('lang') || (ck && ck[1]) || 'fr';
