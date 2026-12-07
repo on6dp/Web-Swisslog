@@ -6792,6 +6792,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.98'),
+    el('ul', {}, ['Envoi des e-mails (inscriptions) : le serveur se connecte au serveur SMTP en IPv4 ; one.com refusait l’adresse IPv6 du VPS (« temporarily blacklisted »), d’où « L’e-mail de confirmation n’a pas pu être envoyé »'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.97'),
     el('ul', {}, ['Fichier › Synchroniser avec Ultimate Remote : clé pour qu’Ultimate Remote (pilotage à distance de la station) relève les QSO de ce log — toutes les minutes les nouveaux, et au premier passage tout le log s’il le demande ; sans toucher à la synchronisation du PC. Dans l’autre sens, Ultimate Remote envoie ses QSO par UDP (Réglages UDP, « SEULEMENT les requêtes de mise en log de QSO »)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.96'),
