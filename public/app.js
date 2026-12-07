@@ -2149,10 +2149,14 @@ async function winOnlineLogs() {
   const tmo = (k) => tx(k, 'timeout', 'Temporisation (secondes) :', 70);
   const auto = (k) => ck(k, 'auto', 'Télécharger les QSO automatiquement lors de leur sauvegarde (journalisation en temps réel)'), silent = (k) => ck(k, 'silent', 'Désactiver les messages d’erreur/avertissements après l’enregistrement');
   const table = (k, h2) => { const tb = el('tbody'), rows = []; let show = false;
-    const add = (r) => { const cl = el('input', { value: r.call || '', class: 'up', 'aria-label': 'Callsign' }), ky = el('input', { type: 'password', autocomplete: 'new-password', 'aria-label': h2, placeholder: r.has ? '●●●●●● (enregistré)' : '' });
-      const o = { cl, ky }; rows.push(o); cl.addEventListener('input', () => { if (rows[rows.length - 1] === o && cl.value) add({}); }); tb.append(el('tr', {}, el('td', {}, cl), el('td', {}, ky))); };
+    const add = (r) => { const cl = el('input', { value: r.call || '', class: 'up', 'aria-label': 'Callsign' }), ky = el('input', { type: 'password', autocomplete: 'new-password', 'aria-label': h2, placeholder: r.has ? '●●●●●● (enregistré)' : '', title: r.has ? 'Collez une nouvelle valeur pour remplacer celle qui est enregistrée' : '' });
+      const o = { cl, ky, clear: false }; rows.push(o); cl.addEventListener('input', () => { if (rows[rows.length - 1] === o && cl.value) add({}); });
+      // 🗑 : efface la clé / le mot de passe enregistré de cette ligne (à l'OK) ; effacer l'indicatif supprime toute la ligne
+      const del = r.has ? el('button', { title: 'Effacer la valeur enregistrée de cette ligne (prend effet avec OK)', onclick: () => { o.clear = !o.clear; ky.value = ''; ky.placeholder = o.clear ? '(sera effacé à l’OK)' : '●●●●●● (enregistré)'; del.classList.toggle('on', o.clear); } }, '🗑') : '';
+      ky.addEventListener('input', () => { if (o.clear && ky.value) { o.clear = false; if (del) del.classList.remove('on'); } });
+      tb.append(el('tr', {}, el('td', {}, cl), el('td', {}, ky), el('td', {}, del))); };
     (c[k].rows || []).forEach(add); add({});
-    out[k].rows = () => rows.filter((r) => r.cl.value.trim()).map((r) => ({ call: r.cl.value.trim(), key: r.ky.value }));
+    out[k].rows = () => rows.filter((r) => r.cl.value.trim()).map((r) => ({ call: r.cl.value.trim(), key: r.ky.value, clear: r.clear }));
     return el('div', { class: 'oltw' }, el('table', { class: 'oltab' }, el('thead', {}, el('tr', {}, el('th', {}, 'Callsign'), el('th', {}, h2))), tb),
       el('button', { title: 'Afficher / cacher ce que vous tapez', onclick: () => { show = !show; rows.forEach((r) => (r.ky.type = show ? 'text' : 'password')); } }, '👁')); };
   const eq = { user: c.eqsl.user, nick: c.eqsl.nick, password: '' };
@@ -2171,7 +2175,7 @@ async function winOnlineLogs() {
     ['HAMQTH', el('div', { class: 'olp' }, auto('hamqth'), silent('hamqth'), el('div', { class: 'olf' }, tx('hamqth', 'call', 'Indicatif :'), sec('hamqth', 'password', 'Mot de passe :'), tmo('hamqth')))],
     ['HRDLOG', el('div', { class: 'olp' }, auto('hrdlog'), silent('hrdlog'), ck('hrdlog', 'onair', 'Statut sur l’air : envoyer périodiquement la fréquence, le mode, l’indicatif, le transceiver et l’antenne utilisés'),
       el('div', { class: 'olf' }, tx('hrdlog', 'user', 'Nom d’utilisateur :'), sec('hrdlog', 'code', 'Code d’Upload :'), tmo('hrdlog')))],
-    ['QRZ', el('div', { class: 'olp' }, auto('qrz'), silent('qrz'), el('div', { class: 'olr', style: 'justify-content:flex-end' }, tmo('qrz')), table('qrz', 'API Key'))],
+    ['QRZ', el('div', { class: 'olp' }, auto('qrz'), silent('qrz'), el('div', { class: 'olr', style: 'justify-content:flex-end' }, tmo('qrz')), table('qrz', 'API Key'), el('div', { class: 'olr', style: 'justify-content:center' }, el('button', { title: 'Enregistrez d’abord (OK) si vous venez de coller une clé', onclick: async (ev) => { ev.target.disabled = true; try { const r = await jpost('/api/qrz/test', {}); infoWin(r.lines.join('\n')); } catch (e) { alertWin(e.message); } ev.target.disabled = false; } }, '🧪 Tester les clés QRZ')), el('p', { class: 'hint' }, 'La clé API du logbook QRZ se trouve sur qrz.com › My Logbook › Settings (une clé par indicatif). L’envoi au logbook QRZ demande un abonnement QRZ. 🗑 efface la clé d’une ligne ; effacer l’indicatif supprime toute la ligne.'))],
     ['UDP', el('div', { class: 'olp' }, auto('udp'), ck('udp', 'n1mm', 'Format N1MM XML'), ck('udp', 'adif', 'Format ADIF'), el('div', { class: 'olf' }, tx('udp', 'ip', 'Adresse IP :', 160), tx('udp', 'port', 'Port :', 80)),
       el('p', { class: 'hint' }, 'Les paquets partent du serveur du log (le VPS) : 127.0.0.1 est le VPS lui-même.'))],
   ];
@@ -6858,6 +6862,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.23'),
+    el('ul', {}, ['Options › Carnets de trafic en ligne › QRZ : bouton « 🧪 Tester les clés QRZ » (pour chaque indicatif : clé valable ou non, à quel logbook QRZ elle appartient, nombre de QSO) ; bouton 🗑 sur chaque ligne pour effacer une clé (aussi pour HAMLOG)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.22'),
     el('ul', {}, ['HamQTH : un QSO « already exists in the log » compte comme déjà envoyé (plus une erreur, plus d’arrêt)', 'Outils › HAMQTH › Télécharger le log avec « Renvoyer aussi les QSO déjà envoyés » (sans fourchette de dates) : tout le log part en un seul fichier compressé par la nouvelle API HamQTH, qui remplace le log présent sur HamQTH, au lieu de 165 000 envois un par un'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.21'),

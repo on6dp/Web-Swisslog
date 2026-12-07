@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '2.22'; // à augmenter à chaque mise à jour publiée
+const VERSION = '2.23'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -2501,6 +2501,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/spain' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')); try { return send(res, 200, { id: spainSync(b.kind === 'tpea' ? 'tpea' : 'dme').id }); } catch (e) { return send(res, 409, { error: e.message }); } }
     if (p === '/api/castle' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')); try { return send(res, 200, { id: castleSync(!!b.toNational).id }); } catch (e) { return send(res, 409, { error: e.message }); } }
     // Options › Carnets de trafic en ligne › CLUBLOG › « Tester le Token » : 3 petites lectures, pour savoir si c'est le token ou Club Log
+    if (p === '/api/qrz/test' && req.method === 'POST') return send(res, 200, { lines: await olog.qrzTest() });
     if (p === '/api/clublog/test' && req.method === 'POST') {
       const c = olog.conf().clublog; if (!c.token) return send(res, 200, { lines: ['✖ Aucun Token enregistré (collez-le, puis OK, puis refaites le test).'] });
       const api = olog.clublogApi(c), owner = String(c.call || MY_CALL).toUpperCase(), lines = [`Indicatif du compte : ${owner}`];
