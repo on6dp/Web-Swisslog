@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '2.12'; // à augmenter à chaque mise à jour publiée
+const VERSION = '2.13'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -707,7 +707,10 @@ function clublogMatches() {
     const secs = (t) => { const d = String(t || '').replace(/\D/g, '').padEnd(6, '0'); return +d.slice(0, 2) * 3600 + +d.slice(2, 4) * 60 + +d.slice(4, 6); };
     const st = db.prepare("SELECT id, time_on, extra FROM qso WHERE call = ? AND REPLACE(qso_date, '-', '') = ? AND (? = '' OR LOWER(IFNULL(band, '')) = ?)"), up = db.prepare('UPDATE qso SET extra = ? WHERE id = ?');
     let cursor = '', page = 0, seen = 0, ok = 0, already = 0, lost = 0; j.qsl = []; j.say(`Obtenir les confirmations Club Log pour ${owner} (QSO trouvés aussi dans le log du correspondant)…`);
-    let legacy = false;
+    let legacy = false, lim = 500;
+    const SF = path.join(DATA, 'clublog-matches.json'), sinceAll = (() => { try { return JSON.parse(fs.readFileSync(SF, 'utf8')); } catch (_) { return {}; } })();
+    const since = sinceAll[owner] || '2000-01-01';
+    if (since !== '2000-01-01') j.say(`Correspondances trouvées par Club Log depuis le ${since} (dernier passage réussi).`);
     const take = (items) => {
       db.exec('BEGIN');
       try { for (const it of items) { seen++;
@@ -723,7 +726,10 @@ function clublogMatches() {
     };
     do {
       let r;
-      try { r = await api.req('GET', `/logs/${encodeURIComponent(owner)}/matches` + (cursor ? '?cursor=' + encodeURIComponent(cursor) : '')); }
+      try { // since = date à laquelle Club Log a trouvé la correspondance (2000-01-01 = tout l'historique ; ensuite, depuis le dernier passage réussi)
+        const qs = new URLSearchParams({ since, limit: String(lim) }); if (cursor) qs.set('cursor', cursor);
+        try { r = await api.req('GET', `/logs/${encodeURIComponent(owner)}/matches?` + qs); }
+        catch (e) { if (!(e.status >= 500) || lim <= 100) throw e; lim = 100; j.say(`Club Log : HTTP ${e.status}, nouvel essai avec des pages de 100…`); await new Promise((res) => setTimeout(res, 2000)); qs.set('limit', '100'); r = await api.req('GET', `/logs/${encodeURIComponent(owner)}/matches?` + qs); } }
       catch (e) { if (page || !(e.status >= 500 || e.status === 404)) throw e;
         // l'API moderne des confirmations ne répond pas (HTTP 500 chez Club Log) : ancienne méthode getmatches.php si e-mail + mot de passe d'application + clé API sont enregistrés
         if (!(c.email && c.password && c.apikey)) throw new Error(`Club Log : le service des confirmations de la nouvelle API ne répond pas (HTTP ${e.status} — panne chez Club Log, pas chez vous). Réessayez plus tard ; ou bien, dans Options › Carnets de trafic en ligne › CLUBLOG, remplissez aussi l’e-mail, le mot de passe d’application Club Log (pas le mot de passe de connexion) et la clé API : l’ancienne méthode sera alors utilisée.`);
@@ -740,6 +746,7 @@ function clublogMatches() {
       j.say(`Page ${page} : ${seen} confirmations lues — ${ok} nouvelles, ${already} déjà cochées, ${lost} introuvables`);
       if (cursor) await new Promise((res) => setTimeout(res, 1100));
     } while (cursor && page < 300 && !j.stop);
+    if (!j.stop) { const d = new Date(Date.now() - 3 * 86400000).toISOString().slice(0, 10); sinceAll[owner] = d; try { fs.writeFileSync(SF, JSON.stringify(sinceAll)); } catch (_) {} }
     j.say(`Terminé : ${ok} QSO cochés CLUBLOG_RX.`);
   });
 }

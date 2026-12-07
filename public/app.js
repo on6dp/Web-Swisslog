@@ -6853,6 +6853,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.13'),
+    el('ul', {}, ['Club Log › Obtenir les confirmations : demande conforme à la documentation de la nouvelle API (paramètres since et limit, pages de 500), nouvel essai en pages de 100 si Club Log répond HTTP 500 ; les passages suivants ne lisent que les correspondances trouvées depuis le dernier passage réussi'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.12'),
     el('ul', {}, ['Outils › Club Log › Obtenir les confirmations : quand la nouvelle API de Club Log répond « HTTP 500 » (panne chez Club Log), l’ancienne méthode (getmatches.php) prend le relais si l’e-mail, le mot de passe d’application et la clé API Club Log sont enregistrés ; sinon, un message clair explique la panne'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.11'),
