@@ -6792,6 +6792,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 1.99'),
+    el('ul', {}, ['Envoi des e-mails : l’adresse IPv4 du serveur SMTP est cherchée d’abord, puis la connexion se fait directement sur elle (plus aucun passage par IPv6)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.98'),
     el('ul', {}, ['Envoi des e-mails (inscriptions) : le serveur se connecte au serveur SMTP en IPv4 ; one.com refusait l’adresse IPv6 du VPS (« temporarily blacklisted »), d’où « L’e-mail de confirmation n’a pas pu être envoyé »'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.97'),
