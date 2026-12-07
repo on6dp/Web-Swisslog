@@ -6851,6 +6851,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.09'),
+    el('ul', {}, ['Synchronisation eQSL : quand eQSL.cc refuse, le journal affiche son vrai message (« Error: … ») au lieu du début de la page web, avec une explication en français (utilisateur / mot de passe, QTH Nickname, aucune QSL…)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.08'),
     el('ul', {}, ['Barre d’outils du transceiver : boutons de mode et liste des bandes plus grands et en gras, précédés de « Modes » et « Bandes » en jaune vif'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.07'),
