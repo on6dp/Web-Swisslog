@@ -2140,7 +2140,10 @@ async function winOnlineLogs() {
   const ck = (k, f, l) => { const i = el('input', { type: 'checkbox', checked: !!c[k][f] }); out[k][f] = () => i.checked; return el('label', { class: 'chk' }, i, ' ' + l); };
   const tx = (k, f, l, w) => { const i = el('input', { value: c[k][f] ?? '', 'aria-label': l, style: `width:${w || 220}px` }); out[k][f] = () => i.value; return el('div', { class: 'olr' }, el('b', {}, l), i); };
   const sec = (k, f, l) => { const i = el('input', { type: 'password', autocomplete: 'new-password', 'aria-label': l, placeholder: c[k]['has_' + f] ? '●●●●●● (enregistré)' : '', style: 'width:220px' }); out[k][f] = () => i.value;
-    return el('div', { class: 'olr' }, el('b', {}, l), i, el('button', { title: 'Afficher / cacher ce que vous tapez (ce qui est enregistré n’est jamais renvoyé)', onclick: () => { i.type = i.type === 'password' ? 'text' : 'password'; } }, '👁')); };
+    // 🗑 : efface ce qui est enregistré (à l'OK), pour vider un mot de passe, une clé ou un token
+    let clr = false; out[k]['clear_' + f] = () => clr;
+    const del = c[k]['has_' + f] ? el('button', { title: 'Effacer ce qui est enregistré (prend effet avec OK)', onclick: () => { clr = !clr; i.value = ''; i.disabled = clr; i.placeholder = clr ? '(sera effacé à l’OK)' : '●●●●●● (enregistré)'; del.classList.toggle('on', clr); } }, '🗑') : '';
+    return el('div', { class: 'olr' }, el('b', {}, l), i, el('button', { title: 'Afficher / cacher ce que vous tapez (ce qui est enregistré n’est jamais renvoyé)', onclick: () => { i.type = i.type === 'password' ? 'text' : 'password'; } }, '👁'), del); };
   const tmo = (k) => tx(k, 'timeout', 'Temporisation (secondes) :', 70);
   const auto = (k) => ck(k, 'auto', 'Télécharger les QSO automatiquement lors de leur sauvegarde (journalisation en temps réel)'), silent = (k) => ck(k, 'silent', 'Désactiver les messages d’erreur/avertissements après l’enregistrement');
   const table = (k, h2) => { const tb = el('tbody'), rows = []; let show = false;
@@ -6853,6 +6856,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.16'),
+    el('ul', {}, ['Options › Carnets de trafic en ligne : bouton 🗑 à côté de chaque mot de passe, clé ou token enregistré, pour l’effacer (prend effet avec OK)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.15'),
     el('ul', {}, ['Tester le Token Club Log : affiche aussi la réponse brute de Club Log, son numéro de requête et l’heure UTC du test, à transmettre au helpdesk de Club Log'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.14'),
