@@ -1017,7 +1017,7 @@ async function winQslSync(kind) {
 // onglets Détails (indicatif, fourchette de dates, temporisation) et Traitement (progression + journal) ; seuls les QSO pas encore envoyés partent
 async function winUploadLog(svc) {
   const id = 'upl' + svc; if (wins.has(id)) return makeWin(id);
-  const NAME = { clublog: 'Club Log', hamlog: 'HAMLOG.ONLINE', hamqth: 'HAMQTH', hrdlog: 'HRDLOG', qrz: 'QRZ' }[svc], c = await api('/api/onlinelogs'), cs = c[svc] || {};
+  const NAME = { clublog: 'Club Log', hamlog: 'HAMLOG.EU', hamqth: 'HAMQTH', hrdlog: 'HRDLOG', qrz: 'QRZ' }[svc], c = await api('/api/onlinelogs'), cs = c[svc] || {};
   const calls = [...new Set([...(cs.rows || []).map((r) => r.call), ...(svc === 'hamqth' && cs.call ? [cs.call] : []), ...(svc === 'hrdlog' && cs.user ? [cs.user] : []), ...(CONFIG.myCalls || []), S.info.myCall].filter(Boolean))];
   const O = store.get('upl_' + svc, {}), call = el('select', { 'aria-label': 'Indicatif à télécharger' }, el('option', { value: '' }, ''), ...calls.map((x) => el('option', { selected: O.call === x }, x)));
   const rng = el('input', { type: 'checkbox', checked: !!O.range }), from = el('input', { type: 'date', value: O.from || '' }), to = el('input', { type: 'date', value: O.to || '' }), tmo = el('input', { value: cs.timeout || 15, style: 'width:60px', 'aria-label': 'Temporisation' });
@@ -2167,7 +2167,7 @@ async function winOnlineLogs() {
       el('p', { class: 'hint' }, 'Le token suffit : collez-le, indiquez l’indicatif du compte Club Log, puis OK. Ne montrez jamais le token (capture d’écran, e-mail) : il vaut un mot de passe ; s’il a été vu, révoquez-le dans Club Log et créez-en un autre.'))],
     ['eQSL', el('div', { class: 'olp' }, el('div', { class: 'olr', style: 'justify-content:space-between' }, el('div', { class: 'olp', style: 'padding:0;background:none' }, auto('eqsl'), silent('eqsl')), tmo('eqsl')),
       el('button', { class: 'olbtn', onclick: eqslConf }, 'Configuration eQSL'))],
-    ['HAMLOG', el('div', { class: 'olp' }, auto('hamlog'), silent('hamlog'), el('div', { class: 'olr', style: 'justify-content:flex-end' }, tmo('hamlog')), table('hamlog', 'Mot de passe'), el('p', { class: 'hint' }, 'HAMLOG.ONLINE (anciennement HAMLOG.EU) : l’envoi n’est pas encore pris en charge, HAMLOG ne publiant pas sa méthode d’envoi (les réglages sont gardés).'))],
+    ['HAMLOG', el('div', { class: 'olp' }, auto('hamlog'), silent('hamlog'), el('div', { class: 'olr', style: 'justify-content:flex-end' }, tmo('hamlog')), table('hamlog', 'Mot de passe'), el('p', { class: 'hint' }, 'HAMLOG.EU (comme dans Swisslog) : l’envoi n’est pas encore pris en charge (les réglages sont gardés).'))],
     ['HAMQTH', el('div', { class: 'olp' }, auto('hamqth'), silent('hamqth'), el('div', { class: 'olf' }, tx('hamqth', 'call', 'Indicatif :'), sec('hamqth', 'password', 'Mot de passe :'), tmo('hamqth')))],
     ['HRDLOG', el('div', { class: 'olp' }, auto('hrdlog'), silent('hrdlog'), ck('hrdlog', 'onair', 'Statut sur l’air : envoyer périodiquement la fréquence, le mode, l’indicatif, le transceiver et l’antenne utilisés'),
       el('div', { class: 'olf' }, tx('hrdlog', 'user', 'Nom d’utilisateur :'), sec('hrdlog', 'code', 'Code d’Upload :'), tmo('hrdlog')))],
@@ -6858,6 +6858,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.21'),
+    el('ul', {}, ['Retour au nom HAMLOG.EU, comme dans Swisslog : hamlog.eu et hamlog.online sont deux sites différents'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.20'),
     el('ul', {}, ['HAMLOG.EU s’appelle désormais HAMLOG.ONLINE dans les fenêtres'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.19'),
