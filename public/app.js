@@ -1,5 +1,7 @@
 // ON6DP Log v0.2 — interface (ergonomie inspirée de Swisslog)
 'use strict';
+// traduction sûre (des fonctions ont une variable locale nommée t)
+const TR_ = (s) => (typeof t === 'function' ? t(s) : s);
 const $ = (s, r = document) => r.querySelector(s);
 const el = (tag, attrs = {}, ...kids) => {
   const e = document.createElement(tag);
@@ -847,10 +849,10 @@ async function load() {
 async function loadInfo() {
   S.info = await api('/api/info');
   document.title = `${S.info.myCall} Log v${S.info.version}`;
-  $('#tb-title').textContent = `SWISSLOG Web ${S.info.version} licence à : ${S.info.tenant || store.get('regCall', '') || S.info.defaultCall || S.info.myCall}`;
-  $('#tb-info').textContent = `[Affichage: Carnet de trafic, ${S.view ? '[' + S.view.path.replace(/^@queries\//, 'Queries/') + ']' : S.info.db} — ${S.source.label}]`;
+  $('#tb-title').textContent = `SWISSLOG Web ${S.info.version} ${TR_('licence à')} : ${S.info.tenant || store.get('regCall', '') || S.info.defaultCall || S.info.myCall}`;
+  $('#tb-info').textContent = `[${TR_('Affichage')}: ${TR_('Carnet de trafic')}, ${S.view ? '[' + S.view.path.replace(/^@queries\//, 'Queries/') + ']' : S.info.db} — ${TR_(S.source.label)}]`;
   { const tt = $('#carnet-tt'); if (tt) tt.textContent = `Affichage: Carnet de trafic, [${S.view ? S.view.path.replace(/^@queries\//, 'Queries/') : S.info.db}]`; }
-  $('#st-left').textContent = `${t("Nombre de QSO's")} = ${S.info.qsos.toLocaleString('fr-BE')}, ${t("Nombre d'Indicatifs")} = ${S.info.calls.toLocaleString('fr-BE')}, BD = ${S.info.dbFile}` + (S.info.cty ? '' : ' · table des pays absente');
+  $('#st-left').textContent = `${t("Nombre de QSO's")} = ${S.info.qsos.toLocaleString('fr-BE')}, ${t("Nombre d'Indicatifs")} = ${S.info.calls.toLocaleString('fr-BE')}, ${TR_('BD')} = ${S.info.dbFile}` + (S.info.cty ? '' : ' · ' + TR_('table des pays absente'));
   $('#st-right').textContent = `${t("Nbre d'enregistrements")}: ${S.total.toLocaleString('fr-BE')}`;
 }
 const setPageSize = (n) => { S.pageSize = n; store.set('pageSize', n); S.page = 0; load(); };
@@ -1960,7 +1962,7 @@ async function winJtMap() {
   ageSel.addEventListener('change', () => { age = +ageSel.value; store.set('jtAge', age); draw(false); });
   sel.addEventListener('change', () => { cur = sel.value; store.set('jtInst', cur); draw(true); });
   const I = () => inst.find((x) => x.id === cur);
-  const title = () => { const i = I(); return `${cur}: ${t(i && i.active ? 'Actif' : 'Inactif')}`; };
+  const title = () => { const i = I(); return `${cur}: ${TR_(i && i.active ? 'Actif' : 'Inactif')}`; };
   const fillSel = () => { const ids = [...new Set([cur, ...inst.map((x) => x.id)])]; sel.replaceChildren(...ids.map((x) => { const i = inst.find((y) => y.id === x); return el('option', { value: x, selected: x === cur }, `${x}: ${i && i.active ? 'Actif' : 'Inactif'}`); })); };
   const COLOR = (d) => (d.st === 'N' ? '#dc2626' : d.bst === 'N' ? '#c2410c' : d.st === 'W' || d.bst === 'W' ? '#1d4ed8' : '#111827');
   function draw(scroll) {
@@ -2265,7 +2267,7 @@ async function winCluster() {
     { w: 760, h: Math.min(820, $('#desk').clientHeight - 20), x: 40, y: 6 });
   head();
   wins.get(id).onclose = () => clusterUnsub(sub);
-  try { const r = await api('/api/cluster/spots?n=' + (conf.maxRows || 300)); r.spots.forEach(add); draw(); scrollEnd(); st.textContent = r.state; if (!conf.enabled || !conf.call) st.textContent = t('Cluster non configuré : cliquez sur ⚙'); } catch (e) { st.textContent = 'Erreur : ' + e.message; }
+  try { const r = await api('/api/cluster/spots?n=' + (conf.maxRows || 300)); r.spots.forEach(add); draw(); scrollEnd(); st.textContent = r.state; if (!conf.enabled || !conf.call) st.textContent = TR_('Cluster non configuré : cliquez sur ⚙'); } catch (e) { st.textContent = 'Erreur : ' + e.message; }
   clusterSubs.add(sub); clusterStream();
 }
 function clusterToQso(s) {
@@ -3038,7 +3040,7 @@ function qsoForm(mode, data = {}) {
     try { const r = await api('/api/qslmgr?call=' + encodeURIComponent(c)); const m = r.results.find((x) => x.manager); if (m) { mgrIn.value = f.qsl_via.value = m.manager; mgrSt.textContent = m.source; } else mgrSt.textContent = 'pas trouvé'; } catch (e) { mgrSt.textContent = e.message; } };
   const drawQslInfo = (info) => {
     const c = f.call.value.trim().toUpperCase(); qslInfoT.textContent = 'Information QSL' + (c ? ' pour ' + c : '');
-    if (!info || !info.length) { qslInfoBox.replaceChildren(el('div', { class: 'hint', style: 'padding:6px' }, c ? 'Aucun QSO précédent.' : '')); return; }
+    if (!info || !info.length) { qslInfoBox.replaceChildren(el('div', { class: 'hint', style: 'padding:6px' }, c ? TR_('Aucun QSO précédent.') : '')); return; }
     const bands = [...new Set(info.map((x) => x.band))].sort((x, y) => (CONFIG.bands.findIndex((b) => b[0] === x) - CONFIG.bands.findIndex((b) => b[0] === y))), modes = [...new Set(info.map((x) => x.mode))].sort();
     qslInfoBox.replaceChildren(el('table', { class: 'qslitab' }, el('tr', {}, el('th'), ...modes.map((m) => el('th', {}, m))),
       ...bands.map((b) => el('tr', {}, el('th', {}, b), ...modes.map((m) => { const x = info.find((y) => y.band === b && y.mode === m); if (!x) return el('td');
@@ -3177,16 +3179,16 @@ function qsoForm(mode, data = {}) {
       { const o = AO(), dup = o.dupe && lastPrev.some((p) => p.band === f.band.value && (!o.dupeMode || p.mode === f.mode.value) && (mode === 'add' ? p.qso_date === toIsoDate(f.qso_date.value || fmtDate(utcNow().slice(0, 10))) : true));
         f.call.classList.toggle('dupe', !!(dup && o.dupeHow === 'color'));
         f.call.style.color = !lastPrev.length && o.firstColor && o.firstColor !== '#000000' ? o.firstColor : '';
-        if (dup && o.dupeHow === 'msg') setTimeout(() => { out.status.textContent = `${t('QSO EN DOUBLE')} : ${call} ${t('déjà contacté sur')} ${f.band.value}${o.dupeMode ? ' ' + t('en') + ' ' + f.mode.value : ''}`; out.status.className = 'qstatus new'; }, 0); }
+        if (dup && o.dupeHow === 'msg') setTimeout(() => { out.status.textContent = `${TR_('QSO EN DOUBLE')} : ${call} ${TR_('déjà contacté sur')} ${f.band.value}${o.dupeMode ? ' ' + TR_('en') + ' ' + f.mode.value : ''}`; out.status.className = 'qstatus new'; }, 0); }
       const prev = r.prev.filter((p) => p.id !== data.id);
       tabs.querySelector('[data-t="Préc.QSOs"]').classList.toggle('hot', prev.length > 0);
       const pk = (v) => el('td', { class: 'c' }, el('span', { class: 'pqck' + (v === 'Y' ? ' on' : '') }));
       prevBox.replaceChildren(prev.length ? el('table', { class: 'mini-table prevtab' }, el('tr', {}, ['Date', 'Heure', 'Bande', 'Mode', 'RST E/R', 'Opérateur', 'QTH', 'QSL_RX', 'LOTW_RX'].map((h) => el('th', {}, h))),
         prev.map((p) => el('tr', {}, el('td', {}, fmtDate(p.qso_date)), el('td', {}, (p.time_on || '').slice(0, 5)), el('td', {}, p.band), el('td', {}, p.mode),
-          el('td', {}, `${p.rst_sent || ''} / ${p.rst_rcvd || ''}`), el('td', {}, p.name || ''), el('td', {}, p.qth || ''), pk(p.qsl_rcvd), pk(p.lotw_rcvd)))) : el('div', { class: 'msg' }, `Aucun QSO précédent avec ${call}.`));
+          el('td', {}, `${p.rst_sent || ''} / ${p.rst_rcvd || ''}`), el('td', {}, p.name || ''), el('td', {}, p.qth || ''), pk(p.qsl_rcvd), pk(p.lotw_rcvd)))) : el('div', { class: 'msg' }, `${TR_('Aucun QSO précédent avec')} ${call}.`));
       if (r.worked && r.entity) {
         const band = f.band.value, md = f.mode.value, nb = !r.worked.bands.includes(band), nm = !r.worked.modes.includes(md), nc = r.worked.qsos === 0;
-        out.status.textContent = nc ? `${t('NOUVEAU PAYS')} : ${r.entity.country}` : nb || nm ? `${r.entity.country} : ${t('nouveau')} ${nb ? t('sur') + ' ' + band : ''}${nb && nm ? ' ' + t('et') + ' ' : ''}${nm ? t('en') + ' ' + md : ''}` : `${r.entity.country} : ${r.worked.qsos} ${t('QSO dans le log')}`;
+        out.status.textContent = nc ? `${TR_('NOUVEAU PAYS')} : ${r.entity.country}` : nb || nm ? `${r.entity.country} : ${TR_('nouveau')} ${nb ? TR_('sur') + ' ' + band : ''}${nb && nm ? ' ' + TR_('et') + ' ' : ''}${nm ? TR_('en') + ' ' + md : ''}` : `${r.entity.country} : ${r.worked.qsos} ${TR_('QSO dans le log')}`;
         out.status.className = 'qstatus' + (nc || nb || nm ? ' new' : '');
       } else { out.status.textContent = ''; out.status.className = 'qstatus'; }
     } catch (e) { /* silencieux */ }
@@ -3330,7 +3332,7 @@ function winAdd(pre) {
     el('button', { class: 'danger', onclick: abandon }, 'Abandon'), el('button', { onclick: () => winHelp() }, 'Aide')],
     [['Options', () => winAddOptions(), { k: 'Ctrl+O' }], SEP, ['Sauve', save, { k: 'Entrée' }], ['Nouveau', abandon, { k: 'Échap' }], SEP, ['QSO précédents', () => Q.showTab('Préc.QSOs')], ['Nouveaux QSO du jour', () => Q.showTab('Nouv.QSOs')], SEP,
       ['Recherche QRZ.com', () => callbook('qrz')], ['Recherche HamQTH', () => callbook('hamqth')], SEP, ['Ferme la fenêtre', () => closeWin('add')]]);
-  const { win } = makeWin('add', `Ajout de QSOs   Cond.tr.: ${S.info.myCall || 'ON6DP'} Home/${S.info.myCall || 'ON6DP'} - HomeQTH/HomeQTH`, body, { w: 900, x: Math.max(0, $('#desk').clientWidth - 920), y: 40 });
+  const { win } = makeWin('add', `${TR_('Ajout de QSOs')}   ${TR_('Cond.tr.')}: ${S.info.myCall || 'ON6DP'} Home/${S.info.myCall || 'ON6DP'} - HomeQTH/HomeQTH`, body, { w: 900, x: Math.max(0, $('#desk').clientWidth - 920), y: 40 });
   body.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'TEXTAREA') { e.preventDefault(); save(); } if (e.key === 'Escape') abandon(); });
   const t = setInterval(() => { Q.clock.textContent = utcNow().slice(11, 19); }, 1000);
   win.onclose = () => clearInterval(t);
@@ -3351,7 +3353,7 @@ async function winEdit(id) {
     // menu Fonctions de l'édition de QSO, comme Swisslog
     [['Options', () => winAddOptions(), { k: 'Ctrl+O' }], ["Tourne l'Antenne  (SP)", NA, { k: 'Ctrl+F2' }], ["Tourne l'Antenne  (LP)", NA], ['Imprime le QSO', () => printQso(Q.collect(), id), { k: 'Ctrl+Q' }],
       ['Fenêtre fille', NA, { chkFn: () => true }], ['Toujours en premier plan', () => toggleOnTop('edit'), { chkFn: () => !!wins.get('edit')?.classList.contains('ontop') }]]);
-  const { win } = makeWin('edit', `Edition de QSO's   Cond.tr.: ${q.station_callsign || S.info.myCall} — n° ${id} ${q.call}`, body, { w: 900, x: 100, y: 30 });
+  const { win } = makeWin('edit', `${TR_('Edition de QSO’s')}   ${TR_('Cond.tr.')}: ${q.station_callsign || S.info.myCall} — n° ${id} ${q.call}`, body, { w: 900, x: 100, y: 30 });
   if (store.get('editOnTop', true)) { win.classList.add('ontop'); front(win); }
   win.applyOpts = Q.applyOpts;
   body.addEventListener('keydown', (e) => { if (e.ctrlKey && (e.key === 'o' || e.key === 'O')) { e.preventDefault(); e.stopPropagation(); winAddOptions(); return; } if (e.ctrlKey && (e.key === 'q' || e.key === 'Q')) { e.preventDefault(); e.stopPropagation(); printQso(Q.collect(), id); return; } if (e.key === 'Enter' && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'TEXTAREA') { e.preventDefault(); save(); } });
@@ -3781,7 +3783,7 @@ function winFileImport(kind) {
     } catch (e) { out.textContent = 'Erreur : ' + e.message; }
     done();
   } }, 'Importer');
-  makeWin(id, `Importer un fichier ${kind === 'Access' ? 'Access / dBase / Paradox' : kind}`, el('div', {}, el('div', { class: 'form' },
+  makeWin(id, `${TR_('Importer un fichier')} ${kind === 'Access' ? 'Access / dBase / Paradox' : kind}`, el('div', {}, el('div', { class: 'form' },
     el('label', { style: 'grid-column:span 4' }, 'Fichier ' + (kind === 'Access' ? 'Access / dBase' : kind), file),
     el('div', { style: 'grid-column:span 4', class: 'hint' }, 'Types de fichiers : ' + K.types), tableRow,
     el('label', { style: 'grid-column:span 4;flex-direction:row;align-items:center;gap:8px' }, dup, 'Ne pas réimporter les QSO déjà présents dans le carnet')), bar, out,
@@ -5194,13 +5196,13 @@ async function winStatShow(stat, rep, opt = {}) {
       const s = body.querySelector('.stsearch'); s.value = clSearch; s.addEventListener('input', () => { clSearch = s.value; const q = s.value.trim().toUpperCase(); const trs = [...body.querySelectorAll('.stcl-m tbody tr')];
         trs.forEach((tr) => tr.classList.remove('hit')); if (!q) return; const tr = trs.find((x) => x.firstChild.textContent.toUpperCase().startsWith(q)) || trs.find((x) => x.firstChild.textContent.toUpperCase().includes(q)); if (tr) { tr.classList.add('hit'); tr.scrollIntoView({ block: 'center' }); } });
       const n = data.rows.filter((r) => r.cells), cf = n.filter((r) => r.cells.some((v) => v & 6));
-      info.textContent = `${n.length} contactés, ${cf.length} confirmés (carte, LoTW ou eQSL)`; return;
+      info.textContent = `${n.length} ${TR_('contactés')}, ${cf.length} ${TR_('confirmés (carte, LoTW ou eQSL)')}`; return;
     }
     tabs.forEach(([k, b]) => b.classList.toggle('on', k === view));
     if (view === 't') body.innerHTML = totalsHtml();
     else body.innerHTML = matrixHtml(view === 'a' ? data.rows.filter((r) => !(r.cells && r.cells.some((v) => v & 6))) : data.rows);
     const n = data.rows.filter((r) => r.cells), cf = n.filter((r) => r.cells.some((v) => v & 6));
-    info.textContent = `${data.def.name} — ${rep.name} : ${n.length} contactés, ${cf.length} confirmés` + (view === 'a' ? `, ${data.rows.length - cf.length} attendus` : '') + (data.warn.length ? ' · ' + data.warn.join(' · ') : '');
+    info.textContent = `${data.def.name} — ${rep.name} : ${n.length} ${TR_('contactés')}, ${cf.length} ${TR_('confirmés')}` + (view === 'a' ? `, ${data.rows.length - cf.length} ${TR_('attendus')}` : '') + (data.warn.length ? ' · ' + data.warn.join(' · ') : '');
   }
   async function refresh() {
     body.innerHTML = '<div class="hint" style="padding:20px">Calcul de la statistique…</div>';
@@ -5594,7 +5596,7 @@ async function winExport() {
       closeWin(id);
     } catch (e) { msg.textContent = 'Erreur : ' + e.message; }
   };
-  makeWin(id, `${total.toLocaleString('fr-BE')} ${t('éléments d’exportation')}`, el('div', { class: 'expwin' },
+  makeWin(id, `${total.toLocaleString('fr-BE')} ${TR_('éléments d’exportation')}`, el('div', { class: 'expwin' },
     el('fieldset', { class: 'srfs' }, el('legend', {}, "Veuillez choisir un format d'exportation"), fmt,
       el('div', { class: 'exprow' }, el('div', { class: 'expdest' }, el('label', { class: 'chk' }, rView, " Vue sur l'écran"), el('label', { class: 'chk' }, rFile, ' Exportation vers le Fichier')), icon)),
     el('fieldset', { class: 'srfs' }, el('legend', {}, "Options d'exportation"), lNum, lSel, lHead, lDet, adHint), msg,
@@ -6566,7 +6568,7 @@ function winAbout() {
       el('div', { class: 'abimg' }, el('img', { src: 'splash.png', alt: '' }), link))],
     ['Enregistrement', (() => { const c = el('input', { class: 'abcall up', value: reg, 'aria-label': 'Indicatif' });
       return el('div', { class: 'abp', style: 'flex-direction:column;justify-content:center;gap:24px' }, el('div', { class: 'olr' }, el('span', { style: 'min-width:100px' }, 'Indicatif :'), c),
-        el('button', { class: 'abreg', onclick: () => { const v = c.value.trim().toUpperCase(); if (!v) return; store.set('regCall', v); $('#tb-title').textContent = `SWISSLOG Web ${I.version} licence à : ${v}`; alertWin(`Enregistrement : ${v}`); } }, 'Ajoute l’enregistrement')); })()],
+        el('button', { class: 'abreg', onclick: () => { const v = c.value.trim().toUpperCase(); if (!v) return; store.set('regCall', v); $('#tb-title').textContent = `SWISSLOG Web ${I.version} ${TR_('licence à')} : ${v}`; alertWin(`Enregistrement : ${v}`); } }, 'Ajoute l’enregistrement')); })()],
     ['Crédits', el('div', { class: 'abp abc' }, el('div', { class: 'abcr' },
       el('h4', {}, 'Auteur original :'), el('div', {}, 'Walter Baur, HB9BJS'), el('h4', {}, 'Développeur actuel :'), el('div', {}, 'Jordi Quintero, EA3GCV'),
       el('h4', {}, 'Traducteurs :'), el('div', { class: 'abtr' }, el('i', {}, 'Français :'), el('span', {}, 'Guy Falcoz, F6DKQ'), el('i', {}, 'Allemand :'), el('span', {}, 'Kuno Zierholz, DF1SD'), el('i', {}, ''), el('span', {}, 'Michael (Mike) Ahlgrimm, DJ9BX'), el('i', {}, 'Italien :'), el('span', {}, 'Gabriele Riva, IU2RON')),
@@ -6893,9 +6895,9 @@ async function winSwNews() {
       el('span', { style: 'flex:1' }), el('button', { class: 'ok', onclick: () => closeWin(id) }, 'Fermer'))), { w: 900, h: 640, x: 160, y: 20 });
 }
 function winNews() {
-  makeWin('news', `${t('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+  makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
     el('h3', {}, 'Version 2.29'),
-    el('ul', {}, ['Guide (7 langues) mis à jour : HAMLOG.ONLINE, QRZ / HamQTH / Club Log (tests des clés, doublons, 🗑), choix du port COM (VSPE), progression de l’export ADIF, comptes (➕ Ajouter un compte, e-mail de bienvenue)', 'Traductions : HAMLOG.ONLINE, boutons de test, « Choisir un port COM », fenêtre d’ajout de QSO (nouveau pays, QSO dans le log, QSO en double), menus « Synchroniser avec… », titres Exportation / Nouveautés, WSJT-X Actif / Inactif ; « Italien » n’est plus traduit par « italique »'].map((t) => el('li', {}, t))),
+    el('ul', {}, ['Guide (7 langues) mis à jour : HAMLOG.ONLINE, QRZ / HamQTH / Club Log (tests des clés, doublons, 🗑), choix du port COM (VSPE), progression de l’export ADIF, comptes (➕ Ajouter un compte, e-mail de bienvenue)', 'Traductions : barre de titre et barre d’état, fenêtres Ajout / Edition de QSO, import de fichier, statistiques (contactés / confirmés), HAMLOG.ONLINE, boutons de test, « Choisir un port COM », fenêtre d’ajout de QSO (nouveau pays, QSO dans le log, QSO en double), menus « Synchroniser avec… », titres Exportation / Nouveautés, WSJT-X Actif / Inactif ; « Italien » n’est plus traduit par « italique »'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.28'),
     el('ul', {}, ['HAMLOG.ONLINE › Télécharger le log : un gros log est découpé en fichiers ADIF de 40 Mo au plus (HAMLOG.ONLINE refuse au-delà de 50 Mo), importés l’un après l’autre ; chaque fichier importé est marqué « envoyé », on peut donc arrêter et reprendre'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.27'),
@@ -7390,7 +7392,7 @@ function winLang() {
   let cur = Object.keys(CODE).find((k) => CODE[k] === langCode()) || 'Français';
   const msg = el('p', { class: 'hint' }), list = el('div', { class: 'ctlist langlist', role: 'listbox', 'aria-label': 'Langue' });
   const draw = () => { list.replaceChildren(...L.map((l) => el('div', { class: 'cti' + (l === cur ? ' on' : ''), role: 'option', tabindex: 0, 'aria-selected': l === cur, onclick: () => { cur = l; draw(); }, ondblclick: ok }, l)));
-    msg.textContent = cur === 'Français' ? '' : t('Quelques textes (aide, nouveautés) restent en français.'); };
+    msg.textContent = cur === 'Français' ? '' : TR_('Quelques textes (aide, nouveautés) restent en français.'); };
   function ok() { const c = CODE[cur]; closeWin(id); if (c !== langCode()) { setLang(c); if (pref('saveOnQuit')) saveDesk(); location.reload(); } }
   makeWin(id, 'Sélectionne la langue', el('div', { class: 'langwin' }, list, el('div', { class: 'langb' }, el('button', { class: 'ok', onclick: ok }, 'OK'), el('button', { onclick: () => closeWin(id) }, 'Annuler')), msg), { w: 380, x: 400, y: 120 });
   draw();
