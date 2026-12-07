@@ -6851,6 +6851,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.04'),
+    el('ul', {}, ['Comptes des inscrits : à l’ouverture de leur log, ils reçoivent comme modèles les recherches (Affiche › Visualisation du log (sélection)) et les rapports de l’administrateur, avec leurs dossiers — sauf les fichiers qui portent l’indicatif de l’administrateur ; leurs propres fichiers ne sont jamais écrasés, et la reprise ne se fait qu’une fois'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.03'),
     el('ul', {}, ['Exporter en ADIF : petite fenêtre de progression (QSO exportés / total, pourcentage, temps restant estimé, bouton Annuler), pour la vue à l’écran comme pour le fichier'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.02'),

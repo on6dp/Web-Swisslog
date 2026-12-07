@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '2.03'; // à augmenter à chaque mise à jour publiée
+const VERSION = '2.04'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -493,6 +493,27 @@ function ensureReports() {
   if (!fs.existsSync(def) && fs.existsSync(src)) fs.copyFileSync(src, def);
 }
 ensureReports();
+// log d'un inscrit : à la première ouverture, reprendre comme modèles les recherches (.spq, Affiche › Visualisation du log)
+// et les rapports de l'administrateur — sauf les fichiers qui portent son indicatif — sans jamais écraser un fichier de l'inscrit
+function seedModels() {
+  const main = process.env.SWL_TENANT && process.env.SWL_MAIN_DATA; if (!main) return;
+  const adm = String(process.env.SWL_ADMIN_CALL || '').toUpperCase();
+  for (const [sub, dest, re] of [['queries', QUERIES, /\.spq$/i], ['reports', REPORTS, /\.(spq|rpt|rtm)$/i]]) {
+    const mark = path.join(dest, '.modeles-repris'), src = path.join(main, sub);
+    try {
+      fs.mkdirSync(dest, { recursive: true });
+      if (fs.existsSync(mark) || !fs.existsSync(src) || path.resolve(src) === path.resolve(dest)) continue;
+      let n = 0;
+      const copy = (a, b) => { for (const e of fs.readdirSync(a, { withFileTypes: true })) {
+        if (e.name.startsWith('.') || (adm && e.name.toUpperCase().includes(adm))) continue;
+        const x = path.join(a, e.name), y = path.join(b, e.name);
+        if (e.isDirectory()) { fs.mkdirSync(y, { recursive: true }); copy(x, y); }
+        else if (e.isFile() && re.test(e.name) && !fs.existsSync(y)) { fs.copyFileSync(x, y); n++; } } };
+      copy(src, dest); fs.writeFileSync(mark, new Date().toISOString() + ' : ' + n + ' fichiers repris de ' + src + '\n');
+    } catch (e) { console.error('modèles ' + sub + ' :', e.message); }
+  }
+}
+seedModels();
 // noms permis : ceux de Windows (sans \\ / : * ? " < > | ni caractères de contrôle), pas de nom commençant par un point
 const REP_RE = /^[^\\/:*?"<>|\x00-\x1f]+\.(spq|rpt|rtm)$/i;
 const SEG_RE = /^[^\\/:*?"<>|\x00-\x1f]{1,120}$/;
