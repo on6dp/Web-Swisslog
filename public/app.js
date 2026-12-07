@@ -6851,10 +6851,12 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.07'),
+    el('ul', {}, ['Options › Interface Transceiver : le bouton s’appelle « 🔁 Choisir un port COM »'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.06'),
     el('ul', {}, ['Interface Transceiver : « Accès refusé » s’affiche correctement (plus de caractères bizarres) et le message explique que le port COM est déjà ouvert par un autre programme (JTDX, WSJT-X, un autre onglet…), avec la solution du répartiteur de port (VSPE)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.05'),
-    el('ul', {}, ['Options › Interface Transceiver : bouton « 🔁 Choisir un autre port COM » — oublie le port retenu par le navigateur et rouvre la liste des ports du PC (COM3, COM5…), pour changer de port ou de câble'].map((t) => el('li', {}, t))),
+    el('ul', {}, ['Options › Interface Transceiver : bouton « 🔁 Choisir un port COM » — oublie le port retenu par le navigateur et rouvre la liste des ports du PC (COM3, COM5…), pour changer de port ou de câble'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.04'),
     el('ul', {}, ['Comptes des inscrits : à l’ouverture de leur log, ils reçoivent comme modèles les recherches (Affiche › Visualisation du log (sélection)) et les rapports de l’administrateur, avec leurs dossiers — sauf les fichiers qui portent l’indicatif de l’administrateur ; leurs propres fichiers ne sont jamais écrasés, et la reprise ne se fait qu’une fois'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.03'),
@@ -7724,7 +7726,7 @@ async function trxConnect(auto) {
       catch (_) {} finally { try { rd.releaseLock(); } catch (_) {} } })();
     clearInterval(TRX.poll); TRX.freqB = 0; TRX.modeB = ''; TRX.smeterB = 0; TRX.tx = 0; TRX.vs = 0; TRX.muteA = TRX.muteB = false; TRX.poll = setInterval(() => trxSend('FA;MD0;SM0;' + (c.vfoB !== false ? 'FB;MD1;SM1;FT;VS;FR;' : '')).catch(() => trxDisconnect()), Math.max(150, +c.poll || 400));
     store.set('trxAuto', true);
-  } catch (e) { const em = String(e.message || e).replace(/Acc\uFFFDs refus\uFFFD/g, 'Accès refusé'); if (!auto && e.name !== 'NotFoundError') alertWin('Connexion au transceiver impossible : ' + em + (/open|busy|access|refus|denied|\(128\)|\(5\)/i.test(em) ? '\nLe port est déjà ouvert par un autre programme (JTDX, WSJT-X, Swisslog, VSPE…) ou un autre onglet.\nAvec un répartiteur (VSPE), choisissez son port virtuel : Options › Interface Transceiver › « 🔁 Choisir un autre port COM ».' : '')); TRX.port = null; TRX.ok = false; trxNotify(); }
+  } catch (e) { const em = String(e.message || e).replace(/Acc\uFFFDs refus\uFFFD/g, 'Accès refusé'); if (!auto && e.name !== 'NotFoundError') alertWin('Connexion au transceiver impossible : ' + em + (/open|busy|access|refus|denied|\(128\)|\(5\)/i.test(em) ? '\nLe port est déjà ouvert par un autre programme (JTDX, WSJT-X, Swisslog, VSPE…) ou un autre onglet.\nAvec un répartiteur (VSPE), choisissez son port virtuel : Options › Interface Transceiver › « 🔁 Choisir un port COM ».' : '')); TRX.port = null; TRX.ok = false; trxNotify(); }
 }
 async function trxDisconnect() {
   clearInterval(TRX.poll); TRX.ok = false;
@@ -7883,7 +7885,7 @@ function winTrxConf(n) {
     el('p', { class: 'hint' }, 'Le TRX est branché en USB sur le PC où le navigateur est ouvert (Chrome ou Edge). « Connecte le TRX » demande le port série : pour les Yaesu à deux ports (FTDX101, FTDX10, FT-710, FTX-1), choisissez « Enhanced COM Port ». Réglage du TRX : CAT RATE = la même vitesse. Ensuite, le log se reconnecte tout seul sur ce PC.'),
     el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: () => { save(); closeWin(id); trxNotify(); } }, '✔ OK'),
       el('button', { title: 'Enregistre, ouvre l’afficheur du transceiver et se connecte (comme Affiche › Interface Transceiver)', onclick: () => { act.checked = true; save(); closeWin(id); winTrx(); if (!TRX.ok) trxConnect(); } }, '🔌 OK + Connecte le TRX'),
-      el('button', { title: 'Oublie le port retenu et ouvre la liste des ports du PC (COM3, COM5…) pour en choisir un autre', onclick: async () => { act.checked = true; save(); store.set('trxPort' + trxActive(), null); if (TRX.ok) await trxDisconnect(); closeWin(id); winTrx(); trxConnect(); } }, '🔁 Choisir un autre port COM'),
+      el('button', { title: 'Oublie le port retenu et ouvre la liste des ports du PC (COM3, COM5…) pour en choisir un autre', onclick: async () => { act.checked = true; save(); store.set('trxPort' + trxActive(), null); if (TRX.ok) await trxDisconnect(); closeWin(id); winTrx(); trxConnect(); } }, '🔁 Choisir un port COM'),
       el('button', { onclick: () => closeWin(id) }, 'Annuler'))), { w: 560, x: 320, y: 80 });
 }
 // ---------------------------------------------------------------- taille de l'affichage du carnet : on le réduit pour laisser la place à d'autres fenêtres (DX-Cluster, Carte de bande…)
