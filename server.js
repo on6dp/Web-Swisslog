@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '2.27'; // à augmenter à chaque mise à jour publiée
+const VERSION = '2.28'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -956,12 +956,21 @@ function bulkUpload(svc, o) {
       let ok = 0, bad = 0, done = 0; const tm = Math.max(20, +o.timeout || 20);
       for (const [st, list] of groups) { if (j.stop) break;
         if (list.length > 500) {
-          j.say(`HAMLOG.ONLINE : ${list.length} QSO de ${st} envoyés en un fichier ADIF (import en arrière-plan chez HAMLOG.ONLINE)…`);
-          const r = await olog.hloImport(st, `Export SWISSLOG Web v${VERSION}\n<ADIF_VER:5>3.1.4 <EOH>\n` + list.map((q) => rowToAdif(q)).join(''), (m) => j.say(m), () => j.stop), c = r.counts || {};
-          db.exec('BEGIN'); try { for (const q of list) markUploaded(q.id, [{ svc: 'HAMLOG.ONLINE', ok: true }]); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
-          ok += list.length; done += list.length; j.pct = Math.round(done / rows.length * 100);
-          j.say(`HAMLOG.ONLINE (${st}) : ${c.added ?? '?'} ajoutés, ${c.updated ?? 0} complétés, ${c.duplicates ?? 0} déjà présents, ${c.rejected ?? 0} refusés (sur ${c.total ?? list.length}).`);
-          if (c.rejected) j.say('  Les QSO refusés sont ceux hors des périodes de vos indicatifs sur HAMLOG.ONLINE ou incomplets ; HAMLOG.ONLINE ne dit pas lesquels.');
+          // HAMLOG.ONLINE accepte au plus 50 Mio par fichier : le log est découpé en fichiers de 40 Mio au plus, importés l'un après l'autre
+          const head = `Export SWISSLOG Web v${VERSION}\n<ADIF_VER:5>3.1.4 <EOH>\n`, MAX = 40 * 1048576, parts = []; let cur = [], size = 0;
+          for (const q of list) { const a = rowToAdif(q), n = Buffer.byteLength(a); if (cur.length && size + n > MAX) { parts.push(cur); cur = []; size = 0; } cur.push([q, a]); size += n; }
+          if (cur.length) parts.push(cur);
+          j.say(`HAMLOG.ONLINE : ${list.length} QSO de ${st} envoyés en ${parts.length} fichier(s) ADIF (import en arrière-plan chez HAMLOG.ONLINE)…`);
+          const tot = { added: 0, updated: 0, duplicates: 0, rejected: 0, total: 0 };
+          for (let f = 0; f < parts.length && !j.stop; f++) { const part = parts[f];
+            if (parts.length > 1) j.say(`HAMLOG.ONLINE (${st}) : fichier ${f + 1} / ${parts.length} — ${part.length} QSO (${part[0][0].qso_date} → ${part[part.length - 1][0].qso_date})`);
+            const r = await olog.hloImport(st, head + part.map((x) => x[1]).join(''), (m) => j.say(m), () => j.stop), c = r.counts || {};
+            db.exec('BEGIN'); try { for (const [q] of part) markUploaded(q.id, [{ svc: 'HAMLOG.ONLINE', ok: true }]); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
+            for (const k of Object.keys(tot)) tot[k] += +c[k] || 0; ok += part.length; done += part.length; j.pct = Math.round(done / rows.length * 100);
+            j.say(`HAMLOG.ONLINE (${st}) fichier ${f + 1} : ${c.added ?? '?'} ajoutés, ${c.updated ?? 0} complétés, ${c.duplicates ?? 0} déjà présents, ${c.rejected ?? 0} refusés (sur ${c.total ?? part.length}).`); }
+          if (parts.length > 1) j.say(`HAMLOG.ONLINE (${st}) total : ${tot.added} ajoutés, ${tot.updated} complétés, ${tot.duplicates} déjà présents, ${tot.rejected} refusés (sur ${tot.total}).`);
+          if (tot.rejected) j.say('  Les QSO refusés sont ceux hors des périodes de vos indicatifs sur HAMLOG.ONLINE ou incomplets ; HAMLOG.ONLINE ne dit pas lesquels.');
+          if (j.stop) j.say('Arrêté : les fichiers déjà importés sont marqués « envoyés » ; relancez TÉLÉCHARGER (sans « Renvoyer aussi… ») pour envoyer le reste.');
           continue;
         }
         for (let i = 0; i < list.length && !j.stop; i += 50) {
