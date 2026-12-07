@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '2.21'; // à augmenter à chaque mise à jour publiée
+const VERSION = '2.22'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -950,15 +950,23 @@ function bulkUpload(svc, o) {
       if (!r.ok) throw new Error('Aucun Token Club Log enregistré : ancienne méthode utilisée. ' + clublogErr(r.status, t) + ' — Le plus simple : collez un Token (cl_…) dans Options › Carnets de trafic en ligne › CLUBLOG › « Token Club Log », puis OK.'); j.say('Club Log : ' + (t.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 300) || 'OK'));
       for (const q of rows) markUploaded(q.id, [{ svc: 'Club Log', ok: true }]); j.say(`${rows.length} QSO marqués « envoyés à Club Log ».`); return;
     }
-    const only = { hamlog: 'hamlog', hamqth: 'hamqth', hrdlog: 'hrdlog', qrz: 'qrz' }[svc]; let ok = 0; j.fails = 0;
+    if (svc === 'hamqth' && o.all && !o.range) { // HamQTH : tout le log en un seul fichier (remplace le log sur HamQTH) au lieu de QSO par QSO
+      j.say('HamQTH : envoi de tout le log en un seul fichier (il remplace le log présent sur HamQTH)…');
+      const st = await olog.hamqthFullUpload(`Export SWISSLOG Web v${VERSION}\n<ADIF_VER:5>3.1.4 <EOH>\n` + rows.map((q) => rowToAdif(q)).join(''), o.call, (m) => j.say(m), () => j.stop);
+      db.exec('BEGIN'); try { for (const q of rows) markUploaded(q.id, [{ svc: 'HamQTH', ok: true }]); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; } j.pct = 100;
+      j.say(`Terminé : HamQTH a importé ${st.qsoCount ?? '?'} QSO` + (st.rejected ? `, ${Array.isArray(st.rejected) ? st.rejected.length : st.rejected} refusés` : '') + (st.warnings && st.warnings.length ? `, ${st.warnings.length} avertissement(s)` : '') + '.');
+      for (const w of [].concat(st.rejected || []).slice(0, 30)) j.say('  ✖ ' + (typeof w === 'string' ? w : JSON.stringify(w)).slice(0, 160));
+      return;
+    }
+    const only = { hamlog: 'hamlog', hamqth: 'hamqth', hrdlog: 'hrdlog', qrz: 'qrz' }[svc]; let ok = 0, dup = 0; j.fails = 0;
     for (let i = 0; i < rows.length && !j.stop; i++) {
       const q = rows[i], r = (await olog.upload(o.call ? { ...q, station_callsign: q.station_callsign || o.call } : q, rowToAdif(q), only))[0];
       j.pct = Math.round(((i + 1) / rows.length) * 100);
-      if (r && r.ok) { ok++; markUploaded(q.id, [r]); if (ok % 50 === 0) j.say(`${ok} QSO envoyés…`); }
+      if (r && r.ok) { ok++; if (/^déjà/i.test(r.msg || '')) dup++; markUploaded(q.id, [r]); if (ok % 50 === 0) j.say(`${ok} QSO traités (${dup} déjà présents)…`); }
       else { j.errors.push({ call: q.call, date: q.qso_date, time: q.time_on, band: q.band, mode: q.mode, msg: r ? r.msg : 'erreur' }); j.say(`${q.call} ${q.qso_date} : ${r ? r.msg : 'erreur'}`);
         if (/manquant|non configur|pas encore pris en charge|incorrect|invalid|aucune clé/i.test(r ? r.msg : '') || (++j.fails >= 5 && !ok)) { j.say('Arrêt : vérifiez la connexion et les identifiants (Options › Carnets de trafic en ligne).'); break; } }
     }
-    j.say(`Terminé : ${ok} QSO envoyés, ${j.errors.length} erreur(s).`);
+    j.say(`Terminé : ${ok - dup} QSO envoyés, ${dup} déjà présents, ${j.errors.length} erreur(s).`);
   });
 }
 const udplog = new UdpLog();

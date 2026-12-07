@@ -1028,7 +1028,7 @@ async function winUploadLog(svc) {
     el('fieldset', { class: 'uplf' }, el('label', { class: 'chk' }, rng, ' Sélectionnez une fourchette de dates :'), el('div', { class: 'olr' }, el('b', {}, 'QSOs depuis :'), from), el('div', { class: 'olr' }, el('b', {}, 'QSO jusqu\u2019au :'), to)),
     el('fieldset', { class: 'uplf' }, el('legend', {}, 'Réponse du Serveur'), el('div', { class: 'olr' }, el('b', {}, 'Temporisation (secondes) :'), tmo)),
     el('label', { class: 'chk' }, all, ` Renvoyer aussi les QSO déjà envoyés à ${NAME} (tout le log, ou la fourchette de dates)`),
-    el('p', { class: 'hint' }, `Sinon, seuls les QSO pas encore envoyés à ${NAME} partent.` + (svc === 'clublog' ? ' Club Log ignore les doublons, mais accepte au plus 10 000 QSO par jour : pour un très grand log, envoyez plutôt un fichier ADIF sur clublog.org (Upload).' : '') + ' Identifiants : Options › Carnets de trafic en ligne.'));
+    el('p', { class: 'hint' }, `Sinon, seuls les QSO pas encore envoyés à ${NAME} partent.` + (svc === 'clublog' ? ' Club Log ignore les doublons, mais accepte au plus 10 000 QSO par jour : pour un très grand log, envoyez plutôt un fichier ADIF sur clublog.org (Upload).' : svc === 'hamqth' ? ' HamQTH : « Renvoyer aussi… » sans fourchette de dates envoie tout le log en un seul fichier, qui REMPLACE le log présent sur HamQTH.' : '') + ' Identifiants : Options › Carnets de trafic en ligne.'));
   const trt = el('div', { class: 'uplt' }, el('div', { class: 'uplbar' }, bar, pct), log);
   const box = el('div', { class: 'qsbox' }, det), tabs = [['Détails', det], ['Traitement', trt]].map(([t, e], i) => el('button', { class: 'tab' + (i ? '' : ' on'), onclick: () => tab(i) }, t));
   const tab = (i) => { tabs.forEach((b, k) => b.classList.toggle('on', i === k)); box.replaceChildren(i ? trt : det); };
@@ -6858,6 +6858,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.22'),
+    el('ul', {}, ['HamQTH : un QSO « already exists in the log » compte comme déjà envoyé (plus une erreur, plus d’arrêt)', 'Outils › HAMQTH › Télécharger le log avec « Renvoyer aussi les QSO déjà envoyés » (sans fourchette de dates) : tout le log part en un seul fichier compressé par la nouvelle API HamQTH, qui remplace le log présent sur HamQTH, au lieu de 165 000 envois un par un'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.21'),
     el('ul', {}, ['Retour au nom HAMLOG.EU, comme dans Swisslog : hamlog.eu et hamlog.online sont deux sites différents'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.20'),
