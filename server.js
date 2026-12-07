@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '2.09'; // à augmenter à chaque mise à jour publiée
+const VERSION = '2.10'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -900,11 +900,11 @@ function spainSync(kind) {
 function bulkUpload(svc, o) {
   const key = { clublog: 'clublog', hamlog: 'hamlogeu', hamqth: 'hamqth', hrdlog: 'hrdlog', qrz: 'qrzcom' }[svc]; if (!key) throw new Error('service inconnu');
   return qsync.run('up_' + svc, async (j) => {
-    const w = [`IFNULL(json_extract(CASE WHEN json_valid(extra) THEN extra END, '$.${key}_qso_upload_status'), '') <> 'Y'`], a = {};
+    const w = o.all ? ['1'] : [`IFNULL(json_extract(CASE WHEN json_valid(extra) THEN extra END, '$.${key}_qso_upload_status'), '') <> 'Y'`], a = {};
     if (o.range && o.from) { w.push('qso_date >= :f'); a.f = o.from; } if (o.range && o.to) { w.push('qso_date <= :t'); a.t = o.to; }
     if (o.call) { w.push("UPPER(IFNULL(station_callsign, '')) IN (:c, '')"); a.c = String(o.call).toUpperCase(); }
     const rows = db.prepare(`SELECT * FROM qso WHERE ${w.join(' AND ')} ORDER BY qso_date, time_on`).all(a);
-    j.say(`${rows.length} QSO à envoyer${o.call ? ' pour ' + o.call : ''}.`); if (!rows.length) return;
+    j.say(`${rows.length} QSO à envoyer${o.call ? ' pour ' + o.call : ''}${o.all ? ' (tous, même ceux déjà envoyés)' : ''}.`); if (!rows.length) return;
     if (svc === 'clublog') j.say(olog.conf().clublog.token ? 'Club Log : envoi avec le Token (nouvelle API).' : 'Club Log : pas de Token enregistré — ancienne méthode (e-mail, mot de passe, clé API).');
     if (svc === 'clublog' && olog.conf().clublog.token) { // Club Log, API moderne : paquets de 100 QSO (1 requête par paquet), 1 paquet par seconde au plus
       const c = olog.conf().clublog, api = olog.clublogApi(c); let ok = 0, dup = 0, bad = 0;

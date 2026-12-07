@@ -1022,17 +1022,19 @@ async function winUploadLog(svc) {
   const O = store.get('upl_' + svc, {}), call = el('select', { 'aria-label': 'Indicatif à télécharger' }, el('option', { value: '' }, ''), ...calls.map((x) => el('option', { selected: O.call === x }, x)));
   const rng = el('input', { type: 'checkbox', checked: !!O.range }), from = el('input', { type: 'date', value: O.from || '' }), to = el('input', { type: 'date', value: O.to || '' }), tmo = el('input', { value: cs.timeout || 15, style: 'width:60px', 'aria-label': 'Temporisation' });
   const dis = () => { from.disabled = to.disabled = !rng.checked; }; rng.addEventListener('change', dis); dis();
+  const all = el('input', { type: 'checkbox' });
   const bar = el('div', { class: 'qsbar' }, el('div')), pct = el('div', { class: 'uplpct' }, '0%'), log = el('pre', { class: 'qslog', style: 'flex:1;height:auto' });
   const det = el('div', { class: 'upld' }, svc === 'hrdlog' ? '' : el('div', { class: 'olr' }, el('b', {}, 'Sélectionnez l\u2019indicatif à télécharger :'), call),
     el('fieldset', { class: 'uplf' }, el('label', { class: 'chk' }, rng, ' Sélectionnez une fourchette de dates :'), el('div', { class: 'olr' }, el('b', {}, 'QSOs depuis :'), from), el('div', { class: 'olr' }, el('b', {}, 'QSO jusqu\u2019au :'), to)),
     el('fieldset', { class: 'uplf' }, el('legend', {}, 'Réponse du Serveur'), el('div', { class: 'olr' }, el('b', {}, 'Temporisation (secondes) :'), tmo)),
-    el('p', { class: 'hint' }, `Seuls les QSO pas encore envoyés à ${NAME} partent. Identifiants : Options › Carnets de trafic en ligne.`));
+    el('label', { class: 'chk' }, all, ` Renvoyer aussi les QSO déjà envoyés à ${NAME} (tout le log, ou la fourchette de dates)`),
+    el('p', { class: 'hint' }, `Sinon, seuls les QSO pas encore envoyés à ${NAME} partent.` + (svc === 'clublog' ? ' Club Log ignore les doublons, mais accepte au plus 10 000 QSO par jour : pour un très grand log, envoyez plutôt un fichier ADIF sur clublog.org (Upload).' : '') + ' Identifiants : Options › Carnets de trafic en ligne.'));
   const trt = el('div', { class: 'uplt' }, el('div', { class: 'uplbar' }, bar, pct), log);
   const box = el('div', { class: 'qsbox' }, det), tabs = [['Détails', det], ['Traitement', trt]].map(([t, e], i) => el('button', { class: 'tab' + (i ? '' : ' on'), onclick: () => tab(i) }, t));
   const tab = (i) => { tabs.forEach((b, k) => b.classList.toggle('on', i === k)); box.replaceChildren(i ? trt : det); };
   let timer = null;
   const go = el('button', { class: 'ok', onclick: async () => {
-    const o = { svc, call: call.value, range: rng.checked, from: from.value, to: to.value, timeout: +tmo.value || 15 }; store.set('upl_' + svc, o);
+    const o = { svc, call: call.value, range: rng.checked, from: from.value, to: to.value, timeout: +tmo.value || 15 }; store.set('upl_' + svc, o); o.all = all.checked;
     try { const r = await jpost('/api/upload-log', o); go.disabled = true; tab(1); log.textContent = '';
       timer = setInterval(async () => { const j = await api('/api/qslsync/job/' + r.id).catch(() => null); if (!j) return; log.textContent = j.log.join('\n'); log.scrollTop = 1e9; bar.firstChild.style.width = j.pct + '%'; pct.textContent = j.pct + '%';
         if (j.done) { clearInterval(timer); go.disabled = false; load(); } }, 1000); } catch (e) { alertWin(e.message); } } }, '✔ TÉLÉCHARGER');
@@ -6851,6 +6853,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.10'),
+    el('ul', {}, ['Outils › Club Log / HAMLOG / HAMQTH / HRDLOG / QRZ › Télécharger le log : case « Renvoyer aussi les QSO déjà envoyés » (tout le log ou la fourchette de dates)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.09'),
     el('ul', {}, ['Synchronisation eQSL : quand eQSL.cc refuse, le journal affiche son vrai message (« Error: … ») au lieu du début de la page web, avec une explication en français (utilisateur / mot de passe, QTH Nickname, aucune QSL…)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.08'),
