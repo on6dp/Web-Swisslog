@@ -6851,6 +6851,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.05'),
+    el('ul', {}, ['Options › Interface Transceiver : bouton « 🔁 Choisir un autre port COM » — oublie le port retenu par le navigateur et rouvre la liste des ports du PC (COM3, COM5…), pour changer de port ou de câble'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.04'),
     el('ul', {}, ['Comptes des inscrits : à l’ouverture de leur log, ils reçoivent comme modèles les recherches (Affiche › Visualisation du log (sélection)) et les rapports de l’administrateur, avec leurs dossiers — sauf les fichiers qui portent l’indicatif de l’administrateur ; leurs propres fichiers ne sont jamais écrasés, et la reprise ne se fait qu’une fois'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.03'),
@@ -7879,7 +7881,8 @@ function winTrxConf(n) {
     el('p', { class: 'hint' }, 'Le TRX est branché en USB sur le PC où le navigateur est ouvert (Chrome ou Edge). « Connecte le TRX » demande le port série : pour les Yaesu à deux ports (FTDX101, FTDX10, FT-710, FTX-1), choisissez « Enhanced COM Port ». Réglage du TRX : CAT RATE = la même vitesse. Ensuite, le log se reconnecte tout seul sur ce PC.'),
     el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: () => { save(); closeWin(id); trxNotify(); } }, '✔ OK'),
       el('button', { title: 'Enregistre, ouvre l’afficheur du transceiver et se connecte (comme Affiche › Interface Transceiver)', onclick: () => { act.checked = true; save(); closeWin(id); winTrx(); if (!TRX.ok) trxConnect(); } }, '🔌 OK + Connecte le TRX'),
-      el('button', { onclick: () => closeWin(id) }, 'Annuler'))), { w: 520, x: 320, y: 80 });
+      el('button', { title: 'Oublie le port retenu et ouvre la liste des ports du PC (COM3, COM5…) pour en choisir un autre', onclick: async () => { act.checked = true; save(); store.set('trxPort' + trxActive(), null); if (TRX.ok) await trxDisconnect(); closeWin(id); winTrx(); trxConnect(); } }, '🔁 Choisir un autre port COM'),
+      el('button', { onclick: () => closeWin(id) }, 'Annuler'))), { w: 560, x: 320, y: 80 });
 }
 // ---------------------------------------------------------------- taille de l'affichage du carnet : on le réduit pour laisser la place à d'autres fenêtres (DX-Cluster, Carte de bande…)
 // taille gardée en fraction du bureau (w, h entre 0.2 et 1) ; null = plein écran
