@@ -6896,6 +6896,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.31'),
+    el('ul', {}, ['Guide vidéo français commenté à voix haute (voix belge naturelle, 10 min 24) : /video?lang=fr'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.30'),
     el('ul', {}, ['Guide vidéo complet en ligne, sans connexion : /video (français, anglais, allemand, espagnol, néerlandais), lecture dans le navigateur ou téléchargement MP4 ; lien en tête du guide écrit'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.29'),
