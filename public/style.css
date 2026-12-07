@@ -867,3 +867,4 @@ input.dim{opacity:.55}
 .hlocode:empty{display:none}.hlocode{display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:8px;background:#fff;font-weight:bold}
 .hlouc{font:bold 26px/1.2 ui-monospace,Consolas,monospace;letter-spacing:3px;text-align:center;color:#0f4c81;padding:6px;border:2px dashed #0f4c81;border-radius:8px;user-select:all}
 .hloerr{color:#b91c1c}
+.hlocode.flash{animation:hloflash 1.2s ease 2}@keyframes hloflash{0%,100%{box-shadow:none}50%{box-shadow:0 0 0 4px #facc15}}

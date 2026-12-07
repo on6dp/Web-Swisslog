@@ -2172,8 +2172,7 @@ async function winOnlineLogs() {
       const p = h.pend; code.replaceChildren();
       if (p && p.state === 'pending') code.append(el('div', {}, '1. Ouvrez la page d’approbation HAMLOG.ONLINE (le code y est déjà rempli) :'), el('div', { class: 'olr', style: 'justify-content:center' }, el('button', { class: 'primary', onclick: () => window.open(p.full, '_blank', 'noopener') }, '🌐 Ouvrir hamlog.online')),
         el('div', {}, `   ou allez sur ${p.uri} et tapez ce code :`), el('div', { class: 'hlouc' }, p.user_code),
-        el('div', {}, '2. Connectez-vous (WWPass, ou sans WWPass avec le bouton 🔑 ci-dessous, puis recliquez sur « 🌐 Ouvrir hamlog.online »), cochez vos indicatifs (ON6DP, OP0P…) et approuvez.'),
-        el('div', { class: 'olr', style: 'justify-content:center' }, el('button', { title: 'Page de connexion de HAMLOG.ONLINE par identifiant et mot de passe (sans WWPass)', onclick: () => window.open('https://hamlog.online/account/loginold.php', '_blank', 'noopener') }, '🔑 Connexion sans WWPass')), el('div', { class: 'hint' }, `⏳ En attente de votre approbation… (code valable jusqu’à ${new Date(p.expires).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' })})`));
+        el('div', {}, '2. Connectez-vous avec WWPass (scannez le code QR avec l’application WWPass Key : HAMLOG.ONLINE l’exige pour associer un logiciel), cochez vos indicatifs (ON6DP, OP0P…) et approuvez.'), el('div', { class: 'hint' }, `⏳ En attente de votre approbation… (code valable jusqu’à ${new Date(p.expires).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' })})`));
       else if (p && p.state === 'error') code.append(el('div', { class: 'hloerr' }, '✖ ' + p.msg));
       clearTimeout(poll); if (p && p.state === 'pending' && wins.has('onlinelogs')) poll = setTimeout(refresh, 3000);
     };
@@ -2184,10 +2183,12 @@ async function winOnlineLogs() {
       el('p', { class: 'hint', style: 'margin:0' }, 'Indicatif par défaut : utilisé quand un QSO n’a pas d’indicatif de station (vide = le premier indicatif autorisé).'),
       st, code,
       el('div', { class: 'olr', style: 'justify-content:center;flex-wrap:wrap' },
-        btn('🔗 Associer à mon compte HAMLOG.ONLINE', async () => show({ ...(await api('/api/hamlogon/status')), pend: await jpost('/api/hamlogon/link', {}) }), 'Affiche un code à approuver sur hamlog.online'),
+        btn('🔗 Associer à mon compte HAMLOG.ONLINE', async () => { code.replaceChildren(el('div', {}, '⏳ Demande d’un nouveau code à HAMLOG.ONLINE…'));
+          try { show({ ...(await api('/api/hamlogon/status')), pend: await jpost('/api/hamlogon/link', {}) }); } catch (e) { code.replaceChildren(el('div', { class: 'hloerr' }, '✖ ' + e.message)); return; }
+          code.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); code.classList.remove('flash'); void code.offsetWidth; code.classList.add('flash'); }, 'Affiche un nouveau code à approuver sur hamlog.online'),
         btn('🧪 Tester la connexion', async () => { const r = await jpost('/api/hamlogon/test', {}); infoWin(r.lines.join('\n')); await refresh(); }),
         btn('✖ Dissocier', async () => { const r = await jpost('/api/hamlogon/unlink', {}); infoWin(r.msg); await refresh(); }, 'Supprime l’association (ici et sur HAMLOG.ONLINE)')),
-      el('p', { class: 'hint' }, 'HAMLOG.ONLINE (différent de HAMLOG.EU) : aucun mot de passe n’est tapé ici. « Associer » affiche un code ; vous l’approuvez sur hamlog.online (connexion WWPass, ou sans WWPass par hamlog.online/account/loginold.php), en cochant les indicatifs autorisés. SWISSLOG Web reçoit alors un jeton, gardé sur le serveur et renouvelé tout seul (l’association reste valable tant qu’elle sert au moins une fois tous les 90 jours). Vous pouvez la révoquer à tout moment dans les paramètres de votre compte HAMLOG.ONLINE (logiciels connectés). Les cases et l’indicatif ci-dessus s’enregistrent avec OK ; l’association, elle, est immédiate.'));
+      el('p', { class: 'hint' }, 'HAMLOG.ONLINE (différent de HAMLOG.EU) : aucun mot de passe n’est tapé ici. « Associer » affiche un code ; vous l’approuvez sur hamlog.online (connexion WWPass obligatoire pour cette étape), en cochant les indicatifs autorisés. SWISSLOG Web reçoit alors un jeton, gardé sur le serveur et renouvelé tout seul (l’association reste valable tant qu’elle sert au moins une fois tous les 90 jours). Vous pouvez la révoquer à tout moment dans les paramètres de votre compte HAMLOG.ONLINE (logiciels connectés). Les cases et l’indicatif ci-dessus s’enregistrent avec OK ; l’association, elle, est immédiate.'));
   };
   const eq = { user: c.eqsl.user, nick: c.eqsl.nick, password: '' };
   const eqslConf = () => { const wid = 'eqslconf'; if (wins.has(wid)) return makeWin(wid);
@@ -6893,6 +6894,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.27'),
+    el('ul', {}, ['HAMLOG.ONLINE exige une connexion WWPass pour approuver l’association : le bouton « Connexion sans WWPass » est retiré', 'HAMLOG.ONLINE : chaque clic sur « 🔗 Associer » demande un nouveau code (avant, le même code revenait tant qu’il était valable, et rien ne semblait changer) ; le code s’affiche en surbrillance, et une erreur éventuelle s’affiche dans la fenêtre'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.26'),
     el('ul', {}, ['HAMLOG.ONLINE : bouton « 🔑 Connexion sans WWPass » (hamlog.online/account/loginold.php) pendant l’association'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.25'),
