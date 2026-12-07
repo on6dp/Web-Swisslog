@@ -6853,6 +6853,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.15'),
+    el('ul', {}, ['Tester le Token Club Log : affiche aussi la réponse brute de Club Log, son numéro de requête et l’heure UTC du test, à transmettre au helpdesk de Club Log'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.14'),
     el('ul', {}, ['Options › Carnets de trafic en ligne › CLUBLOG : bouton « 🧪 Tester le Token Club Log » — vérifie le token, une recherche DXCC et la lecture des confirmations, et dit si une erreur vient de Club Log (HTTP 5xx) ou du token / de l’indicatif'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.13'),
