@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '2.13'; // à augmenter à chaque mise à jour publiée
+const VERSION = '2.14'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -2492,6 +2492,17 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/spain' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')); try { return send(res, 200, { id: spainSync(b.kind === 'tpea' ? 'tpea' : 'dme').id }); } catch (e) { return send(res, 409, { error: e.message }); } }
     if (p === '/api/castle' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')); try { return send(res, 200, { id: castleSync(!!b.toNational).id }); } catch (e) { return send(res, 409, { error: e.message }); } }
+    // Options › Carnets de trafic en ligne › CLUBLOG › « Tester le Token » : 3 petites lectures, pour savoir si c'est le token ou Club Log
+    if (p === '/api/clublog/test' && req.method === 'POST') {
+      const c = olog.conf().clublog; if (!c.token) return send(res, 200, { lines: ['✖ Aucun Token enregistré (collez-le, puis OK, puis refaites le test).'] });
+      const api = olog.clublogApi(c), owner = String(c.call || MY_CALL).toUpperCase(), lines = [`Indicatif du compte : ${owner}`];
+      const t = async (label, fn) => { try { const r = await fn(); lines.push('✔ ' + label + (r ? ' — ' + r : '')); } catch (e) { lines.push(`✖ ${label} — HTTP ${e.status || '?'} : ${e.message}`); } };
+      await t('Token reconnu (GET /me/usage)', async () => { const u = await api.req('GET', '/me/usage'); const s = JSON.stringify(u || {}); return s.length > 160 ? s.slice(0, 160) + '…' : s; });
+      await t('Recherche DXCC (GET /dxcc/lookup?call=G7VJR)', async () => { const r = await api.req('GET', '/dxcc/lookup?call=G7VJR'); return JSON.stringify(r || {}).slice(0, 120); });
+      await t(`Confirmations de ${owner} (GET /logs/${owner}/matches, 1 ligne)`, async () => { const r = await api.req('GET', `/logs/${encodeURIComponent(owner)}/matches?` + new URLSearchParams({ since: new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10), limit: '1' })); return 'réponse reçue'; });
+      lines.push(lines.some((l) => l.startsWith('✖') && /HTTP 5\d\d/.test(l)) ? '→ Une erreur « HTTP 5xx » vient du serveur de Club Log (panne de leur côté) : signalez-la à leur helpdesk avec ces lignes.' : lines.some((l) => /HTTP 40[13]/.test(l)) ? '→ Token refusé, ou indicatif pas rattaché à ce compte Club Log.' : '→ Tout répond.');
+      return send(res, 200, { lines });
+    }
     if (p === '/api/clublog-matches' && req.method === 'POST') { try { return send(res, 200, { id: clublogMatches().id }); } catch (e) { return send(res, 409, { error: e.message }); } }
     if (p === '/api/clublog-dxcc' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')); try { return send(res, 200, { id: clublogDxcc(b).id }); } catch (e) { return send(res, 409, { error: e.message }); } }
     if (p === '/api/upload-log' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')); try { return send(res, 200, { id: bulkUpload(String(b.svc || ''), b).id }); } catch (e) { return send(res, 409, { error: e.message }); } }
