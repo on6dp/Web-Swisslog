@@ -2139,10 +2139,12 @@ async function winOnlineLogs() {
   const c = await api('/api/onlinelogs'), out = {}; for (const k of Object.keys(c)) out[k] = {};
   const ck = (k, f, l) => { const i = el('input', { type: 'checkbox', checked: !!c[k][f] }); out[k][f] = () => i.checked; return el('label', { class: 'chk' }, i, ' ' + l); };
   const tx = (k, f, l, w) => { const i = el('input', { value: c[k][f] ?? '', 'aria-label': l, style: `width:${w || 220}px` }); out[k][f] = () => i.value; return el('div', { class: 'olr' }, el('b', {}, l), i); };
-  const sec = (k, f, l) => { const i = el('input', { type: 'password', autocomplete: 'new-password', 'aria-label': l, placeholder: c[k]['has_' + f] ? '●●●●●● (enregistré)' : '', style: 'width:220px' }); out[k][f] = () => i.value;
+  const sec = (k, f, l) => { const i = el('input', { type: 'password', autocomplete: 'new-password', 'aria-label': l, placeholder: c[k]['has_' + f] ? '●●●●●● (enregistré)' : '', title: c[k]['has_' + f] ? 'Une valeur est enregistrée : collez-en une nouvelle ici pour la remplacer' : '', style: 'width:220px' }); out[k][f] = () => i.value;
     // 🗑 : efface ce qui est enregistré (à l'OK), pour vider un mot de passe, une clé ou un token
     let clr = false; out[k]['clear_' + f] = () => clr;
-    const del = c[k]['has_' + f] ? el('button', { title: 'Effacer ce qui est enregistré (prend effet avec OK)', onclick: () => { clr = !clr; i.value = ''; i.disabled = clr; i.placeholder = clr ? '(sera effacé à l’OK)' : '●●●●●● (enregistré)'; del.classList.toggle('on', clr); } }, '🗑') : '';
+    const del = c[k]['has_' + f] ? el('button', { title: 'Effacer ce qui est enregistré (prend effet avec OK)', onclick: () => { clr = !clr; i.value = ''; i.placeholder = clr ? '(sera effacé à l’OK — ou collez ici la nouvelle valeur)' : '●●●●●● (enregistré)'; del.classList.toggle('on', clr); if (clr) i.focus(); } }, '🗑') : '';
+    // taper / coller une nouvelle valeur remplace l'ancienne : l'effacement n'a plus lieu d'être
+    i.addEventListener('input', () => { if (clr && i.value) { clr = false; if (del) del.classList.remove('on'); } });
     return el('div', { class: 'olr' }, el('b', {}, l), i, el('button', { title: 'Afficher / cacher ce que vous tapez (ce qui est enregistré n’est jamais renvoyé)', onclick: () => { i.type = i.type === 'password' ? 'text' : 'password'; } }, '👁'), del); };
   const tmo = (k) => tx(k, 'timeout', 'Temporisation (secondes) :', 70);
   const auto = (k) => ck(k, 'auto', 'Télécharger les QSO automatiquement lors de leur sauvegarde (journalisation en temps réel)'), silent = (k) => ck(k, 'silent', 'Désactiver les messages d’erreur/avertissements après l’enregistrement');
@@ -6856,6 +6858,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `Nouveautés du log web — version ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.19'),
+    el('ul', {}, ['Carnets de trafic en ligne : après 🗑, le champ reste utilisable — on peut y coller tout de suite la nouvelle valeur (le nouveau token Club Log, par exemple), qui remplace l’ancienne'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.18'),
     el('ul', {}, ['Club Log : 🗑 sur le Token l’efface vraiment — une copie du token restée dans « Clé API » ou « Mot de passe » était reprise comme token ; un token collé dans ces champs est maintenant rangé dans « Token Club Log »'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.17'),
