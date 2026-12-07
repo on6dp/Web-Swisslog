@@ -1,8 +1,9 @@
 #!/bin/bash
-# SWISSLOG Web — voix naturelle (voix neuronales Microsoft, via edge-tts) pour le guide vidéo français
-#   bash tools/voix-guide/voix-guide.sh essai            → une phrase d'essai avec 5 voix, pour choisir
-#   bash tools/voix-guide/voix-guide.sh fr-BE-CharlineNeural [vitesse]   → toutes les phrases (vitesse : -10%, +0%…)
-# Résultat : ~/voix-guide/voix-fr.zip (à télécharger avec WinSCP et à envoyer à Claude)
+# SWISSLOG Web — voix naturelle (voix neuronales Microsoft, via edge-tts) pour le guide vidéo
+#   bash tools/voix-guide/voix-guide.sh essai [fr|es]          → une phrase d'essai avec 5 voix, pour choisir
+#   bash tools/voix-guide/voix-guide.sh <voix> [vitesse]       → toutes les phrases (vitesse : -10%, +0%…)
+#      ex. fr-BE-GerardNeural (texte commentaire-fr.txt), es-ES-AlvaroNeural (texte commentaire-es.txt)
+# Résultat : ~/voix-guide/voix-<langue>.zip (à télécharger avec WinSCP et à envoyer à Claude)
 set -e
 HERE="$(cd "$(dirname "$0")" && pwd)"; D="$HOME/voix-guide"; mkdir -p "$D"
 if [ ! -x "$D/venv/bin/edge-tts" ]; then
@@ -12,19 +13,26 @@ if [ ! -x "$D/venv/bin/edge-tts" ]; then
 fi
 TTS="$D/venv/bin/edge-tts"
 if [ "${1:-essai}" = "essai" ]; then
-  mkdir -p "$D/essais"; T="Chapitre 4 : saisir un Q S O. Tapez l'indicatif : le pays, le continent, les zones C Q et I T U, la distance et l'azimut se remplissent tout seuls."
-  for V in fr-BE-CharlineNeural fr-BE-GerardNeural fr-FR-DeniseNeural fr-FR-HenriNeural fr-FR-VivienneMultilingualNeural; do
-    "$TTS" --voice "$V" --text "$T" --write-media "$D/essais/$V.mp3" && echo "  $D/essais/$V.mp3"
-  done
+  LG="${2:-fr}"; mkdir -p "$D/essais"
+  if [ "$LG" = "es" ]; then
+    T="Capítulo 4: registrar un Q S O. Teclee el indicativo: el país, el continente, las zonas C Q e I T U, la distancia y el azimut se rellenan solos."
+    VV="es-ES-AlvaroNeural es-ES-ElviraNeural es-ES-XimenaNeural es-MX-JorgeNeural es-MX-DaliaNeural"
+  else
+    T="Chapitre 4 : saisir un Q S O. Tapez l'indicatif : le pays, le continent, les zones C Q et I T U, la distance et l'azimut se remplissent tout seuls."
+    VV="fr-BE-CharlineNeural fr-BE-GerardNeural fr-FR-DeniseNeural fr-FR-HenriNeural fr-FR-VivienneMultilingualNeural"
+  fi
+  for V in $VV; do "$TTS" --voice "$V" --text "$T" --write-media "$D/essais/$V.mp3" </dev/null && echo "  $D/essais/$V.mp3" || echo "  ($V indisponible)"; done
   echo; echo "Écoutez ces fichiers (WinSCP → dossier voix-guide/essais), puis lancez par exemple :"
-  echo "  bash $HERE/voix-guide.sh fr-BE-CharlineNeural"
+  echo "  bash $HERE/voix-guide.sh ${VV%% *}"
   exit 0
 fi
-V="$1"; R="${2:-+0%}"; rm -rf "$D/voix-fr"; mkdir -p "$D/voix-fr"; n=0
+V="$1"; R="${2:-+0%}"; LG="${V%%-*}"; TXT="$HERE/commentaire-$LG.txt"
+[ -f "$TXT" ] || { echo "Pas de texte pour la langue « $LG » ($TXT)"; exit 1; }
+O="$D/voix-$LG"; rm -rf "$O"; mkdir -p "$O"; n=0
 while IFS='|' read -r id txt; do
   [[ "$id" =~ ^[0-9]{2}-[0-9]{2}$ ]] || continue
-  "$TTS" --voice "$V" --rate="$R" --text "$txt" --write-media "$D/voix-fr/$id.mp3" </dev/null; n=$((n+1)); echo "  $id"
-done < "$HERE/commentaire-fr.txt"
-echo "$V | vitesse $R" > "$D/voix-fr/voix.txt"
-rm -f "$D/voix-fr.zip"; (cd "$D" && python3 -m zipfile -c voix-fr.zip voix-fr)
-echo; echo "$n fichiers créés. Téléchargez avec WinSCP : $D/voix-fr.zip, puis envoyez-le à Claude."
+  "$TTS" --voice "$V" --rate="$R" --text "$txt" --write-media "$O/$id.mp3" </dev/null; n=$((n+1)); echo "  $id"
+done < "$TXT"
+echo "$V | vitesse $R" > "$O/voix.txt"
+rm -f "$D/voix-$LG.zip"; (cd "$D" && python3 -m zipfile -c "voix-$LG.zip" "voix-$LG")
+echo; echo "$n fichiers créés. Téléchargez avec WinSCP : $D/voix-$LG.zip, puis envoyez-le à Claude."

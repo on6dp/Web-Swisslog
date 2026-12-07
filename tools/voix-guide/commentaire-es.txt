@@ -1,0 +1,85 @@
+01-01|Swisslog Web: su libro de guardia Swisslog 5, en el navegador. Esta es la guía en vídeo completa, por O N 6 D P.
+01-02|Contenido: el inicio de sesión, la pantalla principal, el libro de guardia, cómo registrar y modificar un Q S O, el transceptor, el D X cluster, W S J T X, las estadísticas, las Q S L, la sincronización con Swisslog en el P C, la importación y la copia de seguridad, y por último la ayuda.
+02-01|Capítulo 1: inicio de sesión e idioma.
+02-02|Abra la dirección de su Swisslog Web, en Chrome o Edge en el P C, o en el navegador de una tableta o de un teléfono.
+02-03|Elija el idioma. Hay siete: toda la pantalla, los menús y la guía cambian de idioma.
+02-04|Por ejemplo, el inglés. Un clic en Español para volver.
+02-05|Inicie sesión con su indicativo, que se escribe solo en mayúsculas, y su contraseña.
+02-06|Marque «Mantener la sesión 30 días»: ya no tendrá que volver a teclear la contraseña en este dispositivo.
+02-07|¿Aún no tiene cuenta? El botón «Registrarse» envía una solicitud. La guía completa está al final de la página.
+03-01|Capítulo 2: la pantalla principal, como Swisslog 5 en su P C.
+03-02|La barra de título muestra la versión, el indicativo de la licencia y el libro mostrado.
+03-03|La barra de menús tiene los mismos menús que Swisslog. Basta un clic para abrir uno.
+03-04|El menú Archivo: los libros, la importación y la exportación ADIF, las copias de seguridad y la sincronización con el P C.
+03-05|El menú Editar: las bandas, el plan de bandas, los modos, la tabla de países, las estadísticas y los textos Q S L.
+03-06|El menú Funciones: el origen de los Q S O, los grupos, la exportación, la impresión, la edición y el borrado.
+03-07|El menú Ver: el libro, el cluster, el mapa de banda, el mapamundi, el S-metro y la propagación.
+03-08|El menú Opciones: el transceptor, W S J T X, el cluster, los libros en línea, las fuentes, los colores y el idioma.
+03-09|El menú Herramientas: las tarjetas Q S L, L O T W, e Q S L, Club Log, Ham Q T H, Q R Z, los diplomas y las tablas de información.
+03-10|La primera barra de herramientas: el botón más Q S O, las búsquedas en Q R Z y Ham Q T H, la frecuencia del transceptor, el S-metro y la hora U T C.
+03-11|La segunda barra reúne los botones del libro: primer y último Q S O, ordenar, imprimir, estadísticas y mapa.
+03-12|Abajo, la barra de estado indica el número de Q S O, el número de indicativos y el nombre de la base de datos.
+04-01|Capítulo 3: el libro de guardia.
+04-02|El libro muestra una línea por Q S O. Las casillas Q S L, L O T W, e Q S L y Club Log se marcan con un simple clic.
+04-03|Para ordenar, haga clic en un encabezado de columna. Un segundo clic invierte el orden.
+04-04|Para agrupar, arrastre un encabezado de columna a la franja gris. Aquí, los Q S O se agrupan por banda.
+04-05|Para navegar: las páginas, el número de líneas por página, y los botones del 0 al 9 y de la A a la Z para saltar a un indicativo.
+04-06|Los botones de abajo muestran u ocultan las columnas. Arrastre una columna para moverla.
+04-07|Un clic derecho en un Q S O abre el mismo menú que en Swisslog: editar, borrar, marcar la Q S L enviada, exportar.
+05-01|Capítulo 4: registrar un Q S O.
+05-02|El botón más Q S O abre la ventana «Añadir Q S O».
+05-03|Teclee el indicativo. El país, el continente, las zonas C Q e I T U, el prefijo W P X, la distancia y el azimut se rellenan solos.
+05-04|¿Ya contactado? El número de Q S O con ese país en su log aparece al instante.
+05-05|La pestaña de los Q S O anteriores muestra sus contactos previos con ese país o ese indicativo.
+05-06|La pestaña Station muestra la ficha del operador, desde el callbook Q R Z o Ham Q T H, con las estadísticas y L O T W.
+05-07|La hora U T C, la banda, el modo y la frecuencia vienen del transceptor, o del último Q S O.
+05-08|Haga clic en Guardar. El Q S O aparece arriba del libro, y sale hacia L O T W, e Q S L o Club Log si lo ha activado.
+06-01|Capítulo 5: modificar un Q S O.
+06-02|Un doble clic en un Q S O abre la ventana de edición, con las mismas pestañas que al registrar.
+06-03|La pestaña Q S L Info reúne las tarjetas enviadas y recibidas, el vía, las fechas, L O T W, e Q S L y Club Log.
+06-04|Guardar o Abortar: todos los cambios se guardan en el servidor, a salvo.
+07-01|Capítulo 6: el transceptor, por la interfaz CAT. Por ejemplo los Yaesu F T D X 101, F T D X 10, F T 710 o F T X 1.
+07-02|En Opciones, Interfaz transceptor, elija el transceptor y la velocidad, y luego haga clic en «OK más Conectar el equipo».
+07-03|El transceptor está conectado por U S B al P C. El navegador pide una sola vez el puerto COM, y después se reconecta solo.
+07-04|La frecuencia y el S-metro se muestran en directo: V F O 1 y V F O 2, cada uno con su modo y su S-metro.
+07-05|Un clic en la pantalla 2 elige el V F O. El marco rojo muestra el V F O activo.
+07-06|En split, la transmisión y la recepción se muestran en cada V F O.
+07-07|Los botones de modo, U S B, L S B, C W, data, y la lista de bandas ajustan directamente el transceptor.
+07-08|La ventana Interfaz transceptor ofrece una pantalla grande, los S-metros, y los botones para intercambiar y copiar entre los V F O.
+08-01|Capítulo 7: el D X cluster y el mapa de banda.
+08-02|Los spots del D X cluster llegan en directo, con el país y su estado para ese D X C C.
+08-03|Los colores: rojo para un D X C C nuevo, W para ya contactado, C para confirmado. Un doble clic envía el spot a la ventana Añadir Q S O.
+09-01|Capítulo 8: W S J T X, J T D X, M S H V y J S 8 Call.
+09-02|En las opciones de W S J T X, indique el puerto U D P. Cada Q S O terminado en W S J T X o J T D X llega solo al libro.
+09-03|En W S J T X o J T D X, abra Ajustes, Informes, Servidor U D P, e indique la dirección y el puerto que se muestran aquí: 2237.
+09-04|El mapa de banda muestra las estaciones decodificadas con su estado: nuevo, contactado o confirmado.
+10-01|Capítulo 9: las estadísticas y los diplomas.
+10-02|En Funciones, Estadísticas, elija a la izquierda el diploma: D X C C, W A Z, IOTA, D O K, D P F. Debajo, el informe, con sus bandas y sus modos.
+10-03|Marque lo que quiere ver, y luego Guardar para conservar el informe.
+10-04|La tabla muestra una línea por país, y una columna por banda y por modo. C significa confirmado, W contactado.
+10-05|Teclee un prefijo en la búsqueda: la línea del país se resalta.
+10-06|Abajo, los totales de contactados y confirmados, por banda y por modo.
+10-07|Los botones de arriba permiten imprimir, ver la vista previa y cambiar los colores y el estilo.
+11-01|Capítulo 10: las Q S L, con L O T W, e Q S L y Club Log.
+11-02|Herramientas, Sincronización L O T W, sigue los pasos de Swisslog: obtener e importar las confirmaciones, exportar, firmar y enviar.
+11-03|El botón Sincronización L O T W hace todos los pasos de una vez. «Ejecutar el paso» hace solo uno.
+11-04|La pestaña Configuración contiene el login de L O T W, la ubicación de estación T Q S L, y el modo automático con T Q S L en el P C.
+11-05|Para e Q S L son los mismos pasos, con una fecha de inicio si lo desea.
+11-06|Los libros en línea: Club Log, e Q S L, Hamlog punto online, Ham Q T H y Q R Z. Cada Q S O puede salir en cuanto se guarda.
+11-07|En el libro, las columnas de L O T W, Club Log y e Q S L, enviado y recibido, se marcan solas.
+11-08|Para imprimir las tarjetas Q S L, elija los Q S O por fecha, modo, banda o Q S L recibida, y luego imprima tarjetas o etiquetas.
+12-01|Capítulo 11: la sincronización con Swisslog en su P C.
+12-02|En Archivo, Sincronizar con Swisslog, un pequeño programa de Windows une su Swisslog y Swisslog Web, cada cinco minutos.
+12-03|La sincronización funciona en ambos sentidos: los Q S O nuevos del P C pasan a línea, y los Q S O hechos en línea llegan en un archivo ADIF para importar en Swisslog.
+12-04|Y además: las casillas Q S L, L O T W y e Q S L se copian, el envío a L O T W pasa por T Q S L, y el programa se actualiza solo.
+12-05|Para instalarla: haga clic en «Nueva clave más descargar el programa». Descomprima el zip en C, Swisslog 5. Ejecute «Installer synchro automatique». Eso es todo: la sincronización arranca con Windows.
+13-01|Capítulo 12: importar, exportar y hacer copias de seguridad.
+13-02|Archivo, Importar Q S O, archivo ADIF. Los Q S O que ya están en el libro no se vuelven a importar.
+13-03|La exportación se hace en ADIF, en C S V y otros formatos, para todo el libro o solo para las líneas seleccionadas.
+13-04|La copia de seguridad queda en el servidor, y se puede descargar en su P C. La restauración se hace con un clic.
+14-01|Capítulo 13: personalizar y obtener ayuda.
+14-02|Opciones, Idioma: francés, inglés, alemán, español, italiano, portugués y neerlandés.
+14-03|Los escritorios mantienen sus ventanas en su sitio. Una ventana también puede salir del navegador, hacia otra pantalla.
+14-04|Ayuda, Novedades, muestra todo lo que cambia en cada versión.
+14-05|Ayuda, Guía, abre la guía completa, capítulo a capítulo, en los siete idiomas.
+15-01|Swisslog Web: el libro Swisslog en todas partes, en el P C, la tableta y el teléfono. Con el transceptor, el cluster, W S J T X, las estadísticas y los diplomas. L O T W, e Q S L, Club Log, Hamlog punto online y Q R Z automáticos. Y sincronizado con Swisslog en su P C. 73 de O N 6 D P.
