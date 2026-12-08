@@ -2284,7 +2284,7 @@ async function winOnlineLogs() {
     ['HAMLOG.ONLINE', hloTab()],
     ['HAMQTH', el('div', { class: 'olp' }, auto('hamqth'), silent('hamqth'), el('div', { class: 'olf' }, tx('hamqth', 'call', 'Indicatif :'), sec('hamqth', 'password', 'Mot de passe :'), tmo('hamqth')),
       el('div', { class: 'olr', style: 'justify-content:center' }, el('button', { title: 'Vérifie auprès de HamQTH le mot de passe tapé dans le champ (ou, s’il est vide, celui qui est enregistré)', onclick: async (ev) => { ev.target.disabled = true; try { const r = await jpost('/api/hamqth/test', { call: out.hamqth.call ? out.hamqth.call() : '', password: out.hamqth.password() }); infoWin(r.lines.join('\n')); } catch (e) { alertWin(e.message); } ev.target.disabled = false; } }, '🧪 Tester')),
-      el('p', { class: 'hint' }, 'Indicatif et mot de passe de votre compte hamqth.com. Si HamQTH refuse la connexion, l’envoi automatique est désactivé (sinon chaque QSO refait une tentative et HamQTH bloque le compte) : corrigez, testez, puis recochez-le.'))],
+      el('p', { class: 'hint' }, 'Indicatif et mot de passe de votre compte hamqth.com (ou une clé d’API hqk_… créée dans HamQTH › Apps and API keys, à coller à la place du mot de passe). Si HamQTH refuse la connexion, l’envoi automatique est désactivé (sinon chaque QSO refait une tentative et HamQTH bloque le compte) : corrigez, testez, puis recochez-le.'))],
     ['HRDLOG', el('div', { class: 'olp' }, auto('hrdlog'), silent('hrdlog'), ck('hrdlog', 'onair', 'Statut sur l’air : envoyer périodiquement la fréquence, le mode, l’indicatif, le transceiver et l’antenne utilisés'),
       el('div', { class: 'olf' }, tx('hrdlog', 'user', 'Nom d’utilisateur :'), sec('hrdlog', 'code', 'Code d’Upload :'), tmo('hrdlog')))],
     ['QRZ', el('div', { class: 'olp' }, auto('qrz'), silent('qrz'), el('div', { class: 'olr', style: 'justify-content:flex-end' }, tmo('qrz')), table('qrz', 'API Key'), el('div', { class: 'olr', style: 'justify-content:center' }, el('button', { title: 'Enregistrez d’abord (OK) si vous venez de coller une clé', onclick: async (ev) => { ev.target.disabled = true; try { const r = await jpost('/api/qrz/test', {}); infoWin(r.lines.join('\n')); } catch (e) { alertWin(e.message); } ev.target.disabled = false; } }, '🧪 Tester les clés QRZ')), el('p', { class: 'hint' }, 'La clé API du logbook QRZ se trouve sur qrz.com › My Logbook › Settings (une clé par indicatif). L’envoi au logbook QRZ demande un abonnement QRZ. 🗑 efface la clé d’une ligne ; effacer l’indicatif supprime toute la ligne.'))],
@@ -7009,6 +7009,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.58'),
+    el('ul', {}, ['HamQTH : envoi des QSO par la nouvelle API v2 de HamQTH — une seule connexion par heure (jeton) au lieu d’une connexion par QSO, ce qui provoquait « Too many failed login attempts » ; si HamQTH bloque quand même un moment, les QSO sont renvoyés automatiquement plus tard. Une clé d’API HamQTH (hqk_…, créée dans HamQTH › Apps and API keys) peut être collée à la place du mot de passe'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.57'),
     el('ul', {}, ['Club Log › Obtenir les confirmations : si Club Log répond HTTP 500 pour tout l’historique (gros log), nouvel essai sur la dernière année, puis sur les 60 derniers jours, avant d’abandonner'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.56'),
