@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '2.39'; // à augmenter à chaque mise à jour publiée
+const VERSION = '2.40'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1632,7 +1632,9 @@ const server = http.createServer(async (req, res) => {
       const isBearer = /^Bearer /i.test(String(req.headers.authorization || ''));
       if (isBearer && syncWho(String(req.headers.authorization).slice(7).trim()) !== 'self') return send(res, 401, { error: 'Clé de synchronisation invalide' });
       const c = syncConf();
-      if (p === '/api/sync/status' && req.method === 'GET' && !isBearer) { const { hash, ...pub } = c; return send(res, 200, { ...pub, hasKey: !!hash, carnet: c.carnet || dbName }); }
+      if (p === '/api/sync/status' && req.method === 'GET' && !isBearer) { const { hash, ...pub } = c; let pcq = {}; try { pcq = JSON.parse(fs.readFileSync(path.join(DATA, 'pc-confirms.json'), 'utf8')) || {}; } catch (_) {}
+        const getq = db.prepare('SELECT call, qso_date, time_on, band FROM qso WHERE id = ?'), missSample = (pcq.missingList || []).slice(0, 30).map((x) => { const r = getq.get(x.id) || {}; return { ...x, call: r.call, date: r.qso_date, time: r.time_on, band: r.band }; });
+        return send(res, 200, { ...pub, confirmsWaiting: (pcq.list || []).length, confirmsMissingSample: missSample, hasKey: !!hash, carnet: c.carnet || dbName }); }
       if (p === '/api/sync/key' && req.method === 'POST' && !isBearer) {
         const tok = `${syncPrefix()}.${crypto.randomBytes(24).toString('hex')}`, mx = db.prepare('SELECT IFNULL(MAX(id), 0) m FROM qso').get().m;
         syncSave({ ...c, hash: sha(tok), created: new Date().toISOString(), carnet: dbName, lastPullId: c.carnet === dbName && c.lastPullId ? c.lastPullId : mx }); return send(res, 200, { key: tok, carnet: dbName });
@@ -1700,12 +1702,13 @@ const server = http.createServer(async (req, res) => {
         const f = path.join(DATA, 'pc-confirms.json'); let q = {}; try { q = JSON.parse(fs.readFileSync(f, 'utf8')) || {}; } catch (_) {}
         const { d, own } = syncDb(c);
         try {
-          if (!q.seeded) { const since = new Date(Date.now() - 60 * 86400e3).toISOString().slice(0, 10), l = Array.isArray(q.list) ? q.list : [], have = new Set(l.map((x) => x.kind + x.id));
+          if (!q.seeded || q.v !== 7) { if (q.seeded) q.list = [...(q.list || []), ...(q.missingList || []).map(({ id, kind }) => ({ id, kind }))]; q.missingList = [];
+            const since = new Date(Date.now() - 60 * 86400e3).toISOString().slice(0, 10), l = Array.isArray(q.list) ? q.list : [], have = new Set(l.map((x) => x.kind + x.id));
             for (const [k, col, dt] of [['lotw', 'lotw_rcvd', 'lotw_qslrdate'], ['eqsl', 'eqsl_rcvd', 'eqsl_qslrdate']])
               for (const r of d.prepare(`SELECT id FROM qso WHERE ${col} = 'Y' AND json_extract(extra, '$.${dt}') >= ?`).all(since)) if (!have.has(k + r.id)) l.push({ id: r.id, kind: k });
-            q = { list: l, seeded: new Date().toISOString() }; fs.writeFileSync(f, JSON.stringify(q)); }
+            q = { list: l, seeded: new Date().toISOString(), v: 7, missingList: [] }; fs.writeFileSync(f, JSON.stringify(q)); }
           const get = d.prepare('SELECT id, call, qso_date, time_on, band, mode, station_callsign, extra FROM qso WHERE id = ?'), list = [];
-          for (const x of (q.list || []).slice(0, 500)) { const r = get.get(x.id); if (!r) { list.push({ id: x.id, kind: x.kind, gone: true }); continue; }
+          for (const x of (q.list || []).slice(0, 200)) { const r = get.get(x.id); if (!r) { list.push({ id: x.id, kind: x.kind, gone: true }); continue; }
             let e = {}; try { e = JSON.parse(r.extra || '{}'); } catch (_) {}
             list.push({ id: r.id, kind: x.kind, call: r.call, date: String(r.qso_date || '').slice(0, 10), time: String(r.time_on || '').replace(/:/g, '').padEnd(6, '0').slice(0, 6), band: String(r.band || '').toLowerCase(), mode: r.mode || '',
               qslrdate: String((x.kind === 'eqsl' ? e.eqsl_qslrdate : e.lotw_qslrdate) || new Date().toISOString()).slice(0, 10) }); }
@@ -1714,8 +1717,11 @@ const server = http.createServer(async (req, res) => {
       }
       if (p === '/api/sync/confirms/ack' && req.method === 'POST') {
         const b = JSON.parse((await readBody(req, 200000)).toString('utf8')), f = path.join(DATA, 'pc-confirms.json'); let q = {}; try { q = JSON.parse(fs.readFileSync(f, 'utf8')) || {}; } catch (_) {}
-        const done = new Set((Array.isArray(b.done) ? b.done : []).map((x) => x.kind + x.id)); q.list = (q.list || []).filter((x) => !done.has(x.kind + x.id)); fs.writeFileSync(f, JSON.stringify(q));
-        syncSave({ ...syncConf(), lastConfirms: new Date().toISOString(), confirmsSet: (c.confirmsSet || 0) + (+b.set || 0), confirmsLast: { set: +b.set || 0, already: +b.already || 0, missing: +b.missing || 0 } });
+        const miss = (Array.isArray(b.missing) ? b.missing : []).filter((x) => x && x.id).map((x) => ({ id: +x.id, kind: String(x.kind), why: String(x.why || '').slice(0, 400) }));
+        const done = new Set([...(Array.isArray(b.done) ? b.done : []), ...miss].map((x) => x.kind + x.id)); q.list = (q.list || []).filter((x) => !done.has(x.kind + x.id));
+        q.missingList = [...(q.missingList || []).filter((x) => !done.has(x.kind + x.id)), ...miss].slice(-5000); fs.writeFileSync(f, JSON.stringify(q));
+        const nm = Array.isArray(b.missing) ? b.missing.length : +b.missing || 0;
+        syncSave({ ...syncConf(), lastConfirms: new Date().toISOString(), confirmsSet: (c.confirmsSet || 0) + (+b.set || 0), confirmsLast: { set: +b.set || 0, already: +b.already || 0, missing: nm }, confirmsMissing: q.missingList.length });
         return send(res, 200, { ok: true, waiting: q.list.length });
       }
       if (p === '/api/sync/ack' && req.method === 'POST') {

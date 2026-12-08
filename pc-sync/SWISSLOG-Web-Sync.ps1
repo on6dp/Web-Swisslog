@@ -8,7 +8,7 @@
 # Réglages : config.json (même dossier). Journal : journal.txt. État : etat.json (dernier QSO envoyé).
 # Lancement : Synchroniser-maintenant.cmd (une fois) ou Installer-synchro-automatique.cmd (toutes les X minutes).
 param([switch]$Once)
-$AGENT = '6'   # version du programme (comparée à celle du serveur)
+$AGENT = '7'   # version du programme (comparée à celle du serveur)
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $logFile = Join-Path $here 'journal.txt'
@@ -191,7 +191,7 @@ function Confirms {
   $r = Invoke-RestMethod -Uri ($base + '/api/sync/confirms') -Method Get -Headers $headers -TimeoutSec 120
   if (-not $r.list -or @($r.list).Count -eq 0) { return }
   $todo = @($r.list | Where-Object { -not $_.gone })
-  $done = New-Object System.Collections.Generic.List[object]; $set = 0; $already = 0; $miss = 0
+  $done = New-Object System.Collections.Generic.List[object]; $missing = New-Object System.Collections.Generic.List[object]; $set = 0; $already = 0; $miss = 0; $diag = 0
   foreach ($q in @($r.list | Where-Object { $_.gone })) { $done.Add(@{ id = $q.id; kind = $q.kind }) }
   if ($todo.Count -gt 0) {
     Backup-Mdb
@@ -201,7 +201,7 @@ function Confirms {
       $T = @{}; foreach ($k in @('L_LOTW_RECEIVED', 'L_LOTW_RECEIVED_date', 'L_eQSL_RECEIVED', 'L_eQSL_RECEIVED_date')) { $T[$k] = ColType $cn $k }
       foreach ($q in $todo) {
         $pre = $(if ($q.kind -eq 'eqsl') { 'L_eQSL' } else { 'L_LOTW' }); $fy = $pre + '_RECEIVED'; $fd = $pre + '_RECEIVED_date'
-        if (-not $T[$fy]) { $miss++; $done.Add(@{ id = $q.id; kind = $q.kind }); continue }
+        if (-not $T[$fy]) { $miss++; $missing.Add(@{ id = $q.id; kind = $q.kind; why = "colonne $fy absente" }); continue }
         $d = [datetime]::ParseExact([string]$q.date, 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)
         $cmd = $cn.CreateCommand(); $cmd.CommandText = 'SELECT * FROM LOGBOOK WHERE L_CALL = ? AND L_DATE >= ? AND L_DATE < ?'
         [void]$cmd.Parameters.Add('c', [Data.OleDb.OleDbType]::VarWChar); $cmd.Parameters[0].Value = [string]$q.call
@@ -214,7 +214,15 @@ function Confirms {
           $tv = $row['L_TIME']; if ($tv -is [datetime]) { $tv = $tv.ToString('HHmmss') }
           $dt = [Math]::Abs((Secs ([string]$tv)) - $qs); if ($dt -lt $bd) { $bd = $dt; $best = $row }
         }
-        if (-not $best -or $bd -gt 1800) { $miss++; $done.Add(@{ id = $q.id; kind = $q.kind }); continue }
+        if (-not $best -or $bd -gt 1800) {
+          $miss++
+          $seen = @(foreach ($row in $t.Rows) { $tv = $row['L_TIME']; if ($tv -is [datetime]) { $tv = $tv.ToString('HH:mm:ss') }; $lv = $row['L_DATE']; if ($lv -is [datetime]) { $lv = $lv.ToString('yyyy-MM-dd HH:mm') }
+            ('[' + [string]$lv + ' ' + [string]$tv + ' bande ' + [string]$bands[[string]$row['L_BANDID']] + ' (id ' + [string]$row['L_BANDID'] + ')]') })
+          $why = $(if ($t.Rows.Count -eq 0) { 'aucun QSO avec cet indicatif à cette date sur le PC' } else { [string]$t.Rows.Count + ' QSO sur le PC : ' + ($seen -join ' ') })
+          $missing.Add(@{ id = $q.id; kind = $q.kind; why = $why })
+          if ($diag -lt 5) { $diag++; Log ("  introuvable : " + $q.call + ' ' + $q.date + ' ' + $q.time + ' ' + $q.band + ' -> ' + $why) }
+          continue
+        }
         if (Yes $best[$fy]) { $already++; $done.Add(@{ id = $q.id; kind = $q.kind }); continue }
         $vy = $(if ($T[$fy] -eq [bool]) { $true } elseif ($T[$fy] -eq [string]) { 'Y' } else { -1 })
         $rd = [datetime]::ParseExact([string]$q.qslrdate, 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)
@@ -232,7 +240,7 @@ function Confirms {
       }
     } finally { $cn.Close() }
   }
-  $a = Post-Json '/api/sync/confirms/ack' @{ done = $done; set = $set; already = $already; missing = $miss }
+  $a = Post-Json '/api/sync/confirms/ack' @{ done = $done; missing = $missing; set = $set; already = $already; nmissing = $miss }
   if ($set -gt 0 -or $miss -gt 0) { Log ("Confirmations en ligne -> Swisslog : " + $set + " cochée(s), " + $already + " déjà cochée(s), " + $miss + " QSO introuvable(s) sur le PC" + $(if ([int]$a.waiting -gt 0) { " ; encore " + $a.waiting + " au prochain passage" } else { "" })) }
 }
 

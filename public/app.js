@@ -1398,7 +1398,9 @@ async function winPcSync() {
       el('span', {}, C.hasKey ? `${t('clé active depuis le')} ${fdt(C.created)} — ${t('carnet')} ${C.carnet}` : 'pas encore de clé'),
       el('span', { style: 'flex-basis:100%' }, `${t('Dernier envoi du PC')} : ${fdt(C.lastPush)} (${C.pushed || 0} ${t('QSO reçus au total')}) — ${t('dernière demande du PC')} : ${fdt(C.lastPull)} (${C.pulled || 0} ${t('QSO envoyés au PC')})`),
       el('span', { style: 'flex-basis:100%;' + (C.lastStatus ? '' : 'color:#dc2626') }, C.lastStatus ? `${t('Statuts QSL / LoTW / eQSL repris de Swisslog')} : ${fdt(C.lastStatus)} (${C.statusUpdated || 0} ${t('QSO mis à jour au total')})` : t('Statuts QSL / LoTW / eQSL : jamais reçus — le programme du PC est encore une ancienne version (1 ou 2). Téléchargez « Programme seul (mise à jour) », décompressez-le par-dessus le dossier du PC, puis lancez Desinstaller-synchro.cmd et Installer-synchro-automatique.cmd'))),
-    el('div', { class: 'hint', style: 'margin:0' }, el('b', {}, 'Confirmations en ligne → Swisslog : '), C.lastConfirms ? `${fdt(C.lastConfirms)} — ${C.confirmsSet || 0} QSO cochés dans Swisslog au total` + (C.confirmsLast ? ` (dernier passage : ${C.confirmsLast.set} cochés, ${C.confirmsLast.already} déjà cochés, ${C.confirmsLast.missing} introuvables sur le PC)` : '') : 'pas encore (programme du PC version 6 ou plus, mis à jour tout seul)'),
+    el('div', { class: 'hint', style: 'margin:0' }, el('b', {}, 'Confirmations en ligne → Swisslog : '), C.lastConfirms ? `${fdt(C.lastConfirms)} — ${C.confirmsSet || 0} QSO cochés dans Swisslog au total` + (C.confirmsLast ? ` (dernier passage : ${C.confirmsLast.set} cochés, ${C.confirmsLast.already} déjà cochés, ${C.confirmsLast.missing} introuvables sur le PC)` : '') + (C.confirmsWaiting ? ` — encore ${C.confirmsWaiting} à traiter` : '') : 'pas encore (programme du PC version 6 ou plus, mis à jour tout seul)'),
+    C.confirmsMissingSample && C.confirmsMissingSample.length ? el('details', { class: 'hint' }, el('summary', {}, el('b', {}, `${C.confirmsMissing || C.confirmsMissingSample.length} confirmation(s) introuvable(s) sur le PC`), ' (30 premières)'),
+      el('div', { style: 'font-family:monospace;font-size:12px;white-space:pre-wrap' }, C.confirmsMissingSample.map((x) => `${x.call || '?'} ${x.date || ''} ${String(x.time || '').slice(0, 5)} ${x.band || ''} ${x.kind} → ${x.why}`).join('\n'))) : '',
     C.statusSample && C.statusSample.length ? el('details', { class: 'hint' }, el('summary', {}, el('b', {}, t('Derniers QSO reçus du PC pour les statuts')), C.statusLast ? ` — ${C.statusLast.compared} ${t('comparés')}, ${C.statusLast.updated} ${t('mis à jour')}, ${C.statusLast.unknown} ${t('inconnus en ligne')}` : ''),
       el('div', { style: 'font-family:monospace;font-size:12px;white-space:pre-wrap' }, C.statusSample.map((r) => Object.entries(r).map(([k, v]) => `${k}=${v}`).join('  ')).join('\n'))) : '',
     st,
@@ -6969,6 +6971,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.40'),
+    el('ul', {}, ['Confirmations en ligne → Swisslog : programme du PC version 7 — un QSO introuvable sur le PC n’est plus abandonné en silence : la raison est notée (QSO du PC à cette date, bande, heure), visible dans Fichier › Synchroniser avec Swisslog (PC) et dans journal.txt ; les confirmations déjà passées sont reprises ; 200 par passage pour ne pas ralentir Swisslog'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.39'),
     el('ul', {}, ['Ajout / Edition de QSO, onglet Station : un clic sur le nom d’un club (AGCW, CWOPS, HSC…), ou un double-clic dans sa case, ouvre la liste des membres « Table Information : INF_… » comme dans Swisslog — recherche (l’indicatif du QSO au départ), 📋 Copie, OK met le n° de membre dans la case'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.38'),
