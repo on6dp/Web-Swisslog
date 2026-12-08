@@ -6971,6 +6971,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.41'),
+    el('ul', {}, ['Confirmations en ligne → Swisslog, programme du PC version 8 : les colonnes « LoTW reçue » / « eQSL reçue » de la base Swisslog sont trouvées d’après leur vrai nom (il n’était pas reconnu : 199 « introuvables » sur 200) ; nouvelle reprise de toutes les confirmations'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.40'),
     el('ul', {}, ['Confirmations en ligne → Swisslog : programme du PC version 7 — un QSO introuvable sur le PC n’est plus abandonné en silence : la raison est notée (QSO du PC à cette date, bande, heure), visible dans Fichier › Synchroniser avec Swisslog (PC) et dans journal.txt ; les confirmations déjà passées sont reprises ; 200 par passage pour ne pas ralentir Swisslog'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.39'),

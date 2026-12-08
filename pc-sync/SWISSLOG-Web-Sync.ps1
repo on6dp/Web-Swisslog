@@ -8,7 +8,7 @@
 # Réglages : config.json (même dossier). Journal : journal.txt. État : etat.json (dernier QSO envoyé).
 # Lancement : Synchroniser-maintenant.cmd (une fois) ou Installer-synchro-automatique.cmd (toutes les X minutes).
 param([switch]$Once)
-$AGENT = '7'   # version du programme (comparée à celle du serveur)
+$AGENT = '8'   # version du programme (comparée à celle du serveur)
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $logFile = Join-Path $here 'journal.txt'
@@ -182,7 +182,8 @@ function Backup-Mdb {
   Get-ChildItem $dir -Filter '*.bak' | Sort-Object LastWriteTime -Descending | Select-Object -Skip 5 | Remove-Item -Force -ErrorAction SilentlyContinue
 }
 function ColType($cn, [string]$col) {
-  try { $cmd = $cn.CreateCommand(); $cmd.CommandText = "SELECT TOP 1 [$col] FROM LOGBOOK"; $rd = $cmd.ExecuteReader(); try { return $rd.GetFieldType(0) } finally { $rd.Close() } } catch { return $null }
+  try { $cmd = $cn.CreateCommand(); $cmd.CommandText = "SELECT TOP 1 [$col] FROM LOGBOOK"; $rd = $cmd.ExecuteReader(); try { return $rd.GetFieldType(0) } finally { $rd.Close() } }
+  catch { Log ("  colonne " + $col + " illisible : " + $_.Exception.Message); return $null }
 }
 function Yes($v) { return ($v -eq 1 -or $v -eq -1 -or $v -eq $true -or ([string]$v -match '^(y|yes|true|oui|-1|1)$')) }
 function Secs([string]$t) { $d = ($t -replace '^\d{4}-\d\d-\d\d ', '') -replace '[^0-9]', ''; $d = $d.PadRight(6, '0'); return [int]$d.Substring(0, 2) * 3600 + [int]$d.Substring(2, 2) * 60 + [int]$d.Substring(4, 2) }
@@ -198,10 +199,19 @@ function Confirms {
     $cn = Open-Mdb
     try {
       $bands = @{}; foreach ($b in (Query $cn 'SELECT * FROM BANDS')) { $bands[[string]$b['BANDID']] = ([string]$b['BAND']).ToLower().Trim() }
-      $T = @{}; foreach ($k in @('L_LOTW_RECEIVED', 'L_LOTW_RECEIVED_date', 'L_eQSL_RECEIVED', 'L_eQSL_RECEIVED_date')) { $T[$k] = ColType $cn $k }
+      # noms réels des colonnes (lus dans la base : l'écriture peut varier d'une version de Swisslog à l'autre)
+      $cols = @(); try { $sc = $cn.GetSchema('Columns', [string[]]@($null, $null, 'LOGBOOK', $null)); $cols = @($sc.Rows | ForEach-Object { [string]$_['COLUMN_NAME'] }) } catch {}
+      if ($cols.Count -eq 0) { $rd0 = $cn.CreateCommand(); $rd0.CommandText = 'SELECT TOP 1 * FROM LOGBOOK'; $r0 = $rd0.ExecuteReader(); try { $cols = @(for ($i = 0; $i -lt $r0.FieldCount; $i++) { $r0.GetName($i) }) } finally { $r0.Close() } }
+      $CN = @{}
+      foreach ($k in @('LOTW', 'eQSL')) {
+        $CN[$k + '_y'] = @($cols | Where-Object { $_ -match ('^L_' + $k + '_?(QSL_?)?(RECEIVED|RCVD|RECV)$') })[0]
+        $CN[$k + '_d'] = @($cols | Where-Object { $_ -match ('^L_' + $k + '_?(QSL_?)?(RECEIVED|RCVD|RECV)_?DATE$') -or $_ -match ('^L_' + $k + '_?QSLRDATE$') })[0]
+      }
+      $T = @{}; foreach ($k in @('LOTW', 'eQSL')) { foreach ($x in @('_y', '_d')) { if ($CN[$k + $x]) { $T[$CN[$k + $x]] = ColType $cn $CN[$k + $x] } } }
+      if (-not $CN['LOTW_y'] -or -not $CN['eQSL_y']) { Log ("  colonnes LoTW / eQSL de LOGBOOK : " + ((@($cols | Where-Object { $_ -match 'lotw|eqsl' })) -join ', ')) }
       foreach ($q in $todo) {
-        $pre = $(if ($q.kind -eq 'eqsl') { 'L_eQSL' } else { 'L_LOTW' }); $fy = $pre + '_RECEIVED'; $fd = $pre + '_RECEIVED_date'
-        if (-not $T[$fy]) { $miss++; $missing.Add(@{ id = $q.id; kind = $q.kind; why = "colonne $fy absente" }); continue }
+        $kk = $(if ($q.kind -eq 'eqsl') { 'eQSL' } else { 'LOTW' }); $fy = $CN[$kk + '_y']; $fd = $CN[$kk + '_d']
+        if (-not $fy -or -not $T[$fy]) { $miss++; $missing.Add(@{ id = $q.id; kind = $q.kind; why = ('colonne « reçue » ' + $kk + ' introuvable dans LOGBOOK') }); if ($diag -lt 1) { $diag++; Log ("  introuvable : colonne « reçue » " + $kk + " absente de LOGBOOK") }; continue }
         $d = [datetime]::ParseExact([string]$q.date, 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)
         $cmd = $cn.CreateCommand(); $cmd.CommandText = 'SELECT * FROM LOGBOOK WHERE L_CALL = ? AND L_DATE >= ? AND L_DATE < ?'
         [void]$cmd.Parameters.Add('c', [Data.OleDb.OleDbType]::VarWChar); $cmd.Parameters[0].Value = [string]$q.call
@@ -227,7 +237,7 @@ function Confirms {
         $vy = $(if ($T[$fy] -eq [bool]) { $true } elseif ($T[$fy] -eq [string]) { 'Y' } else { -1 })
         $rd = [datetime]::ParseExact([string]$q.qslrdate, 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)
         $u = $cn.CreateCommand()
-        if ($T[$fd]) {
+        if ($fd -and $T[$fd]) {
           $u.CommandText = "UPDATE LOGBOOK SET [$fy] = ?, [$fd] = ? WHERE L_QSONR = ?"
           $p1 = $u.Parameters.Add('y', $(if ($vy -is [bool]) { [Data.OleDb.OleDbType]::Boolean } elseif ($vy -is [string]) { [Data.OleDb.OleDbType]::VarWChar } else { [Data.OleDb.OleDbType]::Integer })); $p1.Value = $vy
           $p2 = $u.Parameters.Add('d', $(if ($T[$fd] -eq [datetime]) { [Data.OleDb.OleDbType]::Date } else { [Data.OleDb.OleDbType]::VarWChar })); $p2.Value = $(if ($T[$fd] -eq [datetime]) { $rd } else { $rd.ToString('yyyy-MM-dd') })
