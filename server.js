@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '2.48'; // à augmenter à chaque mise à jour publiée
+const VERSION = '2.49'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1016,9 +1016,36 @@ function logRealtime(q, src) {
     const s = (t) => { t = String(t || '').replace(/:/g, '').padEnd(6, '0'); return +t.slice(0, 2) * 3600 + +t.slice(2, 4) * 60 + +t.slice(4, 6); };
     const dup = db.prepare("SELECT time_on FROM qso WHERE call=? AND qso_date=? AND IFNULL(band,'')=?").all(q.call, q.qso_date, q.band || '').some((r) => Math.abs(s(String(r.time_on || '').replace(/:/g, '')) - s(q.time_on)) <= 120);
     if (dup) return { dup: true };
-    const r = insertStmt.run(bindRow(q)); sse('udplog', { id: Number(r.lastInsertRowid), call: q.call, src }); onlineUpload(Number(r.lastInsertRowid));
+    const r = insertStmt.run(bindRow(q)); sse('udplog', { id: Number(r.lastInsertRowid), call: q.call, src }); onlineUpload(Number(r.lastInsertRowid)); cbFillLater(Number(r.lastInsertRowid));
     return { id: Number(r.lastInsertRowid) };
   } catch (e) { console.error('enregistrement temps réel :', e.message); return { error: e.message }; }
+}
+// QSO venu d'un programme (WSJT-X, JTDX, N1MM, Ultimate Remote, API) : comme la copie automatique de la fenêtre Ajout de QSO, la fiche du CallBook
+// (QRZ.com, QRZCQ ou HamQTH) remplit les champs VIDES choisis dans Options › Callbook (Instruction de copie des champs) : nom, QTH, état, comté, IOTA, QSL-Manager.
+// Le locator transmis n'est pas touché. Un indicatif à la fois (file d'attente), sans bloquer l'enregistrement.
+const cbQueue = []; let cbBusy = false;
+function cbFillLater(id) { if (!id || !qrz.ok) return; const C = qrz.conf().copy || {}; if (!C.auto) return; cbQueue.push(id); if (cbQueue.length > 500) cbQueue.shift(); if (!cbBusy) cbRun(); }
+async function cbRun() {
+  cbBusy = true;
+  try {
+    while (cbQueue.length) {
+      const id = cbQueue.shift(), q = db.prepare('SELECT id, call, name, qth, iota, qsl_via, extra FROM qso WHERE id = ?').get(id); if (!q) continue;
+      let c = null; try { c = await qrz.lookup(String(q.call).split('/').sort((a, b) => b.length - a.length)[0]); } catch (e) { console.error('CallBook (QSO ' + id + ') :', e.message); continue; }
+      if (!c) continue;
+      const C = qrz.conf().copy || {}, emp = (v) => v === null || v === undefined || String(v).trim() === '';
+      let x = {}; try { x = q.extra ? JSON.parse(q.extra) : {}; } catch (_) { x = {}; }
+      const before = JSON.stringify([q.name, q.qth, q.iota, q.qsl_via, x]);
+      if (C.first && emp(q.name) && (c.nick || c.first)) q.name = c.nick || c.first;
+      if (C.qth && emp(q.qth) && c.qth) q.qth = c.qth;
+      if (C.state && emp(x.state) && c.state) x.state = c.state;
+      if (C.county && emp(x.cnty) && c.county) x.cnty = c.county;
+      if (C.iota && emp(q.iota) && c.iota) q.iota = c.iota;
+      if (C.qslmgr && emp(q.qsl_via) && c.qslmgr && c.qslmgr.length <= 15 && /^[A-Z0-9/]+$/i.test(c.qslmgr)) q.qsl_via = c.qslmgr.toUpperCase();
+      if (JSON.stringify([q.name, q.qth, q.iota, q.qsl_via, x]) === before) continue;
+      db.prepare('UPDATE qso SET name = ?, qth = ?, iota = ?, qsl_via = ?, extra = ? WHERE id = ?').run(q.name ?? null, q.qth ?? null, q.iota ?? null, q.qsl_via ?? null, Object.keys(x).length ? JSON.stringify(x) : null, id);
+      sse('udplog', { id, call: q.call, src: 'callbook' });
+    }
+  } finally { cbBusy = false; }
 }
 udplog.on('adif', (t, k) => { for (const r of parseAdif(t)) logRealtime(adifToRow(r), k); });
 udplog.on('row', (q, k) => logRealtime(adifToRow(q), k));

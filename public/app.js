@@ -2171,7 +2171,7 @@ const udplogSub = (ev, d) => {
   // LoTW / eQSL (fenêtre, automatique, ou envoi par TQSL du PC) : le carnet se rafraîchit tout seul
   if (ev === 'qslsync' && d.done && d.kind === 'pcstatus' && wins.has && wins.has('pcsync')) { clearTimeout(udplogSub.w); udplogSub.w = setTimeout(() => { try { winPcSync(); } catch (_) {} }, 1500); }
   if (ev === 'qslsync' && d.done) { clearTimeout(udplogSub.q); udplogSub.q = setTimeout(async () => { try { await load(); } catch (_) {} const s = document.getElementById('st-right'); const nm = { eqsl: 'eQSL', lotw: 'LoTW', clmatch: 'Club Log (confirmations)', cldxcc: 'Club Log (DXCC)', up_clublog: 'Club Log', pcstatus: 'des statuts avec Swisslog (PC)' }[d.kind]; if (s && (nm || d.kind === 'lotwpc')) s.textContent = d.kind === 'lotwpc' ? `LoTW : ${d.marked || 0} QSO marqués « LOTW envoyé »` : d.kind === 'pcstatus' ? `${t('Statuts repris de Swisslog (PC)')} : ${d.marked || 0} ${t('QSO mis à jour')} — ${t('carnet rafraîchi')}` : `Synchronisation ${nm} terminée : carnet mis à jour`; }, 600); return; }
-  if (ev !== 'udplog') return; clearTimeout(udplogSub.t); udplogSub.t = setTimeout(() => load(), 400); const s = document.getElementById('st-right'); if (s) s.textContent = `QSO enregistré en temps réel : ${d.call}`; };
+  if (ev !== 'udplog') return; clearTimeout(udplogSub.t); udplogSub.t = setTimeout(() => load(), 400); const s = document.getElementById('st-right'); if (s) s.textContent = d.src === 'callbook' ? `${d.call} : QTH / nom complétés par le CallBook` : `QSO enregistré en temps réel : ${d.call}`; };
 setTimeout(() => { clusterSubs.add(udplogSub); clusterStream(); }, 1500);
 // ---------------------------------------------------------------- Options › Carnets de trafic en ligne (CLUBLOG, eQSL, HAMLOG, HAMQTH, HRDLOG, QRZ, UDP)
 let OLOG = null; const ologInfo = async () => (OLOG = await api('/api/onlinelogs').catch(() => null));
@@ -6971,6 +6971,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.49'),
+    el('ul', {}, ['QSO arrivés d’un programme (WSJT-X, JTDX, N1MM, Ultimate Remote, API) : la fiche du CallBook (QRZ.com…) remplit d’elle-même les champs vides — QTH, nom, état, comté, IOTA, QSL-Manager — comme la copie automatique de la fenêtre Ajout de QSO (Options › Callbook, « Instruction de copie des champs »). Le locator transmis n’est pas modifié. Pour les QSO déjà enregistrés : Outils › Rafraîchit les QSOs sélectionnés, avec le CallBook'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.48'),
     el('ul', {}, ['Confirmations en ligne → Swisslog : la liste des 60 derniers jours est reprise une fois de plus, pour corriger avec la valeur 1 les cases « LoTW reçue » écrites avec -1 par la version 12 juste avant sa mise à jour (dont E75AA)', 'Programme du PC version 14 : le journal affiche toujours le résultat des confirmations, même quand tout était déjà coché'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.47'),
