@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '2.35'; // à augmenter à chaque mise à jour publiée
+const VERSION = '2.36'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -2509,7 +2509,7 @@ const server = http.createServer(async (req, res) => {
       const ok = { lotw: ['get', 'import', 'export', 'sign', 'upload', 'status'], eqsl: ['get', 'wait', 'upload', 'import', 'end'] }[kind], steps = (b.steps || []).filter((s) => ok.includes(s));
       try { const j = qsync.start(kind, steps.length ? steps : ok, b.opts || {}); return send(res, 200, { id: j.id }); } catch (e) { return send(res, 409, { error: e.message, job: e.job }); } }
     // synchronisation LoTW / eQSL déjà en cours (fenêtre rouverte) : la fenêtre se raccroche à son journal
-    if (p === '/api/qslsync/running' && req.method === 'GET') { const j = qsync.running(u.searchParams.get('kind') === 'eqsl' ? 'eqsl' : 'lotw'); return send(res, 200, j ? { id: j.id, step: j.step } : {}); }
+    if (p === '/api/qslsync/running' && req.method === 'GET') { const k = u.searchParams.get('kind') === 'eqsl' ? 'eqsl' : 'lotw', j = qsync.running(k), l = j ? null : qsync.lastDone(k); return send(res, 200, j ? { id: j.id, step: j.step } : l ? { last: l.id } : {}); }
     m = p.match(/^\/api\/qslsync\/job\/(\w+)$/);
     if (m) { const j = qsync.job(m[1]); if (!j) return send(res, 404, { error: 'tâche inconnue' }); if (req.method === 'DELETE') { if (!j.done) j.abort(); return send(res, 200, { ok: true }); }
       return send(res, 200, { kind: j.kind, step: j.step, done: j.done, pct: j.pct, log: j.log, cnt: j.cnt, total: j.total, result: j.result, title: j.title, errors: j.errors.slice(0, 2000), fixed: (j.fixed || []).slice(-5000), qsl: j.qsl.slice(-2000), files: j.files, manual: !!j.manual, exported: (j.exported || []).map((e) => ({ name: e.name, station: e.station, n: e.ids.length, sent: !!e.sent })) }); }

@@ -407,6 +407,8 @@ Object.assign(I18N, {
   'confirmés': ['confirmed', 'bestätigt', 'confirmados', 'confermati', 'confirmados', 'bevestigd'],
   'confirmés (carte, LoTW ou eQSL)': ['confirmed (card, LoTW or eQSL)', 'bestätigt (Karte, LoTW oder eQSL)', 'confirmados (tarjeta, LoTW o eQSL)', 'confermati (cartolina, LoTW o eQSL)', 'confirmados (cartão, LoTW ou eQSL)', 'bevestigd (kaart, LoTW of eQSL)'],
   'attendus': ['pending', 'ausstehend', 'pendientes', 'in attesa', 'pendentes', 'verwacht'],
+  'déjà cochée': ['already ticked', 'bereits angehakt', 'ya marcada', 'già spuntata', 'já marcada', 'al aangevinkt'],
+  'nouvelle': ['new', 'neu', 'nueva', 'nuova', 'nova', 'nieuw'],
   'licence à': ['licensed to', 'lizenziert für', 'licencia para', 'licenza a', 'licença para', 'licentie voor'],
   'Affichage': ['View', 'Ansicht', 'Vista', 'Vista', 'Vista', 'Weergave'],
   'table des pays absente': ['country table missing', 'Ländertabelle fehlt', 'falta la tabla de países', 'tabella dei paesi assente', 'tabela de países em falta', 'landentabel ontbreekt'],

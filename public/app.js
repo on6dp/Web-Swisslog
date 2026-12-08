@@ -966,13 +966,14 @@ async function winQslSync(kind) {
     else panel.replaceChildren(el('div', { class: 'qsopt' }, el('label', { class: 'chk' }, conf, ' Obtenir SEULEMENT les QSL confirmées'), el('label', { class: 'chk' }, since, ' Obtenir les QSL seulement depuis la dernière synchronisation'),
       el('div', { class: 'olr' }, el('b', {}, 'Dernière synchronisation :'), el('span', {}, C.lastsync ? C.lastsync + ' UTC' : '(jamais)')), el('div', { class: 'olr' }, el('b', {}, 'QSOs depuis :'), from), el('div', { class: 'olr' }, el('b', {}, 'QSO jusqu’au :'), to)));
   };
-  const errT = el('tbody'), qslT = el('tbody'), filesBox = el('div', { class: 'qsfiles' });
+  const errT = el('tbody'), qslT = el('tbody'), filesBox = el('div', { class: 'qsfiles' }); let qslTab = null, quiet = false;
   const poll = async () => {
     const j = await api('/api/qslsync/job/' + job).catch(() => null); if (!j) return;
     logBox.textContent = j.log.join('\n'); logBox.scrollTop = 1e9; bar.firstChild.style.width = j.pct + '%'; drawSteps(j.step);
     errT.replaceChildren(...j.errors.map((e) => el('tr', {}, ...[e.call || '', e.date ? fmtDate(e.date) : '', hhmmss(e.time), e.band || '', e.mode || '', e.msg || ''].map((v) => el('td', {}, String(v))))));
-    qslT.replaceChildren(...j.qsl.map((q) => el('tr', {}, ...[q.call, fmtDate(q.date), q.band || '', q.mode || '', q.qsl ? fmtDate(q.qsl) : ''].map((v) => el('td', {}, String(v))))));
-    if (j.done) { clearInterval(timer); timer = null; runB.disabled = stepB.disabled = false; stopB.disabled = true; loadFiles(); load(); if (j.manual) tab(2); } };
+    const nNew = j.qsl.filter((q) => !q.old).length; qslT.replaceChildren(...[...j.qsl].sort((a, b) => (a.old ? 1 : 0) - (b.old ? 1 : 0)).map((q) => el('tr', q.old ? {} : { style: 'color:#15803d;font-weight:bold' }, ...[q.call, fmtDate(q.date), q.band || '', q.mode || '', q.qsl ? fmtDate(q.qsl) : '', q.old ? TR_('déjà cochée') : TR_('nouvelle')].map((v) => el('td', {}, String(v))))));
+    if (qslTab) qslTab.textContent = `${TR_('Liste des QSL')} (${nNew} / ${j.qsl.length})`;
+    if (j.done) { clearInterval(timer); timer = null; runB.disabled = stepB.disabled = false; stopB.disabled = true; loadFiles(); load(); if (j.manual && !quiet) tab(2); } };
   // se raccrocher à une synchronisation déjà en cours (fenêtre fermée puis rouverte) : son journal s'affiche et « Arrêt » l'interrompt
   const attach = (jid) => { job = jid; runB.disabled = stepB.disabled = true; stopB.disabled = false; if (timer) clearInterval(timer); timer = setInterval(poll, 1000); poll(); tab(0); };
   const run = async (steps) => { try { const r = await jpost('/api/qslsync/start', { kind, steps, opts: opts() }); job = r.id; runB.disabled = stepB.disabled = true; stopB.disabled = false; logBox.textContent = ''; timer = setInterval(poll, 1000); poll(); tab(0); } catch (e) { if (e.data && e.data.job) { attach(e.data.job); infoWin(e.message + ' : son journal s’affiche ci-dessous. « Arrêt » l’interrompt.'); } else alertWin(e.message); } };
@@ -1004,14 +1005,15 @@ async function winQslSync(kind) {
       try { await jpost('/api/onlinelogs', b, 'PUT'); cmsg.textContent = L && aPc.checked && !aFrom.value ? 'Enregistré. Choisissez aussi « Envoyer les QSO à partir du » : sans date, rien n’est envoyé.' : 'Enregistré. Rouvrez la fenêtre pour voir les nouveaux lieux.'; cp.value = ''; } catch (e) { cmsg.textContent = 'Erreur : ' + e.message; } } }, '✔ Enregistrer'), cmsg)));
   const tbl = (heads, tb) => el('div', { class: 'qptw' }, el('table', { class: 'mini-table' }, el('thead', {}, el('tr', {}, ...heads.map((h) => el('th', {}, h)))), tb));
   const T = [['Traitement', el('div', { class: 'qsmain' }, stepList, el('div', { class: 'qsright' }, panel, bar, logBox))], ['Configuration', confP], ['Fichiers', filesBox],
-    ['Liste d’erreur', tbl(['Indicatif', 'Date', 'Heure', 'Bande', 'Mode', 'Erreur'], errT)], ['Liste des QSL', tbl(['Indicatif', 'Date', 'Bande', 'Mode', 'Date QSL'], qslT)]];
+    ['Liste d’erreur', tbl(['Indicatif', 'Date', 'Heure', 'Bande', 'Mode', 'Erreur'], errT)], ['Liste des QSL', tbl(['Indicatif', 'Date', 'Bande', 'Mode', 'Date QSL', 'État'], qslT)]];
   const box = el('div', { class: 'qsbox' }, T[0][1]), tabs = T.map(([t], i) => el('button', { class: 'tab' + (i ? '' : ' on'), onclick: () => tab(i) }, t));
   const tab = (i) => { tabs.forEach((b, k) => b.classList.toggle('on', i === k)); box.replaceChildren(T[i][1]); if (i === 2) loadFiles(); };
+  qslTab = tabs[4];
   const runB = el('button', { class: 'ok', onclick: () => run(null) }, L ? 'Synchronisation LOTW' : 'Synchronisation eQSL'), stopB = el('button', { disabled: true, onclick: () => job && jpost('/api/qslsync/job/' + job, {}, 'DELETE') }, 'Arrêt');
   // eQSL : « Démarrer sync » fait l'étape choisie ET les suivantes (le fichier préparé par eQSL.cc n'est connu que de la même synchronisation)
   const stepB = el('button', { title: L ? 'Exécute seulement l’étape choisie à gauche' : 'Démarre à l’étape choisie à gauche et fait les suivantes', onclick: () => run(L ? [sel] : STEPS.slice(Math.max(0, STEPS.findIndex((x) => x[0] === sel))).map((x) => x[0])) }, L ? 'Exécuter l’étape' : 'Démarrer sync');
   drawSteps(''); drawPanel();
-  api('/api/qslsync/running?kind=' + kind).then((r) => { if (r && r.id) attach(r.id); }).catch(() => {});
+  api('/api/qslsync/running?kind=' + kind).then((r) => { if (r && r.id) attach(r.id); else if (r && r.last) { job = r.last; quiet = true; poll().finally(() => { quiet = false; }); } }).catch(() => {});
   makeWin(id, L ? 'Opérations LOTW' : 'Opérations eQSL', el('div', { class: 'qsw' }, el('div', { class: 'tabs' }, ...tabs),
     el('div', { class: 'wbtns', style: 'justify-content:flex-start' }, runB, stopB, el('button', { onclick: () => window.open(L ? 'https://lotw.arrl.org/lotwuser/default' : 'https://www.eqsl.cc/qslcard/Index.cfm', '_blank', 'noopener') }, L ? 'Ouvrir la page Web LOTW' : 'Ouvrir la page Web eQSL')),
     box, el('div', { class: 'wbtns' }, stepB, el('span', { style: 'flex:1' }), el('button', { onclick: () => { if (timer) clearInterval(timer); closeWin(id); } }, 'Fermer'))), { w: 1000, h: 640, x: 120, y: 20 });
@@ -6931,6 +6933,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.36'),
+    el('ul', {}, ['Synchronisation LOTW / eQSL, onglet « Liste des QSL » : toutes les confirmations reçues sont listées, les nouvelles en vert en tête, celles déjà cochées (par exemple venues de Swisslog sur le PC) avec « déjà cochée » ; le compte (nouvelles / total) est dans le nom de l’onglet ; en rouvrant la fenêtre, les listes de la dernière synchronisation réapparaissent'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.35'),
     el('ul', {}, ['Fichier › Programmes externes (API) : un logiciel (JTDX-ON, script…) envoie ses QSO en ADIF par HTTPS — POST /api/ext/qso avec l’en-tête « Authorization: Bearer <clé> » ; test : GET /api/ext/ping ; doublons ignorés, envoi automatique vers les carnets en ligne'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.34'),
