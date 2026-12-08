@@ -50,12 +50,30 @@ const fmtDate = (d) => (d && d.length === 10 ? `${d.slice(8, 10)}/${d.slice(5, 7
 const toIsoDate = (d) => { const m = (d || '').match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? `${m[3]}-${m[2]}-${m[1]}` : d; };
 // heure ADIF « 200600 » ou « 2006 » → « 20:06:00 »
 const hhmmss = (t) => { const d = String(t || '').replace(/\D/g, ''); return d.length >= 4 ? `${d.slice(0, 2)}:${d.slice(2, 4)}:${(d.slice(4, 6) || '00').padEnd(2, '0')}` : String(t || ''); };
-// 👁 d'un champ secret : montre / cache ce qui est tapé. Le secret enregistré n'est jamais renvoyé au navigateur (sécurité) :
-// si le champ est vide, on le dit dans le champ lui-même au lieu de ne rien faire
-function eyeToggle(i, b) {
-  const show = i.type === 'password'; i.type = show ? 'text' : 'password'; if (b) b.classList.toggle('on', show);
+// 👁 d'un champ secret : montre / cache ce qui est tapé. Champ vide avec une valeur enregistrée (src = { svc, field }) : la valeur enregistrée
+// est relue sur le serveur, après le mot de passe de connexion à SWISSLOG Web (elle n'est jamais envoyée au navigateur sans lui)
+function eyeToggle(i, b, src) {
+  const show = i.type === 'password';
+  if (show && !i.value && src && /enregistr/.test(i.placeholder || '')) return revealSaved(i, b, src);
+  i.type = show ? 'text' : 'password'; if (b) b.classList.toggle('on', show);
   if (show && !i.value && /enregistr/.test(i.placeholder || '')) { i.dataset.ph = i.placeholder; i.placeholder = TR_('Caché (sécurité) : retapez-le'); i.focus(); }
   else if (!show && i.dataset.ph) { i.placeholder = i.dataset.ph; delete i.dataset.ph; }
+}
+async function revealSaved(i, b, src, pw) {
+  let r;
+  try { r = await jpost('/api/secret/reveal', { ...src, password: pw || '' }); }
+  catch (e) { const d = e.data || {}; if (d.need !== 'password') return alertWin(e.message);
+    const id = 'revealpw'; if (wins.has(id)) closeWin(id);
+    const inp = el('input', { type: 'password', autocomplete: 'current-password', 'aria-label': 'Mot de passe de connexion à SWISSLOG Web', style: 'width:220px' }), err = el('div', { class: 'hint', style: 'color:#b91c1c;min-height:16px' }, pw ? TR_(d.error || '') : '');
+    const go = () => { const v = inp.value; if (!v) return inp.focus(); closeWin(id); revealSaved(i, b, src, v); };
+    inp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') go(); });
+    makeWin(id, TR_('Afficher le mot de passe enregistré'), el('div', { class: 'cbedit' },
+      el('p', {}, TR_('Pour afficher un mot de passe ou une clé enregistré(e), confirmez avec votre mot de passe de connexion à SWISSLOG Web.')),
+      el('label', { class: 'agl' }, el('span', {}, TR_('Mot de passe :')), inp), err,
+      el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: go }, '✔ OK'), el('button', { onclick: () => closeWin(id) }, '✖ ' + TR_('Annuler')))), { w: 440, x: 380, y: 180 });
+    setTimeout(() => inp.focus(), 50); return; }
+  if (r.empty) return alertWin(TR_('Rien n’est enregistré pour ce champ.'));
+  i.value = r.value; i.type = 'text'; if (b) b.classList.add('on'); i.dataset.revealed = '1';
 }
 const fmtFreq = (k) => (k ? (k >= 2400000 ? Math.round(k) : Math.round(k * 1000) / 1000).toString() : ''); // QO-100 (≥ 2 400 000 kHz) : sans décimales
 const lcdFreq = (k) => (k ? (+k).toLocaleString('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ''); // afficheur : 10 102,61
@@ -2196,7 +2214,7 @@ async function winOnlineLogs() {
     const del = c[k]['has_' + f] ? el('button', { title: 'Effacer ce qui est enregistré (prend effet avec OK)', onclick: () => { clr = !clr; i.value = ''; i.placeholder = clr ? '(sera effacé à l’OK — ou collez ici la nouvelle valeur)' : '●●●●●● (enregistré)'; del.classList.toggle('on', clr); if (clr) i.focus(); } }, '🗑') : '';
     // taper / coller une nouvelle valeur remplace l'ancienne : l'effacement n'a plus lieu d'être
     i.addEventListener('input', () => { if (clr && i.value) { clr = false; if (del) del.classList.remove('on'); } });
-    return el('div', { class: 'olr' }, el('b', {}, l), i, el('button', { title: 'Afficher / cacher ce que vous tapez (ce qui est enregistré n’est jamais renvoyé)', onclick: (ev) => eyeToggle(i, ev.currentTarget) }, '👁'), del); };
+    return el('div', { class: 'olr' }, el('b', {}, l), i, el('button', { title: 'Afficher / cacher le mot de passe (celui qui est enregistré : après votre mot de passe de connexion à SWISSLOG Web)', onclick: (ev) => eyeToggle(i, ev.currentTarget, { svc: k, field: f }) }, '👁'), del); };
   const tmo = (k) => tx(k, 'timeout', 'Temporisation (secondes) :', 70);
   const auto = (k) => ck(k, 'auto', 'Télécharger les QSO automatiquement lors de leur sauvegarde (journalisation en temps réel)'), silent = (k) => ck(k, 'silent', 'Désactiver les messages d’erreur/avertissements après l’enregistrement');
   const table = (k, h2) => { const tb = el('tbody'), rows = []; let show = false;
@@ -2537,7 +2555,7 @@ async function winCallbookOpts(after) {
   const net = el('input', { type: 'checkbox', checked: c.internet !== false }), first = el('input', { type: 'checkbox', checked: c.first !== false });
   const acc = {}; const provs = P.map(([p, t]) => { const [r, l] = rad('cbprov', p, c.provider || 'qrz', t); const a = (c.accounts || {})[p] || {};
     const u = el('input', { value: a.user || '', 'aria-label': 'Nom d’utilisateur ' + t, autocomplete: 'off' }), pw = el('input', { type: 'password', 'aria-label': 'Mot de passe ' + t, autocomplete: 'new-password', placeholder: a.hasPassword ? '●●●●●● (enregistré)' : '' });
-    const eye = el('button', { title: 'Afficher / cacher ce que vous tapez (le mot de passe enregistré n’est jamais renvoyé)', onclick: (ev) => eyeToggle(pw, ev.currentTarget) }, '👁');
+    const eye = el('button', { title: 'Afficher / cacher le mot de passe (celui qui est enregistré : après votre mot de passe de connexion à SWISSLOG Web)', onclick: (ev) => eyeToggle(pw, ev.currentTarget, { svc: 'callbook', field: p }) }, '👁');
     acc[p] = { r, u, pw }; return el('div', { class: 'cbprov' }, l, el('div', { class: 'cbpr' }, el('span', {}, 'Nom d’utilisateur :'), u, el('span', {}, 'Mot de passe :'), pw, eye)); });
   const proxy = el('input', { value: c.proxy || '', 'aria-label': 'Proxy' }), port = el('input', { value: c.port || '', 'aria-label': 'Port Proxy', style: 'width:70px' }), tmo = el('input', { type: 'number', min: 1, max: 60, value: c.timeout || 5, 'aria-label': 'Temporisation', style: 'width:70px' });
   const msg = el('span', { class: 'gmsg' });
@@ -6980,6 +6998,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.55'),
+    el('ul', {}, ['Bouton 👁 sur un mot de passe ou une clé déjà enregistré(e) (carnets en ligne : Club Log, eQSL, HamQTH, HRDLOG, LoTW ; Callbook : QRZ, QRZCQ, HamQTH) : après votre mot de passe de connexion à SWISSLOG Web, la valeur enregistrée s’affiche dans le champ. 5 erreurs → 15 minutes d’attente'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.54'),
     el('ul', {}, ['HAMQTH › 🧪 Tester vérifie le mot de passe que vous venez de taper, avant de l’enregistrer (champ vide : celui qui est enregistré) ; la réponse dit lequel a été testé'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.53'),

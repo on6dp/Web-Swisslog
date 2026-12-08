@@ -29,7 +29,7 @@ const { I18N, LANGS, LANG_IX } = require('./public/i18n.js');
 const reqLang = (req) => { const m = String(req.headers.cookie || '').match(/(?:^|;\s*)lang=([a-z]{2})/); return m && LANG_IX[m[1]] !== undefined ? m[1] : 'fr'; };
 const tr = (lang, s) => (lang === 'fr' ? s : ((I18N[s] || [])[LANG_IX[lang]] || s));
 const pivot = require('./lib/pivot');
-const { Auth } = require('./lib/auth');
+const { Auth, checkHash } = require('./lib/auth');
 const { Tenants } = require('./lib/tenants');
 const { Captcha } = require('./lib/captcha');
 const { sendMail } = require('./lib/smtp');
@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '2.54'; // à augmenter à chaque mise à jour publiée
+const VERSION = '2.55'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1180,6 +1180,24 @@ async function runRefresh(job, ids, F, CB = {}) {
   job.phase = 'terminé';
 }
 
+// ---------------------------------------------------------------- relire un mot de passe / une clé enregistré(e) (bouton 👁 sur un champ vide)
+// seulement après le mot de passe de connexion à SWISSLOG Web (vérifié par le processus principal, avant le passage au log d'un compte inscrit)
+const REVEAL = { clublog: ['password', 'apikey', 'token'], eqsl: ['password'], hamqth: ['password'], hrdlog: ['code'], lotw: ['password', 'tqslPass'] };
+function readSecret(dir, svc, field) {
+  svc = String(svc || ''); field = String(field || '');
+  if (svc === 'callbook') { const c = readJson(path.join(dir, 'callbook.json')) || {}; if (!['qrz', 'qrzcq', 'hamqth', 'hamcall'].includes(field)) return null;
+    return (c[field] || {}).password || (field === 'qrz' && c.password) || ''; }
+  if (!REVEAL[svc] || !REVEAL[svc].includes(field)) return null;
+  const c = readJson(path.join(dir, 'onlinelogs.json')) || {}; return (c[svc] || {})[field] || '';
+}
+const revealFails = new Map();
+function revealSecret(b, dir, check) {
+  const v = readSecret(dir, b.svc, b.field); if (v === null) return [400, { error: 'champ inconnu' }];
+  if (check) { const r = check(String(b.password || '')); if (r !== true) return [403, r]; }
+  if (!v) return [200, { value: '', empty: true }];
+  return [200, { value: v }];
+}
+
 // ---------------------------------------------------------------- HTTP
 function send(res, code, body, type = 'application/json; charset=utf-8', extra = {}) {
   res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store', ...extra });
@@ -1545,6 +1563,18 @@ const server = http.createServer(async (req, res) => {
         bearerOk = true;
       }
       const sess = bearerOk ? { user: 'sync' } : auth.check(req);
+      if (p === '/api/secret/reveal' && req.method === 'POST' && sess && !bearerOk) {
+        const b = JSON.parse((await readBody(req, 4000)).toString('utf8') || '{}'), key = sess.user + '|' + ip, f = revealFails.get(key) || { n: 0, t: 0 };
+        if (f.n >= 5 && Date.now() - f.t < 15 * 60e3) return send(res, 403, { error: 'Trop d’essais : réessayez dans 15 minutes', need: 'password' });
+        const dir = sess.tenant && tenants ? tenants.dirOf(sess.user) : DATA;
+        const [code, body] = revealSecret(b, dir, (pw) => {
+          if (!pw) return { need: 'password', error: 'Mot de passe de connexion à SWISSLOG Web requis' };
+          const ok = sess.tenant ? !!(tenants && tenants.verify(sess.user, pw).user) : (() => { const h = auth.users().get(String(sess.user).toUpperCase()); return !!h && checkHash(pw, h); })();
+          if (ok) { revealFails.delete(key); return true; }
+          if (Date.now() - f.t > 15 * 60e3) f.n = 0; f.n++; f.t = Date.now(); revealFails.set(key, f); return { need: 'password', error: 'Mot de passe de connexion incorrect' }; });
+        if (code === 403 && body.error === 'Mot de passe de connexion incorrect') await new Promise((ok) => setTimeout(ok, 800));
+        return send(res, code, body);
+      }
       // compte inscrit : tout passe à son propre log (processus séparé)
       if (sess && sess.tenant && tenants) { const tu = tenants.get(sess.user);
         if (!tu || tu.status !== 'active') { auth.dropUser(sess.user); return p.startsWith('/api/') ? send(res, 401, { error: 'Connexion requise', login: true }) : send(res, 200, loginPage(reqLang(req)), 'text/html; charset=utf-8'); }
@@ -2674,6 +2704,9 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/hamlogon/test' && req.method === 'POST') { try { return send(res, 200, { lines: await olog.hloTest() }); } catch (e) { return send(res, 200, { lines: ['✖ ' + e.message] }); } }
     if (p === '/api/hamlogon/unlink' && req.method === 'POST') return send(res, 200, { msg: await olog.hloUnlink() });
     if (p === '/api/qrz/test' && req.method === 'POST') return send(res, 200, { lines: await olog.qrzTest() });
+    if (p === '/api/secret/reveal' && req.method === 'POST') { // seulement sans page de connexion (installation locale) ; sinon traité plus haut, avec le mot de passe
+      if (TENANT || auth.enabled) return send(res, 403, { error: 'Mot de passe de connexion à SWISSLOG Web requis', need: 'password' });
+      const [code, body] = revealSecret(JSON.parse((await readBody(req, 4000)).toString('utf8') || '{}'), DATA, null); return send(res, code, body); }
     if (p === '/api/hamqth/test' && req.method === 'POST') { let b = {}; try { b = JSON.parse((await readBody(req, 2000)).toString('utf8') || '{}'); } catch (_) {} return send(res, 200, { lines: await olog.hamqthTest(b) }); }
     if (p === '/api/clublog/test' && req.method === 'POST') {
       const c = olog.conf().clublog; if (!c.token) return send(res, 200, { lines: ['✖ Aucun Token enregistré (collez-le, puis OK, puis refaites le test).'] });
