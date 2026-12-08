@@ -50,6 +50,13 @@ const fmtDate = (d) => (d && d.length === 10 ? `${d.slice(8, 10)}/${d.slice(5, 7
 const toIsoDate = (d) => { const m = (d || '').match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? `${m[3]}-${m[2]}-${m[1]}` : d; };
 // heure ADIF « 200600 » ou « 2006 » → « 20:06:00 »
 const hhmmss = (t) => { const d = String(t || '').replace(/\D/g, ''); return d.length >= 4 ? `${d.slice(0, 2)}:${d.slice(2, 4)}:${(d.slice(4, 6) || '00').padEnd(2, '0')}` : String(t || ''); };
+// 👁 d'un champ secret : montre / cache ce qui est tapé. Le secret enregistré n'est jamais renvoyé au navigateur (sécurité) :
+// si le champ est vide, on le dit dans le champ lui-même au lieu de ne rien faire
+function eyeToggle(i, b) {
+  const show = i.type === 'password'; i.type = show ? 'text' : 'password'; if (b) b.classList.toggle('on', show);
+  if (show && !i.value && /enregistr/.test(i.placeholder || '')) { i.dataset.ph = i.placeholder; i.placeholder = TR_('Non affiché (sécurité) : retapez-le ici pour le voir'); i.focus(); }
+  else if (!show && i.dataset.ph) { i.placeholder = i.dataset.ph; delete i.dataset.ph; }
+}
 const fmtFreq = (k) => (k ? (k >= 2400000 ? Math.round(k) : Math.round(k * 1000) / 1000).toString() : ''); // QO-100 (≥ 2 400 000 kHz) : sans décimales
 const lcdFreq = (k) => (k ? (+k).toLocaleString('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ''); // afficheur : 10 102,61
 const fmtSize = (n) => (n > 1048576 ? (n / 1048576).toFixed(1) + ' Mo' : Math.ceil(n / 1024) + ' Ko');
@@ -2189,7 +2196,7 @@ async function winOnlineLogs() {
     const del = c[k]['has_' + f] ? el('button', { title: 'Effacer ce qui est enregistré (prend effet avec OK)', onclick: () => { clr = !clr; i.value = ''; i.placeholder = clr ? '(sera effacé à l’OK — ou collez ici la nouvelle valeur)' : '●●●●●● (enregistré)'; del.classList.toggle('on', clr); if (clr) i.focus(); } }, '🗑') : '';
     // taper / coller une nouvelle valeur remplace l'ancienne : l'effacement n'a plus lieu d'être
     i.addEventListener('input', () => { if (clr && i.value) { clr = false; if (del) del.classList.remove('on'); } });
-    return el('div', { class: 'olr' }, el('b', {}, l), i, el('button', { title: 'Afficher / cacher ce que vous tapez (ce qui est enregistré n’est jamais renvoyé)', onclick: () => { i.type = i.type === 'password' ? 'text' : 'password'; } }, '👁'), del); };
+    return el('div', { class: 'olr' }, el('b', {}, l), i, el('button', { title: 'Afficher / cacher ce que vous tapez (ce qui est enregistré n’est jamais renvoyé)', onclick: (ev) => eyeToggle(i, ev.currentTarget) }, '👁'), del); };
   const tmo = (k) => tx(k, 'timeout', 'Temporisation (secondes) :', 70);
   const auto = (k) => ck(k, 'auto', 'Télécharger les QSO automatiquement lors de leur sauvegarde (journalisation en temps réel)'), silent = (k) => ck(k, 'silent', 'Désactiver les messages d’erreur/avertissements après l’enregistrement');
   const table = (k, h2) => { const tb = el('tbody'), rows = []; let show = false;
@@ -2530,7 +2537,7 @@ async function winCallbookOpts(after) {
   const net = el('input', { type: 'checkbox', checked: c.internet !== false }), first = el('input', { type: 'checkbox', checked: c.first !== false });
   const acc = {}; const provs = P.map(([p, t]) => { const [r, l] = rad('cbprov', p, c.provider || 'qrz', t); const a = (c.accounts || {})[p] || {};
     const u = el('input', { value: a.user || '', 'aria-label': 'Nom d’utilisateur ' + t, autocomplete: 'off' }), pw = el('input', { type: 'password', 'aria-label': 'Mot de passe ' + t, autocomplete: 'new-password', placeholder: a.hasPassword ? '●●●●●● (enregistré)' : '' });
-    const eye = el('button', { title: 'Afficher / cacher ce que vous tapez (le mot de passe enregistré n’est jamais renvoyé)', onclick: () => { pw.type = pw.type === 'password' ? 'text' : 'password'; } }, '👁');
+    const eye = el('button', { title: 'Afficher / cacher ce que vous tapez (le mot de passe enregistré n’est jamais renvoyé)', onclick: (ev) => eyeToggle(pw, ev.currentTarget) }, '👁');
     acc[p] = { r, u, pw }; return el('div', { class: 'cbprov' }, l, el('div', { class: 'cbpr' }, el('span', {}, 'Nom d’utilisateur :'), u, el('span', {}, 'Mot de passe :'), pw, eye)); });
   const proxy = el('input', { value: c.proxy || '', 'aria-label': 'Proxy' }), port = el('input', { value: c.port || '', 'aria-label': 'Port Proxy', style: 'width:70px' }), tmo = el('input', { type: 'number', min: 1, max: 60, value: c.timeout || 5, 'aria-label': 'Temporisation', style: 'width:70px' });
   const msg = el('span', { class: 'gmsg' });
@@ -6973,6 +6980,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.53'),
+    el('ul', {}, ['Bouton 👁 des mots de passe et clés : il montre ce que vous tapez ; le mot de passe déjà enregistré n’est jamais renvoyé au navigateur (sécurité), et le champ vide l’indique désormais (« Non affiché (sécurité) : retapez-le ici pour le voir ») au lieu de ne rien faire'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.52'),
     el('ul', {}, ['HamQTH : si HamQTH refuse la connexion (mot de passe faux, « Too many failed login attempts »), l’envoi automatique vers HamQTH est désactivé au lieu de réessayer à chaque QSO (ce qui bloquait le compte) ; nouveau bouton 🧪 Tester dans Options › Carnets de trafic en ligne › HAMQTH'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.51'),

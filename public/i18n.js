@@ -418,6 +418,7 @@ Object.assign(I18N, {
   'Inactif': ['Inactive', 'Inaktiv', 'Inactivo', 'Inattivo', 'Inativo', 'Inactief'],
   'Quelques textes (aide, nouveautés) restent en français.': ['A few texts (help, what’s new) remain in French.', 'Einige Texte (Hilfe, Neuigkeiten) bleiben auf Französisch.', 'Algunos textos (ayuda, novedades) quedan en francés.', 'Alcuni testi (aiuto, novità) restano in francese.', 'Alguns textos (ajuda, novidades) ficam em francês.', 'Enkele teksten (hulp, nieuws) blijven in het Frans.'],
   'Cluster non configuré : cliquez sur ⚙': ['Cluster not configured: click ⚙', 'Cluster nicht konfiguriert: auf ⚙ klicken', 'Cluster no configurado: haga clic en ⚙', 'Cluster non configurato: fare clic su ⚙', 'Cluster não configurado: clique em ⚙', 'Cluster niet geconfigureerd: klik op ⚙'],
+  'Non affiché (sécurité) : retapez-le ici pour le voir': ['Not shown (security): type it again here to see it', 'Nicht angezeigt (Sicherheit): hier erneut eingeben, um es zu sehen', 'No se muestra (seguridad): vuelva a escribirla aquí para verla', 'Non mostrato (sicurezza): riscrivilo qui per vederlo', 'Não mostrado (segurança): digite-a novamente aqui para vê-la', 'Niet getoond (beveiliging): typ het hier opnieuw om het te zien'],
 });
 function langCode() { const m = document.cookie.match(/(?:^|;\s*)lang=([a-z]{2})/); return m && (m[1] === 'fr' || LANG_IX[m[1]] !== undefined) ? m[1] : 'fr'; }
 function setLang(c) { document.cookie = `lang=${c}; path=/; max-age=${3600 * 24 * 3650}; SameSite=Lax`; }
