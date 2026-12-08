@@ -1,0 +1,85 @@
+01-01|Swisslog Web: Ihr Swisslog-5-Logbuch im Browser. Dies ist die vollständige Video-Anleitung, von O N 6 D P.
+01-02|Inhalt: die Anmeldung, der Hauptbildschirm, das Logbuch, Q S Os eingeben und ändern, der Transceiver, der D X-Cluster, W S J T X, die Statistiken, Q S L, die Synchronisation mit Swisslog auf dem P C, Import und Sicherung, und zum Schluss die Hilfe.
+02-01|Kapitel 1: Anmeldung und Sprache.
+02-02|Öffnen Sie die Adresse Ihres Swisslog Web, in Chrome oder Edge auf dem P C, oder im Browser eines Tablets oder Telefons.
+02-03|Wählen Sie die Sprache. Es gibt sieben: der ganze Bildschirm, die Menüs und die Anleitung wechseln die Sprache.
+02-04|Zum Beispiel Spanisch. Ein Klick auf Deutsch, um zurückzukehren.
+02-05|Melden Sie sich mit Ihrem Rufzeichen an, das automatisch in Großbuchstaben geschrieben wird, und mit Ihrem Passwort.
+02-06|Haken Sie „30 Tage angemeldet bleiben“ an: Sie müssen das Passwort auf diesem Gerät nicht mehr eintippen.
+02-07|Noch kein Konto? Die Schaltfläche Registrieren sendet eine Anfrage. Die vollständige Anleitung steht unten auf der Seite.
+03-01|Kapitel 2: der Hauptbildschirm, wie Swisslog 5 auf Ihrem P C.
+03-02|Die Titelleiste zeigt die Version, das Lizenz-Rufzeichen und das angezeigte Logbuch.
+03-03|Die Menüleiste hat dieselben Menüs wie Swisslog. Ein Klick öffnet ein Menü.
+03-04|Das Menü Datei: Logbücher, ADIF-Import und -Export, Sicherungen und die Synchronisation mit dem P C.
+03-05|Das Menü Bearbeiten: Bänder, Bandplan, Betriebsarten, die Ländertabelle, Statistiken und Q S L-Texte.
+03-06|Das Menü Funktionen: die Q S O-Quelle, Gruppen, Export, Druck, Bearbeiten und Löschen.
+03-07|Das Menü Ansicht: das Logbuch, der Cluster, die Bandkarte, die Weltkarte, das S-Meter und die Ausbreitung.
+03-08|Das Menü Optionen: der Transceiver, W S J T X, der Cluster, die Online-Logbücher, Schriften, Farben und Sprache.
+03-09|Das Menü Werkzeuge: Q S L-Karten, L O T W, e Q S L, Club Log, Ham Q T H, Q R Z, Diplome und Informationstabellen.
+03-10|Die erste Symbolleiste: die Schaltfläche plus Q S O, die Abfragen bei Q R Z und Ham Q T H, die Frequenz des Transceivers, das S-Meter und die U T C-Zeit.
+03-11|Die zweite Symbolleiste enthält die Schaltflächen des Logbuchs: erstes und letztes Q S O, Sortieren, Drucken, Statistiken und Karte.
+03-12|Unten zeigt die Statusleiste die Anzahl der Q S Os, die Anzahl der Rufzeichen und den Namen der Datenbank.
+04-01|Kapitel 3: das Logbuch.
+04-02|Das Logbuch zeigt eine Zeile pro Q S O. Die Kästchen Q S L, L O T W, e Q S L und Club Log werden mit einem einzigen Klick angehakt.
+04-03|Zum Sortieren klicken Sie auf einen Spaltenkopf. Ein zweiter Klick kehrt die Reihenfolge um.
+04-04|Zum Gruppieren ziehen Sie einen Spaltenkopf in den grauen Streifen. Hier werden die Q S Os nach Band gruppiert.
+04-05|Zum Navigieren: die Seiten, die Zeilen pro Seite, und die Schaltflächen von 0 bis 9 und von A bis Z, um zu einem Rufzeichen zu springen.
+04-06|Die Schaltflächen unten blenden Spalten ein oder aus. Ziehen Sie eine Spalte, um sie zu verschieben.
+04-07|Ein Rechtsklick auf ein Q S O öffnet dasselbe Menü wie in Swisslog: bearbeiten, löschen, Q S L als gesendet markieren, exportieren.
+05-01|Kapitel 4: ein Q S O eingeben.
+05-02|Die Schaltfläche plus Q S O öffnet das Fenster „Q S Os hinzufügen“.
+05-03|Tippen Sie das Rufzeichen ein. Land, Kontinent, C Q- und I T U-Zonen, W P X-Präfix, Entfernung und Azimut füllen sich von selbst.
+05-04|Schon gearbeitet? Die Anzahl der Q S Os mit diesem Land in Ihrem Log erscheint sofort.
+05-05|Die Registerkarte der vorherigen Q S Os zeigt Ihre früheren Verbindungen mit diesem Land oder Rufzeichen.
+05-06|Die Registerkarte Station zeigt die Daten des Operators, aus dem Callbook von Q R Z oder Ham Q T H, mit Statistiken und L O T W.
+05-07|U T C-Zeit, Band, Betriebsart und Frequenz kommen vom Transceiver oder vom letzten Q S O.
+05-08|Klicken Sie auf Speichern. Das Q S O erscheint oben im Logbuch und geht an L O T W, e Q S L oder Club Log, wenn Sie das aktiviert haben.
+06-01|Kapitel 5: ein Q S O ändern.
+06-02|Ein Doppelklick auf ein Q S O öffnet das Bearbeitungsfenster, mit denselben Registerkarten wie bei der Eingabe.
+06-03|Die Registerkarte Q S L Info enthält gesendete und empfangene Karten, das Via, die Daten, L O T W, e Q S L und Club Log.
+06-04|Speichern oder Abbruch: alle Änderungen werden sicher auf dem Server gespeichert.
+07-01|Kapitel 6: der Transceiver, über die CAT-Schnittstelle. Zum Beispiel die Yaesu F T D X 101, F T D X 10, F T 710 oder F T X 1.
+07-02|Wählen Sie unter Optionen, Transceiver-Schnittstelle, den Transceiver und die Geschwindigkeit, und klicken Sie dann auf „OK plus TRX verbinden“.
+07-03|Der Transceiver ist per U S B am P C angeschlossen. Der Browser fragt einmal nach dem COM-Port und verbindet sich danach von selbst.
+07-04|Frequenz und S-Meter werden live angezeigt: V F O 1 und V F O 2, jeweils mit eigener Betriebsart und eigenem S-Meter.
+07-05|Ein Klick auf Anzeige 2 wählt diesen V F O. Der rote Rahmen zeigt den aktiven V F O.
+07-06|Im Split-Betrieb werden Senden und Empfangen auf jedem V F O angezeigt.
+07-07|Die Betriebsarten-Schaltflächen, U S B, L S B, C W, Data, und die Bandliste stellen den Transceiver direkt ein.
+07-08|Das Fenster Transceiver-Schnittstelle bietet eine große Anzeige, die S-Meter und Schaltflächen zum Tauschen und Kopieren zwischen den V F Os.
+08-01|Kapitel 7: der D X-Cluster und die Bandkarte.
+08-02|Die Spots des D X-Clusters kommen live, mit dem Land und Ihrem Status für dieses D X C C.
+08-03|Die Farben: rot für ein neues D X C C, W für gearbeitet, C für bestätigt. Ein Doppelklick schickt den Spot in das Fenster „Q S Os hinzufügen“.
+09-01|Kapitel 8: W S J T X, J T D X, M S H V und J S 8 Call.
+09-02|Tragen Sie in den W S J T X-Optionen den U D P-Port ein. Jedes in W S J T X oder J T D X beendete Q S O landet von selbst im Logbuch.
+09-03|Öffnen Sie in W S J T X oder J T D X Einstellungen, Berichte, U D P-Server, und tragen Sie die hier angezeigte Adresse und den Port ein: 2237.
+09-04|Die Bandkarte zeigt die dekodierten Stationen mit ihrem Status: neu, gearbeitet oder bestätigt.
+10-01|Kapitel 9: Statistiken und Diplome.
+10-02|Wählen Sie unter Funktionen, Statistiken, links das Diplom: D X C C, W A Z, IOTA, D O K, D P F. Darunter den Bericht, mit seinen Bändern und Betriebsarten.
+10-03|Haken Sie an, was Sie sehen möchten, und klicken Sie dann auf Speichern, um den Bericht zu behalten.
+10-04|Die Tabelle zeigt eine Zeile pro Land und eine Spalte pro Band und Betriebsart. C bedeutet bestätigt, W gearbeitet.
+10-05|Tippen Sie ein Präfix in die Suche: die Zeile des Landes wird hervorgehoben.
+10-06|Unten die Summen der gearbeiteten und bestätigten, pro Band und pro Betriebsart.
+10-07|Mit den Schaltflächen oben können Sie drucken, eine Vorschau anzeigen und Farben und Stil ändern.
+11-01|Kapitel 10: Q S L, mit L O T W, e Q S L und Club Log.
+11-02|Werkzeuge, L O T W-Synchronisierung, folgt den Schritten von Swisslog: Bestätigungen holen und importieren, exportieren, signieren und hochladen.
+11-03|Die Schaltfläche L O T W-Synchronisierung erledigt alle Schritte auf einmal. „Schritt ausführen“ nur einen.
+11-04|Die Registerkarte Konfiguration enthält den L O T W-Login, den T Q S L-Stationsort und den Automatikmodus mit T Q S L auf dem P C.
+11-05|Für e Q S L sind es dieselben Schritte, auf Wunsch mit einem Startdatum.
+11-06|Die Online-Logbücher: Club Log, e Q S L, Hamlog Punkt online, Ham Q T H und Q R Z. Jedes Q S O kann gleich nach dem Speichern hochgeladen werden.
+11-07|Im Logbuch werden die Spalten von L O T W, Club Log und e Q S L, gesendet und empfangen, automatisch angehakt.
+11-08|Zum Drucken der Q S L-Karten wählen Sie die Q S Os nach Datum, Betriebsart, Band oder erhaltener Q S L, und drucken dann Karten oder Etiketten.
+12-01|Kapitel 11: die Synchronisation mit Swisslog auf Ihrem P C.
+12-02|Unter Datei, Mit Swisslog synchronisieren, verbindet ein kleines Windows-Programm Ihr Swisslog mit Swisslog Web, alle fünf Minuten.
+12-03|Die Synchronisation funktioniert in beide Richtungen: neue Q S Os vom P C gehen online, und online gemachte Q S Os kommen in einer ADIF-Datei zum Import in Swisslog.
+12-04|Außerdem: die Kästchen Q S L, L O T W und e Q S L werden übernommen, der L O T W-Upload läuft über T Q S L, und das Programm aktualisiert sich selbst.
+12-05|Zur Installation: klicken Sie auf „Neuer Schlüssel plus Programm herunterladen“. Entpacken Sie das Zip nach C, Swisslog 5. Starten Sie „Installer synchro automatique“. Fertig: die Synchronisation startet mit Windows.
+13-01|Kapitel 12: importieren, exportieren und sichern.
+13-02|Datei, Q S Os importieren, ADIF-Datei. Q S Os, die schon im Logbuch sind, werden nicht erneut importiert.
+13-03|Der Export erfolgt in ADIF, C S V und anderen Formaten, für das ganze Logbuch oder nur die ausgewählten Zeilen.
+13-04|Die Sicherung bleibt auf dem Server und kann auf Ihren P C heruntergeladen werden. Die Wiederherstellung erfolgt mit einem Klick.
+14-01|Kapitel 13: anpassen und Hilfe erhalten.
+14-02|Optionen, Sprache: Französisch, Englisch, Deutsch, Spanisch, Italienisch, Portugiesisch und Niederländisch.
+14-03|Die Desktops halten Ihre Fenster an ihrem Platz. Ein Fenster kann auch aus dem Browser auf einen anderen Bildschirm wandern.
+14-04|Hilfe, Neuigkeiten, zeigt alles, was sich mit jeder Version ändert.
+14-05|Hilfe, Benutzerhandbuch, öffnet die vollständige Anleitung, Kapitel für Kapitel, in allen sieben Sprachen.
+15-01|Swisslog Web: das Swisslog-Logbuch überall, auf dem P C, dem Tablet und dem Telefon. Mit Transceiver, Cluster, W S J T X, Statistiken und Diplomen. L O T W, e Q S L, Club Log, Hamlog Punkt online und Q R Z automatisch. Und synchronisiert mit Swisslog auf Ihrem P C. 73 von O N 6 D P.

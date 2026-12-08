@@ -1,0 +1,85 @@
+01-01|Swisslog Web: il vostro registro Swisslog 5, nel browser. Questa è la guida video completa, di O N 6 D P.
+01-02|Sommario: l'accesso, la schermata principale, il registro, inserire e modificare i Q S O, il ricetrasmettitore, il D X cluster, W S J T X, le statistiche, le Q S L, la sincronizzazione con Swisslog sul P C, l'importazione e il backup, e infine l'aiuto.
+02-01|Capitolo 1: accesso e lingua.
+02-02|Aprite l'indirizzo del vostro Swisslog Web, in Chrome o Edge sul P C, oppure nel browser di un tablet o di un telefono.
+02-03|Scegliete la lingua. Sono sette: tutto lo schermo, i menu e la guida cambiano lingua.
+02-04|Per esempio lo spagnolo. Un clic su Italiano per tornare.
+02-05|Accedete con il vostro nominativo, che si scrive da solo in maiuscolo, e con la vostra password.
+02-06|Spuntate «Resta connesso 30 giorni»: non dovrete più digitare la password su questo dispositivo.
+02-07|Non avete ancora un account? Il pulsante Registrati invia una richiesta. La guida completa si trova in fondo alla pagina.
+03-01|Capitolo 2: la schermata principale, come Swisslog 5 sul vostro P C.
+03-02|La barra del titolo mostra la versione, il nominativo della licenza e il registro visualizzato.
+03-03|La barra dei menu ha gli stessi menu di Swisslog. Basta un clic per aprirne uno.
+03-04|Il menu File: i registri, l'importazione e l'esportazione ADIF, i backup e la sincronizzazione con il P C.
+03-05|Il menu Modifica: le bande, il band plan, i modi, la tabella dei paesi, le statistiche e i testi Q S L.
+03-06|Il menu Funzioni: l'origine dei Q S O, i gruppi, l'esportazione, la stampa, la modifica e l'eliminazione.
+03-07|Il menu Visualizza: il registro, il cluster, la mappa di banda, il mappamondo, l'S-meter e la propagazione.
+03-08|Il menu Opzioni: il ricetrasmettitore, W S J T X, il cluster, i registri online, i caratteri, i colori e la lingua.
+03-09|Il menu Strumenti: le cartoline Q S L, L O T W, e Q S L, Club Log, Ham Q T H, Q R Z, i diplomi e le tabelle informative.
+03-10|La prima barra degli strumenti: il pulsante più Q S O, le ricerche su Q R Z e Ham Q T H, la frequenza del ricetrasmettitore, l'S-meter e l'ora U T C.
+03-11|La seconda barra raccoglie i pulsanti del registro: primo e ultimo Q S O, ordinamento, stampa, statistiche e mappa.
+03-12|In basso, la barra di stato indica il numero di Q S O, il numero di nominativi e il nome del database.
+04-01|Capitolo 3: il registro di stazione.
+04-02|Il registro mostra una riga per Q S O. Le caselle Q S L, L O T W, e Q S L e Club Log si spuntano con un semplice clic.
+04-03|Per ordinare, cliccate su un'intestazione di colonna. Un secondo clic inverte l'ordine.
+04-04|Per raggruppare, trascinate un'intestazione nella striscia grigia. Qui i Q S O sono raggruppati per banda.
+04-05|Per navigare: le pagine, il numero di righe per pagina, e i pulsanti da 0 a 9 e da A a Z per saltare a un nominativo.
+04-06|I pulsanti in basso mostrano o nascondono le colonne. Trascinate una colonna per spostarla.
+04-07|Un clic destro su un Q S O apre lo stesso menu di Swisslog: modificare, eliminare, segnare la Q S L come inviata, esportare.
+05-01|Capitolo 4: inserire un Q S O.
+05-02|Il pulsante più Q S O apre la finestra «Aggiungi Q S O».
+05-03|Digitate il nominativo. Paese, continente, zone C Q e I T U, prefisso W P X, distanza e azimut si compilano da soli.
+05-04|Già collegato? Il numero di Q S O con questo paese nel vostro log appare subito.
+05-05|La scheda dei Q S O precedenti mostra i vostri collegamenti passati con questo paese o questo nominativo.
+05-06|La scheda Station mostra la scheda dell'operatore, dal callbook Q R Z o Ham Q T H, con le statistiche e L O T W.
+05-07|L'ora U T C, la banda, il modo e la frequenza vengono dal ricetrasmettitore, oppure dall'ultimo Q S O.
+05-08|Cliccate su Salva. Il Q S O compare in cima al registro, e parte verso L O T W, e Q S L o Club Log se lo avete attivato.
+06-01|Capitolo 5: modificare un Q S O.
+06-02|Un doppio clic su un Q S O apre la finestra di modifica, con le stesse schede dell'inserimento.
+06-03|La scheda Q S L Info raccoglie le cartoline inviate e ricevute, il via, le date, L O T W, e Q S L e Club Log.
+06-04|Salva o Interrompi: tutte le modifiche sono salvate sul server, al sicuro.
+07-01|Capitolo 6: il ricetrasmettitore, tramite l'interfaccia CAT. Per esempio gli Yaesu F T D X 101, F T D X 10, F T 710 o F T X 1.
+07-02|In Opzioni, Interfaccia ricetrasmettitore, scegliete il ricetrasmettitore e la velocità, poi cliccate su «OK più Collega il TRX».
+07-03|Il ricetrasmettitore è collegato in U S B al P C. Il browser chiede una sola volta la porta COM, poi si ricollega da solo.
+07-04|La frequenza e l'S-meter sono mostrati in diretta: V F O 1 e V F O 2, ognuno con il proprio modo e S-meter.
+07-05|Un clic sul display 2 sceglie quel V F O. Il riquadro rosso indica il V F O attivo.
+07-06|In split, la trasmissione e la ricezione sono indicate su ogni V F O.
+07-07|I pulsanti dei modi, U S B, L S B, C W, data, e l'elenco delle bande regolano direttamente il ricetrasmettitore.
+07-08|La finestra Interfaccia ricetrasmettitore offre un display grande, gli S-meter, e i pulsanti per scambiare e copiare tra i V F O.
+08-01|Capitolo 7: il D X cluster e la mappa di banda.
+08-02|Gli spot del D X cluster arrivano in diretta, con il paese e il vostro stato per quel D X C C.
+08-03|I colori: rosso per un nuovo D X C C, W per già collegato, C per confermato. Un doppio clic manda lo spot nella finestra «Aggiungi Q S O».
+09-01|Capitolo 8: W S J T X, J T D X, M S H V e J S 8 Call.
+09-02|Nelle opzioni di W S J T X, indicate la porta U D P. Ogni Q S O concluso in W S J T X o J T D X arriva da solo nel registro.
+09-03|In W S J T X o J T D X, aprite Impostazioni, Reporting, Server U D P, e indicate l'indirizzo e la porta mostrati qui: 2237.
+09-04|La mappa di banda mostra le stazioni decodificate con il loro stato: nuovo, collegato o confermato.
+10-01|Capitolo 9: le statistiche e i diplomi.
+10-02|In Funzioni, Statistiche, scegliete a sinistra il diploma: D X C C, W A Z, IOTA, D O K, D P F. Sotto, il report, con le sue bande e i suoi modi.
+10-03|Spuntate ciò che volete vedere, poi Salva per conservare il report.
+10-04|La tabella mostra una riga per paese, e una colonna per banda e per modo. C vuol dire confermato, W collegato.
+10-05|Digitate un prefisso nella ricerca: la riga del paese viene evidenziata.
+10-06|In basso, i totali dei collegati e dei confermati, per banda e per modo.
+10-07|I pulsanti in alto permettono di stampare, vedere l'anteprima, e cambiare i colori e lo stile.
+11-01|Capitolo 10: le Q S L, con L O T W, e Q S L e Club Log.
+11-02|Strumenti, Sincronizzazione L O T W, segue i passi di Swisslog: ottenere e importare le conferme, esportare, firmare e inviare.
+11-03|Il pulsante Sincronizzazione L O T W esegue tutti i passi in una volta. «Esegui il passo» ne esegue uno solo.
+11-04|La scheda Configurazione contiene il login L O T W, la posizione di stazione T Q S L, e il modo automatico con T Q S L sul P C.
+11-05|Per e Q S L i passi sono gli stessi, con una data di inizio se lo desiderate.
+11-06|I registri online: Club Log, e Q S L, Hamlog punto online, Ham Q T H e Q R Z. Ogni Q S O può partire appena salvato.
+11-07|Nel registro, le colonne di L O T W, Club Log ed e Q S L, inviato e ricevuto, si spuntano da sole.
+11-08|Per stampare le cartoline Q S L, scegliete i Q S O per data, modo, banda o Q S L ricevuta, poi stampate cartoline o etichette.
+12-01|Capitolo 11: la sincronizzazione con Swisslog sul vostro P C.
+12-02|In File, Sincronizza con Swisslog, un piccolo programma Windows collega il vostro Swisslog e Swisslog Web, ogni cinque minuti.
+12-03|La sincronizzazione funziona nei due sensi: i nuovi Q S O del P C vanno online, e i Q S O fatti online arrivano in un file ADIF da importare in Swisslog.
+12-04|E inoltre: le caselle Q S L, L O T W ed e Q S L sono riprese, l'invio a L O T W passa per T Q S L, e il programma si aggiorna da solo.
+12-05|Per installarla: cliccate su «Nuova chiave più scarica il programma». Decomprimete lo zip in C, Swisslog 5. Avviate «Installer synchro automatique». Fatto: la sincronizzazione parte con Windows.
+13-01|Capitolo 12: importare, esportare e fare il backup.
+13-02|File, Importa Q S O, file ADIF. I Q S O già presenti nel registro non vengono reimportati.
+13-03|L'esportazione si fa in ADIF, in C S V e in altri formati, per tutto il registro o solo per le righe selezionate.
+13-04|Il backup resta sul server, e può essere scaricato sul vostro P C. Il ripristino si fa con un clic.
+14-01|Capitolo 13: personalizzare e ottenere aiuto.
+14-02|Opzioni, Lingua: francese, inglese, tedesco, spagnolo, italiano, portoghese e olandese.
+14-03|I desktop tengono le vostre finestre al loro posto. Una finestra può anche uscire dal browser, verso un altro schermo.
+14-04|Aiuto, Novità, mostra tutto ciò che cambia a ogni versione.
+14-05|Aiuto, Guida per l'utente, apre la guida completa, capitolo per capitolo, nelle sette lingue.
+15-01|Swisslog Web: il registro Swisslog ovunque, sul P C, sul tablet e sul telefono. Con il ricetrasmettitore, il cluster, W S J T X, le statistiche e i diplomi. L O T W, e Q S L, Club Log, Hamlog punto online e Q R Z automatici. E sincronizzato con Swisslog sul vostro P C. 73 da O N 6 D P.

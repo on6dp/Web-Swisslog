@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '2.32'; // à augmenter à chaque mise à jour publiée
+const VERSION = '2.33'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1372,8 +1372,8 @@ function msgPage(title, text, lang) { const T = (s) => tr(lang, s).replace(/[<>&
 function videoPage(lang) {
   const V = { fr: ['Français', 'Guide vidéo complet', 'Télécharger', 'Autres langues', 'Guide écrit'], en: ['English', 'Complete video guide', 'Download', 'Other languages', 'Written guide'],
     de: ['Deutsch', 'Vollständige Video-Anleitung', 'Herunterladen', 'Andere Sprachen', 'Schriftliche Anleitung'], es: ['Español', 'Guía en vídeo completa', 'Descargar', 'Otros idiomas', 'Guía escrita'],
-    nl: ['Nederlands', 'Volledige videohandleiding', 'Downloaden', 'Andere talen', 'Geschreven handleiding'] };
-  const L = V[lang] ? lang : lang === 'it' || lang === 'pt' ? 'en' : 'fr', t = V[L];
+    nl: ['Nederlands', 'Volledige videohandleiding', 'Downloaden', 'Andere talen', 'Geschreven handleiding'], it: ['Italiano', 'Guida video completa', 'Scarica', 'Altre lingue', 'Guida scritta'] };
+  const L = V[lang] ? lang : lang === 'pt' ? 'en' : 'fr', t = V[L];
   const others = Object.keys(V).filter((k) => k !== L).map((k) => `<a href="/video?lang=${k}">${V[k][0]}</a>`).join(' · ');
   return `<!DOCTYPE html><html lang="${L}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SWISSLOG Web — ${t[1]}</title>
 <style>body{margin:0;background:#a9c6ea;font:bold 16px system-ui,Segoe UI,sans-serif;color:#0f172a}main{max-width:1100px;margin:0 auto;padding:18px}h1{color:#0b2f8a;margin:6px 0 14px}
@@ -1437,9 +1437,9 @@ const server = http.createServer(async (req, res) => {
   try {
     // le guide de l'utilisateur est public : https://swisslog.on6dp.be/guide (lien sur la page de connexion)
     // dans la langue choisie : ?lang=xx, sinon le cookie « lang » de la page de connexion (guide-en.html, guide-nl.html… ; français = guide.html)
-    // guide vidéo (public, sans connexion) : page /video?lang=xx et fichiers /videos/guide-xx.mp4 (lecture par morceaux : Range)
+    // guide vidéo (public, sans connexion) : page /video?lang=xx et fichiers /videos/guide-xx.mp4 (fr, en, de, es, nl, it) (lecture par morceaux : Range)
     if (p === '/video') return send(res, 200, videoPage(u.searchParams.get('lang') || (String(req.headers.cookie || '').match(/(?:^|;\s*)lang=([a-z]{2})/) || [])[1] || 'fr'), 'text/html; charset=utf-8');
-    if (/^\/videos\/guide-(fr|en|de|es|nl)\.mp4$/.test(p)) {
+    if (/^\/videos\/guide-(fr|en|de|es|nl|it)\.mp4$/.test(p)) {
       const f = path.join(__dirname, 'public', p); if (!fs.existsSync(f)) return send(res, 404, 'introuvable', 'text/plain');
       const size = fs.statSync(f).size, rg = String(req.headers.range || '').match(/^bytes=(\d*)-(\d*)$/), H = { 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=86400' };
       if (u.searchParams.get('dl')) H['Content-Disposition'] = `attachment; filename="SWISSLOG-Web-${path.basename(p)}"`;

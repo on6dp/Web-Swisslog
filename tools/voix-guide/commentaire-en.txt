@@ -1,0 +1,85 @@
+01-01|Swisslog Web: your Swisslog 5 logbook, in the browser. This is the complete video guide, by O N 6 D P.
+01-02|Contents: signing in, the main screen, the logbook, logging and editing Q S Os, the transceiver, the D X cluster, W S J T X, statistics, Q S L, synchronisation with Swisslog on the P C, import and backup, and finally help.
+02-01|Chapter 1: sign-in and language.
+02-02|Open the address of your Swisslog Web, in Chrome or Edge on the P C, or in the browser of a tablet or a phone.
+02-03|Choose the language. There are seven: the whole screen, the menus and the guide change language.
+02-04|For example, Spanish. One click on English to come back.
+02-05|Sign in with your callsign, which is written in capitals automatically, and your password.
+02-06|Tick “Stay signed in for 30 days”: you won't need to type the password again on this device.
+02-07|No account yet? The Register button sends a request. The full guide is at the bottom of the page.
+03-01|Chapter 2: the main screen, just like Swisslog 5 on your P C.
+03-02|The title bar shows the version, the licence callsign and the logbook on screen.
+03-03|The menu bar has the same menus as Swisslog. One click opens a menu.
+03-04|The File menu: logbooks, ADIF import and export, backups, and synchronisation with the P C.
+03-05|The Edit menu: bands, band plan, modes, the country table, statistics and Q S L texts.
+03-06|The Functions menu: the Q S O source, groups, export, printing, editing and deleting.
+03-07|The View menu: the logbook, the cluster, the band map, the world map, the S-meter and propagation.
+03-08|The Options menu: the transceiver, W S J T X, the cluster, online logbooks, fonts, colours and language.
+03-09|The Tools menu: Q S L cards, L O T W, e Q S L, Club Log, Ham Q T H, Q R Z, awards and information tables.
+03-10|The first toolbar: the plus Q S O button, Q R Z and Ham Q T H lookups, the transceiver frequency, the S-meter and U T C time.
+03-11|The second toolbar holds the logbook buttons: first and last Q S O, sorting, printing, statistics and map.
+03-12|At the bottom, the status bar shows the number of Q S Os, the number of callsigns and the database name.
+04-01|Chapter 3: the logbook.
+04-02|The logbook shows one line per Q S O. The Q S L, L O T W, e Q S L and Club Log boxes are ticked with a single click.
+04-03|To sort, click a column header. A second click reverses the order.
+04-04|To group, drag a column header into the grey strip. Here, the Q S Os are grouped by band.
+04-05|To navigate: pages, lines per page, and the buttons from 0 to 9 and from A to Z to jump to a callsign.
+04-06|The buttons at the bottom show or hide columns. Drag a column to move it.
+04-07|A right-click on a Q S O opens the same menu as in Swisslog: edit, delete, mark the Q S L as sent, export.
+05-01|Chapter 4: logging a Q S O.
+05-02|The plus Q S O button opens the Add Q S Os window.
+05-03|Type the callsign. Country, continent, C Q and I T U zones, W P X prefix, distance and azimuth fill in by themselves.
+05-04|Worked before? The number of Q S Os with this country in your log shows at once.
+05-05|The previous Q S Os tab lists your earlier contacts with this country or this callsign.
+05-06|The Station tab shows the operator's details, from the Q R Z or Ham Q T H callbook, with statistics and L O T W.
+05-07|U T C time, band, mode and frequency come from the transceiver, or from the last Q S O.
+05-08|Click Save. The Q S O appears at the top of the logbook, and goes to L O T W, e Q S L or Club Log if you enabled it.
+06-01|Chapter 5: editing a Q S O.
+06-02|A double-click on a Q S O opens the edit window, with the same tabs as for logging.
+06-03|The Q S L Info tab gathers cards sent and received, the via, the dates, L O T W, e Q S L and Club Log.
+06-04|Save or Abort: all changes are stored safely on the server.
+07-01|Chapter 6: the transceiver, through the CAT interface. For example the Yaesu F T D X 101, F T D X 10, F T 710 or F T X 1.
+07-02|In Options, Transceiver interface, choose the transceiver and the speed, then click “OK plus Connect the rig”.
+07-03|The transceiver is plugged into the P C by U S B. The browser asks once for the COM port, then reconnects by itself.
+07-04|Frequency and S-meter are shown live: V F O 1 and V F O 2, each with its own mode and S-meter.
+07-05|One click on display 2 selects that V F O. The red frame shows the active V F O.
+07-06|In split, transmit and receive are shown on each V F O.
+07-07|The mode buttons, U S B, L S B, C W, data, and the band list set the transceiver directly.
+07-08|The Transceiver interface window offers a large display, the S-meters, and buttons to swap and copy between the V F Os.
+08-01|Chapter 7: the D X cluster and the band map.
+08-02|D X cluster spots arrive live, with the country and your status for that D X C C.
+08-03|The colours: red for a new D X C C, W for worked, C for confirmed. A double-click sends the spot to the Add Q S Os window.
+09-01|Chapter 8: W S J T X, J T D X, M S H V and J S 8 Call.
+09-02|In the W S J T X options, enter the U D P port. Every Q S O finished in W S J T X or J T D X lands in the logbook by itself.
+09-03|In W S J T X or J T D X, open Settings, Reporting, U D P Server, and enter the address and port shown here: 2237.
+09-04|The band map shows decoded stations with their status: new, worked or confirmed.
+10-01|Chapter 9: statistics and awards.
+10-02|In Functions, Statistics, choose the award on the left: D X C C, W A Z, IOTA, D O K, D P F. Below it, the report, with its bands and modes.
+10-03|Tick what you want to see, then Save to keep the report.
+10-04|The table shows one line per country, and one column per band and mode. C means confirmed, W means worked.
+10-05|Type a prefix in the search box: the country's line is highlighted.
+10-06|At the bottom, the totals of worked and confirmed, per band and per mode.
+10-07|The buttons at the top let you print, preview, and change the colours and style.
+11-01|Chapter 10: Q S L, with L O T W, e Q S L and Club Log.
+11-02|Tools, L O T W synchronization, follows the Swisslog steps: get and import confirmations, export, sign and upload.
+11-03|The L O T W synchronization button runs all the steps at once. “Run the step” runs just one.
+11-04|The Configuration tab holds the L O T W login, the T Q S L station location, and the automatic mode with T Q S L on the P C.
+11-05|For e Q S L, the steps are the same, with a start date if you wish.
+11-06|Online logbooks: Club Log, e Q S L, Hamlog dot online, Ham Q T H and Q R Z. Each Q S O can be sent as soon as it is saved.
+11-07|In the logbook, the L O T W, Club Log and e Q S L columns, sent and received, are ticked automatically.
+11-08|To print Q S L cards, choose the Q S Os by date, mode, band or Q S L received, then print cards or labels.
+12-01|Chapter 11: synchronisation with Swisslog on your P C.
+12-02|In File, Synchronise with Swisslog, a small Windows program links your Swisslog and Swisslog Web, every five minutes.
+12-03|It works both ways: new Q S Os from the P C go online, and Q S Os made online arrive in an ADIF file to import into Swisslog.
+12-04|And also: the Q S L, L O T W and e Q S L boxes are copied over, L O T W uploads go through T Q S L, and the program updates itself.
+12-05|To install it: click “New key plus download the program”. Unzip it into C, Swisslog 5. Run “Installer synchro automatique”. That's all: the synchronisation starts with Windows.
+13-01|Chapter 12: import, export and backup.
+13-02|File, Import Q S Os, ADIF file. Q S Os already in the logbook are not imported again.
+13-03|Export works in ADIF, C S V and other formats, for the whole logbook or only the selected lines.
+13-04|Backups stay on the server, and can be downloaded to your P C. Restoring takes one click.
+14-01|Chapter 13: customising and getting help.
+14-02|Options, Language: French, English, German, Spanish, Italian, Portuguese and Dutch.
+14-03|Desktops keep your windows in place. A window can also leave the browser, for another screen.
+14-04|Help, What's new, shows everything that changes in each version.
+14-05|Help, User guide, opens the complete guide, chapter by chapter, in all seven languages.
+15-01|Swisslog Web: the Swisslog logbook everywhere, on the P C, the tablet and the phone. With the transceiver, the cluster, W S J T X, statistics and awards. L O T W, e Q S L, Club Log, Hamlog dot online and Q R Z, automatically. And synchronised with Swisslog on your P C. 73 from O N 6 D P.

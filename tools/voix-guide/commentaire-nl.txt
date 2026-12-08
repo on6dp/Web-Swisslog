@@ -1,0 +1,85 @@
+01-01|Swisslog Web: uw Swisslog 5-logboek, in de browser. Dit is de volledige videohandleiding, door O N 6 D P.
+01-02|Inhoud: aanmelden, het hoofdscherm, het logboek, Q S O's invoeren en wijzigen, de transceiver, de D X-cluster, W S J T X, de statistieken, Q S L, de synchronisatie met Swisslog op de pc, importeren en back-up, en tot slot de hulp.
+02-01|Hoofdstuk 1: aanmelden en taal.
+02-02|Open het adres van uw Swisslog Web, in Chrome of Edge op de pc, of in de browser van een tablet of een telefoon.
+02-03|Kies de taal. Er zijn er zeven: het hele scherm, de menu's en de handleiding veranderen van taal.
+02-04|Bijvoorbeeld Spaans. Eén klik op Nederlands om terug te keren.
+02-05|Meld u aan met uw roepnaam, die vanzelf in hoofdletters wordt geschreven, en uw wachtwoord.
+02-06|Vink „30 dagen aangemeld blijven” aan: u hoeft het wachtwoord op dit toestel niet meer te typen.
+02-07|Nog geen account? De knop Registreren stuurt een aanvraag. De volledige handleiding staat onderaan de pagina.
+03-01|Hoofdstuk 2: het hoofdscherm, net als Swisslog 5 op uw pc.
+03-02|De titelbalk toont de versie, de roepnaam van de licentie en het getoonde logboek.
+03-03|De menubalk heeft dezelfde menu's als Swisslog. Eén klik opent een menu.
+03-04|Het menu Bestand: de logboeken, ADIF-import en -export, de back-ups en de synchronisatie met de pc.
+03-05|Het menu Bewerken: de banden, het bandplan, de modes, de landentabel, de statistieken en de Q S L-teksten.
+03-06|Het menu Functies: de bron van de Q S O's, groepen, export, afdrukken, bewerken en verwijderen.
+03-07|Het menu Beeld: het logboek, de cluster, de bandkaart, de wereldkaart, de S-meter en de propagatie.
+03-08|Het menu Opties: de transceiver, W S J T X, de cluster, de online logboeken, lettertypen, kleuren en taal.
+03-09|Het menu Extra: Q S L-kaarten, L O T W, e Q S L, Club Log, Ham Q T H, Q R Z, diploma's en informatietabellen.
+03-10|De eerste werkbalk: de knop plus Q S O, opzoeken bij Q R Z en Ham Q T H, de frequentie van de transceiver, de S-meter en de U T C-tijd.
+03-11|De tweede werkbalk bevat de knoppen van het logboek: eerste en laatste Q S O, sorteren, afdrukken, statistieken en kaart.
+03-12|Onderaan toont de statusbalk het aantal Q S O's, het aantal roepnamen en de naam van de database.
+04-01|Hoofdstuk 3: het logboek.
+04-02|Het logboek toont één regel per Q S O. De vakjes Q S L, L O T W, e Q S L en Club Log vinkt u aan met één klik.
+04-03|Om te sorteren klikt u op een kolomkop. Een tweede klik keert de volgorde om.
+04-04|Om te groeperen sleept u een kolomkop naar de grijze strook. Hier worden de Q S O's per band gegroepeerd.
+04-05|Om te navigeren: de pagina's, het aantal regels per pagina, en de knoppen van 0 tot 9 en van A tot Z om naar een roepnaam te springen.
+04-06|De knoppen onderaan tonen of verbergen kolommen. Sleep een kolom om ze te verplaatsen.
+04-07|Een rechtsklik op een Q S O opent hetzelfde menu als in Swisslog: bewerken, verwijderen, de Q S L als verstuurd markeren, exporteren.
+05-01|Hoofdstuk 4: een Q S O invoeren.
+05-02|De knop plus Q S O opent het venster „Q S O's toevoegen”.
+05-03|Typ de roepnaam. Land, continent, C Q- en I T U-zones, W P X-prefix, afstand en azimut vullen zich vanzelf in.
+05-04|Al gewerkt? Het aantal Q S O's met dit land in uw log verschijnt meteen.
+05-05|Het tabblad met de vorige Q S O's toont uw eerdere verbindingen met dit land of deze roepnaam.
+05-06|Het tabblad Station toont de gegevens van de operator, uit het callbook van Q R Z of Ham Q T H, met statistieken en L O T W.
+05-07|U T C-tijd, band, mode en frequentie komen van de transceiver, of van het laatste Q S O.
+05-08|Klik op Opslaan. Het Q S O verschijnt bovenaan het logboek, en gaat naar L O T W, e Q S L of Club Log als u dat hebt ingeschakeld.
+06-01|Hoofdstuk 5: een Q S O wijzigen.
+06-02|Een dubbelklik op een Q S O opent het bewerkingsvenster, met dezelfde tabbladen als bij het invoeren.
+06-03|Het tabblad Q S L Info bundelt de verstuurde en ontvangen kaarten, de via, de datums, L O T W, e Q S L en Club Log.
+06-04|Opslaan of Afbreken: alle wijzigingen worden veilig op de server opgeslagen.
+07-01|Hoofdstuk 6: de transceiver, via de CAT-interface. Bijvoorbeeld de Yaesu F T D X 101, F T D X 10, F T 710 of F T X 1.
+07-02|Kies in Opties, Transceiverinterface, de transceiver en de snelheid, en klik dan op „OK plus Verbind de TRX”.
+07-03|De transceiver is via U S B op de pc aangesloten. De browser vraagt één keer de COM-poort, en verbindt daarna vanzelf opnieuw.
+07-04|De frequentie en de S-meter worden live getoond: V F O 1 en V F O 2, elk met een eigen mode en S-meter.
+07-05|Eén klik op display 2 kiest die V F O. Het rode kader toont de actieve V F O.
+07-06|In split worden zenden en ontvangen op elke V F O getoond.
+07-07|De modeknoppen, U S B, L S B, C W, data, en de bandlijst stellen de transceiver rechtstreeks in.
+07-08|Het venster Transceiverinterface biedt een groot display, de S-meters, en knoppen om te wisselen en te kopiëren tussen de V F O's.
+08-01|Hoofdstuk 7: de D X-cluster en de bandkaart.
+08-02|De spots van de D X-cluster komen live binnen, met het land en uw status voor dat D X C C.
+08-03|De kleuren: rood voor een nieuw D X C C, W voor gewerkt, C voor bevestigd. Een dubbelklik stuurt de spot naar het venster „Q S O's toevoegen”.
+09-01|Hoofdstuk 8: W S J T X, J T D X, M S H V en J S 8 Call.
+09-02|Vul in de opties van W S J T X de U D P-poort in. Elk Q S O dat in W S J T X of J T D X klaar is, komt vanzelf in het logboek.
+09-03|Open in W S J T X of J T D X Instellingen, Rapportage, U D P-server, en vul het adres en de poort in die hier staan: 2237.
+09-04|De bandkaart toont de gedecodeerde stations met hun status: nieuw, gewerkt of bevestigd.
+10-01|Hoofdstuk 9: statistieken en diploma's.
+10-02|Kies in Functies, Statistieken, links het diploma: D X C C, W A Z, IOTA, D O K, D P F. Daaronder het rapport, met zijn banden en modes.
+10-03|Vink aan wat u wilt zien, en klik dan op Opslaan om het rapport te bewaren.
+10-04|De tabel toont één regel per land, en één kolom per band en per mode. C betekent bevestigd, W gewerkt.
+10-05|Typ een prefix in het zoekvak: de regel van het land wordt gemarkeerd.
+10-06|Onderaan de totalen van gewerkt en bevestigd, per band en per mode.
+10-07|Met de knoppen bovenaan kunt u afdrukken, een voorbeeld bekijken, en de kleuren en de stijl wijzigen.
+11-01|Hoofdstuk 10: Q S L, met L O T W, e Q S L en Club Log.
+11-02|Extra, L O T W-synchronisatie, volgt de stappen van Swisslog: bevestigingen ophalen en importeren, exporteren, ondertekenen en versturen.
+11-03|De knop L O T W-synchronisatie doet alle stappen in één keer. „Stap uitvoeren” doet er maar één.
+11-04|Het tabblad Configuratie bevat de L O T W-login, de T Q S L-stationslocatie, en de automatische modus met T Q S L op de pc.
+11-05|Voor e Q S L zijn het dezelfde stappen, met een begindatum als u wilt.
+11-06|De online logboeken: Club Log, e Q S L, Hamlog punt online, Ham Q T H en Q R Z. Elk Q S O kan vertrekken zodra het is opgeslagen.
+11-07|In het logboek worden de kolommen van L O T W, Club Log en e Q S L, verstuurd en ontvangen, vanzelf aangevinkt.
+11-08|Om Q S L-kaarten af te drukken, kiest u de Q S O's op datum, mode, band of ontvangen Q S L, en drukt u kaarten of etiketten af.
+12-01|Hoofdstuk 11: de synchronisatie met Swisslog op uw pc.
+12-02|In Bestand, Synchroniseren met Swisslog, koppelt een klein Windows-programma uw Swisslog aan Swisslog Web, elke vijf minuten.
+12-03|De synchronisatie werkt in beide richtingen: nieuwe Q S O's van de pc gaan online, en online gemaakte Q S O's komen in een ADIF-bestand om in Swisslog te importeren.
+12-04|En ook: de vakjes Q S L, L O T W en e Q S L worden overgenomen, de L O T W-upload loopt via T Q S L, en het programma werkt zichzelf bij.
+12-05|Om te installeren: klik op „Nieuwe sleutel plus programma downloaden”. Pak de zip uit in C, Swisslog 5. Start „Installer synchro automatique”. Klaar: de synchronisatie start met Windows.
+13-01|Hoofdstuk 12: importeren, exporteren en back-up.
+13-02|Bestand, Q S O's importeren, ADIF-bestand. Q S O's die al in het logboek staan, worden niet opnieuw geïmporteerd.
+13-03|De export gebeurt in ADIF, C S V en andere formaten, voor het hele logboek of alleen de geselecteerde regels.
+13-04|De back-up blijft op de server, en kan naar uw pc worden gedownload. Terugzetten gebeurt met één klik.
+14-01|Hoofdstuk 13: aanpassen en hulp krijgen.
+14-02|Opties, Taal: Frans, Engels, Duits, Spaans, Italiaans, Portugees en Nederlands.
+14-03|De bureaubladen houden uw vensters op hun plaats. Een venster kan ook uit de browser, naar een ander scherm.
+14-04|Help, Nieuw, toont alles wat in elke versie verandert.
+14-05|Help, Gebruikershandleiding, opent de volledige handleiding, hoofdstuk per hoofdstuk, in de zeven talen.
+15-01|Swisslog Web: het Swisslog-logboek overal, op de pc, de tablet en de telefoon. Met de transceiver, de cluster, W S J T X, statistieken en diploma's. L O T W, e Q S L, Club Log, Hamlog punt online en Q R Z automatisch. En gesynchroniseerd met Swisslog op uw pc. 73 van O N 6 D P.
