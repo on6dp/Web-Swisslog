@@ -2246,7 +2246,9 @@ async function winOnlineLogs() {
       el('button', { class: 'olbtn', onclick: eqslConf }, 'Configuration eQSL'))],
     ['HAMLOG.EU', el('div', { class: 'olp' }, auto('hamlog'), silent('hamlog'), el('div', { class: 'olr', style: 'justify-content:flex-end' }, tmo('hamlog')), table('hamlog', 'Mot de passe'), el('p', { class: 'hint' }, 'HAMLOG.EU (comme dans Swisslog) : l’envoi n’est pas encore pris en charge (les réglages sont gardés).'))],
     ['HAMLOG.ONLINE', hloTab()],
-    ['HAMQTH', el('div', { class: 'olp' }, auto('hamqth'), silent('hamqth'), el('div', { class: 'olf' }, tx('hamqth', 'call', 'Indicatif :'), sec('hamqth', 'password', 'Mot de passe :'), tmo('hamqth')))],
+    ['HAMQTH', el('div', { class: 'olp' }, auto('hamqth'), silent('hamqth'), el('div', { class: 'olf' }, tx('hamqth', 'call', 'Indicatif :'), sec('hamqth', 'password', 'Mot de passe :'), tmo('hamqth')),
+      el('div', { class: 'olr', style: 'justify-content:center' }, el('button', { title: 'Enregistrez d’abord (OK) si vous venez de changer le mot de passe', onclick: async (ev) => { ev.target.disabled = true; try { const r = await jpost('/api/hamqth/test', {}); infoWin(r.lines.join('\n')); } catch (e) { alertWin(e.message); } ev.target.disabled = false; } }, '🧪 Tester')),
+      el('p', { class: 'hint' }, 'Indicatif et mot de passe de votre compte hamqth.com. Si HamQTH refuse la connexion, l’envoi automatique est désactivé (sinon chaque QSO refait une tentative et HamQTH bloque le compte) : corrigez, testez, puis recochez-le.'))],
     ['HRDLOG', el('div', { class: 'olp' }, auto('hrdlog'), silent('hrdlog'), ck('hrdlog', 'onair', 'Statut sur l’air : envoyer périodiquement la fréquence, le mode, l’indicatif, le transceiver et l’antenne utilisés'),
       el('div', { class: 'olf' }, tx('hrdlog', 'user', 'Nom d’utilisateur :'), sec('hrdlog', 'code', 'Code d’Upload :'), tmo('hrdlog')))],
     ['QRZ', el('div', { class: 'olp' }, auto('qrz'), silent('qrz'), el('div', { class: 'olr', style: 'justify-content:flex-end' }, tmo('qrz')), table('qrz', 'API Key'), el('div', { class: 'olr', style: 'justify-content:center' }, el('button', { title: 'Enregistrez d’abord (OK) si vous venez de coller une clé', onclick: async (ev) => { ev.target.disabled = true; try { const r = await jpost('/api/qrz/test', {}); infoWin(r.lines.join('\n')); } catch (e) { alertWin(e.message); } ev.target.disabled = false; } }, '🧪 Tester les clés QRZ')), el('p', { class: 'hint' }, 'La clé API du logbook QRZ se trouve sur qrz.com › My Logbook › Settings (une clé par indicatif). L’envoi au logbook QRZ demande un abonnement QRZ. 🗑 efface la clé d’une ligne ; effacer l’indicatif supprime toute la ligne.'))],
@@ -6971,6 +6973,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.52'),
+    el('ul', {}, ['HamQTH : si HamQTH refuse la connexion (mot de passe faux, « Too many failed login attempts »), l’envoi automatique vers HamQTH est désactivé au lieu de réessayer à chaque QSO (ce qui bloquait le compte) ; nouveau bouton 🧪 Tester dans Options › Carnets de trafic en ligne › HAMQTH'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.51'),
     el('ul', {}, ['Envoi automatique aux carnets en ligne : un service trop lent ou injoignable (souvent eQSL, « délai dépassé ») est réessayé seul après 2, 10 puis 30 minutes ; l’avertissement n’apparaît plus qu’après le dernier essai manqué', 'eQSL : au moins 30 secondes d’attente de la réponse (au lieu de 5) ; un QSO déjà présent sur eQSL n’est plus signalé comme une erreur'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.50'),
