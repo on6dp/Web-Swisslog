@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '2.60'; // à augmenter à chaque mise à jour publiée
+const VERSION = '2.61'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -2631,7 +2631,7 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/inftable/rows' && req.method === 'GET') {
         const lim = Math.min(5000, +u.searchParams.get('limit') || 1000), off = Math.max(0, +u.searchParams.get('offset') || 0), f = String(u.searchParams.get('q') || '').trim();
         const w = f ? `WHERE ${cols.map((c) => `CAST(${Q(c)} AS TEXT) LIKE :f`).join(' OR ')}` : '', a = f ? { f: '%' + f + '%' } : {};
-        return send(res, 200, { name: real, columns: cols, total: s.prepare(`SELECT COUNT(*) n FROM ${Q(real)} ${w}`).get(a).n, rows: s.prepare(`SELECT rowid AS _rid, * FROM ${Q(real)} ${w} LIMIT ${lim} OFFSET ${off}`).all(a).map((r) => [r._rid, ...cols.map((c) => r[c])]) });
+        return send(res, 200, { name: real, columns: cols, total: s.prepare(`SELECT COUNT(*) n FROM ${Q(real)} ${w}`).get(a).n, rows: s.prepare(`SELECT rowid AS _rid, * FROM ${Q(real)} ${w} ORDER BY ${Q(cols[0])}, rowid LIMIT ${lim} OFFSET ${off}`).all(a).map((r) => [r._rid, ...cols.map((c) => r[c])]) });
       }
       if (p === '/api/inftable/row') {
         const b = req.method === 'DELETE' ? {} : JSON.parse((await readBody(req)).toString('utf8')), rid = +u.searchParams.get('rowid');

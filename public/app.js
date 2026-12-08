@@ -1187,7 +1187,9 @@ async function winInfEdit() {
   const draw = () => { if (!data) return; const t = el('table', { class: 'mini-table notr' }, el('thead', {}, el('tr', {}, el('th', {}, ''), ...data.columns.map((c) => el('th', {}, c)))),
       el('tbody', {}, ...data.rows.map((r, i) => el('tr', { class: i === cur ? 'on' : '', onclick: () => { cur = i; draw(); } }, el('td', {}, i === cur ? '▶' : ''),
         ...r.slice(1).map((v, k) => el('td', { contenteditable: i === cur ? 'true' : 'false', 'data-k': k, oninput: () => (dirty = true) }, v == null ? '' : String(v)))))));
-    body.replaceChildren(t); info.textContent = `${data.total.toLocaleString('fr-BE')} ligne(s)${data.total > LIM ? ` — ${off + 1} à ${Math.min(off + LIM, data.total)}` : ''}`; };
+    const sc = body.scrollTop; body.replaceChildren(t); body.scrollTop = sc; info.textContent = `${data.total.toLocaleString('fr-BE')} ligne(s)${data.total > LIM ? ` — ${off + 1} à ${Math.min(off + LIM, data.total)}` : ''}` + (cur >= 0 ? ` — ${TR_('ligne')} ${(off + cur + 1).toLocaleString('fr-BE')}` : '');
+    // la ligne choisie (flèches, Premier / Dernier…) reste visible
+    const on = t.querySelector('tbody tr.on'); if (on) on.scrollIntoView({ block: 'nearest' }); };
   let dirty = false;
   const reload = async () => { const n = sel.value; if (!n) { data = null; body.replaceChildren(el('p', { class: 'hint', style: 'text-align:center;margin-top:120px' }, '<No data to display>')); info.textContent = ''; return; }
     data = await api(`/api/inftable/rows?name=${encodeURIComponent(n)}&limit=${LIM}&offset=${off}&q=${encodeURIComponent(find.value)}`).catch((e) => { alertWin(e.message); return null; }); cur = data && data.rows.length ? Math.min(Math.max(cur, 0), data.rows.length - 1) : -1; dirty = false; draw(); };
@@ -7012,6 +7014,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.61'),
+    el('ul', {}, ['Table d’information : Export / Import / Edition — les boutons ⏮ ◀ ▶ ⏭ amènent maintenant la ligne choisie à l’écran (elle changeait, mais hors de la partie visible) ; le numéro de la ligne s’affiche sous la grille ; lignes classées dans l’ordre de la première colonne (n° de membre…)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.60'),
     el('ul', {}, ['Fenêtre QSO (ajout / édition) : le champ Région propose la liste des régions du pays DXCC de l’indicatif, comme Swisslog (ex. Afrique du Sud : ZS1 = Western Cape, ZS1-I1 = W.Cape South West AF-064…), d’après la table des pays de Swisslog ; nouveau QSO : la région déduite de l’indicatif est remplie d’office'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.59'),
