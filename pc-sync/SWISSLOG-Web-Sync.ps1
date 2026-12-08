@@ -8,7 +8,7 @@
 # Réglages : config.json (même dossier). Journal : journal.txt. État : etat.json (dernier QSO envoyé).
 # Lancement : Synchroniser-maintenant.cmd (une fois) ou Installer-synchro-automatique.cmd (toutes les X minutes).
 param([switch]$Once)
-$AGENT = '12'   # version du programme (comparée à celle du serveur)
+$AGENT = '13'   # version du programme (comparée à celle du serveur)
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $logFile = Join-Path $here 'journal.txt'
@@ -210,12 +210,11 @@ function Confirms {
         $colMap[$k + '_s'] = @($cols | Where-Object { $_ -match ('^L_' + $k + '_?STATUS$') })[0]
       }
       $types = @{}; foreach ($k in @('LOTW', 'eQSL')) { foreach ($x in @('_y', '_d', '_s')) { if ($colMap[$k + $x]) { $types[$colMap[$k + $x]] = ColType $cn $colMap[$k + $x] } } }
-      # valeur que Swisslog met lui-même dans la case « reçue » (lue sur ses QSO au statut « Confirmed ») : True, 1, -1, 'Y'…
+      # valeur que Swisslog écrit lui-même dans la case « reçue » (vu dans une base Swisslog 5) : LoTW = 1 (la croix n'apparaît pas avec -1), eQSL = -1
+      # (une case Oui/Non d'Access est True / False)
       $yesVal = @{}
-      foreach ($k in @('LOTW', 'eQSL')) { $fyk = $colMap[$k + '_y']; $fsk = $colMap[$k + '_s']; if (-not $fyk) { continue }
-        try { $cq = $cn.CreateCommand(); $cq.CommandText = $(if ($fsk) { "SELECT TOP 1 [$fyk], COUNT(*) AS N FROM LOGBOOK WHERE [$fsk] = 'Confirmed' AND [$fyk] IS NOT NULL GROUP BY [$fyk] ORDER BY COUNT(*) DESC" } else { "SELECT TOP 1 [$fyk], COUNT(*) AS N FROM LOGBOOK WHERE [$fyk] IS NOT NULL GROUP BY [$fyk] ORDER BY COUNT(*) DESC" })
-          $cr = $cq.ExecuteReader(); try { if ($cr.Read() -and -not $cr.IsDBNull(0)) { $yesVal[$k] = $cr.GetValue(0) } } finally { $cr.Close() } } catch { Log ("  valeur « reçue » " + $k + " illisible : " + $_.Exception.Message) }
-        if ($null -eq $yesVal[$k]) { $yesVal[$k] = $(if ($types[$fyk] -eq [bool]) { $true } elseif ($types[$fyk] -eq [string]) { 'Y' } else { 1 }) } }
+      foreach ($k in @('LOTW', 'eQSL')) { $fyk = $colMap[$k + '_y']; if (-not $fyk) { continue }
+        $yesVal[$k] = $(if ($types[$fyk] -eq [bool]) { $true } elseif ($types[$fyk] -eq [string]) { 'Y' } elseif ($k -eq 'LOTW') { 1 } else { -1 }) }
       if (-not $colMap['LOTW_y'] -or -not $colMap['eQSL_y']) { Log ("  colonnes LoTW / eQSL de LOGBOOK : " + ((@($cols | Where-Object { $_ -match 'lotw|eqsl' })) -join ', ')) }
       foreach ($q in $todo) {
         $kk = $(if ($q.kind -eq 'eqsl') { 'eQSL' } else { 'LOTW' }); $fy = $colMap[$kk + '_y']; $fd = $colMap[$kk + '_d']
@@ -243,13 +242,14 @@ function Confirms {
         }
         # statut « Confirmed » (comme Swisslog après une confirmation LoTW / eQSL), s'il y a une colonne de statut en texte
         $fs = $colMap[$kk + '_s']; $setSt = ($fs -and $types[$fs] -eq [string] -and [string]$best[$fs] -ne 'Confirmed')
-        $vy = $yesVal[$kk]
-        if ([string]$best[$fy] -eq [string]$vy) {
+        $vy = $yesVal[$kk]; $curv = $best[$fy]
+        # déjà cochée : LoTW seulement avec la valeur de Swisslog (1) ; eQSL avec toute valeur « oui »
+        if ([string]$curv -eq [string]$vy -or ($kk -eq 'eQSL' -and (Yes $curv))) {
           if ($setSt) { $us = $cn.CreateCommand(); $us.CommandText = "UPDATE LOGBOOK SET [$fs] = ? WHERE L_QSONR = ?"; $ps1 = $us.Parameters.Add('s', [Data.OleDb.OleDbType]::VarWChar); $ps1.Value = 'Confirmed'
             $ps2 = $us.Parameters.Add('n', [Data.OleDb.OleDbType]::Integer); $ps2.Value = [int]$best['L_QSONR']; [void]$us.ExecuteNonQuery(); $stset++ }
           $already++; $done.Add(@{ id = $q.id; kind = $q.kind }); continue
         }
-        # (valeur apprise plus haut ; une case remplie autrement, par ex. -1 au lieu de 1, est corrigée)
+        # (une case LoTW remplie autrement, par ex. -1 au lieu de 1, est corrigée)
         $rd = [datetime]::ParseExact([string]$q.qslrdate, 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)
         $u = $cn.CreateCommand()
         if ($fd -and $types[$fd]) {
