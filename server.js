@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '2.37'; // à augmenter à chaque mise à jour publiée
+const VERSION = '2.38'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1641,7 +1641,7 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/sync/agent' && req.method === 'POST' && !isBearer) { // paquet du programme pour le PC (config.json rempli)
         const b = JSON.parse((await readBody(req, 20000)).toString('utf8')); if (!c.hash || sha(b.key || '') !== c.hash) return send(res, 400, { error: 'Clé inconnue : créez une nouvelle clé' });
         const dir = path.join(__dirname, 'pc-sync'), rd = (f) => fs.readFileSync(path.join(dir, f));
-        const conf = { serveur: baseUrl(req), cle: b.key, baseSwisslog: String(b.mdb || 'C:\\Swisslog5\\ON6DP.mdb').slice(0, 300), dossierImport: String(b.dir || 'C:\\Swisslog5\\A-importer-de-SWISSLOG-Web').slice(0, 300), intervalleMinutes: Math.max(1, Math.min(1440, parseInt(b.every, 10) || 5)), motDePasseBase: '', tqsl: '', tqslMotDePasse: '' };
+        const conf = { serveur: baseUrl(req), cle: b.key, baseSwisslog: String(b.mdb || 'C:\\Swisslog5\\ON6DP.mdb').slice(0, 300), dossierImport: String(b.dir || 'C:\\Swisslog5\\A-importer-de-SWISSLOG-Web').slice(0, 300), intervalleMinutes: Math.max(1, Math.min(1440, parseInt(b.every, 10) || 5)), motDePasseBase: '', tqsl: '', tqslMotDePasse: '', ecrireConfirmations: true };
         const lis = '\ufeff' + fs.readFileSync(path.join(dir, 'LISEZMOI.txt'), 'utf8').replace(/\r?\n/g, '\r\n');
         const zip = zipBuffers([{ name: 'SWISSLOG-Web-Sync/LISEZMOI.txt', data: lis }, { name: 'SWISSLOG-Web-Sync/config.json', data: JSON.stringify(conf, null, 2) },
           ...['SWISSLOG-Web-Sync.ps1', 'Synchroniser-maintenant.cmd', 'Installer-synchro-automatique.cmd', 'Desinstaller-synchro.cmd'].map((f) => ({ name: 'SWISSLOG-Web-Sync/' + f, data: rd(f) }))]);
@@ -1693,6 +1693,30 @@ const server = http.createServer(async (req, res) => {
           const adif = rows.length ? `SWISSLOG Web ${VERSION} — synchronisation\n<ADIF_VER:5>3.1.4 <PROGRAMID:12>SWISSLOG Web <EOH>\n` + rows.map((q) => rowToAdif({ ...q, extra: null })).join('') : '';
           syncSave({ ...syncConf(), lastPull: new Date().toISOString() });
           return send(res, 200, { n: rows.length, upto, adif, agent: agentVersion() }); } finally { if (own) d.close(); }
+      }
+      // en ligne -> PC : confirmations LoTW / eQSL reçues par ce log, à cocher aussi dans la base Swisslog (le programme du PC les écrit, puis accuse réception)
+      // la 1re fois : les confirmations des 60 derniers jours (le programme ne coche que celles qui ne le sont pas encore sur le PC)
+      if (p === '/api/sync/confirms' && req.method === 'GET') {
+        const f = path.join(DATA, 'pc-confirms.json'); let q = {}; try { q = JSON.parse(fs.readFileSync(f, 'utf8')) || {}; } catch (_) {}
+        const { d, own } = syncDb(c);
+        try {
+          if (!q.seeded) { const since = new Date(Date.now() - 60 * 86400e3).toISOString().slice(0, 10), l = Array.isArray(q.list) ? q.list : [], have = new Set(l.map((x) => x.kind + x.id));
+            for (const [k, col, dt] of [['lotw', 'lotw_rcvd', 'lotw_qslrdate'], ['eqsl', 'eqsl_rcvd', 'eqsl_qslrdate']])
+              for (const r of d.prepare(`SELECT id FROM qso WHERE ${col} = 'Y' AND json_extract(extra, '$.${dt}') >= ?`).all(since)) if (!have.has(k + r.id)) l.push({ id: r.id, kind: k });
+            q = { list: l, seeded: new Date().toISOString() }; fs.writeFileSync(f, JSON.stringify(q)); }
+          const get = d.prepare('SELECT id, call, qso_date, time_on, band, mode, station_callsign, extra FROM qso WHERE id = ?'), list = [];
+          for (const x of (q.list || []).slice(0, 500)) { const r = get.get(x.id); if (!r) { list.push({ id: x.id, kind: x.kind, gone: true }); continue; }
+            let e = {}; try { e = JSON.parse(r.extra || '{}'); } catch (_) {}
+            list.push({ id: r.id, kind: x.kind, call: r.call, date: String(r.qso_date || '').slice(0, 10), time: String(r.time_on || '').replace(/:/g, '').padEnd(6, '0').slice(0, 6), band: String(r.band || '').toLowerCase(), mode: r.mode || '',
+              qslrdate: String((x.kind === 'eqsl' ? e.eqsl_qslrdate : e.lotw_qslrdate) || new Date().toISOString()).slice(0, 10) }); }
+          return send(res, 200, { list, waiting: (q.list || []).length });
+        } finally { if (own) d.close(); }
+      }
+      if (p === '/api/sync/confirms/ack' && req.method === 'POST') {
+        const b = JSON.parse((await readBody(req, 200000)).toString('utf8')), f = path.join(DATA, 'pc-confirms.json'); let q = {}; try { q = JSON.parse(fs.readFileSync(f, 'utf8')) || {}; } catch (_) {}
+        const done = new Set((Array.isArray(b.done) ? b.done : []).map((x) => x.kind + x.id)); q.list = (q.list || []).filter((x) => !done.has(x.kind + x.id)); fs.writeFileSync(f, JSON.stringify(q));
+        syncSave({ ...syncConf(), lastConfirms: new Date().toISOString(), confirmsSet: (c.confirmsSet || 0) + (+b.set || 0), confirmsLast: { set: +b.set || 0, already: +b.already || 0, missing: +b.missing || 0 } });
+        return send(res, 200, { ok: true, waiting: q.list.length });
       }
       if (p === '/api/sync/ack' && req.method === 'POST') {
         const b = JSON.parse((await readBody(req, 10000)).toString('utf8')), up = +b.upto || 0, cur = syncConf();

@@ -35,12 +35,19 @@ LoTW automatique
   pas encore envoyés, puis le log en ligne les marque « LOTW envoyé ». Résultat dans journal.txt (lignes « LoTW : »).
   Les fichiers envoyés restent dans le sous-dossier « lotw ».
 
+Confirmations LoTW / eQSL du log en ligne -> Swisslog
+  Les QSL LoTW et eQSL reçues par le log en ligne (Outils › Synchronisation LOTW / eQSL) sont aussi cochées dans votre
+  base Swisslog : seulement les cases « LoTW reçue » / « eQSL reçue » et leur date, et seulement si elles ne le sont pas
+  déjà. Avant la première écriture du jour, une copie de la base est faite dans le sous-dossier « copies-base »
+  (les 5 dernières sont gardées). Résultat dans journal.txt (lignes « Confirmations en ligne -> Swisslog »).
+  Pour que le programme n'écrive jamais dans la base : ajoutez "ecrireConfirmations": false dans config.json.
+
 Mise à jour
   Le programme se met à jour tout seul quand le serveur en a une version plus récente (ligne « Programme mis à jour »).
 
 Bon à savoir
-  - Seuls les NOUVEAUX QSO passent d'un côté à l'autre. Une modification ou une suppression d'un ancien QSO
-    n'est pas synchronisée.
+  - Seuls les NOUVEAUX QSO passent d'un côté à l'autre, avec les cases QSL / LoTW / eQSL. Une autre modification
+    ou une suppression d'un ancien QSO n'est pas synchronisée.
   - Si Swisslog garde la base bloquée pendant qu'il est ouvert, l'envoi se fera au cycle suivant, Swisslog fermé.
   - Clé perdue ou volée : dans le log en ligne, Fichier › Synchroniser avec Swisslog (PC) › Supprimer la clé,
     puis créez-en une nouvelle et retéléchargez ce dossier.

@@ -1398,6 +1398,7 @@ async function winPcSync() {
       el('span', {}, C.hasKey ? `${t('clé active depuis le')} ${fdt(C.created)} — ${t('carnet')} ${C.carnet}` : 'pas encore de clé'),
       el('span', { style: 'flex-basis:100%' }, `${t('Dernier envoi du PC')} : ${fdt(C.lastPush)} (${C.pushed || 0} ${t('QSO reçus au total')}) — ${t('dernière demande du PC')} : ${fdt(C.lastPull)} (${C.pulled || 0} ${t('QSO envoyés au PC')})`),
       el('span', { style: 'flex-basis:100%;' + (C.lastStatus ? '' : 'color:#dc2626') }, C.lastStatus ? `${t('Statuts QSL / LoTW / eQSL repris de Swisslog')} : ${fdt(C.lastStatus)} (${C.statusUpdated || 0} ${t('QSO mis à jour au total')})` : t('Statuts QSL / LoTW / eQSL : jamais reçus — le programme du PC est encore une ancienne version (1 ou 2). Téléchargez « Programme seul (mise à jour) », décompressez-le par-dessus le dossier du PC, puis lancez Desinstaller-synchro.cmd et Installer-synchro-automatique.cmd'))),
+    el('div', { class: 'hint', style: 'margin:0' }, el('b', {}, 'Confirmations en ligne → Swisslog : '), C.lastConfirms ? `${fdt(C.lastConfirms)} — ${C.confirmsSet || 0} QSO cochés dans Swisslog au total` + (C.confirmsLast ? ` (dernier passage : ${C.confirmsLast.set} cochés, ${C.confirmsLast.already} déjà cochés, ${C.confirmsLast.missing} introuvables sur le PC)` : '') : 'pas encore (programme du PC version 6 ou plus, mis à jour tout seul)'),
     C.statusSample && C.statusSample.length ? el('details', { class: 'hint' }, el('summary', {}, el('b', {}, t('Derniers QSO reçus du PC pour les statuts')), C.statusLast ? ` — ${C.statusLast.compared} ${t('comparés')}, ${C.statusLast.updated} ${t('mis à jour')}, ${C.statusLast.unknown} ${t('inconnus en ligne')}` : ''),
       el('div', { style: 'font-family:monospace;font-size:12px;white-space:pre-wrap' }, C.statusSample.map((r) => Object.entries(r).map(([k, v]) => `${k}=${v}`).join('  ')).join('\n'))) : '',
     st,
@@ -6933,6 +6934,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.38'),
+    el('ul', {}, ['Synchronisation avec Swisslog (PC) : les QSL LoTW et eQSL reçues par le log en ligne sont maintenant cochées aussi dans la base Swisslog (cases « reçue » et leur date, seulement si elles ne le sont pas déjà) ; copie de sécurité de la base avant, une fois par jour (dossier copies-base) ; la 1re fois, les confirmations des 60 derniers jours', 'Programme du PC version 6 (mise à jour automatique) ; pour ne jamais écrire dans la base : "ecrireConfirmations": false dans config.json'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.37'),
     el('ul', {}, ['Liste des QSL LoTW / eQSL : le mode affiché est celui du QSO dans votre carnet (FT4, et non « MFSK » comme LoTW l’écrit) ; le mode du QSO n’est jamais modifié par une confirmation'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.36'),

@@ -2,12 +2,13 @@
 #  - PC -> en ligne : les nouveaux QSO de la base Swisslog (.mdb) sont envoyés au log en ligne (sans doublon)
 #  - en ligne -> PC : les QSO faits dans le log en ligne arrivent dans un fichier ADIF à importer dans Swisslog
 #  - statuts : les cases QSL / LoTW / eQSL cochées dans Swisslog (et les envois Club Log…) sont reprises par les QSO déjà en ligne
+#  - confirmations : les QSL LoTW / eQSL reçues par le log en ligne sont cochées aussi dans la base Swisslog (copie de sécurité de la base avant, une fois par jour)
 #  - LoTW : les QSO préparés par le log en ligne sont signés et envoyés avec TQSL de ce PC, puis marqués « LOTW envoyé »
 #  - mise à jour : le programme se met à jour tout seul quand le serveur en a une version plus récente
 # Réglages : config.json (même dossier). Journal : journal.txt. État : etat.json (dernier QSO envoyé).
 # Lancement : Synchroniser-maintenant.cmd (une fois) ou Installer-synchro-automatique.cmd (toutes les X minutes).
 param([switch]$Once)
-$AGENT = '5'   # version du programme (comparée à celle du serveur)
+$AGENT = '6'   # version du programme (comparée à celle du serveur)
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $logFile = Join-Path $here 'journal.txt'
@@ -166,6 +167,75 @@ function Pull {
   return [int]$r.n
 }
 
+# ---------------------------------------------------------------- confirmations en ligne -> PC
+# Les QSL LoTW / eQSL reçues par le log en ligne sont cochées dans la base Swisslog (L_LOTW_RECEIVED / L_eQSL_RECEIVED et leur date).
+# Seulement ces 2 champs, seulement s'ils ne sont pas déjà cochés ; QSO retrouvé par indicatif, date, bande et heure (30 min au plus).
+# Avant la 1re écriture du jour : copie de la base dans le dossier copies-base (les 5 dernières sont gardées).
+# Pour ne jamais écrire dans la base : "ecrireConfirmations": false dans config.json.
+function Backup-Mdb {
+  $mdb = [string]$conf.baseSwisslog; $dir = Join-Path $here 'copies-base'; New-Item -ItemType Directory -Force -Path $dir | Out-Null
+  $f = Join-Path $dir ((Split-Path $mdb -Leaf) + '.' + (Get-Date -Format 'yyyyMMdd') + '.bak')
+  if (Test-Path $f) { return }
+  $src = [IO.File]::Open($mdb, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
+  try { $dst = [IO.File]::Create($f); try { $src.CopyTo($dst) } finally { $dst.Close() } } finally { $src.Close() }
+  Log ("Copie de sécurité de la base Swisslog : " + $f)
+  Get-ChildItem $dir -Filter '*.bak' | Sort-Object LastWriteTime -Descending | Select-Object -Skip 5 | Remove-Item -Force -ErrorAction SilentlyContinue
+}
+function ColType($cn, [string]$col) {
+  try { $cmd = $cn.CreateCommand(); $cmd.CommandText = "SELECT TOP 1 [$col] FROM LOGBOOK"; $rd = $cmd.ExecuteReader(); try { return $rd.GetFieldType(0) } finally { $rd.Close() } } catch { return $null }
+}
+function Yes($v) { return ($v -eq 1 -or $v -eq -1 -or $v -eq $true -or ([string]$v -match '^(y|yes|true|oui|-1|1)$')) }
+function Secs([string]$t) { $d = ($t -replace '^\d{4}-\d\d-\d\d ', '') -replace '[^0-9]', ''; $d = $d.PadRight(6, '0'); return [int]$d.Substring(0, 2) * 3600 + [int]$d.Substring(2, 2) * 60 + [int]$d.Substring(4, 2) }
+function Confirms {
+  if ($conf.ecrireConfirmations -eq $false) { return }
+  $r = Invoke-RestMethod -Uri ($base + '/api/sync/confirms') -Method Get -Headers $headers -TimeoutSec 120
+  if (-not $r.list -or @($r.list).Count -eq 0) { return }
+  $todo = @($r.list | Where-Object { -not $_.gone })
+  $done = New-Object System.Collections.Generic.List[object]; $set = 0; $already = 0; $miss = 0
+  foreach ($q in @($r.list | Where-Object { $_.gone })) { $done.Add(@{ id = $q.id; kind = $q.kind }) }
+  if ($todo.Count -gt 0) {
+    Backup-Mdb
+    $cn = Open-Mdb
+    try {
+      $bands = @{}; foreach ($b in (Query $cn 'SELECT * FROM BANDS')) { $bands[[string]$b['BANDID']] = ([string]$b['BAND']).ToLower().Trim() }
+      $T = @{}; foreach ($k in @('L_LOTW_RECEIVED', 'L_LOTW_RECEIVED_date', 'L_eQSL_RECEIVED', 'L_eQSL_RECEIVED_date')) { $T[$k] = ColType $cn $k }
+      foreach ($q in $todo) {
+        $pre = $(if ($q.kind -eq 'eqsl') { 'L_eQSL' } else { 'L_LOTW' }); $fy = $pre + '_RECEIVED'; $fd = $pre + '_RECEIVED_date'
+        if (-not $T[$fy]) { $miss++; $done.Add(@{ id = $q.id; kind = $q.kind }); continue }
+        $d = [datetime]::ParseExact([string]$q.date, 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)
+        $cmd = $cn.CreateCommand(); $cmd.CommandText = 'SELECT * FROM LOGBOOK WHERE L_CALL = ? AND L_DATE >= ? AND L_DATE < ?'
+        [void]$cmd.Parameters.Add('c', [Data.OleDb.OleDbType]::VarWChar); $cmd.Parameters[0].Value = [string]$q.call
+        [void]$cmd.Parameters.Add('d1', [Data.OleDb.OleDbType]::Date); $cmd.Parameters[1].Value = $d
+        [void]$cmd.Parameters.Add('d2', [Data.OleDb.OleDbType]::Date); $cmd.Parameters[2].Value = $d.AddDays(1)
+        $da = New-Object System.Data.OleDb.OleDbDataAdapter $cmd; $t = New-Object System.Data.DataTable; [void]$da.Fill($t)
+        $best = $null; $bd = 99999; $qs = Secs ([string]$q.time)
+        foreach ($row in $t.Rows) {
+          $bn = $bands[[string]$row['L_BANDID']]; if ($q.band -and $bn -and $bn -ne [string]$q.band) { continue }
+          $tv = $row['L_TIME']; if ($tv -is [datetime]) { $tv = $tv.ToString('HHmmss') }
+          $dt = [Math]::Abs((Secs ([string]$tv)) - $qs); if ($dt -lt $bd) { $bd = $dt; $best = $row }
+        }
+        if (-not $best -or $bd -gt 1800) { $miss++; $done.Add(@{ id = $q.id; kind = $q.kind }); continue }
+        if (Yes $best[$fy]) { $already++; $done.Add(@{ id = $q.id; kind = $q.kind }); continue }
+        $vy = $(if ($T[$fy] -eq [bool]) { $true } elseif ($T[$fy] -eq [string]) { 'Y' } else { -1 })
+        $rd = [datetime]::ParseExact([string]$q.qslrdate, 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)
+        $u = $cn.CreateCommand()
+        if ($T[$fd]) {
+          $u.CommandText = "UPDATE LOGBOOK SET [$fy] = ?, [$fd] = ? WHERE L_QSONR = ?"
+          $p1 = $u.Parameters.Add('y', $(if ($vy -is [bool]) { [Data.OleDb.OleDbType]::Boolean } elseif ($vy -is [string]) { [Data.OleDb.OleDbType]::VarWChar } else { [Data.OleDb.OleDbType]::Integer })); $p1.Value = $vy
+          $p2 = $u.Parameters.Add('d', $(if ($T[$fd] -eq [datetime]) { [Data.OleDb.OleDbType]::Date } else { [Data.OleDb.OleDbType]::VarWChar })); $p2.Value = $(if ($T[$fd] -eq [datetime]) { $rd } else { $rd.ToString('yyyy-MM-dd') })
+        } else {
+          $u.CommandText = "UPDATE LOGBOOK SET [$fy] = ? WHERE L_QSONR = ?"
+          $p1 = $u.Parameters.Add('y', $(if ($vy -is [bool]) { [Data.OleDb.OleDbType]::Boolean } elseif ($vy -is [string]) { [Data.OleDb.OleDbType]::VarWChar } else { [Data.OleDb.OleDbType]::Integer })); $p1.Value = $vy
+        }
+        $p3 = $u.Parameters.Add('n', [Data.OleDb.OleDbType]::Integer); $p3.Value = [int]$best['L_QSONR']
+        [void]$u.ExecuteNonQuery(); $set++; $done.Add(@{ id = $q.id; kind = $q.kind })
+      }
+    } finally { $cn.Close() }
+  }
+  $a = Post-Json '/api/sync/confirms/ack' @{ done = $done; set = $set; already = $already; missing = $miss }
+  if ($set -gt 0 -or $miss -gt 0) { Log ("Confirmations en ligne -> Swisslog : " + $set + " cochée(s), " + $already + " déjà cochée(s), " + $miss + " QSO introuvable(s) sur le PC" + $(if ([int]$a.waiting -gt 0) { " ; encore " + $a.waiting + " au prochain passage" } else { "" })) }
+}
+
 # ---------------------------------------------------------------- LoTW : signature et envoi avec TQSL de ce PC
 function Find-Tqsl {
   foreach ($t in @([string]$conf.tqsl, "${env:ProgramFiles(x86)}\TrustedQSL\tqsl.exe", "$env:ProgramFiles\TrustedQSL\tqsl.exe", 'C:\Program Files (x86)\TrustedQSL\tqsl.exe', 'C:\Program Files\TrustedQSL\tqsl.exe')) {
@@ -216,6 +286,7 @@ function Cycle {
   try { [void](Push) } catch { Log ("ERREUR PC -> en ligne : " + (ErrText $_)) }
   try { [void](Pull) } catch { Log ("ERREUR en ligne -> PC : " + (ErrText $_)) }
   try { Status } catch { Log ("ERREUR statuts : " + (ErrText $_)) }
+  try { Confirms } catch { Log ("ERREUR confirmations -> Swisslog : " + (ErrText $_)) }
   try { Lotw } catch { Log ("ERREUR LoTW : " + (ErrText $_)) }
 }
 $script:serverAgent = $null
