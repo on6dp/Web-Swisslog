@@ -99,7 +99,12 @@ const yn = (v) => (v === 'Y' ? '☑' : '☐');
 // champ du JSON « extra » d'un QSO (lu une fois par ligne)
 const xf = (q, k) => { if (q._x === undefined) { try { q._x = JSON.parse(q.extra || '{}') || {}; } catch (_) { q._x = {}; } } return q._x[k]; };
 // cases Club Log du carnet (dans « extra », comme les champs ADIF CLUBLOG_QSO_UPLOAD_STATUS / _DATE) : [champ, champ date, libellé]
-const XFLAG = { clublog_sent: ['clublog_qso_upload_status', 'clublog_qso_upload_date', 'Club Log envoyé'], clublog_rcvd: ['clublog_qsl_rcvd', 'clublog_qslrdate', 'Club Log reçu'] };
+const XFLAG = { clublog_sent: ['clublog_qso_upload_status', 'clublog_qso_upload_date', 'Club Log envoyé'], clublog_rcvd: ['clublog_qsl_rcvd', 'clublog_qslrdate', 'Club Log reçu'],
+  qrzcom_sent: ['qrzcom_qso_upload_status', 'qrzcom_qso_upload_date', 'QRZ Logbook envoyé'], hamlogon_sent: ['hamlogonline_qso_upload_status', 'hamlogonline_qso_upload_date', 'HAMLOG.ONLINE envoyé'],
+  hamlogeu_sent: ['hamlogeu_qso_upload_status', 'hamlogeu_qso_upload_date', 'HAMLOG.EU envoyé'], hamqth_sent: ['hamqth_qso_upload_status', 'hamqth_qso_upload_date', 'HamQTH envoyé'],
+  hrdlog_sent: ['hrdlog_qso_upload_status', 'hrdlog_qso_upload_date', 'HRDLOG envoyé'] };
+// infobulle d'une case « envoyé » : date d'envoi
+const xsentTip = (q, k) => { const d = xf(q, XFLAG[k][1]); return d ? `${XFLAG[k][2]} le ${String(d).replace(/^(\d{4})-?(\d{2})-?(\d{2}).*/, '$3/$2/$1')}` : ''; };
 const COLS = [
   ['id', 'N° record interne', (q) => q.id, 'r'],
   ['qso_date', 'Date', (q) => fmtDate(q.qso_date)],
@@ -134,6 +139,12 @@ const COLS = [
   ['time_off', 'Fin', (q) => (q.time_off || '').slice(0, 5)],
   ['comment', 'Commentaire', (q) => q.comment, 't'],
   ['station_callsign', 'Station', (q) => q.station_callsign],
+  // envois aux carnets en ligne (Fenêtre › Colonnes… pour les afficher) : case cochée = envoyé, date dans l'infobulle
+  ['qrzcom_sent', 'QRZ_TX', (q) => yn(xf(q, 'qrzcom_qso_upload_status')), 'c'],
+  ['hamlogon_sent', 'HAMLOG.ONLINE_TX', (q) => yn(xf(q, 'hamlogonline_qso_upload_status')), 'c'],
+  ['hamlogeu_sent', 'HAMLOG.EU_TX', (q) => yn(xf(q, 'hamlogeu_qso_upload_status')), 'c'],
+  ['hamqth_sent', 'HAMQTH_TX', (q) => yn(xf(q, 'hamqth_qso_upload_status')), 'c'],
+  ['hrdlog_sent', 'HRDLOG_TX', (q) => yn(xf(q, 'hrdlog_qso_upload_status')), 'c'],
 ];
 const DEFAULT_VISIBLE = COLS.slice(0, 24).map((c) => c[0]);
 let visible = store.get('cols', DEFAULT_VISIBLE).filter((k) => COLS.some((c) => c[0] === k));
@@ -767,7 +778,7 @@ const COL_RENAME = { lotw_rcvd: 'LOTW_RX', lotw_sent: 'LOTW_TX', eqsl_rcvd: 'eQS
 function flagField(c) { if (SPQ_FLAGS.has(c[0])) return c[0]; const d = c[4]; return d && SPQ_FLAGS.has(d.field) && !d.agg && !d.fn ? d.field : null; }
 function xflagBox(q, k) {
   const [f, fd, lab] = XFLAG[k], on = () => xf(q, f) === 'Y';
-  const b = el('button', { class: 'flagck' + (on() ? ' on' : ''), role: 'checkbox', 'aria-checked': on() ? 'true' : 'false', 'aria-label': `${lab} ${q.call}`, title: `${lab} : clic pour ${on() ? 'démarquer' : 'marquer'}`, ondblclick: (e) => e.stopPropagation(),
+  const b = el('button', { class: 'flagck' + (on() ? ' on' : ''), role: 'checkbox', 'aria-checked': on() ? 'true' : 'false', 'aria-label': `${lab} ${q.call}`, title: (on() && xsentTip(q, k) ? xsentTip(q, k) + ' — ' : '') + `${lab} : clic pour ${on() ? 'démarquer' : 'marquer'}`, ondblclick: (e) => e.stopPropagation(),
     onclick: async (e) => { e.stopPropagation(); const nv = on() ? 'N' : 'Y'; b.disabled = true;
       try { await jpost('/api/bulk', { filters: { ids: [q.id] }, action: 'set', set: {}, extra: { [f]: nv === 'Y' ? 'Y' : '', [fd]: nv === 'Y' ? new Date().toISOString().slice(0, 10).replace(/-/g, '') : '' } });
         xf(q, f); q._x[f] = nv === 'Y' ? 'Y' : undefined; b.classList.toggle('on', nv === 'Y'); b.setAttribute('aria-checked', nv === 'Y' ? 'true' : 'false'); b.title = `${lab} : clic pour ${nv === 'Y' ? 'démarquer' : 'marquer'}`; }
@@ -6998,6 +7009,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.56'),
+    el('ul', {}, ['Carnet : nouvelles colonnes QRZ_TX, HAMLOG.ONLINE_TX, HAMLOG.EU_TX, HAMQTH_TX et HRDLOG_TX (à ajouter par le choix des colonnes) — case cochée = QSO envoyé à ce carnet en ligne (automatiquement ou par « Télécharger le log »), date d’envoi dans l’infobulle ; un clic coche / décoche'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.55'),
     el('ul', {}, ['Bouton 👁 sur un mot de passe ou une clé déjà enregistré(e) (carnets en ligne : Club Log, eQSL, HamQTH, HRDLOG, LoTW ; Callbook : QRZ, QRZCQ, HamQTH) : après votre mot de passe de connexion à SWISSLOG Web, la valeur enregistrée s’affiche dans le champ. 5 erreurs → 15 minutes d’attente'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.54'),
