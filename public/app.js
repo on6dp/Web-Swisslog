@@ -7009,6 +7009,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.57'),
+    el('ul', {}, ['Club Log › Obtenir les confirmations : si Club Log répond HTTP 500 pour tout l’historique (gros log), nouvel essai sur la dernière année, puis sur les 60 derniers jours, avant d’abandonner'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.56'),
     el('ul', {}, ['Carnet : nouvelles colonnes QRZ_TX, HAMLOG.ONLINE_TX, HAMLOG.EU_TX, HAMQTH_TX et HRDLOG_TX (à ajouter par le choix des colonnes) — case cochée = QSO envoyé à ce carnet en ligne (automatiquement ou par « Télécharger le log »), date d’envoi dans l’infobulle ; un clic coche / décoche'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.55'),
