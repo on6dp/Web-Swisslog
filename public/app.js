@@ -54,7 +54,7 @@ const hhmmss = (t) => { const d = String(t || '').replace(/\D/g, ''); return d.l
 // si le champ est vide, on le dit dans le champ lui-même au lieu de ne rien faire
 function eyeToggle(i, b) {
   const show = i.type === 'password'; i.type = show ? 'text' : 'password'; if (b) b.classList.toggle('on', show);
-  if (show && !i.value && /enregistr/.test(i.placeholder || '')) { i.dataset.ph = i.placeholder; i.placeholder = TR_('Non affiché (sécurité) : retapez-le ici pour le voir'); i.focus(); }
+  if (show && !i.value && /enregistr/.test(i.placeholder || '')) { i.dataset.ph = i.placeholder; i.placeholder = TR_('Caché (sécurité) : retapez-le'); i.focus(); }
   else if (!show && i.dataset.ph) { i.placeholder = i.dataset.ph; delete i.dataset.ph; }
 }
 const fmtFreq = (k) => (k ? (k >= 2400000 ? Math.round(k) : Math.round(k * 1000) / 1000).toString() : ''); // QO-100 (≥ 2 400 000 kHz) : sans décimales
@@ -2254,7 +2254,7 @@ async function winOnlineLogs() {
     ['HAMLOG.EU', el('div', { class: 'olp' }, auto('hamlog'), silent('hamlog'), el('div', { class: 'olr', style: 'justify-content:flex-end' }, tmo('hamlog')), table('hamlog', 'Mot de passe'), el('p', { class: 'hint' }, 'HAMLOG.EU (comme dans Swisslog) : l’envoi n’est pas encore pris en charge (les réglages sont gardés).'))],
     ['HAMLOG.ONLINE', hloTab()],
     ['HAMQTH', el('div', { class: 'olp' }, auto('hamqth'), silent('hamqth'), el('div', { class: 'olf' }, tx('hamqth', 'call', 'Indicatif :'), sec('hamqth', 'password', 'Mot de passe :'), tmo('hamqth')),
-      el('div', { class: 'olr', style: 'justify-content:center' }, el('button', { title: 'Enregistrez d’abord (OK) si vous venez de changer le mot de passe', onclick: async (ev) => { ev.target.disabled = true; try { const r = await jpost('/api/hamqth/test', {}); infoWin(r.lines.join('\n')); } catch (e) { alertWin(e.message); } ev.target.disabled = false; } }, '🧪 Tester')),
+      el('div', { class: 'olr', style: 'justify-content:center' }, el('button', { title: 'Vérifie auprès de HamQTH le mot de passe tapé dans le champ (ou, s’il est vide, celui qui est enregistré)', onclick: async (ev) => { ev.target.disabled = true; try { const r = await jpost('/api/hamqth/test', { call: out.hamqth.call ? out.hamqth.call() : '', password: out.hamqth.password() }); infoWin(r.lines.join('\n')); } catch (e) { alertWin(e.message); } ev.target.disabled = false; } }, '🧪 Tester')),
       el('p', { class: 'hint' }, 'Indicatif et mot de passe de votre compte hamqth.com. Si HamQTH refuse la connexion, l’envoi automatique est désactivé (sinon chaque QSO refait une tentative et HamQTH bloque le compte) : corrigez, testez, puis recochez-le.'))],
     ['HRDLOG', el('div', { class: 'olp' }, auto('hrdlog'), silent('hrdlog'), ck('hrdlog', 'onair', 'Statut sur l’air : envoyer périodiquement la fréquence, le mode, l’indicatif, le transceiver et l’antenne utilisés'),
       el('div', { class: 'olf' }, tx('hrdlog', 'user', 'Nom d’utilisateur :'), sec('hrdlog', 'code', 'Code d’Upload :'), tmo('hrdlog')))],
@@ -6980,8 +6980,10 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.54'),
+    el('ul', {}, ['HAMQTH › 🧪 Tester vérifie le mot de passe que vous venez de taper, avant de l’enregistrer (champ vide : celui qui est enregistré) ; la réponse dit lequel a été testé'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.53'),
-    el('ul', {}, ['Bouton 👁 des mots de passe et clés : il montre ce que vous tapez ; le mot de passe déjà enregistré n’est jamais renvoyé au navigateur (sécurité), et le champ vide l’indique désormais (« Non affiché (sécurité) : retapez-le ici pour le voir ») au lieu de ne rien faire'].map((t) => el('li', {}, t))),
+    el('ul', {}, ['Bouton 👁 des mots de passe et clés : il montre ce que vous tapez ; le mot de passe déjà enregistré n’est jamais renvoyé au navigateur (sécurité), et le champ vide l’indique désormais (« Caché (sécurité) : retapez-le ») au lieu de ne rien faire'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.52'),
     el('ul', {}, ['HamQTH : si HamQTH refuse la connexion (mot de passe faux, « Too many failed login attempts »), l’envoi automatique vers HamQTH est désactivé au lieu de réessayer à chaque QSO (ce qui bloquait le compte) ; nouveau bouton 🧪 Tester dans Options › Carnets de trafic en ligne › HAMQTH'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.51'),

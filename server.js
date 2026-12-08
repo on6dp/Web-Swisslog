@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '2.53'; // à augmenter à chaque mise à jour publiée
+const VERSION = '2.54'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -2674,7 +2674,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/hamlogon/test' && req.method === 'POST') { try { return send(res, 200, { lines: await olog.hloTest() }); } catch (e) { return send(res, 200, { lines: ['✖ ' + e.message] }); } }
     if (p === '/api/hamlogon/unlink' && req.method === 'POST') return send(res, 200, { msg: await olog.hloUnlink() });
     if (p === '/api/qrz/test' && req.method === 'POST') return send(res, 200, { lines: await olog.qrzTest() });
-    if (p === '/api/hamqth/test' && req.method === 'POST') return send(res, 200, { lines: await olog.hamqthTest() });
+    if (p === '/api/hamqth/test' && req.method === 'POST') { let b = {}; try { b = JSON.parse((await readBody(req, 2000)).toString('utf8') || '{}'); } catch (_) {} return send(res, 200, { lines: await olog.hamqthTest(b) }); }
     if (p === '/api/clublog/test' && req.method === 'POST') {
       const c = olog.conf().clublog; if (!c.token) return send(res, 200, { lines: ['✖ Aucun Token enregistré (collez-le, puis OK, puis refaites le test).'] });
       const api = olog.clublogApi(c), owner = String(c.call || MY_CALL).toUpperCase(), lines = [`Indicatif du compte : ${owner}`];
