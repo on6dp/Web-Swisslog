@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '2.59'; // à augmenter à chaque mise à jour publiée
+const VERSION = '2.60'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1921,6 +1921,8 @@ const server = http.createServer(async (req, res) => {
       const call = (u.searchParams.get('call') || '').toUpperCase();
       const grid = u.searchParams.get('grid');
       const e = lookupCty(call);
+      // régions du DXCC (table des pays de Swisslog) pour la liste du champ Région, et la région probable d'après l'indicatif
+      let regions = [], region = null; try { if (swlctry.ok) { const sw = swlctry.lookup(call, u.searchParams.get('date') || ''); if (sw && sw.code) { regions = swlctry.regionsOf(sw.code); region = sw.region || null; } } } catch (_) {}
       const prev = db.prepare('SELECT id,qso_date,time_on,band,freq,mode,rst_sent,rst_rcvd,name,qth,gridsquare,qsl_rcvd,lotw_rcvd,json_extract(CASE WHEN json_valid(extra) THEN extra END, \'$.qth_name\') qth_name FROM qso WHERE call=? ORDER BY qso_date DESC, time_on DESC LIMIT 50').all(call);
       const last = prev.find((x) => x.name || x.qth || x.gridsquare) || {};
       // Information QSL pour l'indicatif : par bande et mode, QSL envoyée (S) / reçue (R) / électronique (L)
@@ -1934,7 +1936,7 @@ const server = http.createServer(async (req, res) => {
         const w = db.prepare('SELECT band, mode, COUNT(*) n FROM qso WHERE country=? GROUP BY band, mode').all(e.country);
         worked = { qsos: w.reduce((a, b) => a + b.n, 0), bands: [...new Set(w.map((x) => x.band))], modes: [...new Set(w.map((x) => x.mode))] };
       }
-      return send(res, 200, { call, entity: e, geo, qslInfo, prev, last: { name: last.name, qth: last.qth, gridsquare: last.gridsquare }, worked });
+      return send(res, 200, { call, entity: e, geo, qslInfo, regions, region, prev, last: { name: last.name, qth: last.qth, gridsquare: last.gridsquare }, worked });
     }
 
     if (p === '/api/import-rows' && req.method === 'POST') {

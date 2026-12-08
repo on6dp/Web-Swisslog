@@ -3019,6 +3019,7 @@ function qsoForm(mode, data = {}) {
   let extra = {}; try { extra = data.extra ? JSON.parse(data.extra) : {}; } catch (_) {}
   const inp = (k, a = {}) => (f[k] = el('input', { type: 'text', value: data[k] ?? '', 'aria-label': a['aria-label'] || k, ...a }));
   const xin = (k, a = {}) => (f['x:' + k] = el('input', { type: 'text', value: extra[k] ?? '', 'aria-label': a['aria-label'] || k, ...a }));
+  const rgList = el('datalist', { id: 'rgl-' + mode }); // régions du pays DXCC (ZS1 = ZS Western Cape…), remplies par lookup()
   const sel = (k, opts, v, a = {}) => (f[k] = el('select', { 'aria-label': a['aria-label'] || k, ...a }, opts.map((o) => el('option', { value: o, selected: o === v }, o))));
   const ro = (k, a = {}) => (out[k] = el('input', { type: 'text', readonly: true, class: 'ro', 'aria-label': a['aria-label'] || k, ...a }));
   const L = (t, cls) => el('span', { class: 'lbl ' + (cls || '') }, t);
@@ -3059,7 +3060,7 @@ function qsoForm(mode, data = {}) {
     L('Distance:'), el('div', { class: 'pair' }, ro('km', { 'aria-label': 'Distance' }), L('L.P'), ro('kmLp', { 'aria-label': 'Distance long path' })),
     L('Azimut:'), el('div', { class: 'pair' }, ro('az', { 'aria-label': 'Azimut' }), L('L.P'), ro('azLp', { 'aria-label': 'Azimut long path' })),
     L('Dif. Heure:'), ro('utc', { 'aria-label': 'Différence horaire' }), L('DXCC:'), ro('dxcc', { 'aria-label': 'Préfixe DXCC' }),
-    L('Région:'), xin('state', { 'aria-label': 'Région' }), L('S/Région:'), xin('cnty', { 'aria-label': 'Sous-région' }),
+    L('Région:'), el('span', { class: 'rgw' }, xin('state', { 'aria-label': 'Région', list: 'rgl-' + mode, title: 'Région du pays DXCC : tapez ou choisissez dans la liste (table des pays de Swisslog)' }), rgList), L('S/Région:'), xin('cnty', { 'aria-label': 'Sous-région' }),
     L('IOTA:'), inp('iota', { class: 'up', 'aria-label': 'IOTA' }), L('WWFF:'), inp('wwff', { class: 'up', 'aria-label': 'WWFF' }),
     L('ITU:'), el('div', { class: 'pair' }, inp('ituz', { class: 'num', 'aria-label': 'Zone ITU' }), L('WAZ:'), inp('cqz', { class: 'num', 'aria-label': 'Zone WAZ' })),
     L('WAE:'), el('div', { class: 'pair' }, ro('wae', { 'aria-label': 'WAE' }), L('WPX:'), ro('wpx', { 'aria-label': 'WPX' }), L('Incomplet'), inc),
@@ -3280,6 +3281,8 @@ function qsoForm(mode, data = {}) {
         if (force || !f.ituz.value) f.ituz.value = e.ituz;
         out.utc.value = (e.utc - 1).toFixed(1); out.dxcc.value = e.pfx; out.wae.value = e.pfx;
       }
+      rgList.replaceChildren(...(r.regions || []).map((g) => el('option', { value: g.abbr }, `${g.abbr} = ${g.name || ''}`)));
+      if (mode === 'add' && r.region && !f['x:state'].value) f['x:state'].value = r.region;
       if (r.geo) {
         S.lastGeo = { call, ...r.geo, country: r.entity && r.entity.country }; updateCompass();
         out.lon.value = r.geo.lon.toFixed(3); out.lat.value = r.geo.lat.toFixed(3); out.km.value = r.geo.km; out.kmLp.value = r.geo.kmLp; out.az.value = r.geo.az.toFixed(2); out.azLp.value = r.geo.azLp.toFixed(2);
@@ -7009,6 +7012,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.60'),
+    el('ul', {}, ['Fenêtre QSO (ajout / édition) : le champ Région propose la liste des régions du pays DXCC de l’indicatif, comme Swisslog (ex. Afrique du Sud : ZS1 = Western Cape, ZS1-I1 = W.Cape South West AF-064…), d’après la table des pays de Swisslog ; nouveau QSO : la région déduite de l’indicatif est remplie d’office'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.59'),
     el('ul', {}, ['Opérations LoTW : quand « Signer et envoyer à LoTW avec TQSL de mon PC » est coché, le journal le dit (« le programme du PC les signe et les envoie au prochain passage ») au lieu de demander de télécharger le fichier .adi et de le signer à la main'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.58'),
