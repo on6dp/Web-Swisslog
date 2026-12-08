@@ -6896,6 +6896,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.34'),
+    el('ul', {}, ['Guides vidéo commentés à voix haute en anglais (Ryan), allemand (Conrad), néerlandais (Arnaud, voix belge) et italien (Diego) : les 6 vidéos de /video ont maintenant une voix'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.33'),
     el('ul', {}, ['Guide vidéo en italien : /video?lang=it (le guide écrit italien y renvoie)', 'Commentaire audio prêt en anglais, allemand, néerlandais et italien : tools/voix-guide/voix-guide.sh tous (sur le VPS)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.32'),
