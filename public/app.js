@@ -135,7 +135,7 @@ const MENUS = () => ({
       ['Fichier Cabrillo', () => pickFile('.log,.cbr,.txt', 'Cabrillo')], ['Fichier CSV', () => pickFile('.csv,.txt', 'CSV')],
       ['Importe fichiers Access/DBase/Paradox', () => pickFile('.mdb,.MDB,.dbf,.DBF,.db,.DB', 'Access/DBase/Paradox')], ['Importe fichiers Texte', () => pickFile('.txt,.csv,.tsv,.prn', 'Texte')]] }],
     ['Importe / Exporte...Statistiques', null, { sub: [['Importe des statistiques...', () => winStatImport()], ['Exporte des statistiques...', () => winStatExport()]] }], SEP,
-    ['Synchroniser avec Swisslog (PC)…', () => winPcSync()], ['Synchroniser avec Ultimate Remote…', () => winLink()], SEP,
+    ['Synchroniser avec Swisslog (PC)…', () => winPcSync()], ['Synchroniser avec Ultimate Remote…', () => winLink()], ['Programmes externes (API)…', () => winExtApi()], SEP,
     ['Prévisualise...', () => winReports()],
     ["Configuration de l'imprimante...", () => printTable()],
     ['Aperçu', () => winReports({ show: true })], SEP,
@@ -1405,6 +1405,41 @@ async function winPcSync() {
       el('span', { style: 'flex:1' }), el('button', { onclick: () => closeWin(id) }, 'Fermer'))), { w: 860, h: 520, x: 180, y: 40 });
 }
 // Fichier › Synchroniser avec Ultimate Remote : clé que Ultimate Remote utilise pour relever les QSO de ce log
+// Fichier › Programmes externes (API) : clé et mode d'emploi pour qu'un logiciel (JTDX-ON, script…) envoie ses QSO en ADIF
+async function winExtApi() {
+  const id = 'extapi'; if (wins.has(id)) closeWin(id, true);
+  let C; try { C = await api('/api/ext/status'); } catch (e) { return alertWin(e.message); }
+  const fdt = (d) => (d ? new Date(d).toLocaleString('fr-BE') : '—');
+  const st = el('div', { class: 'gmsg' });
+  const ro = (v, w) => el('input', { value: v, readonly: true, style: `width:${w}px;font-family:monospace`, onfocus: (e) => e.target.select() });
+  const copy = (inp) => el('button', { title: 'Copier', onclick: async () => { try { await navigator.clipboard.writeText(inp.value); } catch (_) { inp.select(); document.execCommand('copy'); } st.textContent = TR_('Copié.'); } }, '📋');
+  const url = ro(location.origin + '/api/ext/qso', 420), ping = ro(location.origin + '/api/ext/ping', 420);
+  const keyBox = el('div', { class: 'olr', hidden: true });
+  const make = () => { const go = async () => { try { const k = await jpost('/api/ext/key', {}); const inp = ro(k.key, 470);
+      keyBox.replaceChildren(el('b', {}, 'Clé :'), inp, copy(inp)); keyBox.hidden = false; inp.focus();
+      st.replaceChildren(el('b', { style: 'color:#dc2626' }, 'Copiez la clé maintenant : elle n’est affichée qu’une fois.'), ' ', el('span', {}, 'Collez-la dans le programme qui envoie les QSO.')); } catch (e) { alertWin(e.message); } };
+    if (C.hasKey) warnYesNo('Une clé existe déjà : en créer une nouvelle désactive l’ancienne (il faudra mettre la nouvelle dans vos programmes). Continuer ?', go); else go(); };
+  const pre = (t) => el('pre', { style: 'margin:0;padding:8px 10px;border-radius:8px;background:#0f172a;color:#e2e8f0;font:12px/1.45 ui-monospace,Consolas,monospace;white-space:pre-wrap;user-select:all' }, t);
+  makeWin(id, 'Programmes externes (API)', el('div', { class: 'qsw', style: 'gap:8px' },
+    el('div', { class: 'qph' }, 'Un logiciel de trafic (JTDX-ON, un script…) peut envoyer ses QSO à ce log par internet, en ADIF :'),
+    el('div', { class: 'olf', style: 'align-items:stretch;gap:6px' },
+      el('div', { class: 'olr' }, el('b', {}, 'Adresse (POST) :'), url, copy(url)),
+      el('div', { class: 'olr' }, el('b', {}, 'Test (GET) :'), ping, copy(ping))),
+    el('ul', { class: 'hint', style: 'margin:0 0 0 18px' },
+      el('li', {}, el('b', {}, 'Authentification : '), 'en-tête ', el('code', {}, 'Authorization: Bearer <clé>'), ' (la clé se crée ci-dessous ; une seule clé active à la fois).'),
+      el('li', {}, el('b', {}, 'Corps : '), 'le texte ADIF (', el('code', {}, 'Content-Type: text/plain'), '), de 1 à 1000 QSO terminés par ', el('code', {}, '<EOR>'), ', en-tête ADIF facultatif ; ou du JSON ', el('code', {}, '{"adif":"…"}'), '.'),
+      el('li', {}, el('b', {}, 'Champs : '), 'CALL et QSO_DATE obligatoires ; TIME_ON, BAND ou FREQ, MODE, RST_SENT, RST_RCVD, GRIDSQUARE, STATION_CALLSIGN… comme dans un fichier ADIF. Pays, zones, distance sont calculés.'),
+      el('li', {}, el('b', {}, 'Réponse (JSON) : '), el('code', {}, '{"added":1,"duplicates":0,"rejected":0,"results":[…]}'), ' — doublon = même indicatif, date et bande à 2 minutes près ; le QSO part ensuite vers LoTW, eQSL, Club Log… si l’envoi automatique est activé.')),
+    pre(`curl -X POST ${location.origin}/api/ext/qso \\\n  -H "Authorization: Bearer <clé>" -H "Content-Type: text/plain" \\\n  --data-binary "<CALL:5>DL1AB<QSO_DATE:8>20261208<TIME_ON:6>153000<BAND:3>20m<FREQ:9>14.074000<MODE:3>FT8<RST_SENT:3>-10<RST_RCVD:3>-12<STATION_CALLSIGN:5>ON6DP<EOR>"`),
+    keyBox,
+    el('div', { class: 'olr awbar', style: 'flex-wrap:wrap' }, el('b', {}, 'État : '),
+      el('span', {}, C.hasKey ? `clé active depuis le ${fdt(C.created)} — carnet ${C.carnet}` : 'pas encore de clé'),
+      el('span', { style: 'flex-basis:100%' }, `Dernier envoi : ${fdt(C.lastUse)}${C.lastFrom ? ' (' + C.lastFrom + ')' : ''} — ${C.added || 0} QSO ajoutés au total`)),
+    st,
+    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: make }, C.hasKey ? '🔑 Nouvelle clé' : '🔑 Créer la clé'),
+      C.hasKey ? el('button', { onclick: () => warnYesNo('Supprimer la clé ? Les programmes externes ne pourront plus envoyer de QSO.', async () => { await jpost('/api/ext/key', {}, 'DELETE'); winExtApi(); }) }, '🗑 Supprimer la clé') : '',
+      el('span', { style: 'flex:1' }), el('button', { onclick: () => closeWin(id) }, 'Fermer'))), { w: 900, h: 600, x: 180, y: 40 });
+}
 async function winLink() {
   const id = 'urlink'; if (wins.has(id)) closeWin(id, true);
   let C; try { C = await api('/api/link/status'); } catch (e) { return alertWin(e.message); }
@@ -6896,6 +6931,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.35'),
+    el('ul', {}, ['Fichier › Programmes externes (API) : un logiciel (JTDX-ON, script…) envoie ses QSO en ADIF par HTTPS — POST /api/ext/qso avec l’en-tête « Authorization: Bearer <clé> » ; test : GET /api/ext/ping ; doublons ignorés, envoi automatique vers les carnets en ligne'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.34'),
     el('ul', {}, ['Guides vidéo commentés à voix haute en anglais (Ryan), allemand (Conrad), néerlandais (Arnaud, voix belge) et italien (Diego) : les 6 vidéos de /video ont maintenant une voix'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.33'),

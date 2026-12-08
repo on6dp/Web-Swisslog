@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '2.34'; // à augmenter à chaque mise à jour publiée
+const VERSION = '2.35'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1012,12 +1012,13 @@ const udplogApply = () => { const c = wsjtxConf(), n = n1mmConf(), l = c.slots.m
 // enregistrement en temps réel : doublon = même indicatif, date et bande à 2 minutes près
 function logRealtime(q, src) {
   try {
-    if (!q || !q.call || !q.qso_date) return; q.call = String(q.call).toUpperCase(); if (q.freq) q.freq = Math.round(+q.freq * 1e4) / 1e4; enrich(q);
+    if (!q || !q.call || !q.qso_date) return { error: 'CALL ou QSO_DATE manquant' }; q.call = String(q.call).toUpperCase(); if (q.freq) q.freq = Math.round(+q.freq * 1e4) / 1e4; enrich(q);
     const s = (t) => { t = String(t || '').replace(/:/g, '').padEnd(6, '0'); return +t.slice(0, 2) * 3600 + +t.slice(2, 4) * 60 + +t.slice(4, 6); };
     const dup = db.prepare("SELECT time_on FROM qso WHERE call=? AND qso_date=? AND IFNULL(band,'')=?").all(q.call, q.qso_date, q.band || '').some((r) => Math.abs(s(String(r.time_on || '').replace(/:/g, '')) - s(q.time_on)) <= 120);
-    if (dup) return;
+    if (dup) return { dup: true };
     const r = insertStmt.run(bindRow(q)); sse('udplog', { id: Number(r.lastInsertRowid), call: q.call, src }); onlineUpload(Number(r.lastInsertRowid));
-  } catch (e) { console.error('enregistrement temps réel :', e.message); }
+    return { id: Number(r.lastInsertRowid) };
+  } catch (e) { console.error('enregistrement temps réel :', e.message); return { error: e.message }; }
 }
 udplog.on('adif', (t, k) => { for (const r of parseAdif(t)) logRealtime(adifToRow(r), k); });
 udplog.on('row', (q, k) => logRealtime(adifToRow(q), k));
@@ -1277,6 +1278,18 @@ function linkWho(tok) {
   if (!TENANT && typeof tenants !== 'undefined' && tenants) { const u = tenants.get(m[1]); if (u && u.status === 'active' && eq(linkConf(tenants.dirOf(u.call)).hash)) return { tenant: u.call }; }
   return null;
 }
+// ---------------------------------------------------------------- programmes externes (logiciels de trafic, scripts) : envoi de QSO en ADIF par HTTPS
+// DATA/ext.json : { hash (sha256 de la clé), created, lastUse, added } ; clé = <owner|INDICATIF>.<secret>, en-tête « Authorization: Bearer <clé> »
+const EXT_FILE = path.join(DATA, 'ext.json');
+const extConf = (dir = DATA) => readJson(path.join(dir, 'ext.json'));
+const extSave = (c) => fs.writeFileSync(EXT_FILE, JSON.stringify(c, null, 1), { mode: 0o600 });
+function extWho(tok) {
+  const m = /^([A-Za-z0-9/_-]{1,20})\.([a-f0-9]{48})$/.exec(String(tok || '')); if (!m) return null;
+  const eq = (h) => h && h.length === 64 && crypto.timingSafeEqual(Buffer.from(h), Buffer.from(sha(tok)));
+  if (m[1] === syncPrefix()) return eq(extConf().hash) ? 'self' : null;
+  if (!TENANT && typeof tenants !== 'undefined' && tenants) { const u = tenants.get(m[1]); if (u && u.status === 'active' && eq(extConf(tenants.dirOf(u.call)).hash)) return { tenant: u.call }; }
+  return null;
+}
 // statuts venus de Swisslog (PC) pour des QSO déjà en ligne : on ne fait qu'ajouter (une case cochée sur le PC se coche en ligne ; on ne décoche jamais,
 // car le log en ligne a pu recevoir lui-même une confirmation LoTW / eQSL) ; dates et statuts d'envoi aux carnets en ligne repris s'ils manquent
 function applyPcStatus(d, list) {
@@ -1489,9 +1502,9 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/logout') { auth.logout(req); return send(res, 200, { ok: true }, undefined, { 'Set-Cookie': `sid=; Path=/; HttpOnly; SameSite=Strict${secure}; Max-Age=0` }); }
       // programme de synchronisation du PC : clé « Bearer » au lieu de la session
       let bearerOk = false;
-      if ((p.startsWith('/api/sync/') || p.startsWith('/api/link/')) && /^Bearer /i.test(String(req.headers.authorization || ''))) {
-        const tok = String(req.headers.authorization).slice(7).trim(), who = p.startsWith('/api/link/') ? linkWho(tok) : syncWho(tok);
-        if (!who) { await new Promise((ok) => setTimeout(ok, 500)); return send(res, 401, { error: 'Clé de synchronisation invalide' }); }
+      if ((p.startsWith('/api/sync/') || p.startsWith('/api/link/') || p.startsWith('/api/ext/')) && /^Bearer /i.test(String(req.headers.authorization || ''))) {
+        const tok = String(req.headers.authorization).slice(7).trim(), who = p.startsWith('/api/link/') ? linkWho(tok) : p.startsWith('/api/ext/') ? extWho(tok) : syncWho(tok);
+        if (!who) { await new Promise((ok) => setTimeout(ok, 500)); return send(res, 401, { error: p.startsWith('/api/ext/') ? 'Clé API invalide' : 'Clé de synchronisation invalide' }); }
         if (who.tenant) return tenants.proxy(req, res, who.tenant);
         bearerOk = true;
       }
@@ -1558,6 +1571,33 @@ const server = http.createServer(async (req, res) => {
         db.prepare('DELETE FROM qso_grp_qso WHERE qso NOT IN (SELECT id FROM qso)').run(); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
       dupPlan = null;
       return send(res, 200, { n, nf });
+    }
+    // Fichier › Programmes externes (API) : un logiciel envoie ses QSO en ADIF (POST /api/ext/qso, clé « Bearer »)
+    if (p.startsWith('/api/ext/')) {
+      const isBearer = /^Bearer /i.test(String(req.headers.authorization || ''));
+      if (isBearer && extWho(String(req.headers.authorization).slice(7).trim()) !== 'self') return send(res, 401, { error: 'Clé API invalide' });
+      const c = extConf();
+      if (p === '/api/ext/status' && req.method === 'GET' && !isBearer) { const { hash, ...pub } = c; return send(res, 200, { ...pub, hasKey: !!hash, carnet: dbName }); }
+      if (p === '/api/ext/key' && req.method === 'POST' && !isBearer) {
+        const tok = `${syncPrefix()}.${crypto.randomBytes(24).toString('hex')}`; extSave({ hash: sha(tok), created: new Date().toISOString(), added: 0 }); return send(res, 200, { key: tok });
+      }
+      if (p === '/api/ext/key' && req.method === 'DELETE' && !isBearer) { extSave({}); return send(res, 200, { ok: true }); }
+      if (!isBearer) return send(res, 403, { error: 'clé requise (en-tête Authorization: Bearer <clé>)' });
+      if (p === '/api/ext/ping' && req.method === 'GET') return send(res, 200, { ok: true, call: stationCall(), carnet: dbName, version: VERSION });
+      // corps : texte ADIF (1 à 1000 enregistrements terminés par <EOR>, en-tête facultatif) ou JSON { "adif": "…" } ; doublon = même indicatif, date et bande à 2 min près
+      if (p === '/api/ext/qso' && req.method === 'POST') {
+        const raw = (await readBody(req, 5 * 1024 * 1024)).toString('utf8'); let text = raw;
+        if (/json/i.test(String(req.headers['content-type'] || '')) || /^\s*\{/.test(raw)) { try { text = String(JSON.parse(raw).adif || ''); } catch (_) { return send(res, 400, { error: 'JSON invalide : attendu { "adif": "<CALL:…>…<EOR>" }' }); } }
+        const recs = parseAdif(text); if (!recs.length) return send(res, 400, { error: 'aucun enregistrement ADIF (<CALL:…>…<EOR>) trouvé' });
+        if (recs.length > 1000) return send(res, 413, { error: 'au plus 1000 QSO par envoi' });
+        const out = { added: 0, duplicates: 0, rejected: 0, results: [] };
+        recs.forEach((r, i) => { const q = adifToRow(r), x = logRealtime(q, 'api'), e = { record: i + 1, call: q && q.call ? String(q.call).toUpperCase() : '' };
+          if (x && x.id) { out.added++; e.status = 'added'; e.id = x.id; } else if (x && x.dup) { out.duplicates++; e.status = 'duplicate'; } else { out.rejected++; e.status = 'rejected'; e.error = (x && x.error) || 'illisible'; }
+          out.results.push(e); });
+        extSave({ ...extConf(), lastUse: new Date().toISOString(), added: (c.added || 0) + out.added, lastFrom: String(req.headers['user-agent'] || '').slice(0, 80) });
+        return send(res, out.added || out.duplicates ? 200 : 422, out);
+      }
+      return send(res, 404, { error: 'inconnu' });
     }
     // Fichier › Synchroniser avec Ultimate Remote : clé (fenêtre) et relève des QSO par Ultimate Remote (clé « Bearer »)
     if (p.startsWith('/api/link/')) {
