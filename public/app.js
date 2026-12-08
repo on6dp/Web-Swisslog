@@ -6933,6 +6933,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.37'),
+    el('ul', {}, ['Liste des QSL LoTW / eQSL : le mode affiché est celui du QSO dans votre carnet (FT4, et non « MFSK » comme LoTW l’écrit) ; le mode du QSO n’est jamais modifié par une confirmation'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.36'),
     el('ul', {}, ['Synchronisation LOTW / eQSL, onglet « Liste des QSL » : toutes les confirmations reçues sont listées, les nouvelles en vert en tête, celles déjà cochées (par exemple venues de Swisslog sur le PC) avec « déjà cochée » ; le compte (nouvelles / total) est dans le nom de l’onglet ; en rouvrant la fenêtre, les listes de la dernière synchronisation réapparaissent'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.35'),
