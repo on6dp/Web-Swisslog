@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '2.50'; // à augmenter à chaque mise à jour publiée
+const VERSION = '2.51'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -654,7 +654,16 @@ function markUploaded(id, results) {
   const d = new Date().toISOString().slice(0, 10); for (const r of ok) { x[UPKEY[r.svc] + '_qso_upload_status'] = 'Y'; x[UPKEY[r.svc] + '_qso_upload_date'] = d; }
   db.prepare('UPDATE qso SET extra=? WHERE id=?').run(JSON.stringify(x), id);
 }
-function onlineUpload(id) { try { const q = db.prepare('SELECT * FROM qso WHERE id=?').get(id); if (!q) return; olog.upload(q, rowToAdif(q)).then((r) => { markUploaded(id, r); if (r.length) sse('olog', { id, call: q.call, results: r }); }).catch(() => {}); } catch (_) {} }
+// envoi d'un nouveau QSO aux carnets en ligne ; un service injoignable ou trop lent (eQSL…) est réessayé seul après 2, 10 puis 30 minutes,
+// et l'avertissement n'apparaît qu'après le dernier essai manqué
+const OL_RETRY = [2, 10, 30];
+function onlineUpload(id, only, tries = 0) {
+  try { const q = db.prepare('SELECT * FROM qso WHERE id=?').get(id); if (!q) return;
+    olog.upload(q, rowToAdif(q), only).then((r) => { markUploaded(id, r);
+      const later = r.filter((x) => !x.ok && x.transient && x.key && tries < OL_RETRY.length);
+      for (const x of later) setTimeout(() => onlineUpload(id, x.key, tries + 1), OL_RETRY[tries] * 60000).unref?.();
+      const show = r.filter((x) => !later.includes(x)).map((x) => (tries && x.ok ? { ...x, msg: x.msg + ` (${tries + 1}e essai)` } : !x.ok && tries ? { ...x, msg: x.msg + ` — ${tries + 1} essais` } : x));
+      if (show.length) sse('olog', { id, call: q.call, results: show }); }).catch(() => {}); } catch (_) {} }
 // Outils › Club Log › Définir le DXCC à partir de Club Log : DXCC, pays, continent, zone CQ de chaque QSO selon Club Log (API dxcc, clé API requise)
 function clublogDxcc(o) {
   return qsync.run('cldxcc', async (j) => {

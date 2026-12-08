@@ -6971,6 +6971,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.51'),
+    el('ul', {}, ['Envoi automatique aux carnets en ligne : un service trop lent ou injoignable (souvent eQSL, « délai dépassé ») est réessayé seul après 2, 10 puis 30 minutes ; l’avertissement n’apparaît plus qu’après le dernier essai manqué', 'eQSL : au moins 30 secondes d’attente de la réponse (au lieu de 5) ; un QSO déjà présent sur eQSL n’est plus signalé comme une erreur'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.50'),
     el('ul', {}, ['QO-100 : fréquence au kHz près, sans décimales (2400042 au lieu de 2400041.811), dans le carnet, la fenêtre d’édition et les QSO qui arrivent (WSJT-X, Ultimate Remote, ADIF…)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.49'),
