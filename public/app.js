@@ -6971,6 +6971,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.45'),
+    el('ul', {}, ['Programme du PC version 11 : journal.txt indique aussi combien de statuts LoTW / eQSL ont été mis à « Confirmed » (avant, ces passages n’écrivaient rien dans le journal)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.44'),
     el('ul', {}, ['Confirmations en ligne → Swisslog : nouvelle reprise, pour mettre aussi le statut « Confirmed » sur les QSO cochés par la version 9 du programme du PC'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.43'),

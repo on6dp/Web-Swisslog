@@ -8,7 +8,7 @@
 # Réglages : config.json (même dossier). Journal : journal.txt. État : etat.json (dernier QSO envoyé).
 # Lancement : Synchroniser-maintenant.cmd (une fois) ou Installer-synchro-automatique.cmd (toutes les X minutes).
 param([switch]$Once)
-$AGENT = '10'   # version du programme (comparée à celle du serveur)
+$AGENT = '11'   # version du programme (comparée à celle du serveur)
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $logFile = Join-Path $here 'journal.txt'
@@ -193,7 +193,7 @@ function Confirms {
   $r = Invoke-RestMethod -Uri ($base + '/api/sync/confirms') -Method Get -Headers $headers -TimeoutSec 120
   if (-not $r.list -or @($r.list).Count -eq 0) { return }
   $todo = @($r.list | Where-Object { -not $_.gone })
-  $done = New-Object System.Collections.Generic.List[object]; $missing = New-Object System.Collections.Generic.List[object]; $set = 0; $already = 0; $miss = 0; $diag = 0
+  $done = New-Object System.Collections.Generic.List[object]; $missing = New-Object System.Collections.Generic.List[object]; $set = 0; $already = 0; $miss = 0; $diag = 0; $stset = 0
   foreach ($q in @($r.list | Where-Object { $_.gone })) { $done.Add(@{ id = $q.id; kind = $q.kind }) }
   if ($todo.Count -gt 0) {
     Backup-Mdb
@@ -239,7 +239,7 @@ function Confirms {
         $fs = $colMap[$kk + '_s']; $setSt = ($fs -and $types[$fs] -eq [string] -and [string]$best[$fs] -ne 'Confirmed')
         if (Yes $best[$fy]) {
           if ($setSt) { $us = $cn.CreateCommand(); $us.CommandText = "UPDATE LOGBOOK SET [$fs] = ? WHERE L_QSONR = ?"; $ps1 = $us.Parameters.Add('s', [Data.OleDb.OleDbType]::VarWChar); $ps1.Value = 'Confirmed'
-            $ps2 = $us.Parameters.Add('n', [Data.OleDb.OleDbType]::Integer); $ps2.Value = [int]$best['L_QSONR']; [void]$us.ExecuteNonQuery() }
+            $ps2 = $us.Parameters.Add('n', [Data.OleDb.OleDbType]::Integer); $ps2.Value = [int]$best['L_QSONR']; [void]$us.ExecuteNonQuery(); $stset++ }
           $already++; $done.Add(@{ id = $q.id; kind = $q.kind }); continue
         }
         $vy = $(if ($types[$fy] -eq [bool]) { $true } elseif ($types[$fy] -eq [string]) { 'Y' } else { -1 })
@@ -256,13 +256,13 @@ function Confirms {
         $p3 = $u.Parameters.Add('n', [Data.OleDb.OleDbType]::Integer); $p3.Value = [int]$best['L_QSONR']
         [void]$u.ExecuteNonQuery()
         if ($setSt) { $us = $cn.CreateCommand(); $us.CommandText = "UPDATE LOGBOOK SET [$fs] = ? WHERE L_QSONR = ?"; $ps1 = $us.Parameters.Add('s', [Data.OleDb.OleDbType]::VarWChar); $ps1.Value = 'Confirmed'
-          $ps2 = $us.Parameters.Add('n', [Data.OleDb.OleDbType]::Integer); $ps2.Value = [int]$best['L_QSONR']; [void]$us.ExecuteNonQuery() }
+          $ps2 = $us.Parameters.Add('n', [Data.OleDb.OleDbType]::Integer); $ps2.Value = [int]$best['L_QSONR']; [void]$us.ExecuteNonQuery(); $stset++ }
         $set++; $done.Add(@{ id = $q.id; kind = $q.kind })
       }
     } finally { $cn.Close() }
   }
   $a = Post-Json '/api/sync/confirms/ack' @{ done = $done; missing = $missing; set = $set; already = $already; nmissing = $miss }
-  if ($set -gt 0 -or $miss -gt 0) { Log ("Confirmations en ligne -> Swisslog : " + $set + " cochée(s), " + $already + " déjà cochée(s), " + $miss + " QSO introuvable(s) sur le PC" + $(if ([int]$a.waiting -gt 0) { " ; encore " + $a.waiting + " au prochain passage" } else { "" })) }
+  if ($set -gt 0 -or $miss -gt 0 -or $stset -gt 0) { Log ("Confirmations en ligne -> Swisslog : " + $set + " cochée(s), " + $already + " déjà cochée(s)" + $(if ($stset -gt 0) { " (statut mis à « Confirmed » pour " + $stset + ")" } else { "" }) + ", " + $miss + " QSO introuvable(s) sur le PC" + $(if ([int]$a.waiting -gt 0) { " ; encore " + $a.waiting + " au prochain passage" } else { "" })) }
 }
 
 # ---------------------------------------------------------------- LoTW : signature et envoi avec TQSL de ce PC
