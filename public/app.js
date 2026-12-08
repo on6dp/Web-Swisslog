@@ -2901,6 +2901,39 @@ function memberStats() {
   // Options › Statistiques actives : les statistiques désactivées ne sont pas contrôlées dans l'Ajout de QSO
   return memberDefs.then((l) => l.filter(([n]) => !(CONFIG.statoff || []).includes(n)));
 }
+// liste des membres d'un club (table d'information INF_… de la statistique), comme « Table Information : INF_AGCW » de Swisslog :
+// recherche (l'indicatif du QSO au départ), clic pour choisir, OK met le n° de membre dans la case de la statistique
+let memberDefsSrv = null;
+async function winInfLookup(stat, call, onPick) {
+  if (!memberDefsSrv) memberDefsSrv = api('/api/memberstats').catch(() => []);
+  const d = (await memberDefsSrv).find((x) => String(x.name).trim() === stat);
+  if (!d) return alertWin(`La statistique ${stat} n’a pas de table d’information (liste des membres).`);
+  if (!d.present) return alertWin(`La liste des membres ${d.table} n’est pas encore chargée : Outils › Mettre à jour information de diplômes (internet).`);
+  const id = 'inflk'; if (wins.has(id)) closeWin(id, true);
+  const find = el('input', { value: call || '', class: 'up', style: 'flex:1', 'aria-label': 'Cherche' }), head = el('thead'), body = el('tbody'), info = el('span', { class: 'hint' });
+  let data = null, cur = -1, tm = null;
+  const keyIx = () => (data ? data.columns.findIndex((c) => c.toUpperCase() === String(d.key || '').toUpperCase()) : -1);
+  const val = (r) => { const k = keyIx(); return k >= 0 ? String(r[k + 1] ?? '').trim() : 'Y'; };
+  const sel = (n) => { cur = n; [...body.children].forEach((tr, k) => tr.classList.toggle('sel', k === n)); };
+  const ok = () => { if (!data || cur < 0) return alertWin('Choisissez d’abord une ligne.'); const v = val(data.rows[cur]) || 'Y'; if (onPick) onPick(v); closeWin(id); };
+  const load = async (fallback) => {
+    const q = find.value.trim(); data = await api(`/api/inftable/rows?name=${encodeURIComponent(d.table)}&limit=500&q=${encodeURIComponent(q)}`).catch((e) => { alertWin(e.message); return null; }); if (!data) return;
+    if (!data.rows.length && fallback && q) { info.textContent = `${q} : pas dans la liste.`; const all = await api(`/api/inftable/rows?name=${encodeURIComponent(d.table)}&limit=500`).catch(() => null); if (all) data = all; }
+    else info.textContent = `${data.total.toLocaleString('fr-BE')} ${q ? 'trouvé(s)' : 'membres'}${data.total > data.rows.length ? ` (${data.rows.length} affichés)` : ''}`;
+    head.replaceChildren(el('tr', {}, el('th', { style: 'width:14px' }, ''), ...data.columns.map((c) => el('th', {}, c))));
+    body.replaceChildren(...data.rows.map((r, n) => el('tr', { onclick: () => sel(n), ondblclick: () => { sel(n); ok(); } }, el('td', {}, ''), ...r.slice(1).map((v) => el('td', {}, v == null ? '' : String(v))))));
+    const exact = call ? data.rows.findIndex((r) => r.slice(1).some((v) => String(v ?? '').toUpperCase().trim() === call)) : -1;
+    sel(exact >= 0 ? exact : data.rows.length === 1 ? 0 : -1); if (cur >= 0) body.children[cur].scrollIntoView({ block: 'nearest' });
+  };
+  find.addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(() => load(false), 300); });
+  find.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); if (cur >= 0) ok(); else load(false); } });
+  const copy = async () => { if (!data || cur < 0) return; const t = data.rows[cur].slice(1).map((v) => (v == null ? '' : v)).join('\t'); try { await navigator.clipboard.writeText(t); info.textContent = 'Ligne copiée.'; } catch (_) {} };
+  makeWin(id, `Table Information : ${d.table}`, el('div', { class: 'qsw', style: 'gap:6px' },
+    info, el('div', { class: 'qptw', style: 'flex:1;min-height:0' }, el('table', { class: 'mini-table inflk' }, head, body)),
+    el('div', { class: 'olr' }, el('b', {}, 'Cherche :'), find, el('button', { onclick: copy }, '📋 Copie'), el('button', { class: 'ok', onclick: ok }, '✔ OK'))),
+    { w: 560, h: 380, x: 120, y: 330 });
+  await load(true); find.focus(); find.select();
+}
 // liste des références d'une statistique (POTA, SOTA, WCA, DME…) : en tapant (dès 2 caractères) la liste s'ouvre sous la case
 // avec les références qui commencent par le texte tapé (ex. « BE- » → BE-0001…) ; ↓ ↑ puis Entrée, ou clic ; bouton ▾ : liste avec recherche
 function refPicker(inp, name, dxOf) {
@@ -3145,7 +3178,9 @@ function qsoForm(mode, data = {}) {
   const spIn = new Map(), spBody = el('tbody'), badges = el('div', { class: 'stbadges' }), cbSt = el('span', { class: 'hint' });
   for (const [k, e] of Object.entries(SF)) e.addEventListener('input', () => { cbDirty = true; if (k === 'mgr') f.qsl_via.value = e.value; });
   memberStats().then((defs) => spBody.replaceChildren(...defs.filter(([lab]) => AO().members[lab] !== false).map(([lab, key]) => { const i = el('input', { class: 'cell up', 'aria-label': lab }); i.addEventListener('input', () => { cbDirty = true; drawBadges(); }); spIn.set(key, i);
-    return el('tr', {}, el('td', {}, lab + ':'), el('td', {}, i)); }))).then(() => fillStation());
+    const pick = () => winInfLookup(lab, cbCall || f.call.value.trim().toUpperCase(), (v) => { i.value = v; cbDirty = true; drawBadges(); });
+    i.addEventListener('dblclick', pick);
+    return el('tr', {}, el('td', { class: 'stlab', title: 'Clic : liste des membres (table d’information)', onclick: pick }, lab + ':'), el('td', {}, i)); }))).then(() => fillStation());
   let lists = {};
   const drawBadges = () => { const member = [...spIn.values()].some((i) => i.value.trim());
     badges.replaceChildren(...[member && ['MEMBERSHIP', 'b-mem', 'Membre d’au moins un club (statistiques de membres)'], lists.lotw && AO().members['Logbook of The World (LoTW)'] !== false && ['LoTW', 'b-lotw', 'Utilisateur LoTW'], lists.eqsl && AO().members.eQSL !== false && ['eQSL AG', 'b-eqsl', 'Membre eQSL Authenticity Guaranteed']].filter(Boolean).map(([t, c, tt]) => el('span', { class: 'stbadge ' + c, title: tt }, t))); };
@@ -6934,6 +6969,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.39'),
+    el('ul', {}, ['Ajout / Edition de QSO, onglet Station : un clic sur le nom d’un club (AGCW, CWOPS, HSC…), ou un double-clic dans sa case, ouvre la liste des membres « Table Information : INF_… » comme dans Swisslog — recherche (l’indicatif du QSO au départ), 📋 Copie, OK met le n° de membre dans la case'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.38'),
     el('ul', {}, ['Synchronisation avec Swisslog (PC) : les QSL LoTW et eQSL reçues par le log en ligne sont maintenant cochées aussi dans la base Swisslog (cases « reçue » et leur date, seulement si elles ne le sont pas déjà) ; copie de sécurité de la base avant, une fois par jour (dossier copies-base) ; la 1re fois, les confirmations des 60 derniers jours', 'Programme du PC version 6 (mise à jour automatique) ; pour ne jamais écrire dans la base : "ecrireConfirmations": false dans config.json'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.37'),
