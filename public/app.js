@@ -50,7 +50,7 @@ const fmtDate = (d) => (d && d.length === 10 ? `${d.slice(8, 10)}/${d.slice(5, 7
 const toIsoDate = (d) => { const m = (d || '').match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? `${m[3]}-${m[2]}-${m[1]}` : d; };
 // heure ADIF « 200600 » ou « 2006 » → « 20:06:00 »
 const hhmmss = (t) => { const d = String(t || '').replace(/\D/g, ''); return d.length >= 4 ? `${d.slice(0, 2)}:${d.slice(2, 4)}:${(d.slice(4, 6) || '00').padEnd(2, '0')}` : String(t || ''); };
-const fmtFreq = (k) => (k ? (Math.round(k * 1000) / 1000).toString() : '');
+const fmtFreq = (k) => (k ? (k >= 2400000 ? Math.round(k) : Math.round(k * 1000) / 1000).toString() : ''); // QO-100 (≥ 2 400 000 kHz) : sans décimales
 const lcdFreq = (k) => (k ? (+k).toLocaleString('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ''); // afficheur : 10 102,61
 const fmtSize = (n) => (n > 1048576 ? (n / 1048576).toFixed(1) + ' Mo' : Math.ceil(n / 1024) + ' Ko');
 let BANDS = [['160m',1800,2000],['80m',3500,4000],['60m',5060,5450],['40m',7000,7300],['30m',10100,10150],['20m',14000,14350],
@@ -6971,6 +6971,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.50'),
+    el('ul', {}, ['QO-100 : fréquence au kHz près, sans décimales (2400042 au lieu de 2400041.811), dans le carnet, la fenêtre d’édition et les QSO qui arrivent (WSJT-X, Ultimate Remote, ADIF…)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.49'),
     el('ul', {}, ['QSO arrivés d’un programme (WSJT-X, JTDX, N1MM, Ultimate Remote, API) : la fiche du CallBook (QRZ.com…) remplit d’elle-même les champs vides — QTH, nom, état, comté, IOTA, QSL-Manager — comme la copie automatique de la fenêtre Ajout de QSO (Options › Callbook, « Instruction de copie des champs »). Le locator transmis n’est pas modifié. Pour les QSO déjà enregistrés : Outils › Rafraîchit les QSOs sélectionnés, avec le CallBook'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.48'),

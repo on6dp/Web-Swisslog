@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '2.49'; // à augmenter à chaque mise à jour publiée
+const VERSION = '2.50'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -163,7 +163,7 @@ const hhmm = (t) => (t ? (t.slice(0, 2) + ':' + t.slice(2, 4) + (t.length >= 6 ?
 const ymd = (d) => (d && d.length === 8 ? `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}` : d || null);
 const yn = (v) => (v ? v.toUpperCase().slice(0, 1) : 'N');
 function adifToRow(r) {
-  const khz = r.freq ? parseFloat(r.freq) * 1000 : null;
+  let khz = r.freq ? parseFloat(r.freq) * 1000 : null; if (khz >= 2400000) khz = Math.round(khz); // QO-100 : au kHz près, sans décimales (comme Swisslog)
   const known = new Set(['qso_date','time_on','time_off','call','band','freq','mode','submode','rst_sent','rst_rcvd','name','qth',
     'gridsquare','prop_mode','sat_name','cont','dxcc','country','cqz','ituz','iota','wwff_ref','qsl_sent','qsl_rcvd',
     'lotw_qsl_sent','lotw_qsl_rcvd','eqsl_qsl_sent','eqsl_qsl_rcvd','qsl_via','comment','station_callsign','my_gridsquare','operator']);
