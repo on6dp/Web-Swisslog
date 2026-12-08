@@ -8,7 +8,7 @@
 # Réglages : config.json (même dossier). Journal : journal.txt. État : etat.json (dernier QSO envoyé).
 # Lancement : Synchroniser-maintenant.cmd (une fois) ou Installer-synchro-automatique.cmd (toutes les X minutes).
 param([switch]$Once)
-$AGENT = '8'   # version du programme (comparée à celle du serveur)
+$AGENT = '9'   # version du programme (comparée à celle du serveur)
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $logFile = Join-Path $here 'journal.txt'
@@ -172,6 +172,7 @@ function Pull {
 # Seulement ces 2 champs, seulement s'ils ne sont pas déjà cochés ; QSO retrouvé par indicatif, date, bande et heure (30 min au plus).
 # Avant la 1re écriture du jour : copie de la base dans le dossier copies-base (les 5 dernières sont gardées).
 # Pour ne jamais écrire dans la base : "ecrireConfirmations": false dans config.json.
+# Attention : PowerShell ne distingue pas les majuscules dans les noms de variables ($cn = $CN, $t = $T) : noms tous différents ici.
 function Backup-Mdb {
   $mdb = [string]$conf.baseSwisslog; $dir = Join-Path $here 'copies-base'; New-Item -ItemType Directory -Force -Path $dir | Out-Null
   $f = Join-Path $dir ((Split-Path $mdb -Leaf) + '.' + (Get-Date -Format 'yyyyMMdd') + '.bak')
@@ -202,45 +203,45 @@ function Confirms {
       # noms réels des colonnes (lus dans la base : l'écriture peut varier d'une version de Swisslog à l'autre)
       $cols = @(); try { $sc = $cn.GetSchema('Columns', [string[]]@($null, $null, 'LOGBOOK', $null)); $cols = @($sc.Rows | ForEach-Object { [string]$_['COLUMN_NAME'] }) } catch {}
       if ($cols.Count -eq 0) { $rd0 = $cn.CreateCommand(); $rd0.CommandText = 'SELECT TOP 1 * FROM LOGBOOK'; $r0 = $rd0.ExecuteReader(); try { $cols = @(for ($i = 0; $i -lt $r0.FieldCount; $i++) { $r0.GetName($i) }) } finally { $r0.Close() } }
-      $CN = @{}
+      $colMap = @{}
       foreach ($k in @('LOTW', 'eQSL')) {
-        $CN[$k + '_y'] = @($cols | Where-Object { $_ -match ('^L_' + $k + '_?(QSL_?)?(RECEIVED|RCVD|RECV)$') })[0]
-        $CN[$k + '_d'] = @($cols | Where-Object { $_ -match ('^L_' + $k + '_?(QSL_?)?(RECEIVED|RCVD|RECV)_?DATE$') -or $_ -match ('^L_' + $k + '_?QSLRDATE$') })[0]
+        $colMap[$k + '_y'] = @($cols | Where-Object { $_ -match ('^L_' + $k + '_?(QSL_?)?(RECEIVED|RCVD|RECV)$') })[0]
+        $colMap[$k + '_d'] = @($cols | Where-Object { $_ -match ('^L_' + $k + '_?(QSL_?)?(RECEIVED|RCVD|RECV)_?DATE$') -or $_ -match ('^L_' + $k + '_?QSLRDATE$') })[0]
       }
-      $T = @{}; foreach ($k in @('LOTW', 'eQSL')) { foreach ($x in @('_y', '_d')) { if ($CN[$k + $x]) { $T[$CN[$k + $x]] = ColType $cn $CN[$k + $x] } } }
-      if (-not $CN['LOTW_y'] -or -not $CN['eQSL_y']) { Log ("  colonnes LoTW / eQSL de LOGBOOK : " + ((@($cols | Where-Object { $_ -match 'lotw|eqsl' })) -join ', ')) }
+      $types = @{}; foreach ($k in @('LOTW', 'eQSL')) { foreach ($x in @('_y', '_d')) { if ($colMap[$k + $x]) { $types[$colMap[$k + $x]] = ColType $cn $colMap[$k + $x] } } }
+      if (-not $colMap['LOTW_y'] -or -not $colMap['eQSL_y']) { Log ("  colonnes LoTW / eQSL de LOGBOOK : " + ((@($cols | Where-Object { $_ -match 'lotw|eqsl' })) -join ', ')) }
       foreach ($q in $todo) {
-        $kk = $(if ($q.kind -eq 'eqsl') { 'eQSL' } else { 'LOTW' }); $fy = $CN[$kk + '_y']; $fd = $CN[$kk + '_d']
-        if (-not $fy -or -not $T[$fy]) { $miss++; $missing.Add(@{ id = $q.id; kind = $q.kind; why = ('colonne « reçue » ' + $kk + ' introuvable dans LOGBOOK') }); if ($diag -lt 1) { $diag++; Log ("  introuvable : colonne « reçue » " + $kk + " absente de LOGBOOK") }; continue }
+        $kk = $(if ($q.kind -eq 'eqsl') { 'eQSL' } else { 'LOTW' }); $fy = $colMap[$kk + '_y']; $fd = $colMap[$kk + '_d']
+        if (-not $fy -or -not $types[$fy]) { $miss++; $missing.Add(@{ id = $q.id; kind = $q.kind; why = ('colonne « reçue » ' + $kk + ' introuvable dans LOGBOOK') }); if ($diag -lt 1) { $diag++; Log ("  introuvable : colonne « reçue » " + $kk + " absente de LOGBOOK") }; continue }
         $d = [datetime]::ParseExact([string]$q.date, 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)
         $cmd = $cn.CreateCommand(); $cmd.CommandText = 'SELECT * FROM LOGBOOK WHERE L_CALL = ? AND L_DATE >= ? AND L_DATE < ?'
         [void]$cmd.Parameters.Add('c', [Data.OleDb.OleDbType]::VarWChar); $cmd.Parameters[0].Value = [string]$q.call
         [void]$cmd.Parameters.Add('d1', [Data.OleDb.OleDbType]::Date); $cmd.Parameters[1].Value = $d
         [void]$cmd.Parameters.Add('d2', [Data.OleDb.OleDbType]::Date); $cmd.Parameters[2].Value = $d.AddDays(1)
-        $da = New-Object System.Data.OleDb.OleDbDataAdapter $cmd; $t = New-Object System.Data.DataTable; [void]$da.Fill($t)
+        $da = New-Object System.Data.OleDb.OleDbDataAdapter $cmd; $tbl = New-Object System.Data.DataTable; [void]$da.Fill($tbl)
         $best = $null; $bd = 99999; $qs = Secs ([string]$q.time)
-        foreach ($row in $t.Rows) {
+        foreach ($row in $tbl.Rows) {
           $bn = $bands[[string]$row['L_BANDID']]; if ($q.band -and $bn -and $bn -ne [string]$q.band) { continue }
           $tv = $row['L_TIME']; if ($tv -is [datetime]) { $tv = $tv.ToString('HHmmss') }
           $dt = [Math]::Abs((Secs ([string]$tv)) - $qs); if ($dt -lt $bd) { $bd = $dt; $best = $row }
         }
         if (-not $best -or $bd -gt 1800) {
           $miss++
-          $seen = @(foreach ($row in $t.Rows) { $tv = $row['L_TIME']; if ($tv -is [datetime]) { $tv = $tv.ToString('HH:mm:ss') }; $lv = $row['L_DATE']; if ($lv -is [datetime]) { $lv = $lv.ToString('yyyy-MM-dd HH:mm') }
+          $seen = @(foreach ($row in $tbl.Rows) { $tv = $row['L_TIME']; if ($tv -is [datetime]) { $tv = $tv.ToString('HH:mm:ss') }; $lv = $row['L_DATE']; if ($lv -is [datetime]) { $lv = $lv.ToString('yyyy-MM-dd HH:mm') }
             ('[' + [string]$lv + ' ' + [string]$tv + ' bande ' + [string]$bands[[string]$row['L_BANDID']] + ' (id ' + [string]$row['L_BANDID'] + ')]') })
-          $why = $(if ($t.Rows.Count -eq 0) { 'aucun QSO avec cet indicatif à cette date sur le PC' } else { [string]$t.Rows.Count + ' QSO sur le PC : ' + ($seen -join ' ') })
+          $why = $(if ($tbl.Rows.Count -eq 0) { 'aucun QSO avec cet indicatif à cette date sur le PC' } else { [string]$tbl.Rows.Count + ' QSO sur le PC : ' + ($seen -join ' ') })
           $missing.Add(@{ id = $q.id; kind = $q.kind; why = $why })
           if ($diag -lt 5) { $diag++; Log ("  introuvable : " + $q.call + ' ' + $q.date + ' ' + $q.time + ' ' + $q.band + ' -> ' + $why) }
           continue
         }
         if (Yes $best[$fy]) { $already++; $done.Add(@{ id = $q.id; kind = $q.kind }); continue }
-        $vy = $(if ($T[$fy] -eq [bool]) { $true } elseif ($T[$fy] -eq [string]) { 'Y' } else { -1 })
+        $vy = $(if ($types[$fy] -eq [bool]) { $true } elseif ($types[$fy] -eq [string]) { 'Y' } else { -1 })
         $rd = [datetime]::ParseExact([string]$q.qslrdate, 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)
         $u = $cn.CreateCommand()
-        if ($fd -and $T[$fd]) {
+        if ($fd -and $types[$fd]) {
           $u.CommandText = "UPDATE LOGBOOK SET [$fy] = ?, [$fd] = ? WHERE L_QSONR = ?"
           $p1 = $u.Parameters.Add('y', $(if ($vy -is [bool]) { [Data.OleDb.OleDbType]::Boolean } elseif ($vy -is [string]) { [Data.OleDb.OleDbType]::VarWChar } else { [Data.OleDb.OleDbType]::Integer })); $p1.Value = $vy
-          $p2 = $u.Parameters.Add('d', $(if ($T[$fd] -eq [datetime]) { [Data.OleDb.OleDbType]::Date } else { [Data.OleDb.OleDbType]::VarWChar })); $p2.Value = $(if ($T[$fd] -eq [datetime]) { $rd } else { $rd.ToString('yyyy-MM-dd') })
+          $p2 = $u.Parameters.Add('d', $(if ($types[$fd] -eq [datetime]) { [Data.OleDb.OleDbType]::Date } else { [Data.OleDb.OleDbType]::VarWChar })); $p2.Value = $(if ($types[$fd] -eq [datetime]) { $rd } else { $rd.ToString('yyyy-MM-dd') })
         } else {
           $u.CommandText = "UPDATE LOGBOOK SET [$fy] = ? WHERE L_QSONR = ?"
           $p1 = $u.Parameters.Add('y', $(if ($vy -is [bool]) { [Data.OleDb.OleDbType]::Boolean } elseif ($vy -is [string]) { [Data.OleDb.OleDbType]::VarWChar } else { [Data.OleDb.OleDbType]::Integer })); $p1.Value = $vy
