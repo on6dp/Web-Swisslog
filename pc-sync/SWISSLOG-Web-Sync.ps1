@@ -8,7 +8,7 @@
 # Réglages : config.json (même dossier). Journal : journal.txt. État : etat.json (dernier QSO envoyé).
 # Lancement : Synchroniser-maintenant.cmd (une fois) ou Installer-synchro-automatique.cmd (toutes les X minutes).
 param([switch]$Once)
-$AGENT = '13'   # version du programme (comparée à celle du serveur)
+$AGENT = '14'   # version du programme (comparée à celle du serveur)
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $logFile = Join-Path $here 'journal.txt'
@@ -269,7 +269,7 @@ function Confirms {
     } finally { $cn.Close() }
   }
   $a = Post-Json '/api/sync/confirms/ack' @{ done = $done; missing = $missing; set = $set; already = $already; nmissing = $miss }
-  if ($set -gt 0 -or $miss -gt 0 -or $stset -gt 0) { Log ("Confirmations en ligne -> Swisslog : " + $set + " cochée(s), " + $already + " déjà cochée(s)" + $(if ($stset -gt 0) { " (statut mis à « Confirmed » pour " + $stset + ")" } else { "" }) + ", " + $miss + " QSO introuvable(s) sur le PC" + $(if ([int]$a.waiting -gt 0) { " ; encore " + $a.waiting + " au prochain passage" } else { "" })) }
+  if ($todo.Count -gt 0) { Log ("Confirmations en ligne -> Swisslog : " + $set + " cochée(s), " + $already + " déjà cochée(s)" + $(if ($stset -gt 0) { " (statut mis à « Confirmed » pour " + $stset + ")" } else { "" }) + ", " + $miss + " QSO introuvable(s) sur le PC" + $(if ([int]$a.waiting -gt 0) { " ; encore " + $a.waiting + " au prochain passage" } else { "" })) }
 }
 
 # ---------------------------------------------------------------- LoTW : signature et envoi avec TQSL de ce PC

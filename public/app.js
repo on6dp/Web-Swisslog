@@ -6971,6 +6971,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.48'),
+    el('ul', {}, ['Confirmations en ligne → Swisslog : la liste des 60 derniers jours est reprise une fois de plus, pour corriger avec la valeur 1 les cases « LoTW reçue » écrites avec -1 par la version 12 juste avant sa mise à jour (dont E75AA)', 'Programme du PC version 14 : le journal affiche toujours le résultat des confirmations, même quand tout était déjà coché'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.47'),
     el('ul', {}, ['Programme du PC version 13 : « LoTW reçue » est écrite avec la valeur 1, comme Swisslog (avec -1, Swisslog n’affiche pas la croix) ; « eQSL reçue » avec -1, comme Swisslog ; les cases LoTW déjà écrites avec -1 sont corrigées'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.46'),
