@@ -7009,6 +7009,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.59'),
+    el('ul', {}, ['Opérations LoTW : quand « Signer et envoyer à LoTW avec TQSL de mon PC » est coché, le journal le dit (« le programme du PC les signe et les envoie au prochain passage ») au lieu de demander de télécharger le fichier .adi et de le signer à la main'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.58'),
     el('ul', {}, ['HamQTH : envoi des QSO par la nouvelle API v2 de HamQTH — une seule connexion par heure (jeton) au lieu d’une connexion par QSO, ce qui provoquait « Too many failed login attempts » ; si HamQTH bloque quand même un moment, les QSO sont renvoyés automatiquement plus tard. Une clé d’API HamQTH (hqk_…, créée dans HamQTH › Apps and API keys) peut être collée à la place du mot de passe'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.57'),
