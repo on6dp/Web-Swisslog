@@ -8,7 +8,7 @@
 # Réglages : config.json (même dossier). Journal : journal.txt. État : etat.json (dernier QSO envoyé).
 # Lancement : Synchroniser-maintenant.cmd (une fois) ou Installer-synchro-automatique.cmd (toutes les X minutes).
 param([switch]$Once)
-$AGENT = '9'   # version du programme (comparée à celle du serveur)
+$AGENT = '10'   # version du programme (comparée à celle du serveur)
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $logFile = Join-Path $here 'journal.txt'
@@ -169,7 +169,7 @@ function Pull {
 
 # ---------------------------------------------------------------- confirmations en ligne -> PC
 # Les QSL LoTW / eQSL reçues par le log en ligne sont cochées dans la base Swisslog (L_LOTW_RECEIVED / L_eQSL_RECEIVED et leur date).
-# Seulement ces 2 champs, seulement s'ils ne sont pas déjà cochés ; QSO retrouvé par indicatif, date, bande et heure (30 min au plus).
+# Seulement ces champs (et le statut « Confirmed », comme Swisslog), seulement s'ils ne sont pas déjà remplis ; QSO retrouvé par indicatif, date, bande et heure (30 min au plus).
 # Avant la 1re écriture du jour : copie de la base dans le dossier copies-base (les 5 dernières sont gardées).
 # Pour ne jamais écrire dans la base : "ecrireConfirmations": false dans config.json.
 # Attention : PowerShell ne distingue pas les majuscules dans les noms de variables ($cn = $CN, $t = $T) : noms tous différents ici.
@@ -207,8 +207,9 @@ function Confirms {
       foreach ($k in @('LOTW', 'eQSL')) {
         $colMap[$k + '_y'] = @($cols | Where-Object { $_ -match ('^L_' + $k + '_?(QSL_?)?(RECEIVED|RCVD|RECV)$') })[0]
         $colMap[$k + '_d'] = @($cols | Where-Object { $_ -match ('^L_' + $k + '_?(QSL_?)?(RECEIVED|RCVD|RECV)_?DATE$') -or $_ -match ('^L_' + $k + '_?QSLRDATE$') })[0]
+        $colMap[$k + '_s'] = @($cols | Where-Object { $_ -match ('^L_' + $k + '_?STATUS$') })[0]
       }
-      $types = @{}; foreach ($k in @('LOTW', 'eQSL')) { foreach ($x in @('_y', '_d')) { if ($colMap[$k + $x]) { $types[$colMap[$k + $x]] = ColType $cn $colMap[$k + $x] } } }
+      $types = @{}; foreach ($k in @('LOTW', 'eQSL')) { foreach ($x in @('_y', '_d', '_s')) { if ($colMap[$k + $x]) { $types[$colMap[$k + $x]] = ColType $cn $colMap[$k + $x] } } }
       if (-not $colMap['LOTW_y'] -or -not $colMap['eQSL_y']) { Log ("  colonnes LoTW / eQSL de LOGBOOK : " + ((@($cols | Where-Object { $_ -match 'lotw|eqsl' })) -join ', ')) }
       foreach ($q in $todo) {
         $kk = $(if ($q.kind -eq 'eqsl') { 'eQSL' } else { 'LOTW' }); $fy = $colMap[$kk + '_y']; $fd = $colMap[$kk + '_d']
@@ -234,7 +235,13 @@ function Confirms {
           if ($diag -lt 5) { $diag++; Log ("  introuvable : " + $q.call + ' ' + $q.date + ' ' + $q.time + ' ' + $q.band + ' -> ' + $why) }
           continue
         }
-        if (Yes $best[$fy]) { $already++; $done.Add(@{ id = $q.id; kind = $q.kind }); continue }
+        # statut « Confirmed » (comme Swisslog après une confirmation LoTW / eQSL), s'il y a une colonne de statut en texte
+        $fs = $colMap[$kk + '_s']; $setSt = ($fs -and $types[$fs] -eq [string] -and [string]$best[$fs] -ne 'Confirmed')
+        if (Yes $best[$fy]) {
+          if ($setSt) { $us = $cn.CreateCommand(); $us.CommandText = "UPDATE LOGBOOK SET [$fs] = ? WHERE L_QSONR = ?"; $ps1 = $us.Parameters.Add('s', [Data.OleDb.OleDbType]::VarWChar); $ps1.Value = 'Confirmed'
+            $ps2 = $us.Parameters.Add('n', [Data.OleDb.OleDbType]::Integer); $ps2.Value = [int]$best['L_QSONR']; [void]$us.ExecuteNonQuery() }
+          $already++; $done.Add(@{ id = $q.id; kind = $q.kind }); continue
+        }
         $vy = $(if ($types[$fy] -eq [bool]) { $true } elseif ($types[$fy] -eq [string]) { 'Y' } else { -1 })
         $rd = [datetime]::ParseExact([string]$q.qslrdate, 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)
         $u = $cn.CreateCommand()
@@ -247,7 +254,10 @@ function Confirms {
           $p1 = $u.Parameters.Add('y', $(if ($vy -is [bool]) { [Data.OleDb.OleDbType]::Boolean } elseif ($vy -is [string]) { [Data.OleDb.OleDbType]::VarWChar } else { [Data.OleDb.OleDbType]::Integer })); $p1.Value = $vy
         }
         $p3 = $u.Parameters.Add('n', [Data.OleDb.OleDbType]::Integer); $p3.Value = [int]$best['L_QSONR']
-        [void]$u.ExecuteNonQuery(); $set++; $done.Add(@{ id = $q.id; kind = $q.kind })
+        [void]$u.ExecuteNonQuery()
+        if ($setSt) { $us = $cn.CreateCommand(); $us.CommandText = "UPDATE LOGBOOK SET [$fs] = ? WHERE L_QSONR = ?"; $ps1 = $us.Parameters.Add('s', [Data.OleDb.OleDbType]::VarWChar); $ps1.Value = 'Confirmed'
+          $ps2 = $us.Parameters.Add('n', [Data.OleDb.OleDbType]::Integer); $ps2.Value = [int]$best['L_QSONR']; [void]$us.ExecuteNonQuery() }
+        $set++; $done.Add(@{ id = $q.id; kind = $q.kind })
       }
     } finally { $cn.Close() }
   }

@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '2.42'; // à augmenter à chaque mise à jour publiée
+const VERSION = '2.43'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1702,13 +1702,14 @@ const server = http.createServer(async (req, res) => {
         const f = path.join(DATA, 'pc-confirms.json'); let q = {}; try { q = JSON.parse(fs.readFileSync(f, 'utf8')) || {}; } catch (_) {}
         const { d, own } = syncDb(c);
         try {
-          if (!q.seeded || q.v !== 9) { if (q.seeded) q.list = [...(q.list || []), ...(q.missingList || []).map(({ id, kind }) => ({ id, kind }))]; q.missingList = [];
+          if (!q.seeded || q.v !== 10) { if (q.seeded) q.list = [...(q.list || []), ...(q.missingList || []).map(({ id, kind }) => ({ id, kind }))]; q.missingList = [];
             const since = new Date(Date.now() - 60 * 86400e3).toISOString().slice(0, 10), l = Array.isArray(q.list) ? q.list : [], have = new Set(l.map((x) => x.kind + x.id));
             for (const [k, col, dt] of [['lotw', 'lotw_rcvd', 'lotw_qslrdate'], ['eqsl', 'eqsl_rcvd', 'eqsl_qslrdate']])
               for (const r of d.prepare(`SELECT id FROM qso WHERE ${col} = 'Y' AND json_extract(extra, '$.${dt}') >= ?`).all(since)) if (!have.has(k + r.id)) l.push({ id: r.id, kind: k });
-            q = { list: l, seeded: new Date().toISOString(), v: 9, missingList: [] }; fs.writeFileSync(f, JSON.stringify(q)); }
+            q = { list: l, seeded: new Date().toISOString(), v: 10, missingList: [] }; fs.writeFileSync(f, JSON.stringify(q)); }
           const get = d.prepare('SELECT id, call, qso_date, time_on, band, mode, station_callsign, extra FROM qso WHERE id = ?'), list = [];
-          for (const x of (q.list || []).slice(0, 200)) { const r = get.get(x.id); if (!r) { list.push({ id: x.id, kind: x.kind, gone: true }); continue; }
+          q.list = (q.list || []).sort((a, b) => b.id - a.id); // les plus récents d'abord
+          for (const x of q.list.slice(0, 200)) { const r = get.get(x.id); if (!r) { list.push({ id: x.id, kind: x.kind, gone: true }); continue; }
             let e = {}; try { e = JSON.parse(r.extra || '{}'); } catch (_) {}
             list.push({ id: r.id, kind: x.kind, call: r.call, date: String(r.qso_date || '').slice(0, 10), time: String(r.time_on || '').replace(/:/g, '').padEnd(6, '0').slice(0, 6), band: String(r.band || '').toLowerCase(), mode: r.mode || '',
               qslrdate: String((x.kind === 'eqsl' ? e.eqsl_qslrdate : e.lotw_qslrdate) || new Date().toISOString()).slice(0, 10) }); }

@@ -6971,6 +6971,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.43'),
+    el('ul', {}, ['Confirmations en ligne → Swisslog, programme du PC version 10 : le statut LoTW / eQSL passe aussi à « Confirmed » dans Swisslog (comme après une synchronisation LoTW dans Swisslog) ; les confirmations les plus récentes passent en premier'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.42'),
     el('ul', {}, ['Confirmations en ligne → Swisslog, programme du PC version 9 : correction de la vraie cause des « introuvables » (deux variables du programme portaient le même nom aux majuscules près, ce que PowerShell confond) ; nouvelle reprise de toutes les confirmations'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.41'),
