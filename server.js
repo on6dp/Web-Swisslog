@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '2.61'; // à augmenter à chaque mise à jour publiée
+const VERSION = '2.62'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1430,9 +1430,11 @@ const tenantLogin = (call, pw) => { if (!tenants) return null; const r = tenants
   return { error: { email: 'Confirmez d’abord votre adresse e-mail (lien reçu par e-mail)', admin: 'Votre inscription attend l’accord de l’administrateur', refused: 'Inscription refusée', disabled: 'Compte désactivé', suspended: 'Compte suspendu (aucune activité depuis 1 mois) : demandez à l’administrateur de le réactiver' }[r.error] || 'Compte inactif' }; };
 // e-mail de bienvenue (compte actif), dans la langue de l'inscription : lien de connexion, guide, premiers pas
 const sendWelcome = (u, req, byAdmin) => { const m = welcomeMail(u.lang || 'fr', { name: u.name, call: u.call, base: baseUrl(req), byAdmin }); return mailTo(u.email, m.subject, m.text).then(() => true).catch((e) => { console.error('e-mail bienvenue :', e.message); return false; }); };
-async function notifyAdmin(u, req) { const c = tenants.conf(); if (!c.adminEmail || !smtpOk()) return;
-  await mailTo(c.adminEmail, `SWISSLOG Web : nouvelle inscription ${u.call}`, `Nouvelle inscription sur SWISSLOG Web (${baseUrl(req)}) :\n\nIndicatif : ${u.call}\nNom : ${u.name}\nE-mail : ${u.email}\nLocator : ${u.grid || '-'}\n\n` +
-    (u.status === 'admin' ? 'Le compte attend votre accord : connectez-vous avec ON6DP, puis Options › Comptes des utilisateurs (inscriptions) › Accepter.' : u.status === 'email' ? 'L’inscrit doit encore confirmer son adresse e-mail.' : 'Le compte est actif.')).catch((e) => console.error('e-mail admin :', e.message)); }
+async function notifyAdmin(u, req) { const c = tenants.conf(); if (!smtpOk()) return;
+  // e-mail aussi aux co-administrateurs (adresse de leur compte)
+  const to = [c.adminEmail, ...c.admins.map((a) => (tenants.get(a) || {}).email)].filter((x, i, l) => x && l.indexOf(x) === i); if (!to.length) return;
+  for (const dest of to) await mailTo(dest, `SWISSLOG Web : nouvelle inscription ${u.call}`, `Nouvelle inscription sur SWISSLOG Web (${baseUrl(req)}) :\n\nIndicatif : ${u.call}\nNom : ${u.name}\nE-mail : ${u.email}\nLocator : ${u.grid || '-'}\n\n` +
+    (u.status === 'admin' ? 'Le compte attend votre accord : connectez-vous à SWISSLOG Web (compte administrateur), puis Options › Comptes des utilisateurs (inscriptions) › Accepter.' : u.status === 'email' ? 'L’inscrit doit encore confirmer son adresse e-mail.' : 'Le compte est actif.')).catch((e) => console.error('e-mail admin :', e.message)); }
 // page « adresse confirmée » (lien de l'e-mail)
 function msgPage(title, text, lang) { const T = (s) => tr(lang, s).replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
   return `<!DOCTYPE html><html lang="${lang}" translate="no"><head><meta charset="utf-8"><meta name="google" content="notranslate"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SWISSLOG Web</title><style>body{background:#a4c4eb;font-family:Arial,Helvetica,sans-serif;color:#00007f;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0}
@@ -1580,9 +1582,12 @@ const server = http.createServer(async (req, res) => {
         return send(res, code, body);
       }
       // compte inscrit : tout passe à son propre log (processus séparé)
+      delete req.headers['x-swl-coadmin']; // posé seulement ici, jamais accepté du navigateur
       if (sess && sess.tenant && tenants) { const tu = tenants.get(sess.user);
         if (!tu || tu.status !== 'active') { auth.dropUser(sess.user); return p.startsWith('/api/') ? send(res, 401, { error: 'Connexion requise', login: true }) : send(res, 200, loginPage(reqLang(req)), 'text/html; charset=utf-8'); }
-        return tenants.proxy(req, res, sess.user); }
+        // co-administrateur : la gestion des comptes est traitée ici (processus principal) ; son log reste le sien
+        if (tenants.isAdmin(sess.user)) { if (p.startsWith('/api/users')) req._coadmin = sess.user; else req.headers['x-swl-coadmin'] = '1'; }
+        if (!req._coadmin) return tenants.proxy(req, res, sess.user); }
       if (!sess) {
         if (p === '/splash.png') return send(res, 200, fs.readFileSync(path.join(__dirname, 'public', 'splash.png')), 'image/png');
         if (p.startsWith('/api/')) return send(res, 401, { error: 'Connexion requise', login: true });
@@ -1591,7 +1596,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/info' && req.method === 'GET') {
       const all = db.prepare('SELECT COUNT(*) n, COUNT(DISTINCT call) c FROM qso').get();
-      return send(res, 200, { tenant: TENANT || null, accounts: !!(tenants && auth.enabled), myCall: stationCall(), myGrid: stationGrid(), defaultCall: MY_CALL, defaultGrid: MY_GRID, qsos: all.n, calls: all.c, cty: cty.loaded, ctyVersion: cty.version || null, db: dbName, dbFile: dbFile(dbName), version: VERSION, versionDate: VERSION_DATE });
+      return send(res, 200, { tenant: TENANT || null, accounts: !!(tenants && auth.enabled) || (!!TENANT && req.headers['x-swl-coadmin'] === '1'), coadmin: !!TENANT && req.headers['x-swl-coadmin'] === '1', myCall: stationCall(), myGrid: stationGrid(), defaultCall: MY_CALL, defaultGrid: MY_GRID, qsos: all.n, calls: all.c, cty: cty.loaded, ctyVersion: cty.version || null, db: dbName, dbFile: dbFile(dbName), version: VERSION, versionDate: VERSION_DATE });
     }
     // Fonctions › Rechercher les QSO en double : même indicatif, date, bande (et mode), heures proches ; on garde un exemplaire par groupe
     // (de préférence celui qui n'a pas été ajouté par la synchronisation du PC, puis le plus ancien N°) ; groupes de QSO « QSO en double » / « … à supprimer »
@@ -1810,8 +1815,9 @@ const server = http.createServer(async (req, res) => {
     // Options › Comptes des utilisateurs (inscriptions) : propriétaire seulement
     if (p.startsWith('/api/users')) {
       if (!tenants || !auth.enabled) return send(res, 403, { error: 'Gestion des comptes indisponible ici' });
+      const co = req._coadmin || null; // null = propriétaire (ON6DP)
       if (p === '/api/users' && req.method === 'GET') return send(res, 200, { users: tenants.list(), conf: tenants.publicConf(), smtp: smtpOk() });
-      if (p === '/api/users/conf' && req.method === 'PUT') { tenants.setConf(JSON.parse((await readBody(req)).toString('utf8'))); return send(res, 200, { conf: tenants.publicConf(), smtp: smtpOk() }); }
+      if (p === '/api/users/conf' && req.method === 'PUT') { const b = JSON.parse((await readBody(req)).toString('utf8')); delete b.admins; tenants.setConf(b); return send(res, 200, { conf: tenants.publicConf(), smtp: smtpOk() }); }
       if (p === '/api/users/testmail' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')), to = String(b.to || tenants.conf().adminEmail || '').trim();
         // essai : l'e-mail de bienvenue tel que le reçoit un nouvel inscrit (langue de l'interface), pour le relire
         const wm = welcomeMail(String(b.lang || 'fr'), { name: 'ON6DP', call: 'ON6DP', base: baseUrl(req) });
@@ -1826,6 +1832,9 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/users/action' && req.method === 'POST') {
         const b = JSON.parse((await readBody(req)).toString('utf8')), call = String(b.call || '').toUpperCase(), uu = tenants.get(call); if (!uu) return send(res, 404, { error: 'compte inconnu' });
         const act = String(b.action || '');
+        if ((act === 'admin' || act === 'unadmin') && co) return send(res, 403, { error: 'Seul le propriétaire du site peut nommer les co-administrateurs' });
+        if (co && (call === co || tenants.conf().admins.includes(call))) return send(res, 403, { error: 'Un co-administrateur ne peut pas modifier son propre compte ni celui d’un autre administrateur' });
+        if (act === 'admin' || act === 'unadmin') { if (act === 'admin' && uu.status !== 'active') return send(res, 400, { error: 'Le compte doit d’abord être actif' }); tenants.setAdmin(call, act === 'admin'); return send(res, 200, { users: tenants.list() }); }
         if (act === 'approve' || act === 'enable') { const was = uu.status; tenants.setStatus(call, 'active');
           if (was !== 'active' && smtpOk()) sendWelcome(uu, req); }
         else if (act === 'refuse') { tenants.setStatus(call, 'refused'); auth.dropUser(call); }

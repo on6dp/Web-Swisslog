@@ -1363,7 +1363,7 @@ async function winAccounts(tab = 'Comptes') {
   let sel = null; const fdt = (d) => (d ? fmtDate(d.slice(0, 10)) + ' ' + d.slice(11, 16) : '');
   const tb = el('tbody'), info = el('span', { class: 'gmsg' });
   const draw = () => tb.replaceChildren(...(D.users.length ? D.users.map((u) => el('tr', { class: 'clk' + (sel === u.call ? ' on' : ''), onclick: () => { sel = u.call; draw(); } },
-    el('td', { class: 'call' }, u.call), el('td', {}, u.name || ''), el('td', {}, u.email || ''), el('td', {}, u.grid || ''), el('td', {}, el('b', { class: 'acc-' + u.status }, ACC_ST[u.status] || u.status)),
+    el('td', { class: 'call' }, u.call), el('td', {}, u.name || ''), el('td', {}, u.email || ''), el('td', {}, u.grid || ''), el('td', {}, el('b', { class: 'acc-' + u.status }, ACC_ST[u.status] || u.status), u.admin ? el('b', { title: 'Co-administrateur : gère les inscriptions et les réglages du site' }, ' ★ admin') : ''),
     el('td', {}, fdt(u.created)), el('td', {}, fdt(u.last)), el('td', { class: 'c' }, u.running ? '●' : ''))) : [el('tr', {}, el('td', { colspan: 8 }, el('i', {}, 'Aucune inscription pour l’instant.')))]));
   draw();
   const act = async (action, extra = {}) => { if (!sel) return alertWin('Cliquez d’abord sur un compte dans la liste.');
@@ -1376,7 +1376,12 @@ async function winAccounts(tab = 'Comptes') {
       el('button', { onclick: () => act('disable') }, '⏸ Désactiver'), el('button', { onclick: () => act('enable') }, '▶ Réactiver'),
       el('span', { style: 'flex:1' }), pwIn, el('button', { onclick: () => { if (pwIn.value.length < 8) return alertWin('Mot de passe trop court (8 caractères minimum).'); act('password', { password: pwIn.value }); pwIn.value = ''; } }, '🔑 Changer le mot de passe')),
     el('div', { class: 'olr awbar' }, el('button', { class: 'ok', onclick: () => winAccountAdd((users) => { D.users = users; draw(); }, D.smtp) }, '➕ Ajouter un compte'), el('button', { onclick: () => sel && warnYesNo(`Supprimer le compte ${sel} ? Son log (dossier data/users/${sel}) est gardé sur le serveur.`, () => act('delete')) }, '🗑 Supprimer le compte'),
-      el('button', { onclick: () => sel && warnYesNo(`Supprimer le compte ${sel} ET tout son log (carnets, réglages) ? C’est définitif.`, () => act('deleteData')) }, '🗑 Supprimer le compte et son log'), el('span', { style: 'flex:1' }), info));
+      el('button', { onclick: () => sel && warnYesNo(`Supprimer le compte ${sel} ET tout son log (carnets, réglages) ? C’est définitif.`, () => act('deleteData')) }, '🗑 Supprimer le compte et son log'), el('span', { style: 'flex:1' }), info),
+    // co-administrateurs : nommés par le propriétaire seulement
+    S.info && S.info.coadmin ? el('div', { class: 'hint' }, 'Vous êtes co-administrateur : vous gérez les inscriptions et les réglages du site, mais pas votre propre compte ni ceux des autres administrateurs.')
+      : el('div', { class: 'olr awbar' }, el('button', { title: 'Le compte choisi gère aussi les inscriptions et les réglages du site (son log reste le sien ; il ne voit jamais vos carnets)', onclick: () => { const u = D.users.find((x) => x.call === sel); if (!u) return alertWin('Cliquez d’abord sur un compte dans la liste.');
+          if (u.admin) return act('unadmin'); warnYesNo(`Nommer ${sel} co-administrateur ? Il pourra accepter, refuser, désactiver et supprimer les comptes inscrits, voir leurs nom, indicatif et e-mail, recevoir les e-mails d’inscription et changer les réglages du site (SMTP compris). Il ne verra pas vos carnets.`, () => act('admin')); } }, '★ Co-administrateur oui / non'),
+        el('span', { class: 'hint' }, 'gère les inscriptions et les réglages du site ; ne voit pas vos carnets')));
   // réglages : inscriptions, e-mail de l'administrateur, serveur d'envoi (SMTP)
   const C = D.conf, S2 = C.smtp || {}, inp = (v, a = {}) => el('input', { value: v || '', ...a });
   const R = { open: el('input', { type: 'checkbox', checked: C.open }), approval: el('input', { type: 'checkbox', checked: C.approval }), adminEmail: inp(C.adminEmail, { type: 'email', 'aria-label': 'E-mail de l’administrateur', style: 'width:260px' }), idleDays: inp(String(C.idleDays ?? 30), { type: 'number', min: 0, 'aria-label': 'Suspendre après (jours sans activité)', style: 'width:80px' }),
@@ -7014,6 +7019,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.62'),
+    el('ul', {}, ['Co-administrateurs : dans Options › Comptes des utilisateurs, le bouton « ★ Co-administrateur oui / non » donne à un compte inscrit la gestion des inscriptions (accepter, refuser, désactiver, supprimer, voir les inscrits) et des réglages du site ; il reçoit aussi les e-mails d’inscription. Son log reste le sien et il ne voit jamais vos carnets ; seul le propriétaire nomme les co-administrateurs'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.61'),
     el('ul', {}, ['Table d’information : Export / Import / Edition — les boutons ⏮ ◀ ▶ ⏭ amènent maintenant la ligne choisie à l’écran (elle changeait, mais hors de la partie visible) ; le numéro de la ligne s’affiche sous la grille ; lignes classées dans l’ordre de la première colonne (n° de membre…)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.60'),
