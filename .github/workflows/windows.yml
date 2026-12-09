@@ -27,6 +27,7 @@ jobs:
           Invoke-WebRequest https://github.com/winsw/winsw/releases/download/v2.12.0/WinSW-x64.exe -OutFile build/winsw/SWISSLOG-Web-Service.exe
           Copy-Item server.js build/app/
           foreach ($d in 'lib', 'public', 'reports', 'tools', 'pc-sync') { Copy-Item $d build/app/ -Recurse }
+          Remove-Item build/app/public/videos -Recurse -Force -ErrorAction SilentlyContinue   # 190 Mo : les vidéos restent sur swisslog.on6dp.be
           New-Item -ItemType Directory build/app/public/vendor -Force | Out-Null
           try { Invoke-WebRequest https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json -OutFile build/app/public/vendor/countries-50m.json } catch { Write-Warning "carte du monde non téléchargée" }
           try {

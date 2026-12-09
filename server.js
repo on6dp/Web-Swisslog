@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '2.68'; // à augmenter à chaque mise à jour publiée
+const VERSION = '2.69'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1531,6 +1531,8 @@ const server = http.createServer(async (req, res) => {
     // le guide de l'utilisateur est public : https://swisslog.on6dp.be/guide (lien sur la page de connexion)
     // dans la langue choisie : ?lang=xx, sinon le cookie « lang » de la page de connexion (guide-en.html, guide-nl.html… ; français = guide.html)
     // guide vidéo (public, sans connexion) : page /video?lang=xx et fichiers /videos/guide-xx.mp4 (fr, en, de, es, nl, it) (lecture par morceaux : Range)
+    // version Windows (installateur) : vidéos non comprises, on renvoie vers celles du site
+    if ((p === '/video' || p.startsWith('/videos/')) && !fs.existsSync(path.join(__dirname, 'public', 'videos'))) { res.writeHead(302, { Location: 'https://swisslog.on6dp.be' + req.url }); return res.end(); }
     if (p === '/video') return send(res, 200, videoPage(u.searchParams.get('lang') || (String(req.headers.cookie || '').match(/(?:^|;\s*)lang=([a-z]{2})/) || [])[1] || 'fr'), 'text/html; charset=utf-8');
     if (/^\/videos\/guide-(fr|en|de|es|nl|it)\.mp4$/.test(p)) {
       const f = path.join(__dirname, 'public', p); if (!fs.existsSync(f)) return send(res, 404, 'introuvable', 'text/plain');
