@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '2.74'; // à augmenter à chaque mise à jour publiée
+const VERSION = '2.75'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1242,10 +1242,11 @@ async function mirrorFiles(c, st) {
     if (!r.ok) throw new Error(`${f.name} : HTTP ${r.status}`);
     const tmp = loc + '.recu'; fs.writeFileSync(tmp, Buffer.from(await r.arrayBuffer()));
     if (f.name === 'swlstat.db') sdbClose(); if (f.name === 'swlctry.db') swlctry.close();
-    try { fs.rmSync(loc, { force: true }); } catch (_) {} fs.renameSync(tmp, loc);
+    for (let k = 0; ; k++) { try { fs.rmSync(loc, { force: true }); fs.renameSync(tmp, loc); break; } catch (e) { if (k >= 5) { fs.rmSync(tmp, { force: true }); throw new Error(`${f.name} : fichier occupé (${e.code || e.message})`); } await new Promise((z) => setTimeout(z, 1000)); } }
     if (f.name === 'cty.dat') loadCty();
     seen[f.name] = f.mtime; (st.files = st.files || []).push(f.name); mirrorSave({ ...mirrorConf(), files: seen });
   }
+  if (st.files && st.files.length) sse('refdata', { files: st.files });
 }
 // identifiant de cette installation : empêche de synchroniser un log avec lui-même
 const INSTANCE_ID = (() => { const f = path.join(DATA, 'instance.json'); let j = readJson(f); if (!j.id) { j = { id: crypto.randomBytes(8).toString('hex') }; try { fs.writeFileSync(f, JSON.stringify(j)); } catch (_) {} } return j.id; })();

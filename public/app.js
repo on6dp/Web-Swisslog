@@ -2278,11 +2278,13 @@ let clusterES = null; const clusterSubs = new Set();
 function clusterStream() {
   if (clusterES) return clusterES;
   clusterES = new EventSource('/api/cluster/stream');
-  for (const ev of ['spot', 'line', 'state', 'wsjtx', 'wsjtxst', 'wsjtxclr', 'udplog', 'olog', 'qslsync']) clusterES.addEventListener(ev, (e) => { const d = JSON.parse(e.data); for (const f of clusterSubs) f(ev, d); });
+  for (const ev of ['spot', 'line', 'state', 'wsjtx', 'wsjtxst', 'wsjtxclr', 'udplog', 'olog', 'qslsync', 'refdata']) clusterES.addEventListener(ev, (e) => { const d = JSON.parse(e.data); for (const f of clusterSubs) f(ev, d); });
   return clusterES;
 }
 // enregistrement en temps réel (WSJT-X, JTDX, MSHV, JS8Call, DM780 / N1MM) : le carnet se recharge quand un QSO arrive
 const udplogSub = (ev, d) => {
+  // tables de référence remplacées (base des statistiques, table des pays) : listes de statistiques et versions relues
+  if (ev === 'refdata') { memberDefs = null; AWINFO = null; api('/api/statdb/version').then((v) => (STATV = v)).catch(() => {}); const s = document.getElementById('st-right'); if (s) s.textContent = TR_('Tables de référence mises à jour'); return; }
   if (ev === 'olog') { const st = document.getElementById('st-right'), ok = d.results.filter((r) => r.ok).map((r) => r.svc);
     if (st && ok.length) st.textContent = `${d.call} envoyé vers ${ok.join(', ')}`;
     for (const r of d.results) if (!r.ok && !r.silent) alertWin(`${r.svc} : le QSO avec ${d.call} n\u2019a pas été envoyé.\n${r.msg}`, 'Avertissement');
@@ -7126,6 +7128,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.75'),
+    el('ul', {}, ['Synchronisation PC : quand la base des statistiques ou la table des pays arrive du log en ligne, la page la prend en compte tout de suite (liste « Statistique / Valeur » de la fenêtre QSO), sans devoir la recharger'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.74'),
     el('ul', {}, ['Couleurs par fenêtre : les menus déroulants (Fonctions…) et les listes de suggestions restent opaques et lisibles quand la fenêtre a une couleur de fond'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.73'),

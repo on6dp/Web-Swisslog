@@ -1944,6 +1944,9 @@ Object.assign(I18N_WIN, {
 "Tables de référence":["Reference tables", "Referenztabellen", "Tablas de referencia", "Tabelle di riferimento", "Tabelas de referência", "Referentietabellen"],
 "Les tables de référence du log en ligne (statistiques et listes de membres des clubs, table des pays de Swisslog, cty.dat) sont recopiées au premier passage, puis une fois par jour.":["The reference tables of the online log (statistics and club member lists, Swisslog country table, cty.dat) are copied on the first pass, then once a day.", "Die Referenztabellen des Online-Logs (Statistiken und Clubmitgliederlisten, Swisslog-Ländertabelle, cty.dat) werden beim ersten Durchlauf und dann einmal täglich übernommen.", "Las tablas de referencia del log en línea (estadísticas y listas de miembros de clubes, tabla de países de Swisslog, cty.dat) se copian en la primera pasada y luego una vez al día.", "Le tabelle di riferimento del log online (statistiche ed elenchi dei membri dei club, tabella paesi di Swisslog, cty.dat) vengono copiate al primo passaggio, poi una volta al giorno.", "As tabelas de referência do log online (estatísticas e listas de membros dos clubes, tabela de países do Swisslog, cty.dat) são copiadas na primeira passagem e depois uma vez por dia.", "De referentietabellen van het online log (statistieken en ledenlijsten van clubs, landentabel van Swisslog, cty.dat) worden bij de eerste doorgang en daarna eenmaal per dag overgenomen."],
 });
+Object.assign(I18N_WIN, {
+"Tables de référence mises à jour":["Reference tables updated","Referenztabellen aktualisiert","Tablas de referencia actualizadas","Tabelle di riferimento aggiornate","Tabelas de referência atualizadas","Referentietabellen bijgewerkt"],
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire
