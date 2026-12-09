@@ -7131,6 +7131,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.77'),
+    el('ul', {}, ['Fenêtre QSO, tableau « Statistique / Valeur » : titres en noir, lignes de séparation noires et trait entre les deux colonnes (lisible aussi avec une couleur de fenêtre 🎨)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.76'),
     el('ul', {}, ['Synchroniser avec un SWISSLOG Web en ligne : la synchronisation est liée à UN carnet (choix « Carnet : », ON6DP par défaut) ; ouvrir ou créer un autre carnet (OP0P…) ne le remplit plus avec les QSO du log en ligne', 'Fichier › Ouvre / Crée une base de données : bouton 🗑 pour supprimer un carnet (pas celui qui est ouvert) ; le fichier est mis de côté dans data/sauvegardes/carnets-supprimes'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.75'),

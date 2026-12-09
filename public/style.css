@@ -886,3 +886,10 @@ table.inflk tbody tr{cursor:pointer}table.inflk tbody tr.sel td{background:#1d4e
 #carnet.wcolall #tb2,#carnet.wcolall #tb3,#carnet.wcolall #groupbar,#carnet.wcolall .navrow{background:color-mix(in srgb,var(--wbg) 80%,#64748b)}
 #carnet.wcolall #groupbar{color:#1e293b}
 #carnet-col{margin-left:auto}
+/* tableau « Statistique / Valeur » de la fenêtre QSO : titres en noir, lignes et séparation de colonnes noires (lisible aussi avec une couleur de fenêtre 🎨) */
+.statscroll{border-color:#000}
+.mini-table.stat{border-collapse:collapse;width:100%}
+.mini-table.stat th,.win.wcolall .wbody .mini-table.stat thead th{background:#e2e8f0!important;color:#000!important;font-weight:800;border-bottom:1px solid #000}
+.mini-table.stat td,.mini-table.stat th{border-bottom:1px solid #000}
+.mini-table.stat td:first-child,.mini-table.stat th:first-child{border-right:1px solid #000}
+.mini-table.stat tr:last-child td{border-bottom:0}
