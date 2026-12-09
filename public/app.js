@@ -7133,6 +7133,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.80'),
+    el('ul', {}, ['Fichier › Ouvre la base de données › Nouveau carnet : le carnet reçoit l’indicatif tiré de son nom (OP0P → OP0P, ON6DP-contest → ON6DP) au lieu de l’indicatif par défaut'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.79'),
     el('ul', {}, ['Synchroniser avec un SWISSLOG Web en ligne : plus de carnet « par défaut » — sans carnet choisi, la synchronisation s’arrête au lieu de remplir le carnet ouvert (un nouveau carnet OP0P ne reçoit plus le log ON6DP)', 'Garde-fou : la synchronisation refuse un carnet dont l’indicatif n’est pas celui du log en ligne (ex. carnet OP0P ↔ log en ligne ON6DP)', 'Supprimer le carnet synchronisé arrête la synchronisation jusqu’au choix d’un autre carnet'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.78'),
