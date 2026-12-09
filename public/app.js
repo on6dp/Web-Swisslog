@@ -7154,6 +7154,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.83'),
+    el('ul', {}, ['Synchronisation : corrige l’erreur « HTTP 500 database is not open » quand on ouvre un autre carnet (sur le PC ou en ligne) pendant un passage', 'Retaper la même clé dans la fenêtre de synchronisation ne fait plus recommencer la synchronisation depuis le début'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.82'),
     el('ul', {}, ['Fichier › Ouvre la base de données : colonne « Indicatif » (indicatif de la station de chaque carnet), modifiable avec ✎', 'Synchronisation : un carnet est aussi reconnu par l’indicatif de ses QSO (STATION_CALLSIGN) ; s’il est réglé sur un autre indicatif (ex. carnet OP0P réglé ON6DP), son réglage est corrigé automatiquement'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.81'),
