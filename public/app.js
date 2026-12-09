@@ -7019,6 +7019,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.63'),
+    el('ul', {}, ['Club Log › Définir le DXCC : si Club Log répond HTTP 500 sur un lot de 100 indicatifs, le lot est coupé en deux jusqu’à trouver l’indicatif en cause (noté dans la liste d’erreurs), et le travail continue ; si plus rien ne passe, le message dit clairement que l’API de Club Log est en panne. Dates antérieures à 1945 : recherche sans date'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.62'),
     el('ul', {}, ['Co-administrateurs : dans Options › Comptes des utilisateurs, le bouton « ★ Co-administrateur oui / non » donne à un compte inscrit la gestion des inscriptions (accepter, refuser, désactiver, supprimer, voir les inscrits) et des réglages du site ; il reçoit aussi les e-mails d’inscription. Son log reste le sien et il ne voit jamais vos carnets ; seul le propriétaire nomme les co-administrateurs'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.61'),

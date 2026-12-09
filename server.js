@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '2.62'; // à augmenter à chaque mise à jour publiée
+const VERSION = '2.63'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -679,10 +679,30 @@ function clublogDxcc(o) {
       let done = 0;
       for (const [d, part] of chunks) {
         if (j.stop) break;
-        let res; try { res = await api.dxccBatch(part.map((q) => q.call), /^\d{4}-\d{2}-\d{2}$/.test(d) ? d + 'T12:00:00Z' : undefined); }
-        catch (e) { if (e.status === 429 && e.retryAfter && e.retryAfter <= 120) { j.say(`Club Log : quota de la minute atteint, attente ${e.retryAfter} s…`); await new Promise((r) => setTimeout(r, e.retryAfter * 1000)); res = await api.dxccBatch(part.map((q) => q.call), d + 'T12:00:00Z'); }
-          else { if (e.status === 429) j.say(e.message + ' — relancez plus tard avec « QSOs jamais traités » : les QSO déjà vérifiés ne sont pas refaits.'); throw e; } }
-        part.forEach((q, k) => { const r = dxccOf(res[k]); let x = {}; try { x = JSON.parse(q.extra || '{}') || {}; } catch (_) {}
+        // date de la recherche : seulement une date plausible (Club Log ne connaît les préfixes qu'à partir de 1945)
+        const dt = /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= '1945-01-01' && d <= new Date().toISOString().slice(0, 10) ? d + 'T12:00:00Z' : undefined;
+        const ask = async (calls) => { try { return await api.dxccBatch(calls, dt); }
+          catch (e) { if (e.status === 429 && e.retryAfter && e.retryAfter <= 120) { j.say(`Club Log : quota de la minute atteint, attente ${e.retryAfter} s…`); await new Promise((r) => setTimeout(r, e.retryAfter * 1000)); return api.dxccBatch(calls, dt); } throw e; } };
+        let res;
+        try { res = await ask(part.map((q) => q.call)); fails = 0; }
+        catch (e) {
+          if (e.status === 429) j.say(e.message + ' — relancez plus tard avec « QSOs jamais traités » : les QSO déjà vérifiés ne sont pas refaits.');
+          if (e.status < 500) throw e;
+          // HTTP 500 : peut-être un seul indicatif ou une date que Club Log n'avale pas ; on coupe le lot en deux jusqu'à le trouver (quelques requêtes de plus)
+          j.say(`Club Log : HTTP ${e.status} sur ${part.length} indicatif(s) du ${d}${e.reqId ? ' (réf. ' + e.reqId + ')' : ''} — recherche de l’indicatif en cause…`);
+          // d'abord un indicatif sûr (le vôtre) : s'il échoue aussi, c'est une panne de Club Log — on arrête sans user le quota (500 recherches / jour)
+          try { await new Promise((z) => setTimeout(z, 1100)); await api.dxccBatch([stationCall() || 'G7VJR'], dt); }
+          catch (e3) { if (e3.status >= 500) throw Object.assign(new Error(`Club Log : HTTP ${e3.status} — ${String(e3.message).replace(/^Club Log : HTTP \d+ — /, '')} Même la recherche de votre propre indicatif échoue : l’API de Club Log est en panne (de leur côté, pas chez vous). Réessayez plus tard${e3.reqId ? ' (réf. ' + e3.reqId + ')' : ''}.`), { status: e3.status }); throw e3; }
+          res = new Array(part.length).fill(null); let ok = 0;
+          const split = async (lo, hi) => { if (j.stop) return; try { const r = await ask(part.slice(lo, hi).map((q) => q.call)); r.forEach((x, k) => (res[lo + k] = x)); ok++; await new Promise((z) => setTimeout(z, 1100)); }
+            catch (e2) { if (e2.status < 500) throw e2; await new Promise((z) => setTimeout(z, 1100)); if (hi - lo <= 1) { j.errors.push({ call: part[lo].call, date: part[lo].qso_date, msg: 'Club Log : HTTP ' + e2.status + ' pour cet indicatif' }); j.say(`Club Log refuse : ${part[lo].call} (${part[lo].qso_date})`); return; }
+              const m = (lo + hi) >> 1; await split(lo, m); await split(m, hi); } };
+          await split(0, part.length);
+          // aucun sous-lot accepté : c'est Club Log qui ne répond plus du tout
+          if (!ok) { if (++fails >= 2) throw Object.assign(new Error(`Club Log : HTTP ${e.status} — ${String(e.message).replace(/^Club Log : HTTP \d+ — /, '')} pour toutes les demandes : l’API de Club Log est en panne (de leur côté), réessayez plus tard${e.reqId ? ' (réf. ' + e.reqId + ')' : ''}`), { status: e.status }); }
+          else fails = 0;
+        }
+        part.forEach((q, k) => { if (!res[k]) return; const r = dxccOf(res[k]); let x = {}; try { x = JSON.parse(q.extra || '{}') || {}; } catch (_) {}
           if (!r.dxcc) { j.errors.push({ call: q.call, date: q.qso_date, msg: r.status || 'indicatif non reconnu par Club Log' }); return; } x.app_on6dplog_clublog_dxcc = 'Y';
           if (r.dxcc !== +q.dxcc) { up.run(r.dxcc, r.name || q.country, r.cont || q.cont, r.cqz || q.cqz, JSON.stringify(x), q.id); const t = `${q.call}  ${q.qso_date}  ${q.country || '?'} (${q.dxcc || '-'})  →  ${r.name} (${r.dxcc})`; j.fixed.push(t); j.qsl.push({ id: q.id, call: q.call, date: q.qso_date, band: '', mode: '', qsl: '' }); j.say('Corrigé : ' + t); }
           else mark.run(JSON.stringify(x), q.id); });
