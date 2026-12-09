@@ -354,6 +354,10 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <p><b>Extra › Log exporteren naar WSJT-X/JTDX</b>: klik met Chrome of Edge één keer op <b>📁</b> naast een map en kies de map van het programma (bv. <code>C:\Users\&lt;u&gt;\AppData\Local\JTDX</code>). Daarna schrijft <b>Exporteren</b> <code>wsjtx_log.adi</code> rechtstreeks in alle gekozen mappen; herstart WSJT-X / JTDX. Zonder gekozen map wordt het bestand opgeslagen waar u het aangeeft.</p>
 <h3>Medebeheerders</h3>
 <p>In <b>Opties › Gebruikersaccounts (inschrijvingen)</b> kiest de eigenaar van de site een ingeschreven account en daarna <b>★ Medebeheerder ja / nee</b>. Een medebeheerder aanvaardt, weigert, schakelt uit of verwijdert accounts, ziet de lijst van ingeschrevenen, wijzigt de site-instellingen (SMTP inbegrepen) en ontvangt de inschrijvingsmails. Zijn log blijft van hem: hij ziet nooit de logboeken van anderen. Hij kan geen andere medebeheerders benoemen en zijn eigen account niet wijzigen.</p>
+<h3>SWISSLOG Web op een Windows-pc</h3>
+<p>Een installatieprogramma <code>SWISSLOG-Web-Setup-….exe</code> (pagina Releases van de GitHub-repository) installeert SWISSLOG Web op een Windows-pc: Node.js en de SQLite-database inbegrepen, Windows-service die met de pc start, pictogram <b>SWISSLOG Web</b> (<code>http://localhost:9100</code>). Gegevens: <code>C:\ProgramData\SWISSLOG Web\data</code>, bewaard bij een update.</p>
+<h3>Synchroniseren met een online SWISSLOG Web</h3>
+<p><b>Bestand › Synchroniseren met een online SWISSLOG Web…</b> (op de pc): adres van het online log (bv. <code>https://swisslog.on6dp.be</code>) en zijn sleutel uit <b>Bestand › Externe programma's (API)</b>. Elke minuut wisselen beide logs hun nieuwe QSO's uit; bij de eerste doorgang kan het hele online log worden gekopieerd. Dubbele QSO's worden genegeerd; op de pc gemaakte QSO's gaan via het online log naar LoTW, eQSL, Club Log… Latere wijzigingen, verwijderingen en bevestigingen worden niet overgenomen. <b>🧪 Testen</b> controleert de verbinding, <b>⟳ Nu synchroniseren</b> doet meteen een doorgang.</p>
 </main>
 </body>
 </html>

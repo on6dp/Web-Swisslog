@@ -354,6 +354,10 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <p><b>Tools › Export log to WSJT-X/JTDX</b>: with Chrome or Edge, click <b>📁</b> once next to a directory and choose the program’s folder (e.g. <code>C:\Users\&lt;you&gt;\AppData\Local\JTDX</code>). Then <b>Export</b> writes <code>wsjtx_log.adi</code> directly into every chosen folder; restart WSJT-X / JTDX. Without a chosen folder, the file is saved where you ask.</p>
 <h3>Co-administrators</h3>
 <p>In <b>Options › User accounts (registrations)</b>, the site owner selects a registered account then <b>★ Co-administrator yes / no</b>. A co-administrator accepts, refuses, disables or deletes accounts, sees the list of registered users, changes the site settings (SMTP included) and receives the registration e-mails. Their log stays their own: they never see other people’s logbooks. They can neither appoint other co-administrators nor change their own account.</p>
+<h3>SWISSLOG Web on a Windows PC</h3>
+<p>An installer <code>SWISSLOG-Web-Setup-….exe</code> (Releases page of the GitHub repository) installs SWISSLOG Web on a Windows PC: Node.js and the SQLite database included, Windows service starting with the PC, <b>SWISSLOG Web</b> icon (<code>http://localhost:9100</code>). Data: <code>C:\ProgramData\SWISSLOG Web\data</code>, kept when updating.</p>
+<h3>Synchronise with an online SWISSLOG Web</h3>
+<p><b>File › Synchronise with an online SWISSLOG Web…</b> (on the PC): address of the online log (e.g. <code>https://swisslog.on6dp.be</code>) and its key from <b>File › External programs (API)</b>. Every minute both logs exchange their new QSOs; on the first pass the whole online log can be copied. Duplicates are ignored; QSOs made on the PC go to LoTW, eQSL, Club Log… through the online log. Later changes, deletions and confirmations are not copied. <b>🧪 Test</b> checks the connection, <b>⟳ Synchronise now</b> runs a pass at once.</p>
 </main>
 </body>
 </html>

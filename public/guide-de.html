@@ -354,6 +354,10 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <p><b>Extras › Log-Export nach WSJT-X/JTDX</b>: mit Chrome oder Edge einmal auf <b>📁</b> neben einem Verzeichnis klicken und den Ordner des Programms wählen (z. B. <code>C:\Users\&lt;Sie&gt;\AppData\Local\JTDX</code>). Danach schreibt <b>Exportieren</b> <code>wsjtx_log.adi</code> direkt in alle gewählten Ordner; WSJT-X / JTDX neu starten. Ohne gewählten Ordner wird die Datei dort gespeichert, wo Sie es angeben.</p>
 <h3>Mitadministratoren</h3>
 <p>Unter <b>Optionen › Benutzerkonten (Anmeldungen)</b> wählt der Eigentümer der Website ein angemeldetes Konto und dann <b>★ Mitadministrator ja / nein</b>. Ein Mitadministrator nimmt Konten an, lehnt sie ab, deaktiviert oder löscht sie, sieht die Liste der Angemeldeten, ändert die Website-Einstellungen (SMTP inbegriffen) und erhält die Anmelde-E-Mails. Sein Log bleibt seines: er sieht nie die Logbücher anderer. Er kann weder andere Mitadministratoren ernennen noch sein eigenes Konto ändern.</p>
+<h3>SWISSLOG Web auf einem Windows-PC</h3>
+<p>Ein Installationsprogramm <code>SWISSLOG-Web-Setup-….exe</code> (Seite Releases des GitHub-Repositorys) installiert SWISSLOG Web auf einem Windows-PC: Node.js und die SQLite-Datenbank inbegriffen, Windows-Dienst, der mit dem PC startet, Symbol <b>SWISSLOG Web</b> (<code>http://localhost:9100</code>). Daten: <code>C:\ProgramData\SWISSLOG Web\data</code>, bleiben bei einem Update erhalten.</p>
+<h3>Mit einem Online-SWISSLOG-Web synchronisieren</h3>
+<p><b>Datei › Mit einem Online-SWISSLOG-Web synchronisieren…</b> (auf dem PC): Adresse des Online-Logs (z. B. <code>https://swisslog.on6dp.be</code>) und sein Schlüssel aus <b>Datei › Externe Programme (API)</b>. Jede Minute tauschen beide Logs ihre neuen QSOs aus; beim ersten Durchlauf kann das ganze Online-Log kopiert werden. Duplikate werden ignoriert; auf dem PC gemachte QSOs gehen über das Online-Log an LoTW, eQSL, Club Log… Spätere Änderungen, Löschungen und Bestätigungen werden nicht übertragen. <b>🧪 Testen</b> prüft die Verbindung, <b>⟳ Jetzt synchronisieren</b> startet sofort einen Durchlauf.</p>
 </main>
 </body>
 </html>

@@ -354,6 +354,10 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <p><b>Herramientas › Exportar el log a WSJT-X/JTDX</b>: con Chrome o Edge, haga clic una vez en <b>📁</b> junto a un directorio y elija la carpeta del programa (p. ej. <code>C:\Users\&lt;usted&gt;\AppData\Local\JTDX</code>). Después <b>Exportar</b> escribe <code>wsjtx_log.adi</code> directamente en todas las carpetas elegidas; reinicie WSJT-X / JTDX. Sin carpeta elegida, el fichero se guarda donde usted indique.</p>
 <h3>Coadministradores</h3>
 <p>En <b>Opciones › Cuentas de usuarios (inscripciones)</b>, el propietario del sitio elige una cuenta inscrita y luego <b>★ Coadministrador sí / no</b>. Un coadministrador acepta, rechaza, desactiva o borra cuentas, ve la lista de inscritos, cambia los ajustes del sitio (SMTP incluido) y recibe los e-mails de inscripción. Su log sigue siendo suyo: nunca ve los libros de los demás. No puede nombrar otros coadministradores ni modificar su propia cuenta.</p>
+<h3>SWISSLOG Web en un PC con Windows</h3>
+<p>Un instalador <code>SWISSLOG-Web-Setup-….exe</code> (página Releases del repositorio GitHub) instala SWISSLOG Web en un PC con Windows: Node.js y la base SQLite incluidos, servicio de Windows que arranca con el PC, icono <b>SWISSLOG Web</b> (<code>http://localhost:9100</code>). Datos: <code>C:\ProgramData\SWISSLOG Web\data</code>, conservados al actualizar.</p>
+<h3>Sincronizar con un SWISSLOG Web en línea</h3>
+<p><b>Archivo › Sincronizar con un SWISSLOG Web en línea…</b> (en el PC): dirección del log en línea (p. ej. <code>https://swisslog.on6dp.be</code>) y su clave de <b>Archivo › Programas externos (API)</b>. Cada minuto los dos logs intercambian sus nuevos QSO; en la primera pasada puede copiarse todo el log en línea. Los duplicados se ignoran; los QSO hechos en el PC van a LoTW, eQSL, Club Log… a través del log en línea. Las modificaciones, borrados y confirmaciones posteriores no se copian. <b>🧪 Probar</b> comprueba la conexión, <b>⟳ Sincronizar ahora</b> hace una pasada en el acto.</p>
 </main>
 </body>
 </html>

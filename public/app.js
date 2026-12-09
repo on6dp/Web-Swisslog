@@ -171,7 +171,7 @@ const MENUS = () => ({
       ['Fichier Cabrillo', () => pickFile('.log,.cbr,.txt', 'Cabrillo')], ['Fichier CSV', () => pickFile('.csv,.txt', 'CSV')],
       ['Importe fichiers Access/DBase/Paradox', () => pickFile('.mdb,.MDB,.dbf,.DBF,.db,.DB', 'Access/DBase/Paradox')], ['Importe fichiers Texte', () => pickFile('.txt,.csv,.tsv,.prn', 'Texte')]] }],
     ['Importe / Exporte...Statistiques', null, { sub: [['Importe des statistiques...', () => winStatImport()], ['Exporte des statistiques...', () => winStatExport()]] }], SEP,
-    ['Synchroniser avec Swisslog (PC)…', () => winPcSync()], ['Synchroniser avec Ultimate Remote…', () => winLink()], ['Programmes externes (API)…', () => winExtApi()], SEP,
+    ['Synchroniser avec Swisslog (PC)…', () => winPcSync()], ['Synchroniser avec Ultimate Remote…', () => winLink()], ['Synchroniser avec un SWISSLOG Web en ligne…', () => winMirror()], ['Programmes externes (API)…', () => winExtApi()], SEP,
     ['Prévisualise...', () => winReports()],
     ["Configuration de l'imprimante...", () => printTable()],
     ['Aperçu', () => winReports({ show: true })], SEP,
@@ -1456,6 +1456,47 @@ async function winPcSync() {
 }
 // Fichier › Synchroniser avec Ultimate Remote : clé que Ultimate Remote utilise pour relever les QSO de ce log
 // Fichier › Programmes externes (API) : clé et mode d'emploi pour qu'un logiciel (JTDX-ON, script…) envoie ses QSO en ADIF
+// Fichier › Synchroniser avec un SWISSLOG Web en ligne : ce log (ex. SWISSLOG Web installé sur le PC) ↔ swisslog.on6dp.be
+async function winMirror() {
+  const id = 'mirror'; if (wins.has(id)) closeWin(id, true);
+  let C; try { C = await api('/api/mirror/status'); } catch (e) { return alertWin(e.message); }
+  const fdt = (d) => (d ? new Date(d).toLocaleString('fr-BE') : '—');
+  const url = el('input', { value: C.url || 'https://swisslog.on6dp.be', 'aria-label': 'Adresse du log en ligne', style: 'width:340px' });
+  const key = el('input', { type: 'password', autocomplete: 'off', placeholder: C.hasKey ? '●●●●●● (enregistrée)' : TR_('collez la clé ici'), 'aria-label': 'Clé du log en ligne', style: 'width:340px' });
+  const act = el('input', { type: 'checkbox', checked: C.active !== false && !!C.hasKey }), all = el('input', { type: 'checkbox', checked: C.pullAll !== false }), ex = el('input', { type: 'checkbox', checked: !!C.pushExisting });
+  const mins = el('input', { type: 'number', min: 1, max: 60, value: C.minutes || 1, style: 'width:60px', 'aria-label': 'Minutes' });
+  const st = el('div', { class: 'gmsg' }), box = el('div', {});
+  const show = (c) => { const L = c.last || {};
+    box.replaceChildren(el('div', { class: 'olr awbar', style: 'flex-wrap:wrap' }, el('b', {}, 'État : '),
+      el('span', {}, c.active && c.hasKey ? TR_('active') + ` — ${TR_('toutes les')} ${c.minutes || 1} min` : TR_('arrêtée')),
+      el('span', { style: 'flex-basis:100%' }, `${TR_('Dernier passage')} : ${fdt(L.at)} — ${L.pulled || 0} ${TR_('reçus')}, ${L.pushed || 0} ${TR_('envoyés')}, ${L.dups || 0} ${TR_('doublons ignorés')}`),
+      el('span', { style: 'flex-basis:100%' }, `${TR_('Au total')} : ${c.pulledTotal || 0} ${TR_('reçus du log en ligne')}, ${c.pushedTotal || 0} ${TR_('envoyés au log en ligne')} — ${TR_('ce log')} : ${(c.local || 0).toLocaleString('fr-BE')} QSO`),
+      c.lastError ? el('span', { style: 'flex-basis:100%;color:#b91c1c;font-weight:700' }, `✖ ${fdt(c.lastError.at)} : ${c.lastError.msg}`) : '')); };
+  show(C);
+  const save = async (extra = {}) => { const r = await jpost('/api/mirror/conf', { url: url.value, key: key.value, active: act.checked, pullAll: all.checked, pushExisting: ex.checked, minutes: +mins.value, ...extra }); key.value = ''; key.placeholder = r.hasKey ? '●●●●●● (enregistrée)' : TR_('collez la clé ici'); return r; };
+  const refresh = async () => { try { show(await api('/api/mirror/status')); } catch (_) {} };
+  makeWin(id, 'Synchroniser avec un SWISSLOG Web en ligne', el('div', { class: 'qsw', style: 'gap:8px' },
+    el('div', { class: 'qph' }, 'Ce log et un SWISSLOG Web en ligne (par ex. swisslog.on6dp.be) s’échangent leurs nouveaux QSO, toutes les minutes.'),
+    el('div', { class: 'olf', style: 'align-items:stretch;gap:6px' },
+      el('div', { class: 'olr' }, el('b', { style: 'min-width:150px' }, 'Adresse :'), url),
+      el('div', { class: 'olr' }, el('b', { style: 'min-width:150px' }, 'Clé :'), key, el('button', { title: TR_('Afficher / cacher ce que vous tapez'), onclick: (ev) => { key.type = key.type === 'password' ? 'text' : 'password'; ev.currentTarget.classList.toggle('on'); } }, '👁')),
+      el('div', { class: 'olr' }, el('b', { style: 'min-width:150px' }, 'Toutes les :'), mins, el('span', {}, 'minute(s)'))),
+    el('p', { class: 'hint' }, 'La clé se crée sur le log en ligne : Fichier › Programmes externes (API) › Créer la clé (une seule clé active : si JTDX-ON ou un autre programme l’utilise déjà, mettez-y la même).'),
+    el('label', { class: 'chk' }, act, ' ', el('b', {}, 'Synchronisation automatique active')),
+    el('label', { class: 'chk' }, all, ' ' + TR_('Au premier passage : recevoir tout le log en ligne (sinon seulement les nouveaux QSO)')),
+    el('label', { class: 'chk' }, ex, ' ' + TR_('Au premier passage : envoyer aussi les QSO déjà dans ce log (sinon seulement les nouveaux)')),
+    el('ul', { class: 'hint', style: 'margin:0 0 0 18px' },
+      el('li', {}, 'Les doublons (même indicatif, date et bande à 2 minutes près) sont ignorés des deux côtés.'),
+      el('li', {}, 'Les QSO faits ici partent ensuite vers LoTW, eQSL, Club Log… par le log en ligne, selon ses réglages : ne réglez pas aussi l’envoi automatique ici.'),
+      el('li', {}, 'Les modifications, suppressions et confirmations reçues plus tard ne sont pas recopiées.')),
+    box, st,
+    el('div', { class: 'wbtns' },
+      el('button', { onclick: async () => { st.textContent = TR_('Enregistrement…'); try { await save(); st.textContent = TR_('Test de la connexion…'); const r = await jpost('/api/mirror/test', {}); st.textContent = r.error ? '✖ ' + r.error : `✔ ${TR_('Connexion réussie')} : ${r.call} — ${TR_('carnet')} ${r.carnet}, SWISSLOG Web ${r.version}`; refresh(); } catch (e) { st.textContent = '✖ ' + e.message; } } }, '🧪 ' + TR_('Tester')),
+      el('button', { onclick: async (ev) => { ev.currentTarget.disabled = true; st.textContent = TR_('Synchronisation en cours… (le premier passage d’un gros log prend quelques minutes)'); try { await save(); const r = await jpost('/api/mirror/run', {}); st.textContent = r.error ? '✖ ' + r.error : `✔ ${r.pulled} ${TR_('reçus')}, ${r.pushed} ${TR_('envoyés')}, ${r.dups} ${TR_('doublons ignorés')}`; } catch (e) { st.textContent = '✖ ' + e.message; } ev.currentTarget.disabled = false; refresh(); } }, '⟳ ' + TR_('Synchroniser maintenant')),
+      el('button', { title: TR_('Reprendre depuis le début au prochain passage (selon les deux cases « Au premier passage »)'), onclick: () => warnYesNo(TR_('Recommencer la synchronisation depuis le début ? Les QSO déjà présents ne sont pas dupliqués.'), async () => { try { await save({ restart: true }); st.textContent = TR_('Sera refait au prochain passage.'); refresh(); } catch (e) { alertWin(e.message); } }) }, '↺ ' + TR_('Recommencer')),
+      el('span', { style: 'flex:1' }),
+      el('button', { class: 'ok', onclick: async () => { try { await save(); closeWin(id); } catch (e) { alertWin(e.message); } } }, '✔ OK'))), { w: 640, x: 300, y: 60 });
+}
 async function winExtApi() {
   const id = 'extapi'; if (wins.has(id)) closeWin(id, true);
   let C; try { C = await api('/api/ext/status'); } catch (e) { return alertWin(e.message); }
@@ -7077,6 +7118,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.70'),
+    el('ul', {}, ['Fichier › Synchroniser avec un SWISSLOG Web en ligne : un SWISSLOG Web installé sur le PC (installateur Windows) et swisslog.on6dp.be s’échangent leurs nouveaux QSO toutes les minutes (adresse + clé de Fichier › Programmes externes (API) du log en ligne) ; premier passage : tout le log en ligne est recopié ; doublons ignorés ; les QSO faits sur le PC partent vers LoTW, eQSL… par le log en ligne', 'API : relève des QSO (GET /api/ext/qso?after=…) pour cette synchronisation'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.69'),
     el('ul', {}, ['Installateur Windows beaucoup plus léger (les vidéos du guide ne sont plus dedans : le lien « Guide vidéo » ouvre celles de swisslog.on6dp.be)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.68'),
