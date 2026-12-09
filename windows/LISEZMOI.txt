@@ -1,0 +1,22 @@
+﻿SWISSLOG Web pour Windows (version d'essai)
+===========================================
+
+SWISSLOG Web tourne sur ce PC comme un service Windows (« SWISSLOG Web »), qui démarre
+tout seul avec Windows. L'icône « SWISSLOG Web » ouvre le log dans une fenêtre Edge
+(ou Chrome) à l'adresse http://localhost:9100 (ou le port choisi à l'installation).
+
+- Base de données : SQLite, comprise (rien d'autre à installer).
+- Vos données : C:\ProgramData\SWISSLOG Web\data
+  (le log ON6DP.db, réglages, sauvegardes). Elles sont gardées lors d'une mise à jour
+  ou d'une désinstallation.
+- Journal du service : C:\ProgramData\SWISSLOG Web\logs
+- Mise à jour : lancez le nouvel installateur par-dessus l'ancien.
+- Le log n'est accessible que depuis ce PC (127.0.0.1) : pas de mot de passe à la connexion.
+
+Pour commencer : Fichier › Importe › ADIF pour reprendre un log existant.
+
+Limites de cette version d'essai :
+- L'import direct de fichiers Access (.mdb) n'est pas encore disponible sous Windows :
+  exportez d'abord en ADIF depuis Swisslog.
+- LoTW : indiquez le chemin de tqsl.exe dans la configuration LoTW
+  (par défaut C:\Program Files (x86)\TrustedQSL\tqsl.exe).

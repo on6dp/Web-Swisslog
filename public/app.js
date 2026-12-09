@@ -7077,6 +7077,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.68'),
+    el('ul', {}, ['Installateur Windows d’essai (SWISSLOG-Web-Setup-….exe, Releases du dépôt GitHub) : SWISSLOG Web sur un PC Windows, avec Node.js 24 et la base SQLite compris, en service Windows, icône « SWISSLOG Web » (http://localhost:9100)', 'Windows : chemin de TQSL par défaut C:\\Program Files (x86)\\TrustedQSL\\tqsl.exe'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.67'),
     el('ul', {}, ['Carnet de trafic : bouton 🎨 dans sa barre d’outils bleue, à droite (et dans sa barre de titre quand il est réduit) — couleur de fond des lignes, couleur des caractères, et si voulu les barres d’outils et le cadre du carnet ; les lignes sélectionnées et les couleurs des règles (doublons…) restent visibles'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.66'),
