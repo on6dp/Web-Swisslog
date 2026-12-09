@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '2.81'; // à augmenter à chaque mise à jour publiée
+const VERSION = '2.82'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -121,6 +121,13 @@ const getMeta = (k) => { try { const r = db.prepare('SELECT v FROM meta WHERE k=
 const setMeta = (d, k, v) => d.prepare('INSERT INTO meta (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v=excluded.v').run(k, v);
 const stationCall = () => getMeta('station_call') || MY_CALL;
 const stationGrid = () => getMeta('station_grid') || MY_GRID;
+// indicatifs d'un carnet : celui de la station (réglage du carnet) et le plus fréquent des QSO récents (STATION_CALLSIGN)
+function carnetCalls(D) {
+  let meta = '', top = '';
+  try { const r = D.prepare("SELECT v FROM meta WHERE k='station_call'").get(); meta = r ? String(r.v || '').toUpperCase().trim() : ''; } catch (_) {}
+  try { const r = D.prepare("SELECT UPPER(TRIM(station_callsign)) c, COUNT(*) n FROM (SELECT station_callsign FROM qso WHERE IFNULL(TRIM(station_callsign), '') <> '' ORDER BY id DESC LIMIT 2000) GROUP BY c ORDER BY n DESC LIMIT 1").get(); top = r ? r.c : ''; } catch (_) {}
+  return { meta, top };
+}
 // indicatif « de base » : la partie la plus longue (ON6DP/P, F/ON6DP → ON6DP)
 const baseCall = (c) => String(c || '').toUpperCase().trim().split('/').sort((x, y) => y.length - x.length)[0] || '';
 const home = () => gridToLatLon(stationGrid());
@@ -240,9 +247,9 @@ function listDbs() {
   return fs.readdirSync(DATA).filter((f) => f.endsWith('.db') && NAME_RE.test(f.slice(0, -3)))
     .map((f) => {
       const st = fs.statSync(path.join(DATA, f)), name = f.slice(0, -3);
-      let qsos = null;
-      try { if (name === dbName && db) qsos = db.prepare('SELECT COUNT(*) n FROM qso').get().n; else { const t = new DatabaseSync(path.join(DATA, f), { readOnly: true }); qsos = t.prepare('SELECT COUNT(*) n FROM qso').get().n; t.close(); } } catch (_) {}
-      return { name, size: st.size, mtime: st.mtime, qsos, file: path.join(DATA, f) };
+      let qsos = null, call = null;
+      try { if (name === dbName && db) { qsos = db.prepare('SELECT COUNT(*) n FROM qso').get().n; call = stationCall(); } else { const t = new DatabaseSync(path.join(DATA, f), { readOnly: true }); try { qsos = t.prepare('SELECT COUNT(*) n FROM qso').get().n; try { const r = t.prepare("SELECT v FROM meta WHERE k='station_call'").get(); call = r ? r.v : MY_CALL; } catch (_) {} } finally { t.close(); } } } catch (_) {}
+      return { name, size: st.size, mtime: st.mtime, qsos, call, file: path.join(DATA, f) };
     })
     .sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -1302,8 +1309,11 @@ async function mirrorPair(c, P) {
     const ping = await F('/api/ext/ping', { headers: { 'X-SWL-Create': '1' } });
     if (ping.carnet !== P.remote) { const e = new Error(`le log en ligne a répondu avec son carnet ${ping.carnet || '?'} au lieu de ${P.remote} : mettez à jour le log en ligne (version 2.81 ou plus)`); e.code = 'old'; e.info = { remote: P.remote, got: ping.carnet || '?' }; throw e; }
     // garde-fou : l'indicatif du carnet local doit être celui du carnet en ligne (ON6DP ↔ ON6DP, pas OP0P ↔ ON6DP)
-    let localCall = ''; try { const r = D.prepare("SELECT v FROM meta WHERE k='station_call'").get(); localCall = r ? String(r.v || '') : ''; } catch (_) {}
-    if (ping.call && localCall && baseCall(ping.call) !== baseCall(localCall)) { const e = new Error(`le carnet ${P.local} est celui de ${localCall.toUpperCase()}, le carnet en ligne ${P.remote} est celui de ${String(ping.call).toUpperCase()} : choisissez le bon carnet`); e.code = 'call'; e.info = { carnet: P.local, local: localCall.toUpperCase(), remote: String(ping.call).toUpperCase() }; throw e; }
+    // indicatif de la station du carnet OU indicatif de ses QSO (ex. carnet OP0P importé de Swisslog mais réglé ON6DP) ; le réglage est corrigé d'après les QSO
+    const LC = carnetCalls(D), RC = (Array.isArray(ping.calls) ? ping.calls : [ping.call]).filter(Boolean).map(baseCall), localCall = LC.meta || LC.top;
+    const lm = LC.meta && RC.includes(baseCall(LC.meta)), lt = LC.top && RC.includes(baseCall(LC.top));
+    if (!lm && lt) { setMeta(D, 'station_call', LC.top); if (D === db) sse('refdata', { station: true }); }
+    if (RC.length && (LC.meta || LC.top) && !lm && !lt) { const e = new Error(`le carnet ${P.local} est celui de ${localCall.toUpperCase()}, le carnet en ligne ${P.remote} est celui de ${String(ping.call).toUpperCase()} : choisissez le bon carnet`); e.code = 'call'; e.info = { carnet: P.local, local: localCall.toUpperCase(), remote: String(ping.call).toUpperCase() }; throw e; }
     if (!(pullAfter >= 0)) { const j = await F('/api/ext/qso?after=-1'); pullAfter = c.pullAll ? 0 : j.max; }
     if (!(pushAfter >= 0)) pushAfter = c.pushExisting ? 0 : D.prepare('SELECT IFNULL(MAX(id), 0) m FROM qso').get().m;
     // relève (au plus 25 × 2000 QSO par passage : le premier passage d'un gros log prend quelques minutes)
@@ -1314,7 +1324,7 @@ async function mirrorPair(c, P) {
       if (!recs.length || pullAfter === before) break;
     }
     // envoi des QSO faits ici
-    const myCall = localCall || stationCall();
+    const myCall = (lt && !lm ? LC.top : localCall) || stationCall();
     for (let page = 0; page < 25; page++) {
       const rows = D.prepare("SELECT * FROM qso WHERE id > ? AND (extra IS NULL OR NOT json_valid(extra) OR json_extract(extra, '$.app_swl_src') IS NOT 'mirror') ORDER BY id LIMIT 1000").all(pushAfter);
       if (!rows.length) { pushAfter = Math.max(pushAfter, D.prepare('SELECT IFNULL(MAX(id), 0) m FROM qso').get().m); break; }
@@ -1825,7 +1835,7 @@ const server = http.createServer(async (req, res) => {
         res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': fs.statSync(src).size });
         const rs = fs.createReadStream(src); rs.pipe(res); rs.on('close', () => { if (tmp) fs.rm(tmp, { force: true }, () => {}); }); return;
       }
-      if (p === '/api/ext/ping' && req.method === 'GET') return send(res, 200, { ok: true, call: XCall(), carnet: XN, open: dbName, carnets: true, version: VERSION, instance: INSTANCE_ID });
+      if (p === '/api/ext/ping' && req.method === 'GET') return send(res, 200, { ok: true, call: XCall(), calls: (({ meta, top }) => [...new Set([Xown ? meta : stationCall(), top].filter(Boolean))])(carnetCalls(XD)), carnet: XN, open: dbName, carnets: true, version: VERSION, instance: INSTANCE_ID });
       // corps : texte ADIF (1 à 1000 enregistrements terminés par <EOR>, en-tête facultatif) ou JSON { "adif": "…" } ; doublon = même indicatif, date et bande à 2 min près
       // relève par un autre SWISSLOG Web : QSO de n° > after (2000 au plus), en ADIF ; mirror=1 : sans ceux qu'il a lui-même envoyés ; after < 0 : seulement le n° le plus grand
       if (p === '/api/ext/qso' && req.method === 'GET') {
@@ -2339,6 +2349,15 @@ const server = http.createServer(async (req, res) => {
       fs.renameSync(dbFile(name), dest); for (const x of ['-wal', '-shm']) fs.rmSync(dbFile(name) + x, { force: true });
       const mc = mirrorConf(); if (mc.pairs.some((x) => x.local === name)) { mc.pairs = mc.pairs.filter((x) => x.local !== name); if (!mc.pairs.length) mc.active = false; mirrorSave(mc); mirrorSchedule(); }
       return send(res, 200, { ok: true, moved: dest, list: listDbs().filter((x) => x.qsos !== null) });
+    }
+    // Fichier › Ouvre la base de données : indicatif de la station d'un carnet (✎)
+    if (p === '/api/dbs/station' && req.method === 'POST') {
+      const { name, call } = JSON.parse((await readBody(req, 2000)).toString('utf8') || '{}');
+      if (!NAME_RE.test(name || '') || !fs.existsSync(dbFile(name))) return send(res, 404, { error: 'Carnet introuvable' });
+      if (!/^[A-Z0-9/]{3,15}$/i.test(String(call || '').trim())) return send(res, 400, { error: 'Indicatif de la station invalide' });
+      if (name === dbName) setMeta(db, 'station_call', String(call).trim().toUpperCase()); else { const d = new DatabaseSync(dbFile(name)); try { d.exec(SCHEMA); setMeta(d, 'station_call', String(call).trim().toUpperCase()); } finally { d.close(); } }
+      const mc = mirrorConf(); if (mc.pairs.some((x) => x.local === name)) mirrorPairSave(name, { lastError: null });
+      return send(res, 200, { ok: true, list: listDbs().filter((x) => x.qsos !== null) });
     }
     if (p === '/api/station' && req.method === 'PUT') {
       const { call, grid } = JSON.parse((await readBody(req)).toString('utf8'));

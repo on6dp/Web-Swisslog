@@ -1467,7 +1467,7 @@ async function winMirror() {
   const mins = el('input', { type: 'number', min: 1, max: 60, value: C.minutes || 1, style: 'width:60px', 'aria-label': 'Minutes' });
   // plusieurs carnets : une ligne par carnet du PC ↔ carnet du log en ligne (même nom par défaut, créé en ligne au premier passage s'il n'existe pas)
   // aucun carnet par défaut : sans ligne, pas de synchronisation (sinon un nouveau carnet OP0P se remplirait avec le log ON6DP)
-  const errTxt = (e) => (!e ? '' : e.code === 'nocarnet' ? TR_('Choisissez le carnet à synchroniser (Carnet :)') : e.code === 'call' ? `${TR_('Le carnet')} ${e.carnet} ${TR_('est celui de')} ${e.local}, ${TR_('le log en ligne est celui de')} ${e.remote} : ${TR_('choisissez le bon carnet (Carnet :)')}` : e.code === 'old' ? `${TR_('Le log en ligne a répondu avec son carnet')} ${e.got} ${TR_('au lieu de')} ${e.remote} : ${TR_('mettez à jour le log en ligne (version 2.81 ou plus)')}` : (e.msg || e.error || ''));
+  const errTxt = (e) => (!e ? '' : e.code === 'nocarnet' ? TR_('Choisissez le carnet à synchroniser (Carnet :)') : e.code === 'call' ? `${TR_('Le carnet')} ${e.carnet} ${TR_('est celui de')} ${e.local}, ${TR_('le log en ligne est celui de')} ${e.remote} : ${TR_('choisissez le bon carnet, ou corrigez l’indicatif du carnet dans Fichier › Ouvre la base de données (✎)')}` : e.code === 'old' ? `${TR_('Le log en ligne a répondu avec son carnet')} ${e.got} ${TR_('au lieu de')} ${e.remote} : ${TR_('mettez à jour le log en ligne (version 2.81 ou plus)')}` : (e.msg || e.error || ''));
   const pairsBox = el('tbody', {});
   const pairRow = (x = {}) => { const ls = el('select', { 'aria-label': TR_('Carnet de ce PC') }, el('option', { value: '' }, '— ' + TR_('choisissez le carnet') + ' —'), ...(C.carnets || []).map((n) => el('option', { value: n, selected: n === x.local }, n)));
     const rm = el('input', { value: x.remote || '', placeholder: TR_('même nom'), maxlength: 40, 'aria-label': TR_('Carnet du log en ligne'), style: 'width:150px' });
@@ -4118,8 +4118,11 @@ async function winDbs(createMode) {
   const r = await api('/api/dbs');
   const name = el('input', { placeholder: 'ex. OP0P ou ON6DP-contest', maxlength: 40 });
   const msg = el('div', { class: 'msg' });
-  const list = el('table', { class: 'mini-table' }, el('tr', {}, el('th', {}, 'Carnet'), el('th', {}, 'Taille'), el('th', {}, 'Modifié'), el('th', {}, '')),
+  const list = el('table', { class: 'mini-table' }, el('tr', {}, el('th', {}, 'Carnet'), el('th', {}, TR_('Indicatif')), el('th', {}, 'Taille'), el('th', {}, 'Modifié'), el('th', {}, '')),
     r.list.map((d) => el('tr', { class: d.name === r.current ? 'cur' : '' }, el('td', {}, d.name + (d.name === r.current ? '  (ouvert)' : '')),
+      // indicatif de la station du carnet (utilisé pour les QSO sans STATION_CALLSIGN et par la synchronisation) : ✎ pour le corriger
+      el('td', { class: 'mono' }, (d.call || '') + ' ', el('button', { title: TR_('Changer l’indicatif de la station de ce carnet'), onclick: async () => { const c = prompt(`${TR_('Indicatif de la station du carnet')} ${d.name} :`, d.call || ''); if (!c) return;
+        try { await jpost('/api/dbs/station', { name: d.name, call: c.trim().toUpperCase() }); if (d.name === r.current) { try { S.info = { ...S.info, ...(await api('/api/info')) }; } catch (_) {} } winDbs(createMode); } catch (e) { msg.textContent = TR_('Erreur') + ' : ' + TR_(e.message); } } }, '✎')),
       el('td', {}, fmtSize(d.size)), el('td', {}, new Date(d.mtime).toLocaleString('fr-BE')),
       el('td', {}, d.name === r.current ? '' : el('button', { class: 'primary', onclick: async () => {
         try { await jpost('/api/dbs/open', { name: d.name }); closeWin('dbs'); S.page = 0; S.filters = {}; await load(); } catch (e) { msg.textContent = 'Erreur : ' + e.message; } } }, 'Ouvre'),
@@ -4133,7 +4136,7 @@ async function winDbs(createMode) {
     el('div', { class: 'msg' }, list),
     el('div', { class: 'form' }, el('label', { style: 'grid-column:span 3' }, 'Nouveau carnet (nom)', name),
       el('div', { style: 'display:flex;align-items:flex-end' }, el('button', { class: 'ok', onclick: create }, 'Crée'))), msg,
-    el('div', { class: 'wbtns' }, el('button', { onclick: () => closeWin('dbs') }, 'Ferme'))), { w: 620, x: 160, y: 30 });
+    el('div', { class: 'wbtns' }, el('button', { onclick: () => closeWin('dbs') }, 'Ferme'))), { w: 720, x: 160, y: 30 });
   if (createMode) name.focus();
 }
 // Fichier > Sauvegarde... (même disposition que Swisslog : base de donnée / fichier de sauvegarde / progression)
@@ -7151,6 +7154,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.82'),
+    el('ul', {}, ['Fichier › Ouvre la base de données : colonne « Indicatif » (indicatif de la station de chaque carnet), modifiable avec ✎', 'Synchronisation : un carnet est aussi reconnu par l’indicatif de ses QSO (STATION_CALLSIGN) ; s’il est réglé sur un autre indicatif (ex. carnet OP0P réglé ON6DP), son réglage est corrigé automatiquement'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.81'),
     el('ul', {}, ['Synchroniser avec un SWISSLOG Web en ligne : plusieurs carnets, une ligne par carnet (ex. ON6DP ↔ ON6DP, OP0P ↔ OP0P, OR0L ↔ OR0L) ; chacun garde son carnet, quel que soit le carnet ouvert à l’écran, sur le PC comme en ligne', 'Le carnet en ligne est créé au premier passage s’il n’existe pas (vide, avec l’indicatif tiré de son nom)', 'Programmes externes (API) : une clé peut être liée à un carnet (ex. clé « JTDX OP0P » → carnet OP0P)', 'Les QSO reçus dans un carnet en ligne qui n’est pas ouvert ne partent pas automatiquement vers LoTW, eQSL, Club Log… (ces envois suivent les réglages du carnet ouvert)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.80'),

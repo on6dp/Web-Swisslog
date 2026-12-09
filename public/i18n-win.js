@@ -1980,6 +1980,12 @@ Object.assign(I18N_WIN, {
 "carnet ouvert":["open logbook","offenes Logbuch","libro abierto","registro aperto","diário aberto","open logboek"],
 "Carnet où vont les QSO envoyés avec cette clé":["Logbook receiving the QSOs sent with this key","Logbuch für die mit diesem Schlüssel gesendeten QSOs","Libro que recibe los QSO enviados con esta clave","Registro che riceve i QSO inviati con questa chiave","Diário que recebe os QSO enviados com esta chave","Logboek dat de met deze sleutel verzonden QSO's ontvangt"],
 });
+Object.assign(I18N_WIN, {
+"Changer l’indicatif de la station de ce carnet":["Change the station callsign of this logbook","Stationsrufzeichen dieses Logbuchs ändern","Cambiar el indicativo de la estación de este libro","Cambiare il nominativo della stazione di questo registro","Alterar o indicativo da estação deste diário","Roepnaam van het station van dit logboek wijzigen"],
+"Indicatif de la station du carnet":["Station callsign of logbook","Stationsrufzeichen des Logbuchs","Indicativo de la estación del libro","Nominativo della stazione del registro","Indicativo da estação do diário","Roepnaam van het station van logboek"],
+"Indicatif de la station invalide":["Invalid station callsign","Ungültiges Stationsrufzeichen","Indicativo de la estación no válido","Nominativo della stazione non valido","Indicativo da estação inválido","Ongeldige roepnaam van het station"],
+"choisissez le bon carnet, ou corrigez l’indicatif du carnet dans Fichier › Ouvre la base de données (✎)":["choose the right logbook, or correct the logbook’s callsign in File › Open the database (✎)","wählen Sie das richtige Logbuch oder korrigieren Sie das Rufzeichen des Logbuchs unter Datei › Datenbank öffnen (✎)","elija el libro correcto, o corrija el indicativo del libro en Archivo › Abrir la base de datos (✎)","scegliere il registro giusto, o correggere il nominativo del registro in File › Apri il database (✎)","escolha o diário certo, ou corrija o indicativo do diário em Ficheiro › Abrir a base de dados (✎)","kies het juiste logboek, of verbeter de roepnaam van het logboek in Bestand › Database openen (✎)"],
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire
