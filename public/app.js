@@ -1465,15 +1465,17 @@ async function winMirror() {
   const key = el('input', { type: 'password', autocomplete: 'off', placeholder: C.hasKey ? '●●●●●● (enregistrée)' : TR_('collez la clé ici'), 'aria-label': 'Clé du log en ligne', style: 'width:340px' });
   const act = el('input', { type: 'checkbox', checked: C.active !== false && !!C.hasKey }), all = el('input', { type: 'checkbox', checked: C.pullAll !== false }), ex = el('input', { type: 'checkbox', checked: !!C.pushExisting });
   const mins = el('input', { type: 'number', min: 1, max: 60, value: C.minutes || 1, style: 'width:60px', 'aria-label': 'Minutes' });
-  const carnetSel = el('select', { 'aria-label': 'Carnet synchronisé' }, ...(C.carnets || [C.carnet]).map((n) => el('option', { value: n, selected: n === C.carnet }, n)));
+  // aucun carnet par défaut : il faut choisir (sinon un nouveau carnet OP0P se remplirait avec le log ON6DP)
+  const carnetSel = el('select', { 'aria-label': 'Carnet synchronisé' }, el('option', { value: '', selected: !C.carnet }, '— ' + TR_('choisissez le carnet') + ' —'), ...(C.carnets || []).map((n) => el('option', { value: n, selected: n === C.carnet }, n)));
+  const errTxt = (e) => (!e ? '' : e.code === 'nocarnet' ? TR_('Choisissez le carnet à synchroniser (Carnet :)') : e.code === 'call' ? `${TR_('Le carnet')} ${e.carnet} ${TR_('est celui de')} ${e.local}, ${TR_('le log en ligne est celui de')} ${e.remote} : ${TR_('choisissez le bon carnet (Carnet :)')}` : (e.msg || e.error || ''));
   const st = el('div', { class: 'gmsg' }), box = el('div', {});
   const show = (c) => { const L = c.last || {};
     box.replaceChildren(el('div', { class: 'olr awbar', style: 'flex-wrap:wrap' }, el('b', {}, 'État : '),
       el('span', {}, c.active && c.hasKey ? TR_('active') + ` — ${TR_('toutes les')} ${c.minutes || 1} min` : TR_('arrêtée')),
       el('span', { style: 'flex-basis:100%' }, `${TR_('Dernier passage')} : ${fdt(L.at)} — ${L.pulled || 0} ${TR_('reçus')}, ${L.pushed || 0} ${TR_('envoyés')}, ${L.dups || 0} ${TR_('doublons ignorés')}`),
       L.files && L.files.length ? el('span', { style: 'flex-basis:100%' }, `${TR_('Tables de référence reçues')} : ${L.files.join(', ')}`) : '', L.filesError ? el('span', { style: 'flex-basis:100%;color:#b45309' }, `${TR_('Tables de référence')} : ${L.filesError}`) : '',
-      el('span', { style: 'flex-basis:100%' }, `${TR_('Au total')} : ${c.pulledTotal || 0} ${TR_('reçus du log en ligne')}, ${c.pushedTotal || 0} ${TR_('envoyés au log en ligne')} — ${TR_('carnet')} ${c.carnet || ''} : ${(c.local || 0).toLocaleString('fr-BE')} QSO`),
-      c.lastError ? el('span', { style: 'flex-basis:100%;color:#b91c1c;font-weight:700' }, `✖ ${fdt(c.lastError.at)} : ${c.lastError.msg}`) : '')); };
+      el('span', { style: 'flex-basis:100%' }, `${TR_('Au total')} : ${c.pulledTotal || 0} ${TR_('reçus du log en ligne')}, ${c.pushedTotal || 0} ${TR_('envoyés au log en ligne')} — ${TR_('carnet')} ${c.carnet ? c.carnet + ' : ' + (c.local || 0).toLocaleString('fr-BE') + ' QSO' : '—'}`),
+      c.lastError ? el('span', { style: 'flex-basis:100%;color:#b91c1c;font-weight:700' }, `✖ ${fdt(c.lastError.at)} : ${errTxt(c.lastError)}`) : '')); };
   show(C);
   const save = async (extra = {}) => { const r = await jpost('/api/mirror/conf', { url: url.value, key: key.value, carnet: carnetSel.value, active: act.checked, pullAll: all.checked, pushExisting: ex.checked, minutes: +mins.value, ...extra }); key.value = ''; key.placeholder = r.hasKey ? '●●●●●● (enregistrée)' : TR_('collez la clé ici'); return r; };
   const refresh = async () => { try { show(await api('/api/mirror/status')); } catch (_) {} };
@@ -1495,11 +1497,11 @@ async function winMirror() {
       el('li', {}, 'Les tables de référence du log en ligne (statistiques et listes de membres des clubs, table des pays de Swisslog, cty.dat) sont recopiées au premier passage, puis une fois par jour.')),
     box, st,
     el('div', { class: 'wbtns' },
-      el('button', { onclick: async () => { st.textContent = TR_('Enregistrement…'); try { await save(); st.textContent = TR_('Test de la connexion…'); const r = await jpost('/api/mirror/test', {}); st.textContent = r.error ? '✖ ' + r.error : `✔ ${TR_('Connexion réussie')} : ${r.call} — ${TR_('carnet')} ${r.carnet}, SWISSLOG Web ${r.version}`; refresh(); } catch (e) { st.textContent = '✖ ' + e.message; } } }, '🧪 ' + TR_('Tester')),
-      el('button', { onclick: async (ev) => { ev.currentTarget.disabled = true; st.textContent = TR_('Synchronisation en cours… (le premier passage d’un gros log prend quelques minutes)'); try { await save(); const r = await jpost('/api/mirror/run', {}); st.textContent = r.error ? '✖ ' + r.error : `✔ ${r.pulled} ${TR_('reçus')}, ${r.pushed} ${TR_('envoyés')}, ${r.dups} ${TR_('doublons ignorés')}`; } catch (e) { st.textContent = '✖ ' + e.message; } ev.currentTarget.disabled = false; refresh(); } }, '⟳ ' + TR_('Synchroniser maintenant')),
+      el('button', { onclick: async () => { st.textContent = TR_('Enregistrement…'); try { await save(); st.textContent = TR_('Test de la connexion…'); const r = await jpost('/api/mirror/test', {}); st.textContent = r.error ? '✖ ' + r.error : `✔ ${TR_('Connexion réussie')} : ${r.call} — ${TR_('carnet')} ${r.carnet}, SWISSLOG Web ${r.version}`; refresh(); } catch (e) { st.textContent = '✖ ' + TR_(e.message); } } }, '🧪 ' + TR_('Tester')),
+      el('button', { onclick: async (ev) => { ev.currentTarget.disabled = true; st.textContent = TR_('Synchronisation en cours… (le premier passage d’un gros log prend quelques minutes)'); try { await save(); const r = await jpost('/api/mirror/run', {}); st.textContent = r.error ? '✖ ' + errTxt(r) : `✔ ${r.pulled} ${TR_('reçus')}, ${r.pushed} ${TR_('envoyés')}, ${r.dups} ${TR_('doublons ignorés')}`; } catch (e) { st.textContent = '✖ ' + TR_(e.message); } ev.currentTarget.disabled = false; refresh(); } }, '⟳ ' + TR_('Synchroniser maintenant')),
       el('button', { title: TR_('Reprendre depuis le début au prochain passage (selon les deux cases « Au premier passage »)'), onclick: () => warnYesNo(TR_('Recommencer la synchronisation depuis le début ? Les QSO déjà présents ne sont pas dupliqués.'), async () => { try { await save({ restart: true }); st.textContent = TR_('Sera refait au prochain passage.'); refresh(); } catch (e) { alertWin(e.message); } }) }, '↺ ' + TR_('Recommencer')),
       el('span', { style: 'flex:1' }),
-      el('button', { class: 'ok', onclick: async () => { try { await save(); closeWin(id); } catch (e) { alertWin(e.message); } } }, '✔ OK'))), { w: 640, x: 300, y: 60 });
+      el('button', { class: 'ok', onclick: async () => { try { await save(); closeWin(id); } catch (e) { alertWin(TR_(e.message)); } } }, '✔ OK'))), { w: 640, x: 300, y: 60 });
 }
 async function winExtApi() {
   const id = 'extapi'; if (wins.has(id)) closeWin(id, true);
@@ -7131,6 +7133,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.79'),
+    el('ul', {}, ['Synchroniser avec un SWISSLOG Web en ligne : plus de carnet « par défaut » — sans carnet choisi, la synchronisation s’arrête au lieu de remplir le carnet ouvert (un nouveau carnet OP0P ne reçoit plus le log ON6DP)', 'Garde-fou : la synchronisation refuse un carnet dont l’indicatif n’est pas celui du log en ligne (ex. carnet OP0P ↔ log en ligne ON6DP)', 'Supprimer le carnet synchronisé arrête la synchronisation jusqu’au choix d’un autre carnet'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.78'),
     el('ul', {}, ['Fenêtre QSO : l’horloge s’affiche en bleu foncé sur fond clair, suivie de « GMT » (ex. 23:04:45 GMT), lisible aussi avec une couleur de fenêtre 🎨'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.77'),

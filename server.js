@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '2.78'; // à augmenter à chaque mise à jour publiée
+const VERSION = '2.79'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -121,6 +121,8 @@ const getMeta = (k) => { try { const r = db.prepare('SELECT v FROM meta WHERE k=
 const setMeta = (d, k, v) => d.prepare('INSERT INTO meta (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v=excluded.v').run(k, v);
 const stationCall = () => getMeta('station_call') || MY_CALL;
 const stationGrid = () => getMeta('station_grid') || MY_GRID;
+// indicatif « de base » : la partie la plus longue (ON6DP/P, F/ON6DP → ON6DP)
+const baseCall = (c) => String(c || '').toUpperCase().trim().split('/').sort((x, y) => y.length - x.length)[0] || '';
 const home = () => gridToLatLon(stationGrid());
 
 // ---------------------------------------------------------------- cty.dat (table des pays, AD1C)
@@ -1265,12 +1267,17 @@ async function mirrorRun(why) {
   const c = mirrorConf(); if (!c.url || !c.key || mirrorBusy) return null; mirrorBusy = true;
   const st = { at: new Date().toISOString(), pulled: 0, pushed: 0, dups: 0, why };
   // toujours le même carnet (celui choisi au réglage), même si un autre carnet est ouvert à l'écran
-  const carnet = c.carnet && NAME_RE.test(c.carnet) ? c.carnet : dbName; let D = db, ins = insertStmt, own = false;
+  // jamais le carnet ouvert « par défaut » : sans carnet choisi, pas de synchronisation (sinon un nouveau carnet OP0P se remplirait avec le log ON6DP)
+  const carnet = c.carnet && NAME_RE.test(c.carnet) ? c.carnet : null; let D = db, ins = insertStmt, own = false;
+  if (!carnet) { mirrorBusy = false; const cur = mirrorConf(); mirrorSave({ ...cur, lastError: { at: st.at, code: 'nocarnet', msg: 'choisissez le carnet à synchroniser (Carnet :)' } }); return { ...st, error: 'choisissez le carnet à synchroniser (Carnet :)', code: 'nocarnet' }; }
   if (carnet !== dbName) { if (!fs.existsSync(dbFile(carnet))) { mirrorBusy = false; const cur = mirrorConf(); mirrorSave({ ...cur, lastError: { at: st.at, msg: `carnet ${carnet} introuvable` } }); return { ...st, error: `carnet ${carnet} introuvable` }; }
     D = new DatabaseSync(dbFile(carnet)); D.exec(SCHEMA); ins = D.prepare(`INSERT INTO qso (${cols}) VALUES (${FIELDS.map((f) => ':' + f).join(',')})`); own = true; }
   st.carnet = carnet;
   try {
     const ping = await mirrorFetch(c, '/api/ext/ping'); if (ping.instance && ping.instance === INSTANCE_ID) throw new Error('cette adresse est ce log-ci : la synchronisation se règle dans le SWISSLOG Web du PC (http://localhost:9100), pas sur le log en ligne');
+    // garde-fou : l'indicatif du carnet local doit être celui du log en ligne (ON6DP ↔ ON6DP, pas OP0P ↔ ON6DP)
+    let localCall = ''; try { const r = D.prepare("SELECT v FROM meta WHERE k='station_call'").get(); localCall = r ? String(r.v || '') : ''; } catch (_) {}
+    if (ping.call && localCall && baseCall(ping.call) !== baseCall(localCall)) { const e = new Error(`le carnet ${carnet} est celui de ${localCall.toUpperCase()}, le log en ligne est celui de ${String(ping.call).toUpperCase()} : choisissez le bon carnet (Carnet :)`); e.code = 'call'; e.info = { carnet, local: localCall.toUpperCase(), remote: String(ping.call).toUpperCase() }; throw e; }
     if (!(c.pullAfter >= 0)) { const j = await mirrorFetch(c, '/api/ext/qso?after=-1'); c.pullAfter = c.pullAll ? 0 : j.max; }
     // tables de référence : au premier passage puis une fois par jour
     if (!c.filesAt || Date.now() - Date.parse(c.filesAt) > 86400e3 || MIRROR_SHARED.slice(0, 3).some((n) => n !== 'swlstat-version.json' && !fs.existsSync(path.join(DATA, n)))) { try { await mirrorFiles(c, st); mirrorSave({ ...mirrorConf(), filesAt: new Date().toISOString() }); } catch (e) { st.filesError = e.message; } }
@@ -1292,7 +1299,7 @@ async function mirrorRun(why) {
     const cur = mirrorConf(); mirrorSave({ ...cur, pullAfter: c.pullAfter, pushAfter: c.pushAfter, last: st, lastOk: st.at, lastError: null, pulledTotal: (cur.pulledTotal || 0) + st.pulled, pushedTotal: (cur.pushedTotal || 0) + st.pushed });
     if (st.pulled && !own) sse('udplog', { call: `${st.pulled} QSO venus du log en ligne`, src: 'mirror' });
     return st;
-  } catch (e) { const cur = mirrorConf(); mirrorSave({ ...cur, lastError: { at: st.at, msg: e.name === 'TimeoutError' ? 'délai dépassé' : e.message }, last: st }); return { ...st, error: e.message }; }
+  } catch (e) { const cur = mirrorConf(); mirrorSave({ ...cur, lastError: { at: st.at, msg: e.name === 'TimeoutError' ? 'délai dépassé' : e.message, code: e.code, ...(e.info || {}) }, last: st }); return { ...st, error: e.message, code: e.code, ...(e.info || {}) }; }
   finally { mirrorBusy = false; if (own) try { D.close(); } catch (_) {} }
 }
 function mirrorSchedule() { clearInterval(mirrorTimer); const c = mirrorConf(); if (c.active && c.url && c.key) { mirrorTimer = setInterval(() => mirrorRun('auto'), Math.max(1, +c.minutes || 1) * 60000); mirrorTimer.unref?.(); setTimeout(() => mirrorRun('start'), 5000).unref?.(); } }
@@ -1808,16 +1815,17 @@ const server = http.createServer(async (req, res) => {
       return send(res, 404, { error: 'inconnu' });
     }
     // Fichier › Synchroniser avec un SWISSLOG Web en ligne (réglages ; la clé n'est jamais renvoyée au navigateur)
-    if (p === '/api/mirror/status' && req.method === 'GET') { const { key, ...pub } = mirrorConf(), carnet = pub.carnet || dbName; let local = null;
-      try { if (carnet === dbName) local = db.prepare('SELECT COUNT(*) n FROM qso').get().n; else if (fs.existsSync(dbFile(carnet))) { const d = new DatabaseSync(dbFile(carnet), { readOnly: true }); try { local = d.prepare('SELECT COUNT(*) n FROM qso').get().n; } finally { d.close(); } } } catch (_) {}
+    if (p === '/api/mirror/status' && req.method === 'GET') { const { key, ...pub } = mirrorConf(), carnet = pub.carnet && NAME_RE.test(pub.carnet) && fs.existsSync(dbFile(pub.carnet)) ? pub.carnet : null; let local = null;
+      try { if (!carnet) local = null; else if (carnet === dbName) local = db.prepare('SELECT COUNT(*) n FROM qso').get().n; else if (fs.existsSync(dbFile(carnet))) { const d = new DatabaseSync(dbFile(carnet), { readOnly: true }); try { local = d.prepare('SELECT COUNT(*) n FROM qso').get().n; } finally { d.close(); } } } catch (_) {}
       return send(res, 200, { ...pub, carnet, hasKey: !!key, busy: mirrorBusy, local, carnets: listDbs().filter((x) => x.qsos !== null).map((x) => x.name) }); }
     if (p === '/api/mirror/conf' && req.method === 'POST') {
       const b = JSON.parse((await readBody(req, 10000)).toString('utf8')), c = mirrorConf(), url = String(b.url || '').trim().replace(/\/+$/, '');
       if (url && !/^https?:\/\/[^\s/]+/.test(url)) return send(res, 400, { error: 'Adresse invalide (ex. https://swisslog.on6dp.be)' });
       const key = String(b.key || '').trim(); if (key && !/^[A-Za-z0-9/_-]{1,20}\.[a-f0-9]{48}$/.test(key)) return send(res, 400, { error: 'Clé invalide : copiez la clé de Fichier › Programmes externes (API) du log en ligne' });
-      const carnet = b.carnet && NAME_RE.test(b.carnet) && fs.existsSync(dbFile(b.carnet)) ? b.carnet : (c.carnet || dbName);
+      const carnet = b.carnet && NAME_RE.test(b.carnet) && fs.existsSync(dbFile(b.carnet)) ? b.carnet : (c.carnet && fs.existsSync(dbFile(c.carnet)) ? c.carnet : null);
+      if (!carnet && b.active) return send(res, 400, { error: 'Choisissez le carnet à synchroniser (Carnet :)', code: 'nocarnet' });
       const n = { ...c, url, carnet, active: !!b.active, pullAll: !!b.pullAll, pushExisting: !!b.pushExisting, minutes: Math.max(1, Math.min(60, +b.minutes || 1)) };
-      if (carnet !== c.carnet && c.carnet) { delete n.pullAfter; delete n.pushAfter; }
+      if (carnet !== c.carnet) { delete n.pullAfter; delete n.pushAfter; delete n.lastError; }
       if (key) n.key = key; if (url !== c.url || key) { delete n.pullAfter; delete n.pushAfter; delete n.lastError; }
       if (b.restart) { delete n.pullAfter; delete n.pushAfter; }
       mirrorSave(n); mirrorSchedule(); const { key: _k, ...pub } = n; return send(res, 200, { ...pub, hasKey: !!n.key });
@@ -2275,7 +2283,7 @@ const server = http.createServer(async (req, res) => {
       const dest = path.join(dir, `${name}-${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}.db`);
       try { const t = new DatabaseSync(dbFile(name)); t.exec('PRAGMA wal_checkpoint(TRUNCATE)'); t.close(); } catch (_) {}
       fs.renameSync(dbFile(name), dest); for (const x of ['-wal', '-shm']) fs.rmSync(dbFile(name) + x, { force: true });
-      const mc = mirrorConf(); if (mc.carnet === name) mirrorSave({ ...mc, carnet: null, pullAfter: undefined, pushAfter: undefined });
+      const mc = mirrorConf(); if (mc.carnet === name) { mirrorSave({ ...mc, carnet: null, active: false, pullAfter: undefined, pushAfter: undefined }); mirrorSchedule(); }
       return send(res, 200, { ok: true, moved: dest, list: listDbs().filter((x) => x.qsos !== null) });
     }
     if (p === '/api/station' && req.method === 'PUT') {

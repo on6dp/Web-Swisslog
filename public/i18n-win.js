@@ -1957,6 +1957,14 @@ Object.assign(I18N_WIN, {
 Object.assign(I18N_WIN, {
 "Heure GMT (UTC)":["GMT time (UTC)","GMT-Zeit (UTC)","Hora GMT (UTC)","Ora GMT (UTC)","Hora GMT (UTC)","GMT-tijd (UTC)"],
 });
+Object.assign(I18N_WIN, {
+"choisissez le carnet":["choose the logbook","Logbuch wählen","elija el libro","scegliere il registro","escolha o diário","kies het logboek"],
+"Choisissez le carnet à synchroniser (Carnet :)":["Choose the logbook to synchronise (Logbook:)","Wählen Sie das zu synchronisierende Logbuch (Logbuch:)","Elija el libro que sincronizar (Libro:)","Scegliere il registro da sincronizzare (Registro:)","Escolha o diário a sincronizar (Diário:)","Kies het te synchroniseren logboek (Logboek:)"],
+"Le carnet":["The logbook","Das Logbuch","El libro","Il registro","O diário","Het logboek"],
+"est celui de":["belongs to","gehört zu","es el de","è quello di","é o de","is van"],
+"le log en ligne est celui de":["the online log belongs to","das Online-Log gehört zu","el log en línea es el de","il log online è quello di","o log online é o de","het online log is van"],
+"choisissez le bon carnet (Carnet :)":["choose the right logbook (Logbook:)","wählen Sie das richtige Logbuch (Logbuch:)","elija el libro correcto (Libro:)","scegliere il registro giusto (Registro:)","escolha o diário certo (Diário:)","kies het juiste logboek (Logboek:)"],
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire
