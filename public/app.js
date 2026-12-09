@@ -1470,6 +1470,7 @@ async function winMirror() {
     box.replaceChildren(el('div', { class: 'olr awbar', style: 'flex-wrap:wrap' }, el('b', {}, 'État : '),
       el('span', {}, c.active && c.hasKey ? TR_('active') + ` — ${TR_('toutes les')} ${c.minutes || 1} min` : TR_('arrêtée')),
       el('span', { style: 'flex-basis:100%' }, `${TR_('Dernier passage')} : ${fdt(L.at)} — ${L.pulled || 0} ${TR_('reçus')}, ${L.pushed || 0} ${TR_('envoyés')}, ${L.dups || 0} ${TR_('doublons ignorés')}`),
+      L.files && L.files.length ? el('span', { style: 'flex-basis:100%' }, `${TR_('Tables de référence reçues')} : ${L.files.join(', ')}`) : '', L.filesError ? el('span', { style: 'flex-basis:100%;color:#b45309' }, `${TR_('Tables de référence')} : ${L.filesError}`) : '',
       el('span', { style: 'flex-basis:100%' }, `${TR_('Au total')} : ${c.pulledTotal || 0} ${TR_('reçus du log en ligne')}, ${c.pushedTotal || 0} ${TR_('envoyés au log en ligne')} — ${TR_('ce log')} : ${(c.local || 0).toLocaleString('fr-BE')} QSO`),
       c.lastError ? el('span', { style: 'flex-basis:100%;color:#b91c1c;font-weight:700' }, `✖ ${fdt(c.lastError.at)} : ${c.lastError.msg}`) : '')); };
   show(C);
@@ -1488,7 +1489,8 @@ async function winMirror() {
     el('ul', { class: 'hint', style: 'margin:0 0 0 18px' },
       el('li', {}, 'Les doublons (même indicatif, date et bande à 2 minutes près) sont ignorés des deux côtés.'),
       el('li', {}, 'Les QSO faits ici partent ensuite vers LoTW, eQSL, Club Log… par le log en ligne, selon ses réglages : ne réglez pas aussi l’envoi automatique ici.'),
-      el('li', {}, 'Les modifications, suppressions et confirmations reçues plus tard ne sont pas recopiées.')),
+      el('li', {}, 'Les modifications, suppressions et confirmations reçues plus tard ne sont pas recopiées.'),
+      el('li', {}, 'Les tables de référence du log en ligne (statistiques et listes de membres des clubs, table des pays de Swisslog, cty.dat) sont recopiées au premier passage, puis une fois par jour.')),
     box, st,
     el('div', { class: 'wbtns' },
       el('button', { onclick: async () => { st.textContent = TR_('Enregistrement…'); try { await save(); st.textContent = TR_('Test de la connexion…'); const r = await jpost('/api/mirror/test', {}); st.textContent = r.error ? '✖ ' + r.error : `✔ ${TR_('Connexion réussie')} : ${r.call} — ${TR_('carnet')} ${r.carnet}, SWISSLOG Web ${r.version}`; refresh(); } catch (e) { st.textContent = '✖ ' + e.message; } } }, '🧪 ' + TR_('Tester')),
@@ -7124,6 +7126,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.73'),
+    el('ul', {}, ['Synchroniser avec un SWISSLOG Web en ligne : les tables de référence du log en ligne (base des statistiques avec les listes de membres des clubs, table des pays de Swisslog, cty.dat) sont recopiées sur le PC au premier passage, puis une fois par jour'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.72'),
     el('ul', {}, ['Synchroniser avec un SWISSLOG Web en ligne : refus clair si l’adresse est ce log-ci (réglage fait par erreur sur le log en ligne au lieu du SWISSLOG Web du PC)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.71'),

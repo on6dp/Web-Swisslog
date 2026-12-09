@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '2.72'; // à augmenter à chaque mise à jour publiée
+const VERSION = '2.73'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1231,6 +1231,22 @@ function revealSecret(b, dir, check) {
 //  - envoi : QSO faits ici (n° > pushAfter, pas « mirror ») → POST /api/ext/qso (le log en ligne les envoie ensuite à LoTW, eQSL… selon ses réglages)
 // Doublons ignorés des deux côtés (même indicatif, date, bande à 2 min). Modifications, suppressions et confirmations ultérieures : pas relayées.
 const MIRROR_FILE = path.join(DATA, 'mirror.json');
+// tables de référence recopiées du log en ligne (statistiques et listes de membres, table des pays de Swisslog, cty.dat…)
+const MIRROR_SHARED = ['swlstat.db', 'swlstat-version.json', 'swlctry.db', 'swlctry-version.json', 'cty.dat', 'dxcc-swisslog.json', 'awinfo.json'];
+async function mirrorFiles(c, st) {
+  const L = await mirrorFetch(c, '/api/ext/files'); if (!Array.isArray(L.files)) return; const seen = { ...(c.files || {}) };
+  for (const f of L.files) {
+    if (!MIRROR_SHARED.includes(f.name)) continue; const loc = path.join(DATA, f.name);
+    if (fs.existsSync(loc) && seen[f.name] && seen[f.name] >= f.mtime) continue;
+    const r = await fetch(String(c.url).replace(/\/+$/, '') + '/api/ext/file?name=' + encodeURIComponent(f.name), { headers: { Authorization: 'Bearer ' + c.key }, signal: AbortSignal.timeout(900000) });
+    if (!r.ok) throw new Error(`${f.name} : HTTP ${r.status}`);
+    const tmp = loc + '.recu'; fs.writeFileSync(tmp, Buffer.from(await r.arrayBuffer()));
+    if (f.name === 'swlstat.db') sdbClose(); if (f.name === 'swlctry.db') swlctry.close();
+    try { fs.rmSync(loc, { force: true }); } catch (_) {} fs.renameSync(tmp, loc);
+    if (f.name === 'cty.dat') loadCty();
+    seen[f.name] = f.mtime; (st.files = st.files || []).push(f.name); mirrorSave({ ...mirrorConf(), files: seen });
+  }
+}
 // identifiant de cette installation : empêche de synchroniser un log avec lui-même
 const INSTANCE_ID = (() => { const f = path.join(DATA, 'instance.json'); let j = readJson(f); if (!j.id) { j = { id: crypto.randomBytes(8).toString('hex') }; try { fs.writeFileSync(f, JSON.stringify(j)); } catch (_) {} } return j.id; })();
 const mirrorConf = () => readJson(MIRROR_FILE);
@@ -1249,6 +1265,8 @@ async function mirrorRun(why) {
   try {
     const ping = await mirrorFetch(c, '/api/ext/ping'); if (ping.instance && ping.instance === INSTANCE_ID) throw new Error('cette adresse est ce log-ci : la synchronisation se règle dans le SWISSLOG Web du PC (http://localhost:9100), pas sur le log en ligne');
     if (!(c.pullAfter >= 0)) { const j = await mirrorFetch(c, '/api/ext/qso?after=-1'); c.pullAfter = c.pullAll ? 0 : j.max; }
+    // tables de référence : au premier passage puis une fois par jour
+    if (!c.filesAt || Date.now() - Date.parse(c.filesAt) > 86400e3 || MIRROR_SHARED.slice(0, 3).some((n) => n !== 'swlstat-version.json' && !fs.existsSync(path.join(DATA, n)))) { try { await mirrorFiles(c, st); mirrorSave({ ...mirrorConf(), filesAt: new Date().toISOString() }); } catch (e) { st.filesError = e.message; } }
     if (!(c.pushAfter >= 0)) c.pushAfter = c.pushExisting ? 0 : db.prepare('SELECT IFNULL(MAX(id), 0) m FROM qso').get().m;
     // relève (au plus 25 × 2000 QSO par passage : le premier passage d'un gros log prend quelques minutes)
     for (let page = 0; page < 25; page++) {
@@ -1745,6 +1763,15 @@ const server = http.createServer(async (req, res) => {
         k.name = String(b.name || '').trim().slice(0, 30) || k.name; extSave({ keys }); return send(res, 200, { ok: true, keys: pubKeys() }); }
       const tokNow = isBearer ? String(req.headers.authorization).slice(7).trim() : '', ua = String(req.headers['user-agent'] || '');
       if (!isBearer) return send(res, 403, { error: 'clé requise (en-tête Authorization: Bearer <clé>)' });
+      // tables de référence pour un autre SWISSLOG Web (Fichier › Synchroniser avec un SWISSLOG Web en ligne) : liste, puis fichier (copie cohérente des bases SQLite)
+      if (p === '/api/ext/files' && req.method === 'GET') return send(res, 200, { files: MIRROR_SHARED.map((n) => { const f = path.join(DATA, n); if (!fs.existsSync(f)) return null; const st = fs.statSync(f); return { name: n, size: st.size, mtime: st.mtimeMs }; }).filter(Boolean) });
+      if (p === '/api/ext/file' && req.method === 'GET') {
+        const n = String(u.searchParams.get('name') || ''), f = path.join(DATA, n); if (!MIRROR_SHARED.includes(n) || !fs.existsSync(f)) return send(res, 404, { error: 'inconnu' });
+        let src = f, tmp = null;
+        if (/\.db$/.test(n)) { tmp = path.join(DATA, '.envoi-' + Date.now().toString(36) + '.db'); const { DatabaseSync } = require('node:sqlite'); const d = new DatabaseSync(f, { readOnly: true }); try { d.exec(`VACUUM INTO '${tmp.replace(/'/g, "''")}'`); } finally { d.close(); } src = tmp; }
+        res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': fs.statSync(src).size });
+        const rs = fs.createReadStream(src); rs.pipe(res); rs.on('close', () => { if (tmp) fs.rm(tmp, { force: true }, () => {}); }); return;
+      }
       if (p === '/api/ext/ping' && req.method === 'GET') return send(res, 200, { ok: true, call: stationCall(), carnet: dbName, version: VERSION, instance: INSTANCE_ID });
       // corps : texte ADIF (1 à 1000 enregistrements terminés par <EOR>, en-tête facultatif) ou JSON { "adif": "…" } ; doublon = même indicatif, date et bande à 2 min près
       // relève par un autre SWISSLOG Web : QSO de n° > after (2000 au plus), en ADIF ; mirror=1 : sans ceux qu'il a lui-même envoyés ; after < 0 : seulement le n° le plus grand
