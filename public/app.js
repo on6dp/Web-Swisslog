@@ -269,6 +269,7 @@ const MENUS = () => ({
     ["Couleur de fond d'écran", () => winDeskBg()],
     ['Couleurs Windows', () => winWinColor()],
     ['Police de caractère pour la fenêtre active', () => winFontDlg('active')],
+    ['Couleurs de la fenêtre active (fond et caractères)', () => { const t = $('.win.front:not([data-id="wincolor"])') || [...wins.values()].filter((w) => w.dataset.id !== 'wincolor').pop(); if (!t) return alertWin('Aucune fenêtre active : cliquez d’abord dans la fenêtre à colorer.'); winColorDlg(t); }],
     ['Sauve le bureau en quittant', () => togglePref('saveOnQuit'), { chk: 'saveOnQuit' }],
     ['Sauve le bureau...', () => winDesks(true)],
     ['Rappelle le bureau...', () => winDesks(false)],
@@ -2665,7 +2666,8 @@ function makeWin(id, title, body, opt = {}) {
   const det = opt.detach || (DETACH_ID[id] ? { k: DETACH_ID[id] } : null);
   const bDet = det && !WINONLY ? el('button', { 'aria-label': 'Fenêtre autonome', title: 'Fenêtre autonome : sortir cette fenêtre du navigateur pour la placer où l’on veut (autre écran…)', onclick: (e) => { e.stopPropagation(); detachWin(id); } }, '⧉') : '';
   const bMax = WINONLY ? '' : el('button', { 'aria-label': 'Agrandir', title: 'Agrandir / restaurer (ou double-clic sur la barre de titre)', onclick: (e) => { e.stopPropagation(); maximizeWin(w); } }, '☐');
-  const bar = el('div', { class: 'wtitle' }, tt, bDet, bMin, bMax, bClose);
+  const bCol = id === 'wincolor' ? '' : el('button', { 'aria-label': 'Couleurs de cette fenêtre', title: 'Couleurs de cette fenêtre (fond et caractères)', onclick: (e) => { e.stopPropagation(); winColorDlg(w); } }, '🎨');
+  const bar = el('div', { class: 'wtitle' }, tt, bCol, bDet, bMin, bMax, bClose);
   bar.addEventListener('mousedown', (e) => {
     if (e.target.closest('button')) return;
     front(w);
@@ -2686,7 +2688,7 @@ function makeWin(id, title, body, opt = {}) {
       const up = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', up); document.body.classList.remove('winrsz-' + cls); saveDesk(); };
       addEventListener('mousemove', mv); addEventListener('mouseup', up); }); return g; };
   w.append(bar, el('div', { class: 'wbody' }, body), grip('gr', 1, 0), grip('gb', 0, 1), grip('gc', 1, 1));
-  applyWinFont(w);
+  w.dataset.id = id; applyWinFont(w); applyWinColor(w);
   w.dataset.id = id; w.setTitle = (t) => { tt.textContent = t; w.setAttribute('aria-label', t); if (w.classList.contains('solo')) document.title = t; }; w.detach = det;
   if (WINONLY && !soloId) { soloId = id; w.classList.add('solo'); document.title = title; }
   desk.append(w); wins.set(id, w); front(w);
@@ -6553,6 +6555,36 @@ async function winCty(updateMode) {
 
 // ---------------------------------------------------------------- Options : polices et couleurs
 // police propre à une fenêtre (Options › Police de caractère pour la fenêtre active)
+// couleurs propres à une fenêtre (🎨 de sa barre de titre) : fond, caractères, et si voulu les cadres et tableaux intérieurs ; gardées par fenêtre
+function applyWinColor(w) {
+  const c = (prefs.winColors || {})[w.dataset.id], b = w.querySelector('.wbody'); if (!b) return;
+  w.classList.toggle('wcol', !!(c && c.bg)); w.classList.toggle('wcolall', !!(c && c.bg && c.all)); w.classList.toggle('wcolfg', !!(c && c.fg));
+  if (c && c.bg) b.style.setProperty('--wbg', c.bg); else b.style.removeProperty('--wbg');
+  if (c && c.fg) b.style.setProperty('--wfg', c.fg); else b.style.removeProperty('--wfg');
+}
+function winColorDlg(target) {
+  const id = 'wincolor'; if (wins.has(id)) closeWin(id, true);
+  const key = target.dataset.id, old = (prefs.winColors || {})[key] || null, cur = { bg: '#ffffff', fg: '#0f172a', all: true, ...(old || {}) };
+  const bg = el('input', { type: 'color', value: cur.bg, 'aria-label': 'Couleur de fond' }), fg = el('input', { type: 'color', value: cur.fg, 'aria-label': 'Couleur des caractères' });
+  const useBg = el('input', { type: 'checkbox', checked: !old || !!old.bg }), useFg = el('input', { type: 'checkbox', checked: !!(old && old.fg) }), all = el('input', { type: 'checkbox', checked: cur.all !== false });
+  const every = el('input', { type: 'checkbox' });
+  const val = () => ({ bg: useBg.checked ? bg.value : '', fg: useFg.checked ? fg.value : '', all: all.checked });
+  const put = (v, k = key) => { const m = { ...(prefs.winColors || {}) }; if (v && (v.bg || v.fg)) m[k] = v; else delete m[k]; prefs.winColors = m; store.set('prefs', prefs); };
+  const live = () => { put(val()); applyWinColor(target); };
+  [bg, fg, useBg, useFg, all].forEach((c) => c.addEventListener('input', live)); bg.addEventListener('input', () => { useBg.checked = true; live(); }); fg.addEventListener('input', () => { useFg.checked = true; live(); });
+  const ok = () => { if (every.checked) { const v = val(); for (const w of wins.values()) if (w.dataset.id !== id) { put(v, w.dataset.id); applyWinColor(w); } prefs.winColorsDefault = v; store.set('prefs', prefs); } closeWin(id); };
+  const cancel = () => { put(old); applyWinColor(target); closeWin(id); };
+  const reset = () => { put(null); applyWinColor(target); closeWin(id); };
+  const title = target.querySelector('.wtitle strong') ? target.querySelector('.wtitle strong').textContent : key;
+  makeWin(id, TR_('Couleurs de la fenêtre') + ' : ' + title, el('div', { class: 'qsw', style: 'gap:10px;padding:8px 4px' },
+    el('div', { class: 'olr' }, el('label', { class: 'chk' }, useBg, el('b', {}, ' ' + TR_('Couleur de fond :'))), bg),
+    el('div', { class: 'olr' }, el('label', { class: 'chk' }, useFg, el('b', {}, ' ' + TR_('Couleur des caractères :'))), fg),
+    el('label', { class: 'chk' }, all, ' ' + TR_('Aussi les cadres, bandeaux et tableaux à l’intérieur de la fenêtre')),
+    el('label', { class: 'chk' }, every, ' ' + TR_('Appliquer à toutes les fenêtres ouvertes')),
+    el('p', { class: 'hint' }, TR_('L’aperçu est immédiat. La police et la taille des caractères : Options › Police de caractère pour la fenêtre active.')),
+    el('div', { class: 'wbtns' }, el('button', { onclick: reset }, '↺ ' + TR_('Couleurs d’origine')), el('span', { style: 'flex:1' }), el('button', { onclick: cancel }, '✖ ' + TR_('Annuler')), el('button', { class: 'ok', onclick: ok }, '✔ OK'))),
+    { w: 470, x: Math.max(20, target.offsetLeft + 40), y: Math.max(60, target.offsetTop + 40) });
+}
 function applyWinFont(w) {
   const f = (prefs.winFonts || {})[w.dataset.id], b = w.querySelector('.wbody'); if (!b) return;
   if (!f) { b.style.fontFamily = b.style.fontSize = b.style.fontWeight = b.style.fontStyle = b.style.color = b.style.textDecoration = ''; return; }
@@ -7019,6 +7051,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.64'),
+    el('ul', {}, ['Couleurs par fenêtre : bouton 🎨 dans la barre de titre de chaque fenêtre (ou Options › Couleurs de la fenêtre active) — couleur de fond, couleur des caractères, avec ou sans les cadres et tableaux intérieurs, aperçu immédiat, « Appliquer à toutes les fenêtres ouvertes », « Couleurs d’origine » ; gardées pour chaque fenêtre. La police reste dans Options › Police de caractère pour la fenêtre active'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.63'),
     el('ul', {}, ['Club Log › Définir le DXCC : si Club Log répond HTTP 500 sur un lot de 100 indicatifs, le lot est coupé en deux jusqu’à trouver l’indicatif en cause (noté dans la liste d’erreurs), et le travail continue ; si plus rien ne passe, le message dit clairement que l’API de Club Log est en panne. Dates antérieures à 1945 : recherche sans date'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.62'),

@@ -871,3 +871,9 @@ input.dim{opacity:.55}
 /* onglet Station : nom du club cliquable (liste des membres) ; Table Information : ligne choisie */
 .stlab{cursor:pointer}.stlab:hover{color:#1d4ed8;text-decoration:underline}
 table.inflk tbody tr{cursor:pointer}table.inflk tbody tr.sel td{background:#1d4ed8;color:#fff}table.inflk tbody tr.sel td:first-child::before{content:'▶'}
+
+/* couleurs par fenêtre (🎨) : fond, caractères ; « wcolall » : les cadres, bandeaux et tableaux intérieurs prennent aussi le fond de la fenêtre */
+.win.wcol .wbody{background:var(--wbg)}
+.win.wcolfg .wbody,.win.wcolfg .wbody :where(td,th,label,b,span,p,h3,h4,div,li,strong,legend){color:var(--wfg)}
+.win.wcolall .wbody :where(div,section,fieldset,table,thead,tbody,tr,td,th,ul,li,p,label,span,form,legend):not(.on):not(tr.on td):not(.flagck):not(.tab):not(.hlocode):not(.wgrip){background-color:transparent}
+.win.wcolall .wbody :where(thead th){background-color:rgba(0,0,0,.08)}
