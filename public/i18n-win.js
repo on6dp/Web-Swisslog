@@ -1875,6 +1875,11 @@ Object.assign(I18N_WIN, {
 "Tester":["Test", "Testen", "Probar", "Prova", "Testar", "Testen"],
 "Programmes externes (API)…":["External programs (API)…", "Externe Programme (API)…", "Programas externos (API)…", "Programmi esterni (API)…", "Programas externos (API)…", "Externe programma's (API)…"],
 });
+Object.assign(I18N_WIN, {
+"Couleurs du carnet (fond et caractères)":["Logbook colours (background and text)","Logbuchfarben (Hintergrund und Schrift)","Colores del libro (fondo y texto)","Colori del registro (sfondo e testo)","Cores do diário (fundo e texto)","Kleuren van het logboek (achtergrond en tekst)"],
+"Couleurs du carnet":["Logbook colours","Logbuchfarben","Colores del libro","Colori del registro","Cores do diário","Kleuren van het logboek"],
+"Aussi les barres d’outils et le cadre du carnet":["Also the toolbars and the logbook frame","Auch die Symbolleisten und der Logbuchrahmen","También las barras de herramientas y el marco del libro","Anche le barre degli strumenti e la cornice del registro","Também as barras de ferramentas e a moldura do diário","Ook de werkbalken en het kader van het logboek"],
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire

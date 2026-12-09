@@ -877,3 +877,12 @@ table.inflk tbody tr{cursor:pointer}table.inflk tbody tr.sel td{background:#1d4e
 .win.wcolfg .wbody,.win.wcolfg .wbody :where(td,th,label,b,span,p,h3,h4,div,li,strong,legend){color:var(--wfg)}
 .win.wcolall .wbody :where(div,section,fieldset,table,thead,tbody,tr,td,th,ul,li,p,label,span,form,legend):not(.on):not(tr.on td):not(.flagck):not(.tab):not(.hlocode):not(.wgrip){background-color:transparent}
 .win.wcolall .wbody :where(thead th){background-color:rgba(0,0,0,.08)}
+
+/* couleurs du carnet de trafic (🎨 de sa barre de titre) */
+#carnet.wcol #gridwrap,#carnet.wcol table.grid tbody tr:not(.sel):not([style*="background"]){background:var(--wbg)}
+#carnet.wcol table.grid tbody tr:not(.sel):not([style*="background"]):hover{background:color-mix(in srgb,var(--wbg) 85%,#1d4ed8)}
+#carnet.wcolfg table.grid td:not(.call){color:var(--wfg)}
+#carnet.wcolall{background:var(--wbg)}
+#carnet.wcolall #tb2,#carnet.wcolall #tb3,#carnet.wcolall #groupbar,#carnet.wcolall .navrow{background:color-mix(in srgb,var(--wbg) 80%,#64748b)}
+#carnet.wcolall #groupbar{color:#1e293b}
+#carnet-col{margin-left:auto}

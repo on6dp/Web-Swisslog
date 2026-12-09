@@ -493,6 +493,7 @@ function buildToolbars() {
     el('div', { class: 'lcdbox navy', title: 'Heure UTC' }, el('span', { id: 'utc' }, '--:--:--')), trxToolbar());
   for (const [txt, tip, fn] of TB2) t2.append(el('button', { class: 'tb ico', title: tip, 'aria-label': tip, onclick: fn }, txt));
   t2.append(el('div', { class: 'spacer' }), el('span', { id: 'srcinfo', class: 'srcinfo' }),
+    el('button', { class: 'tb ico', title: 'Couleurs du carnet (fond et caractères)', 'aria-label': 'Couleurs du carnet', onclick: () => { const c = $('#carnet'); c.dataset.id = 'carnet'; winColorDlg(c); } }, '🎨'),
     el('button', { class: 'tb ico', title: 'Page précédente', 'aria-label': 'Page précédente', onclick: () => goPage(S.page - 1) }, '◄'),
     el('button', { class: 'tb ico', title: 'Page suivante', 'aria-label': 'Page suivante', onclick: () => goPage(S.page + 1) }, '►'));
 }
@@ -6582,7 +6583,7 @@ async function winCty(updateMode) {
 // police propre à une fenêtre (Options › Police de caractère pour la fenêtre active)
 // couleurs propres à une fenêtre (🎨 de sa barre de titre) : fond, caractères, et si voulu les cadres et tableaux intérieurs ; gardées par fenêtre
 function applyWinColor(w) {
-  const c = (prefs.winColors || {})[w.dataset.id], b = w.querySelector('.wbody'); if (!b) return;
+  const c = (prefs.winColors || {})[w.dataset.id], b = w.id === 'carnet' ? w.querySelector('#gridwrap') : w.querySelector('.wbody'); if (!b) return;
   w.classList.toggle('wcol', !!(c && c.bg)); w.classList.toggle('wcolall', !!(c && c.bg && c.all)); w.classList.toggle('wcolfg', !!(c && c.fg));
   if (c && c.bg) b.style.setProperty('--wbg', c.bg); else b.style.removeProperty('--wbg');
   if (c && c.fg) b.style.setProperty('--wfg', c.fg); else b.style.removeProperty('--wfg');
@@ -6600,11 +6601,11 @@ function winColorDlg(target) {
   const ok = () => { if (every.checked) { const v = val(); for (const w of wins.values()) if (w.dataset.id !== id) { put(v, w.dataset.id); applyWinColor(w); } prefs.winColorsDefault = v; store.set('prefs', prefs); } closeWin(id); };
   const cancel = () => { put(old); applyWinColor(target); closeWin(id); };
   const reset = () => { put(null); applyWinColor(target); closeWin(id); };
-  const title = target.querySelector('.wtitle strong') ? target.querySelector('.wtitle strong').textContent : key;
+  const title = target.id === 'carnet' ? TR_('Carnet de trafic') : target.querySelector('.wtitle strong') ? target.querySelector('.wtitle strong').textContent : key;
   makeWin(id, TR_('Couleurs de la fenêtre') + ' : ' + title, el('div', { class: 'qsw', style: 'gap:10px;padding:8px 4px' },
     el('div', { class: 'olr' }, el('label', { class: 'chk' }, useBg, el('b', {}, ' ' + TR_('Couleur de fond :'))), bg),
     el('div', { class: 'olr' }, el('label', { class: 'chk' }, useFg, el('b', {}, ' ' + TR_('Couleur des caractères :'))), fg),
-    el('label', { class: 'chk' }, all, ' ' + TR_('Aussi les cadres, bandeaux et tableaux à l’intérieur de la fenêtre')),
+    el('label', { class: 'chk' }, all, ' ' + TR_(target.id === 'carnet' ? 'Aussi les barres d’outils et le cadre du carnet' : 'Aussi les cadres, bandeaux et tableaux à l’intérieur de la fenêtre')),
     el('label', { class: 'chk' }, every, ' ' + TR_('Appliquer à toutes les fenêtres ouvertes')),
     el('p', { class: 'hint' }, TR_('L’aperçu est immédiat. La police et la taille des caractères : Options › Police de caractère pour la fenêtre active.')),
     el('div', { class: 'wbtns' }, el('button', { onclick: reset }, '↺ ' + TR_('Couleurs d’origine')), el('span', { style: 'flex:1' }), el('button', { onclick: cancel }, '✖ ' + TR_('Annuler')), el('button', { class: 'ok', onclick: ok }, '✔ OK'))),
@@ -7076,6 +7077,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.67'),
+    el('ul', {}, ['Carnet de trafic : bouton 🎨 dans sa barre d’outils bleue, à droite (et dans sa barre de titre quand il est réduit) — couleur de fond des lignes, couleur des caractères, et si voulu les barres d’outils et le cadre du carnet ; les lignes sélectionnées et les couleurs des règles (doublons…) restent visibles'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.66'),
     el('ul', {}, ['Guides (Aide › Contenu) dans les 7 langues : nouveau chapitre 23 « Autres fonctions » — confirmations en ligne → Swisslog, programmes externes (API), carnets en ligne (nouvel essai, HamQTH, colonnes d’envoi, CallBook), mots de passe 👁, régions, membres de club, couleurs par fenêtre 🎨, export WSJT-X / JTDX 📁, co-administrateurs', 'Traductions (anglais, allemand, espagnol, italien, portugais, néerlandais) des fenêtres ajoutées depuis la version 2.35'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.65'),
@@ -8262,6 +8265,7 @@ function carnetSize(sz, keep) {
   });
   t.addEventListener('dblclick', (e) => { if (!e.target.closest('button')) carnetSize(null); });
   $('#carnet-max').addEventListener('click', () => carnetSize(null));
+  { const c = $('#carnet'); c.dataset.id = 'carnet'; applyWinColor(c); $('#carnet-col').addEventListener('click', (e) => { e.stopPropagation(); winColorDlg(c); }); }
   addEventListener('resize', () => { const s = store.get('carnetSize', null); if (s) carnetSize(s, true); });
   if (!WINONLY && !AUTONOME_EARLY()) carnetSize(store.get('carnetSize', null), true);
 }
