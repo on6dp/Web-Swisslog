@@ -1465,27 +1465,40 @@ async function winMirror() {
   const key = el('input', { type: 'password', autocomplete: 'off', placeholder: C.hasKey ? '●●●●●● (enregistrée)' : TR_('collez la clé ici'), 'aria-label': 'Clé du log en ligne', style: 'width:340px' });
   const act = el('input', { type: 'checkbox', checked: C.active !== false && !!C.hasKey }), all = el('input', { type: 'checkbox', checked: C.pullAll !== false }), ex = el('input', { type: 'checkbox', checked: !!C.pushExisting });
   const mins = el('input', { type: 'number', min: 1, max: 60, value: C.minutes || 1, style: 'width:60px', 'aria-label': 'Minutes' });
-  // aucun carnet par défaut : il faut choisir (sinon un nouveau carnet OP0P se remplirait avec le log ON6DP)
-  const carnetSel = el('select', { 'aria-label': 'Carnet synchronisé' }, el('option', { value: '', selected: !C.carnet }, '— ' + TR_('choisissez le carnet') + ' —'), ...(C.carnets || []).map((n) => el('option', { value: n, selected: n === C.carnet }, n)));
-  const errTxt = (e) => (!e ? '' : e.code === 'nocarnet' ? TR_('Choisissez le carnet à synchroniser (Carnet :)') : e.code === 'call' ? `${TR_('Le carnet')} ${e.carnet} ${TR_('est celui de')} ${e.local}, ${TR_('le log en ligne est celui de')} ${e.remote} : ${TR_('choisissez le bon carnet (Carnet :)')}` : (e.msg || e.error || ''));
+  // plusieurs carnets : une ligne par carnet du PC ↔ carnet du log en ligne (même nom par défaut, créé en ligne au premier passage s'il n'existe pas)
+  // aucun carnet par défaut : sans ligne, pas de synchronisation (sinon un nouveau carnet OP0P se remplirait avec le log ON6DP)
+  const errTxt = (e) => (!e ? '' : e.code === 'nocarnet' ? TR_('Choisissez le carnet à synchroniser (Carnet :)') : e.code === 'call' ? `${TR_('Le carnet')} ${e.carnet} ${TR_('est celui de')} ${e.local}, ${TR_('le log en ligne est celui de')} ${e.remote} : ${TR_('choisissez le bon carnet (Carnet :)')}` : e.code === 'old' ? `${TR_('Le log en ligne a répondu avec son carnet')} ${e.got} ${TR_('au lieu de')} ${e.remote} : ${TR_('mettez à jour le log en ligne (version 2.81 ou plus)')}` : (e.msg || e.error || ''));
+  const pairsBox = el('tbody', {});
+  const pairRow = (x = {}) => { const ls = el('select', { 'aria-label': TR_('Carnet de ce PC') }, el('option', { value: '' }, '— ' + TR_('choisissez le carnet') + ' —'), ...(C.carnets || []).map((n) => el('option', { value: n, selected: n === x.local }, n)));
+    const rm = el('input', { value: x.remote || '', placeholder: TR_('même nom'), maxlength: 40, 'aria-label': TR_('Carnet du log en ligne'), style: 'width:150px' });
+    ls.addEventListener('change', () => { if (!rm.value || rm.dataset.auto) { rm.value = ls.value; rm.dataset.auto = '1'; } }); rm.addEventListener('input', () => { delete rm.dataset.auto; });
+    const info = el('td', { class: 'hint' }), tr = el('tr', {}, el('td', {}, ls), el('td', {}, '↔'), el('td', {}, rm), info, el('td', {}, el('button', { title: TR_('Retirer ce carnet de la synchronisation'), onclick: () => tr.remove() }, '🗑')));
+    tr._get = () => ({ local: ls.value, remote: rm.value.trim() || ls.value }); tr._local = () => ls.value; tr._info = info; return tr; };
+  for (const x of C.pairs || []) pairsBox.append(pairRow(x));
+  if (!(C.pairs || []).length) pairsBox.append(pairRow({}));
+  const pairsGet = () => [...pairsBox.children].map((r) => r._get()).filter((x) => x.local);
   const st = el('div', { class: 'gmsg' }), box = el('div', {});
   const show = (c) => { const L = c.last || {};
+    for (const r of pairsBox.children) { const P = (c.pairs || []).find((x) => x.local === r._local()); r._info.replaceChildren(!P ? '' : el('span', {}, `${(P.count || 0).toLocaleString('fr-BE')} QSO — ${TR_('Dernier passage')} : ${fdt(P.last && P.last.at)}${P.last && !P.last.error ? ` (${P.last.pulled || 0} ${TR_('reçus')}, ${P.last.pushed || 0} ${TR_('envoyés')})` : ''}`),
+      P && P.lastError ? el('div', { style: 'color:#b91c1c;font-weight:700' }, '✖ ' + errTxt(P.lastError)) : ''); }
     box.replaceChildren(el('div', { class: 'olr awbar', style: 'flex-wrap:wrap' }, el('b', {}, 'État : '),
       el('span', {}, c.active && c.hasKey ? TR_('active') + ` — ${TR_('toutes les')} ${c.minutes || 1} min` : TR_('arrêtée')),
       el('span', { style: 'flex-basis:100%' }, `${TR_('Dernier passage')} : ${fdt(L.at)} — ${L.pulled || 0} ${TR_('reçus')}, ${L.pushed || 0} ${TR_('envoyés')}, ${L.dups || 0} ${TR_('doublons ignorés')}`),
       L.files && L.files.length ? el('span', { style: 'flex-basis:100%' }, `${TR_('Tables de référence reçues')} : ${L.files.join(', ')}`) : '', L.filesError ? el('span', { style: 'flex-basis:100%;color:#b45309' }, `${TR_('Tables de référence')} : ${L.filesError}`) : '',
-      el('span', { style: 'flex-basis:100%' }, `${TR_('Au total')} : ${c.pulledTotal || 0} ${TR_('reçus du log en ligne')}, ${c.pushedTotal || 0} ${TR_('envoyés au log en ligne')} — ${TR_('carnet')} ${c.carnet ? c.carnet + ' : ' + (c.local || 0).toLocaleString('fr-BE') + ' QSO' : '—'}`),
+      el('span', { style: 'flex-basis:100%' }, `${TR_('Au total')} : ${(c.pairs || []).reduce((a, x) => a + (x.pulledTotal || 0), 0)} ${TR_('reçus du log en ligne')}, ${(c.pairs || []).reduce((a, x) => a + (x.pushedTotal || 0), 0)} ${TR_('envoyés au log en ligne')}`),
       c.lastError ? el('span', { style: 'flex-basis:100%;color:#b91c1c;font-weight:700' }, `✖ ${fdt(c.lastError.at)} : ${errTxt(c.lastError)}`) : '')); };
   show(C);
-  const save = async (extra = {}) => { const r = await jpost('/api/mirror/conf', { url: url.value, key: key.value, carnet: carnetSel.value, active: act.checked, pullAll: all.checked, pushExisting: ex.checked, minutes: +mins.value, ...extra }); key.value = ''; key.placeholder = r.hasKey ? '●●●●●● (enregistrée)' : TR_('collez la clé ici'); return r; };
+  const save = async (extra = {}) => { const r = await jpost('/api/mirror/conf', { url: url.value, key: key.value, pairs: pairsGet(), active: act.checked, pullAll: all.checked, pushExisting: ex.checked, minutes: +mins.value, ...extra }); key.value = ''; key.placeholder = r.hasKey ? '●●●●●● (enregistrée)' : TR_('collez la clé ici'); return r; };
   const refresh = async () => { try { show(await api('/api/mirror/status')); } catch (_) {} };
   makeWin(id, 'Synchroniser avec un SWISSLOG Web en ligne', el('div', { class: 'qsw', style: 'gap:8px' },
     el('div', { class: 'qph' }, 'Ce log et un SWISSLOG Web en ligne (par ex. swisslog.on6dp.be) s’échangent leurs nouveaux QSO, toutes les minutes.'),
     el('div', { class: 'olf', style: 'align-items:stretch;gap:6px' },
       el('div', { class: 'olr' }, el('b', { style: 'min-width:150px' }, 'Adresse :'), url),
       el('div', { class: 'olr' }, el('b', { style: 'min-width:150px' }, 'Clé :'), key, el('button', { title: TR_('Afficher / cacher ce que vous tapez'), onclick: (ev) => { key.type = key.type === 'password' ? 'text' : 'password'; ev.currentTarget.classList.toggle('on'); } }, '👁')),
-      el('div', { class: 'olr' }, el('b', { style: 'min-width:150px' }, 'Carnet :'), carnetSel, el('span', { class: 'hint' }, TR_('toujours celui-ci, même si un autre carnet est ouvert'))),
       el('div', { class: 'olr' }, el('b', { style: 'min-width:150px' }, 'Toutes les :'), mins, el('span', {}, 'minute(s)'))),
+    el('div', { class: 'olr awbar' }, el('b', {}, TR_('Carnets synchronisés')), el('span', { class: 'hint' }, TR_('toujours ceux-ci, même si un autre carnet est ouvert ; le carnet en ligne est créé au premier passage s’il n’existe pas'))),
+    el('table', { class: 'mini-table' }, el('thead', {}, el('tr', {}, ...[TR_('Carnet de ce PC'), '', TR_('Carnet du log en ligne'), TR_('État'), ''].map((h) => el('th', {}, h)))), pairsBox),
+    el('div', {}, el('button', { onclick: () => pairsBox.append(pairRow({})) }, '+ ' + TR_('Ajouter un carnet'))),
     el('p', { class: 'hint' }, 'La clé se crée sur le log en ligne : Fichier › Programmes externes (API) — tapez un nom (ex. PC) puis « Créer une clé » ; les clés des autres programmes (JTDX-ON…) restent valables.'),
     el('label', { class: 'chk' }, act, ' ', el('b', {}, 'Synchronisation automatique active')),
     el('label', { class: 'chk' }, all, ' ' + TR_('Au premier passage : recevoir tout le log en ligne (sinon seulement les nouveaux QSO)')),
@@ -1497,11 +1510,11 @@ async function winMirror() {
       el('li', {}, 'Les tables de référence du log en ligne (statistiques et listes de membres des clubs, table des pays de Swisslog, cty.dat) sont recopiées au premier passage, puis une fois par jour.')),
     box, st,
     el('div', { class: 'wbtns' },
-      el('button', { onclick: async () => { st.textContent = TR_('Enregistrement…'); try { await save(); st.textContent = TR_('Test de la connexion…'); const r = await jpost('/api/mirror/test', {}); st.textContent = r.error ? '✖ ' + r.error : `✔ ${TR_('Connexion réussie')} : ${r.call} — ${TR_('carnet')} ${r.carnet}, SWISSLOG Web ${r.version}`; refresh(); } catch (e) { st.textContent = '✖ ' + TR_(e.message); } } }, '🧪 ' + TR_('Tester')),
+      el('button', { onclick: async () => { st.textContent = TR_('Enregistrement…'); try { await save(); st.textContent = TR_('Test de la connexion…'); const r = await jpost('/api/mirror/test', {}); st.textContent = r.error ? '✖ ' + r.error : `✔ ${TR_('Connexion réussie')} : SWISSLOG Web ${r.version}` + (r.pairs || []).map((x) => ` — ${x.local} ↔ ${x.remote} : ` + (x.missing ? TR_('sera créé en ligne au premier passage') : x.old ? TR_('mettez à jour le log en ligne (version 2.81 ou plus)') : x.error ? '✖ ' + x.error : '✔ ' + x.call)).join(''); refresh(); } catch (e) { st.textContent = '✖ ' + TR_(e.message); } } }, '🧪 ' + TR_('Tester')),
       el('button', { onclick: async (ev) => { ev.currentTarget.disabled = true; st.textContent = TR_('Synchronisation en cours… (le premier passage d’un gros log prend quelques minutes)'); try { await save(); const r = await jpost('/api/mirror/run', {}); st.textContent = r.error ? '✖ ' + errTxt(r) : `✔ ${r.pulled} ${TR_('reçus')}, ${r.pushed} ${TR_('envoyés')}, ${r.dups} ${TR_('doublons ignorés')}`; } catch (e) { st.textContent = '✖ ' + TR_(e.message); } ev.currentTarget.disabled = false; refresh(); } }, '⟳ ' + TR_('Synchroniser maintenant')),
       el('button', { title: TR_('Reprendre depuis le début au prochain passage (selon les deux cases « Au premier passage »)'), onclick: () => warnYesNo(TR_('Recommencer la synchronisation depuis le début ? Les QSO déjà présents ne sont pas dupliqués.'), async () => { try { await save({ restart: true }); st.textContent = TR_('Sera refait au prochain passage.'); refresh(); } catch (e) { alertWin(e.message); } }) }, '↺ ' + TR_('Recommencer')),
       el('span', { style: 'flex:1' }),
-      el('button', { class: 'ok', onclick: async () => { try { await save(); closeWin(id); } catch (e) { alertWin(TR_(e.message)); } } }, '✔ OK'))), { w: 640, x: 300, y: 60 });
+      el('button', { class: 'ok', onclick: async () => { try { await save(); closeWin(id); } catch (e) { alertWin(TR_(e.message)); } } }, '✔ OK'))), { w: 780, x: 260, y: 40 });
 }
 async function winExtApi() {
   const id = 'extapi'; if (wins.has(id)) closeWin(id, true);
@@ -1514,13 +1527,18 @@ async function winExtApi() {
   const keyBox = el('div', { class: 'olr', hidden: true });
   // une clé par programme (JTDX-ON, SWISSLOG Web du PC…) : chacune se crée et se supprime sans déranger les autres
   const kname = el('input', { placeholder: TR_('nom (ex. JTDX-ON, PC)'), 'aria-label': 'Nom de la nouvelle clé', style: 'width:200px', maxlength: 30 });
-  const make = async () => { try { const k = await jpost('/api/ext/key', { name: kname.value }); const inp = ro(k.key, 470);
+  // carnet lié à la clé : vide = le carnet ouvert (la synchronisation d'un SWISSLOG Web du PC choisit elle-même ses carnets)
+  const carOpts = (sel) => [el('option', { value: '', selected: !sel }, TR_('carnet ouvert')), ...(C.carnets || []).map((n) => el('option', { value: n, selected: n === sel }, n))];
+  const kcar = el('select', { 'aria-label': TR_('Carnet') }, ...carOpts(''));
+  const make = async () => { try { const k = await jpost('/api/ext/key', { name: kname.value, carnet: kcar.value }); const inp = ro(k.key, 470);
       keyBox.replaceChildren(el('b', {}, k.name + ' :'), inp, copy(inp)); keyBox.hidden = false; inp.focus(); kname.value = ''; C.keys = k.keys; drawKeys();
       st.replaceChildren(el('b', { style: 'color:#dc2626' }, 'Copiez la clé maintenant : elle n’est affichée qu’une fois.'), ' ', el('span', {}, 'Collez-la dans le programme qui envoie les QSO.')); } catch (e) { alertWin(e.message); } };
   const keysBox = el('div', {});
   const drawKeys = () => { const L = C.keys || [];
-    keysBox.replaceChildren(L.length ? el('table', { class: 'mini-table' }, el('thead', {}, el('tr', {}, ...['Programme', 'Créée le', 'Dernier usage', 'QSO ajoutés', ''].map((h) => el('th', {}, h)))),
-      el('tbody', {}, ...L.map((k) => el('tr', {}, el('td', {}, el('b', {}, k.name)), el('td', {}, fdt(k.created)), el('td', {}, fdt(k.lastUse) + (k.lastFrom ? ' (' + k.lastFrom + ')' : '')), el('td', { class: 'r' }, String(k.added || 0)),
+    keysBox.replaceChildren(L.length ? el('table', { class: 'mini-table' }, el('thead', {}, el('tr', {}, ...['Programme', TR_('Carnet'), 'Créée le', 'Dernier usage', 'QSO ajoutés', ''].map((h) => el('th', {}, h)))),
+      el('tbody', {}, ...L.map((k) => el('tr', {}, el('td', {}, el('b', {}, k.name)),
+        el('td', {}, el('select', { 'aria-label': TR_('Carnet'), title: TR_('Carnet où vont les QSO envoyés avec cette clé'), onchange: async (ev) => { try { C.keys = (await jpost('/api/ext/key', { id: k.id, carnet: ev.target.value }, 'PUT')).keys; } catch (e) { alertWin(e.message); drawKeys(); } } }, ...carOpts(k.carnet || ''))),
+        el('td', {}, fdt(k.created)), el('td', {}, fdt(k.lastUse) + (k.lastFrom ? ' (' + k.lastFrom + ')' : '')), el('td', { class: 'r' }, String(k.added || 0)),
         el('td', {}, el('button', { title: TR_('Renommer'), onclick: async () => { const nn = prompt(TR_('Nouveau nom :'), k.name); if (!nn) return; try { C.keys = (await jpost('/api/ext/key', { id: k.id, name: nn }, 'PUT')).keys; drawKeys(); } catch (e) { alertWin(e.message); } } }, '✎'),
           el('button', { title: TR_('Supprimer cette clé'), onclick: () => warnYesNo(`${TR_('Supprimer la clé')} « ${k.name} » ? ${TR_('Le programme qui l’utilise ne pourra plus envoyer ni relever de QSO ; les autres clés restent valables.')}`, async () => { try { C.keys = (await jpost('/api/ext/key?id=' + encodeURIComponent(k.id), {}, 'DELETE')).keys; drawKeys(); } catch (e) { alertWin(e.message); } }) }, '🗑'))))))
       : el('p', { class: 'hint' }, TR_('Aucune clé pour l’instant.'))); };
@@ -1538,9 +1556,9 @@ async function winExtApi() {
       el('li', {}, el('b', {}, 'Réponse (JSON) : '), el('code', {}, '{"added":1,"duplicates":0,"rejected":0,"results":[…]}'), ' — doublon = même indicatif, date et bande à 2 minutes près ; le QSO part ensuite vers LoTW, eQSL, Club Log… si l’envoi automatique est activé.')),
     pre(`curl -X POST ${location.origin}/api/ext/qso \\\n  -H "Authorization: Bearer <clé>" -H "Content-Type: text/plain" \\\n  --data-binary "<CALL:5>DL1AB<QSO_DATE:8>20261208<TIME_ON:6>153000<BAND:3>20m<FREQ:9>14.074000<MODE:3>FT8<RST_SENT:3>-10<RST_RCVD:3>-12<STATION_CALLSIGN:5>ON6DP<EOR>"`),
     keyBox,
-    el('div', { class: 'olr awbar' }, el('b', {}, TR_('Clés (une par programme)') + ' — ' + TR_('carnet') + ' ' + C.carnet)), keysBox,
+    el('div', { class: 'olr awbar' }, el('b', {}, TR_('Clés (une par programme)')), el('span', { class: 'hint' }, TR_('carnet ouvert') + ' : ' + C.carnet)), keysBox,
     st,
-    el('div', { class: 'wbtns' }, kname, el('button', { class: 'ok', onclick: make }, '🔑 ' + TR_('Créer une clé')),
+    el('div', { class: 'wbtns' }, kname, kcar, el('button', { class: 'ok', onclick: make }, '🔑 ' + TR_('Créer une clé')),
       el('span', { style: 'flex:1' }), el('button', { onclick: () => closeWin(id) }, 'Fermer'))), { w: 900, h: 600, x: 180, y: 40 });
 }
 async function winLink() {
@@ -7133,6 +7151,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.81'),
+    el('ul', {}, ['Synchroniser avec un SWISSLOG Web en ligne : plusieurs carnets, une ligne par carnet (ex. ON6DP ↔ ON6DP, OP0P ↔ OP0P, OR0L ↔ OR0L) ; chacun garde son carnet, quel que soit le carnet ouvert à l’écran, sur le PC comme en ligne', 'Le carnet en ligne est créé au premier passage s’il n’existe pas (vide, avec l’indicatif tiré de son nom)', 'Programmes externes (API) : une clé peut être liée à un carnet (ex. clé « JTDX OP0P » → carnet OP0P)', 'Les QSO reçus dans un carnet en ligne qui n’est pas ouvert ne partent pas automatiquement vers LoTW, eQSL, Club Log… (ces envois suivent les réglages du carnet ouvert)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.80'),
     el('ul', {}, ['Fichier › Ouvre la base de données › Nouveau carnet : le carnet reçoit l’indicatif tiré de son nom (OP0P → OP0P, ON6DP-contest → ON6DP) au lieu de l’indicatif par défaut'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.79'),

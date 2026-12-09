@@ -1965,6 +1965,21 @@ Object.assign(I18N_WIN, {
 "le log en ligne est celui de":["the online log belongs to","das Online-Log gehört zu","el log en línea es el de","il log online è quello di","o log online é o de","het online log is van"],
 "choisissez le bon carnet (Carnet :)":["choose the right logbook (Logbook:)","wählen Sie das richtige Logbuch (Logbuch:)","elija el libro correcto (Libro:)","scegliere il registro giusto (Registro:)","escolha o diário certo (Diário:)","kies het juiste logboek (Logboek:)"],
 });
+Object.assign(I18N_WIN, {
+"Le log en ligne a répondu avec son carnet":["The online log answered with its logbook","Das Online-Log antwortete mit seinem Logbuch","El log en línea respondió con su libro","Il log online ha risposto con il suo registro","O log online respondeu com o seu diário","Het online log antwoordde met zijn logboek"],
+"au lieu de":["instead of","statt","en lugar de","invece di","em vez de","in plaats van"],
+"mettez à jour le log en ligne (version 2.81 ou plus)":["update the online log (version 2.81 or later)","aktualisieren Sie das Online-Log (Version 2.81 oder neuer)","actualice el log en línea (versión 2.81 o posterior)","aggiornare il log online (versione 2.81 o successiva)","atualize o log online (versão 2.81 ou posterior)","werk het online log bij (versie 2.81 of hoger)"],
+"Carnet de ce PC":["Logbook on this PC","Logbuch auf diesem PC","Libro de este PC","Registro di questo PC","Diário deste PC","Logboek op deze pc"],
+"même nom":["same name","gleicher Name","mismo nombre","stesso nome","mesmo nome","zelfde naam"],
+"Carnet du log en ligne":["Online logbook","Logbuch des Online-Logs","Libro del log en línea","Registro del log online","Diário do log online","Logboek van het online log"],
+"Retirer ce carnet de la synchronisation":["Remove this logbook from the synchronisation","Dieses Logbuch aus der Synchronisation nehmen","Quitar este libro de la sincronización","Togliere questo registro dalla sincronizzazione","Retirar este diário da sincronização","Dit logboek uit de synchronisatie halen"],
+"Carnets synchronisés":["Synchronised logbooks","Synchronisierte Logbücher","Libros sincronizados","Registri sincronizzati","Diários sincronizados","Gesynchroniseerde logboeken"],
+"toujours ceux-ci, même si un autre carnet est ouvert ; le carnet en ligne est créé au premier passage s’il n’existe pas":["always these, even if another logbook is open; the online logbook is created on the first pass if it does not exist","immer diese, auch wenn ein anderes Logbuch offen ist; das Online-Logbuch wird beim ersten Durchlauf angelegt, falls es fehlt","siempre estos, aunque haya otro libro abierto; el libro en línea se crea en la primera pasada si no existe","sempre questi, anche se è aperto un altro registro; il registro online viene creato al primo passaggio se non esiste","sempre estes, mesmo que outro diário esteja aberto; o diário online é criado na primeira passagem se não existir","altijd deze, ook als een ander logboek open is; het online logboek wordt bij de eerste doorgang aangemaakt als het niet bestaat"],
+"Ajouter un carnet":["Add a logbook","Logbuch hinzufügen","Añadir un libro","Aggiungere un registro","Adicionar um diário","Logboek toevoegen"],
+"sera créé en ligne au premier passage":["will be created online on the first pass","wird beim ersten Durchlauf online angelegt","se creará en línea en la primera pasada","sarà creato online al primo passaggio","será criado online na primeira passagem","wordt bij de eerste doorgang online aangemaakt"],
+"carnet ouvert":["open logbook","offenes Logbuch","libro abierto","registro aperto","diário aberto","open logboek"],
+"Carnet où vont les QSO envoyés avec cette clé":["Logbook receiving the QSOs sent with this key","Logbuch für die mit diesem Schlüssel gesendeten QSOs","Libro que recibe los QSO enviados con esta clave","Registro che riceve i QSO inviati con questa chiave","Diário que recebe os QSO enviados com esta chave","Logboek dat de met deze sleutel verzonden QSO's ontvangt"],
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire
