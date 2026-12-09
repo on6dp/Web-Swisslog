@@ -1947,6 +1947,13 @@ Object.assign(I18N_WIN, {
 Object.assign(I18N_WIN, {
 "Tables de référence mises à jour":["Reference tables updated","Referenztabellen aktualisiert","Tablas de referencia actualizadas","Tabelle di riferimento aggiornate","Tabelas de referência atualizadas","Referentietabellen bijgewerkt"],
 });
+Object.assign(I18N_WIN, {
+"Carnet":["Logbook", "Logbuch", "Libro", "Registro", "Diário", "Logboek"],
+"toujours celui-ci, même si un autre carnet est ouvert":["always this one, even if another logbook is open", "immer dieses, auch wenn ein anderes Logbuch offen ist", "siempre este, aunque haya otro libro abierto", "sempre questo, anche se è aperto un altro registro", "sempre este, mesmo que outro diário esteja aberto", "altijd dit, ook als een ander logboek open is"],
+"Supprimer ce carnet (le fichier est mis de côté dans data/sauvegardes/carnets-supprimes)":["Delete this logbook (the file is set aside in data/sauvegardes/carnets-supprimes)", "Dieses Logbuch löschen (die Datei wird in data/sauvegardes/carnets-supprimes aufbewahrt)", "Borrar este libro (el fichero se guarda aparte en data/sauvegardes/carnets-supprimes)", "Elimina questo registro (il file viene messo da parte in data/sauvegardes/carnets-supprimes)", "Eliminar este diário (o ficheiro fica guardado em data/sauvegardes/carnets-supprimes)", "Dit logboek verwijderen (het bestand wordt bewaard in data/sauvegardes/carnets-supprimes)"],
+"Supprimer le carnet":["Delete the logbook", "Logbuch löschen", "Borrar el libro", "Elimina il registro", "Eliminar o diário", "Logboek verwijderen"],
+"Le fichier est mis de côté dans data/sauvegardes/carnets-supprimes : il reste récupérable.":["The file is set aside in data/sauvegardes/carnets-supprimes: it can still be recovered.", "Die Datei wird in data/sauvegardes/carnets-supprimes aufbewahrt: sie bleibt wiederherstellbar.", "El fichero se guarda aparte en data/sauvegardes/carnets-supprimes: sigue siendo recuperable.", "Il file viene messo da parte in data/sauvegardes/carnets-supprimes: resta recuperabile.", "O ficheiro fica guardado em data/sauvegardes/carnets-supprimes: continua recuperável.", "Het bestand wordt bewaard in data/sauvegardes/carnets-supprimes: het blijft herstelbaar."],
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire
