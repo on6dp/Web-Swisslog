@@ -52,6 +52,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <a href="#comptes">20. Registo e contas</a>
 <a href="#pcsync">21. Sincronização com o Swisslog (PC)</a>
 <a href="#urlink">22. Sincronização com o Ultimate Remote</a>
+<a href="#recent">23. Outras funções</a>
 </nav>
 <main>
 <h1>Guia do utilizador</h1>
@@ -324,6 +325,35 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <p>A janela mostra a data da última recolha e o número de QSO recolhidos. As alterações e eliminações de QSO já recolhidos não são transmitidas. Esta chave é distinta da do programa do PC (capítulo 21): uma não incomoda a outra. <b>Nova chave</b> desativa a antiga; <b>Apagar a chave</b> para a recolha.</p>
 <h3>Ultimate Remote → este livro</h3>
 <p><b>Opções › Interface de modos digitais › Definições UDP WSJT-X / JTDX / MSHV / JS8Call</b>, quadro «SÓ os pedidos de registo de QSO»: uma posição <b>Ativa</b> numa porta livre (p. ex. <b>2238</b>). No Ultimate Remote, separador <b>UDP</b> da configuração: endereço <code>127.0.0.1</code> (mesmo servidor), porta 2238, formato «WSJT-X Logged ADIF», e os seus indicativos em <b>Indicatifs</b> (p. ex. <code>ON6DP OP0P</code>). Um QSO que volta assim a este livro não é copiado uma segunda vez no Ultimate Remote.</p>
+<h2 id="recent">23. Outras funções</h2>
+<h3>Confirmações online → Swisslog (PC)</h3>
+<p>O programa de sincronização do PC (capítulo 21) também marca na base do Swisslog as QSL <b>LoTW</b> e <b>eQSL</b> recebidas por este log: caixa «recebida», a sua data e o estado <b>Confirmed</b>, com os valores que o próprio Swisslog usa (LoTW = 1, eQSL = -1), para que a cruz apareça no Swisslog. 200 confirmações por passagem, as mais recentes primeiro. Antes de escrever, é feita uma cópia da base uma vez por dia (pasta <code>copies-base</code>). O resultado está em <code>journal.txt</code> e em <b>Ficheiro › Sincronizar com o Swisslog (PC)</b> (QSO não encontrados, com o motivo). Para nunca escrever na base: <code>"ecrireConfirmations": false</code> em <code>config.json</code>.</p>
+<p>LoTW: quando «Assinar e enviar para o LoTW com o TQSL do meu PC» está marcado, é esse mesmo programa que assina e envia os QSO com o TQSL na passagem seguinte (a cada 5 minutos por defeito, <code>"intervalleMinutes"</code>) e depois os marca «LOTW enviado».</p>
+<h3>Programas externos (API)</h3>
+<p><b>Ficheiro › Programas externos (API)…</b>: um programa (JTDX-ON, um script…) envia os seus QSO para este log pela internet, em ADIF: <code>POST /api/ext/qso</code> com o cabeçalho <code>Authorization: Bearer &lt;chave&gt;</code> (1 a 1000 QSO). Teste: <code>GET /api/ext/ping</code>. A chave só é mostrada uma vez; uma só chave ativa. Os duplicados são ignorados e os QSO seguem para os logs online se o envio automático estiver ativo.</p>
+<h3>Logs online</h3>
+<ul>
+<li><b>Nova tentativa automática</b>: um serviço lento ou inacessível (eQSL, Club Log, QRZ…) é tentado de novo sozinho após 2, 10 e 30 minutos; o aviso só aparece após a última tentativa falhada. eQSL: pelo menos 30 s de espera; um QSO já presente não é um erro.</li>
+<li><b>HamQTH</b>: envio pela API v2 do HamQTH (um acesso por hora), botão <b>🧪 Testar</b> que verifica a senha escrita antes de a guardar; uma chave de API <code>hqk_…</code> (HamQTH › Apps and API keys) pode substituir a senha. Se o HamQTH recusar a senha, o envio automático é desativado para não bloquear a conta: corrija, teste, volte a marcar.</li>
+<li><b>Colunas</b> do diário <b>QRZ_TX, HAMLOG.ONLINE_TX, HAMLOG.EU_TX, HAMQTH_TX, HRDLOG_TX</b> (▤ Colunas mostradas): marcada = QSO enviado, data de envio na dica.</li>
+<li>Os QSO vindos de um programa (WSJT-X, JTDX, Ultimate Remote, API) são completados pelo <b>CallBook</b> (QTH, nome, estado, condado, IOTA, QSL manager vazios), segundo Opções › Callbook. O locator transmitido não é alterado.</li>
+<li><b>Club Log</b>: se o Club Log responder «HTTP 500», a avaria está no Club Log. «Definir o DXCC» isola o indicativo em causa e continua; se até o seu próprio indicativo falhar, para e diz isso. As confirmações tentam de novo num período mais curto.</li>
+</ul>
+<h3>Senhas guardadas (👁)</h3>
+<p>Uma senha ou chave guardada nunca é enviada ao navegador. O botão <b>👁</b> num campo vazio «(guardada)» pede a sua <b>senha de acesso ao SWISSLOG Web</b> e depois mostra o valor guardado. 5 erros: 15 minutos de espera.</p>
+<h3>Janela de QSO</h3>
+<ul>
+<li><b>Região</b>: lista das regiões do país DXCC do indicativo (tabela de países do Swisslog), p. ex. ZS1 = Western Cape; um QSO novo recebe a região deduzida do indicativo.</li>
+<li>Separador <b>Estação</b>: um clique no nome de um clube (AGCW, CWOPS…) abre a sua lista de membros (tabela de informação INF_…); OK põe o n.º de membro na caixa.</li>
+<li><b>QO-100</b>: frequência ao kHz, sem decimais (2400042).</li>
+</ul>
+<p><b>Ferramentas › Tabela de informação › Exportar / Importar / Editar</b>: os botões ⏮ ◀ ▶ ⏭ mostram a linha escolhida; as linhas são ordenadas pela primeira coluna.</p>
+<h3>Cores por janela (🎨)</h3>
+<p>O botão <b>🎨</b> da barra de título (ou Opções › Cores da janela ativa) escolhe a cor de fundo e a cor do texto dessa janela, com ou sem as molduras e tabelas interiores, ou para todas as janelas abertas. «Cores originais» repõe-nas. A fonte: Opções › Fonte da janela ativa.</p>
+<h3>Exportar para o WSJT-X / JTDX</h3>
+<p><b>Ferramentas › Exportar o log para WSJT-X/JTDX</b>: com Chrome ou Edge, clique uma vez em <b>📁</b> ao lado de um diretório e escolha a pasta do programa (p. ex. <code>C:\Users\&lt;você&gt;\AppData\Local\JTDX</code>). Depois <b>Exportar</b> escreve <code>wsjtx_log.adi</code> diretamente em todas as pastas escolhidas; reinicie o WSJT-X / JTDX. Sem pasta escolhida, o ficheiro é guardado onde indicar.</p>
+<h3>Coadministradores</h3>
+<p>Em <b>Opções › Contas dos utilizadores (inscrições)</b>, o proprietário do site escolhe uma conta inscrita e depois <b>★ Coadministrador sim / não</b>. Um coadministrador aceita, recusa, desativa ou elimina contas, vê a lista dos inscritos, altera as definições do site (SMTP incluído) e recebe os e-mails de inscrição. O seu log continua a ser seu: nunca vê os diários dos outros. Não pode nomear outros coadministradores nem alterar a sua própria conta.</p>
 </main>
 </body>
 </html>

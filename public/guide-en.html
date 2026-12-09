@@ -52,6 +52,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <a href="#comptes">20. Registration and accounts</a>
 <a href="#pcsync">21. Synchronisation with Swisslog (PC)</a>
 <a href="#urlink">22. Synchronisation with Ultimate Remote</a>
+<a href="#recent">23. Other features</a>
 </nav>
 <main>
 <h1>User guide</h1>
@@ -324,6 +325,35 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <p>The window shows the date of the last collection and the number of QSOs collected. Changes and deletions of QSOs already collected are not relayed. This key is separate from the PC program’s key (chapter 21): one does not disturb the other. <b>New key</b> disables the old one; <b>Delete the key</b> stops the collection.</p>
 <h3>Ultimate Remote → this log</h3>
 <p><b>Options › Digital modes interface › WSJT-X / JTDX / MSHV / JS8Call UDP settings</b>, “ONLY Log QSO requests” frame: one <b>Active</b> slot on a free port (e.g. <b>2238</b>). In Ultimate Remote, <b>UDP</b> tab of the configuration: address <code>127.0.0.1</code> (same server), port 2238, format “WSJT-X Logged ADIF”, and your calls in <b>Indicatifs</b> (e.g. <code>ON6DP OP0P</code>). A QSO that comes back into this log this way is not copied a second time into Ultimate Remote.</p>
+<h2 id="recent">23. Other features</h2>
+<h3>Online confirmations → Swisslog (PC)</h3>
+<p>The PC synchronisation program (chapter 21) also ticks in the Swisslog database the <b>LoTW</b> and <b>eQSL</b> QSLs received by this log: “received” box, its date and the status <b>Confirmed</b>, with the values Swisslog itself uses (LoTW = 1, eQSL = -1), so that the cross appears in Swisslog. 200 confirmations per pass, newest first. Before writing, a copy of the database is made once a day (folder <code>copies-base</code>). The result is in <code>journal.txt</code> and in <b>File › Synchronise with Swisslog (PC)</b> (QSOs not found, with the reason). To never write to the database: <code>"ecrireConfirmations": false</code> in <code>config.json</code>.</p>
+<p>LoTW: when “Sign and upload to LoTW with TQSL on my PC” is ticked, the same program signs and uploads the QSOs with TQSL at its next pass (every 5 minutes by default, <code>"intervalleMinutes"</code>), then marks them “LOTW sent”.</p>
+<h3>External programs (API)</h3>
+<p><b>File › External programs (API)…</b>: a program (JTDX-ON, a script…) sends its QSOs to this log over the internet, in ADIF: <code>POST /api/ext/qso</code> with the header <code>Authorization: Bearer &lt;key&gt;</code> (1 to 1000 QSOs). Test: <code>GET /api/ext/ping</code>. The key is shown only once; one active key at a time. Duplicates are ignored and the QSOs go to the online logbooks if automatic upload is on.</p>
+<h3>Online logbooks</h3>
+<ul>
+<li><b>Automatic retry</b>: a slow or unreachable service (eQSL, Club Log, QRZ…) is retried on its own after 2, 10 then 30 minutes; the warning appears only after the last failed attempt. eQSL: at least 30 s wait; a QSO already there is not an error.</li>
+<li><b>HamQTH</b>: upload through the HamQTH v2 API (one login per hour), <b>🧪 Test</b> button that checks the typed password before saving it; an API key <code>hqk_…</code> (HamQTH › Apps and API keys) can replace the password. If HamQTH refuses the password, automatic upload is turned off so the account is not locked: correct, test, tick again.</li>
+<li>Logbook <b>columns QRZ_TX, HAMLOG.ONLINE_TX, HAMLOG.EU_TX, HAMQTH_TX, HRDLOG_TX</b> (▤ Displayed columns): ticked = QSO sent, upload date in the tooltip.</li>
+<li>QSOs arriving from a program (WSJT-X, JTDX, Ultimate Remote, API) are completed by the <b>CallBook</b> (empty QTH, name, state, county, IOTA, QSL manager), according to Options › Callbook. The transmitted locator is not changed.</li>
+<li><b>Club Log</b>: if Club Log answers “HTTP 500”, the fault is at Club Log. “Set DXCC” isolates the callsign concerned and carries on; if even your own callsign fails, it stops and says so. Confirmations retry over a shorter period.</li>
+</ul>
+<h3>Saved passwords (👁)</h3>
+<p>A saved password or key is never sent to the browser. The <b>👁</b> button on an empty “(saved)” field asks for your <b>SWISSLOG Web login password</b>, then shows the saved value. 5 errors: 15 minutes wait.</p>
+<h3>QSO window</h3>
+<ul>
+<li><b>Region</b>: list of the regions of the callsign’s DXCC country (Swisslog country table), e.g. ZS1 = Western Cape; a new QSO gets the region deduced from the callsign.</li>
+<li><b>Station</b> tab: a click on a club name (AGCW, CWOPS…) opens its member list (information table INF_…); OK puts the member number in the box.</li>
+<li><b>QO-100</b>: frequency to the kHz, without decimals (2400042).</li>
+</ul>
+<p><b>Tools › Information table › Export / Import / Edit</b>: the ⏮ ◀ ▶ ⏭ buttons bring the chosen line into view; lines are sorted by the first column.</p>
+<h3>Colours per window (🎨)</h3>
+<p>The <b>🎨</b> button in the title bar (or Options › Colours of the active window) sets the background colour and the text colour of that window, with or without the inner frames and tables, or for all open windows. “Original colours” restores them. The font: Options › Font for the active window.</p>
+<h3>Export to WSJT-X / JTDX</h3>
+<p><b>Tools › Export log to WSJT-X/JTDX</b>: with Chrome or Edge, click <b>📁</b> once next to a directory and choose the program’s folder (e.g. <code>C:\Users\&lt;you&gt;\AppData\Local\JTDX</code>). Then <b>Export</b> writes <code>wsjtx_log.adi</code> directly into every chosen folder; restart WSJT-X / JTDX. Without a chosen folder, the file is saved where you ask.</p>
+<h3>Co-administrators</h3>
+<p>In <b>Options › User accounts (registrations)</b>, the site owner selects a registered account then <b>★ Co-administrator yes / no</b>. A co-administrator accepts, refuses, disables or deletes accounts, sees the list of registered users, changes the site settings (SMTP included) and receives the registration e-mails. Their log stays their own: they never see other people’s logbooks. They can neither appoint other co-administrators nor change their own account.</p>
 </main>
 </body>
 </html>

@@ -52,6 +52,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <a href="#comptes">20. Inschrijving en accounts</a>
 <a href="#pcsync">21. Synchronisatie met Swisslog (pc)</a>
 <a href="#urlink">22. Synchronisatie met Ultimate Remote</a>
+<a href="#recent">23. Andere functies</a>
 </nav>
 <main>
 <h1>Gebruikershandleiding</h1>
@@ -324,6 +325,35 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <p>Het venster toont de datum van de laatste ophaling en het aantal opgehaalde QSO's. Wijzigingen en verwijderingen van reeds opgehaalde QSO's worden niet doorgegeven. Deze sleutel staat los van die van het pc-programma (hoofdstuk 21): de ene stoort de andere niet. <b>Nieuwe sleutel</b> schakelt de oude uit; <b>Sleutel verwijderen</b> stopt het ophalen.</p>
 <h3>Ultimate Remote → dit log</h3>
 <p><b>Opties › Interface digitale modes › WSJT-X / JTDX / MSHV / JS8Call UDP-instellingen</b>, kader „ALLEEN verzoeken om QSO's te loggen”: één <b>actieve</b> plaats op een vrije poort (bv. <b>2238</b>). In Ultimate Remote, tabblad <b>UDP</b> van de configuratie: adres <code>127.0.0.1</code> (zelfde server), poort 2238, formaat „WSJT-X Logged ADIF”, en uw roepnamen in <b>Indicatifs</b> (bv. <code>ON6DP OP0P</code>). Een QSO dat zo in dit log terugkomt, wordt geen tweede keer in Ultimate Remote gekopieerd.</p>
+<h2 id="recent">23. Andere functies</h2>
+<h3>Online bevestigingen → Swisslog (pc)</h3>
+<p>Het synchronisatieprogramma op de pc (hoofdstuk 21) vinkt in de Swisslog-database ook de <b>LoTW</b>- en <b>eQSL</b>-QSL's aan die dit log ontvangen heeft: vakje „ontvangen”, de datum en de status <b>Confirmed</b>, met de waarden die Swisslog zelf gebruikt (LoTW = 1, eQSL = -1), zodat het kruisje in Swisslog verschijnt. 200 bevestigingen per doorgang, de nieuwste eerst. Voor het schrijven wordt eenmaal per dag een kopie van de database gemaakt (map <code>copies-base</code>). Het resultaat staat in <code>journal.txt</code> en in <b>Bestand › Synchroniseren met Swisslog (pc)</b> (niet gevonden QSO's, met de reden). Om nooit in de database te schrijven: <code>"ecrireConfirmations": false</code> in <code>config.json</code>.</p>
+<p>LoTW: als „Ondertekenen en naar LoTW sturen met TQSL op mijn pc” aangevinkt is, ondertekent en verstuurt hetzelfde programma de QSO's met TQSL bij de volgende doorgang (standaard elke 5 minuten, <code>"intervalleMinutes"</code>) en markeert ze daarna als „LOTW verzonden”.</p>
+<h3>Externe programma's (API)</h3>
+<p><b>Bestand › Externe programma's (API)…</b>: een programma (JTDX-ON, een script…) stuurt zijn QSO's via internet in ADIF naar dit log: <code>POST /api/ext/qso</code> met de header <code>Authorization: Bearer &lt;sleutel&gt;</code> (1 tot 1000 QSO's). Test: <code>GET /api/ext/ping</code>. De sleutel wordt maar één keer getoond; één actieve sleutel tegelijk. Dubbele QSO's worden genegeerd en de QSO's gaan naar de online logboeken als automatisch verzenden aan staat.</p>
+<h3>Online logboeken</h3>
+<ul>
+<li><b>Automatisch opnieuw proberen</b>: een trage of onbereikbare dienst (eQSL, Club Log, QRZ…) wordt na 2, 10 en 30 minuten vanzelf opnieuw geprobeerd; de waarschuwing verschijnt pas na de laatste mislukte poging. eQSL: minstens 30 s wachten; een QSO dat er al is, is geen fout.</li>
+<li><b>HamQTH</b>: verzenden via de HamQTH-API v2 (één aanmelding per uur), knop <b>🧪 Testen</b> die het getypte wachtwoord controleert voor het opslaan; een API-sleutel <code>hqk_…</code> (HamQTH › Apps and API keys) kan het wachtwoord vervangen. Als HamQTH het wachtwoord weigert, wordt automatisch verzenden uitgeschakeld zodat het account niet geblokkeerd raakt: verbeteren, testen, weer aanvinken.</li>
+<li>Logboek<b>kolommen QRZ_TX, HAMLOG.ONLINE_TX, HAMLOG.EU_TX, HAMQTH_TX, HRDLOG_TX</b> (▤ Getoonde kolommen): aangevinkt = QSO verzonden, verzenddatum in de tooltip.</li>
+<li>QSO's die uit een programma komen (WSJT-X, JTDX, Ultimate Remote, API) worden aangevuld door het <b>CallBook</b> (lege velden QTH, naam, staat, county, IOTA, QSL-manager), volgens Opties › Callbook. De doorgegeven locator wordt niet gewijzigd.</li>
+<li><b>Club Log</b>: als Club Log „HTTP 500” antwoordt, ligt de storing bij Club Log. „DXCC bepalen” zoekt de betrokken roepnaam en gaat verder; als zelfs uw eigen roepnaam faalt, stopt het en meldt het dat. De bevestigingen worden over een kortere periode opnieuw geprobeerd.</li>
+</ul>
+<h3>Opgeslagen wachtwoorden (👁)</h3>
+<p>Een opgeslagen wachtwoord of sleutel wordt nooit naar de browser gestuurd. De knop <b>👁</b> op een leeg veld „(opgeslagen)” vraagt uw <b>SWISSLOG Web-aanmeldwachtwoord</b> en toont daarna de opgeslagen waarde. 5 fouten: 15 minuten wachten.</p>
+<h3>QSO-venster</h3>
+<ul>
+<li><b>Regio</b>: lijst van de regio's van het DXCC-land van de roepnaam (landentabel van Swisslog), bv. ZS1 = Western Cape; een nieuw QSO krijgt de regio die uit de roepnaam volgt.</li>
+<li>Tabblad <b>Station</b>: een klik op de naam van een club (AGCW, CWOPS…) opent de ledenlijst (informatietabel INF_…); OK zet het lidnummer in het vakje.</li>
+<li><b>QO-100</b>: frequentie tot op de kHz, zonder decimalen (2400042).</li>
+</ul>
+<p><b>Extra › Informatietabel › Export / Import / Bewerken</b>: de knoppen ⏮ ◀ ▶ ⏭ brengen de gekozen regel in beeld; de regels zijn gesorteerd op de eerste kolom.</p>
+<h3>Kleuren per venster (🎨)</h3>
+<p>De knop <b>🎨</b> in de titelbalk (of Opties › Kleuren van het actieve venster) kiest de achtergrondkleur en de tekstkleur van dat venster, met of zonder de kaders en tabellen erin, of voor alle open vensters. „Oorspronkelijke kleuren” zet ze terug. Het lettertype: Opties › Lettertype van het actieve venster.</p>
+<h3>Export naar WSJT-X / JTDX</h3>
+<p><b>Extra › Log exporteren naar WSJT-X/JTDX</b>: klik met Chrome of Edge één keer op <b>📁</b> naast een map en kies de map van het programma (bv. <code>C:\Users\&lt;u&gt;\AppData\Local\JTDX</code>). Daarna schrijft <b>Exporteren</b> <code>wsjtx_log.adi</code> rechtstreeks in alle gekozen mappen; herstart WSJT-X / JTDX. Zonder gekozen map wordt het bestand opgeslagen waar u het aangeeft.</p>
+<h3>Medebeheerders</h3>
+<p>In <b>Opties › Gebruikersaccounts (inschrijvingen)</b> kiest de eigenaar van de site een ingeschreven account en daarna <b>★ Medebeheerder ja / nee</b>. Een medebeheerder aanvaardt, weigert, schakelt uit of verwijdert accounts, ziet de lijst van ingeschrevenen, wijzigt de site-instellingen (SMTP inbegrepen) en ontvangt de inschrijvingsmails. Zijn log blijft van hem: hij ziet nooit de logboeken van anderen. Hij kan geen andere medebeheerders benoemen en zijn eigen account niet wijzigen.</p>
 </main>
 </body>
 </html>

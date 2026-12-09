@@ -7076,6 +7076,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.66'),
+    el('ul', {}, ['Guides (Aide › Contenu) dans les 7 langues : nouveau chapitre 23 « Autres fonctions » — confirmations en ligne → Swisslog, programmes externes (API), carnets en ligne (nouvel essai, HamQTH, colonnes d’envoi, CallBook), mots de passe 👁, régions, membres de club, couleurs par fenêtre 🎨, export WSJT-X / JTDX 📁, co-administrateurs', 'Traductions (anglais, allemand, espagnol, italien, portugais, néerlandais) des fenêtres ajoutées depuis la version 2.35'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.65'),
     el('ul', {}, ['Export de log vers WSJT-X/JTDX : bouton 📁 à côté de chaque répertoire — choisissez une fois le dossier de WSJT-X, JTDX, JTDX-ON… ; ensuite « Exporter » écrit wsjtx_log.adi directement dans tous les dossiers choisis (Chrome / Edge), sans téléchargement ni copie. Correction : la boîte « Enregistrer sous » était refusée par le navigateur après un long export (le fichier était alors téléchargé)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.64'),
