@@ -1697,30 +1697,55 @@ async function winAward(aw) {
   makeWin(id, 'Administration des diplômes: ' + aw.name, el('div', { class: 'qsw' }, el('div', { class: 'tabs' }, ...tabs), box, msg), { w: 1200, h: 700, x: 40, y: 10 });
   reload();
 }
-// Outils › Export de log vers WSJT-X/JTDX : indicatif, modes choisis → wsjtx_log.adi (enregistré dans le dossier choisi avec Chrome / Edge, sinon téléchargé)
+// petite mémoire IndexedDB pour les dossiers choisis (un dossier choisi dans le navigateur ne peut pas être gardé ailleurs)
+const idbKV = { db: null,
+  open() { return this.db || (this.db = new Promise((ok, ko) => { const r = indexedDB.open('swisslog-web', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); })); },
+  async get(k) { const d = await this.open(); return new Promise((ok) => { const r = d.transaction('kv').objectStore('kv').get(k); r.onsuccess = () => ok(r.result); r.onerror = () => ok(undefined); }); },
+  async set(k, v) { const d = await this.open(); return new Promise((ok) => { const t = d.transaction('kv', 'readwrite'); if (v === undefined) t.objectStore('kv').delete(k); else t.objectStore('kv').put(v, k); t.oncomplete = () => ok(); t.onerror = () => ok(); }); } };
+// Outils › Export de log vers WSJT-X/JTDX : indicatif, modes choisis → wsjtx_log.adi écrit directement dans les dossiers choisis (📁, Chrome / Edge),
+// sinon enregistré là où on le demande, sinon téléchargé
 function winWsjtExport() {
   const id = 'wsjtexp'; if (wins.has(id)) return makeWin(id);
   const O = { modes: ['FT2', 'FT4', 'FT8'], ...store.get('wsjtExp', {}) }, DM = ['FST4', 'FST4W', 'FT2', 'FT4', 'FT8', 'ISCAT', 'JT4', 'JT65', 'JT9', 'JTMS', 'MSK144', 'Q65', 'WSPR', 'JS8', 'JTTY'];
-  const modes = DM.slice().sort();
+  const modes = DM.slice().sort(), FSA = !!window.showDirectoryPicker;
   const call = el('select', { 'aria-label': 'Indicatif à exporter' }, el('option', { value: '' }, ''), ...[...new Set([...(CONFIG.myCalls || []), S.info.myCall].filter(Boolean))].map((x) => el('option', { selected: O.call === x }, x)));
   const cb = modes.map((m) => [m, el('input', { type: 'checkbox', checked: O.modes.includes(m) })]), res = el('div', { class: 'wjres' });
-  const dirs = ['Répertoire WSJT-X Log', 'Répertoire JTDX Log', 'Repértoire personnalisé 1', 'Repértoire personnalisé 2'].map((l, i) => [l, el('input', { value: (O.dirs || [])[i] || ['C:\\Users\\…\\AppData\\Local\\WSJT-X\\', 'C:\\Users\\…\\AppData\\Local\\JTDX\\', '', ''][i], 'aria-label': l, style: 'flex:1' })]);
+  const H = [null, null, null, null];
+  const dirs = ['Répertoire WSJT-X Log', 'Répertoire JTDX Log', 'Repértoire personnalisé 1', 'Repértoire personnalisé 2'].map((l, i) => {
+    const inp = el('input', { value: (O.dirs || [])[i] || ['C:\\Users\\…\\AppData\\Local\\WSJT-X\\', 'C:\\Users\\…\\AppData\\Local\\JTDX\\', '', ''][i], 'aria-label': l, style: 'flex:1' });
+    const st = el('span', { class: 'hint', style: 'min-width:150px' });
+    const show = () => { st.textContent = H[i] ? '✔ ' + TR_('écrit dans') + ' « ' + H[i].name + ' »' : ''; forget.style.display = H[i] ? '' : 'none'; };
+    const pick = el('button', { title: TR_('Choisir ce dossier une fois : wsjtx_log.adi y sera écrit directement à chaque export'), disabled: !FSA, onclick: async () => {
+      try { const h = await showDirectoryPicker({ id: 'wsjt' + i, mode: 'readwrite', startIn: 'documents' }); H[i] = h; await idbKV.set('wsjtdir' + i, h); if (!inp.value.trim() || /…/.test(inp.value)) inp.value = h.name; show(); }
+      catch (e) { if (e.name !== 'AbortError') alertWin(TR_('Le navigateur refuse ce dossier') + ' (' + e.message + ').'); } } }, '📁');
+    const forget = el('button', { title: TR_('Ne plus écrire dans ce dossier'), style: 'display:none', onclick: async () => { H[i] = null; await idbKV.set('wsjtdir' + i, undefined); show(); } }, '✖');
+    idbKV.get('wsjtdir' + i).then((h) => { if (h) { H[i] = h; show(); } }).catch(() => {});
+    return [l, inp, pick, st, forget]; });
   const exp = async () => {
     const ms = cb.filter(([, c]) => c.checked).map(([m]) => m); store.set('wsjtExp', { call: call.value, modes: ms, dirs: dirs.map(([, e]) => e.value) });
+    // permissions et boîte « Enregistrer » d'abord, tant que le clic compte encore (le navigateur les refuse après un long export)
+    const targets = [];
+    for (const h of H.filter(Boolean)) { try { let p = await h.queryPermission({ mode: 'readwrite' }); if (p !== 'granted') p = await h.requestPermission({ mode: 'readwrite' }); if (p === 'granted') targets.push(h); } catch (_) {} }
+    let save = null;
+    if (!targets.length && window.showSaveFilePicker) { try { save = await showSaveFilePicker({ suggestedName: 'wsjtx_log.adi', types: [{ description: 'ADIF', accept: { 'text/plain': ['.adi'] } }] }); } catch (e) { if (e.name === 'AbortError') { res.replaceChildren(el('p', {}, 'Annulé.')); return; } } }
     const q = new URLSearchParams({ fmt: 'adif', filename: 'wsjtx_log.adi' }); if (ms.length) q.set('modes', ms.join(',')); if (call.value) q.set('stcall', call.value);
     res.replaceChildren(el('p', {}, 'Export en cours…'));
     try { const r = await fetch('/api/export?' + q); if (!r.ok) throw new Error('HTTP ' + r.status); const blob = await r.blob(), txt = await blob.text(), n = (txt.match(/<eor>/gi) || []).length;
-      if (window.showSaveFilePicker) { try { const h = await showSaveFilePicker({ suggestedName: 'wsjtx_log.adi', types: [{ description: 'ADIF', accept: { 'text/plain': ['.adi'] } }] }); const w = await h.createWritable(); await w.write(blob); await w.close();
-        res.replaceChildren(el('p', {}, `${n} QSO exportés dans ${h.name}.`), el('p', { class: 'hint' }, 'Redémarrez WSJT-X / JTDX pour qu\u2019il relise wsjtx_log.adi.')); return; } catch (e) { if (e.name === 'AbortError') { res.replaceChildren(el('p', {}, 'Annulé.')); return; } } }
+      if (targets.length) { const out = [];
+        for (const h of targets) { try { const f = await h.getFileHandle('wsjtx_log.adi', { create: true }), w = await f.createWritable(); await w.write(blob); await w.close(); out.push('✔ ' + h.name); } catch (e) { out.push('✖ ' + h.name + ' : ' + e.message); } }
+        res.replaceChildren(el('p', {}, `${n} QSO exportés — wsjtx_log.adi écrit dans :`), ...out.map((t) => el('div', {}, t)), el('p', { class: 'hint' }, 'Redémarrez WSJT-X / JTDX pour qu\u2019il relise wsjtx_log.adi.')); return; }
+      if (save) { const w = await save.createWritable(); await w.write(blob); await w.close();
+        res.replaceChildren(el('p', {}, `${n} QSO exportés dans ${save.name}.`), el('p', { class: 'hint' }, 'Redémarrez WSJT-X / JTDX pour qu\u2019il relise wsjtx_log.adi.')); return; }
       const u = URL.createObjectURL(blob); el('a', { href: u, download: 'wsjtx_log.adi' }).click(); setTimeout(() => URL.revokeObjectURL(u), 3000);
       res.replaceChildren(el('p', {}, `${n} QSO exportés (fichier wsjtx_log.adi téléchargé).`), el('p', { class: 'hint' }, 'Copiez-le dans le répertoire de WSJT-X / JTDX ci-dessous, puis redémarrez le programme.')); }
     catch (e) { res.replaceChildren(el('p', {}, 'Erreur : ' + e.message)); } };
   makeWin(id, 'Export de log vers WSJT-X/JTDX', el('div', { class: 'qsw' }, el('div', { class: 'olr' }, el('b', {}, 'Sélectionnez l\u2019indicatif à exporter :'), call, el('span', {}, '(laisser vide si vous voulez sélectionner TOUS vos indicatifs)')),
     el('div', { class: 'wjcols' }, el('fieldset', { class: 'uplf' }, el('legend', {}, 'Sélection Mode'), el('div', { class: 'qplist', style: 'max-height:180px' }, ...cb.map(([m, c]) => el('label', { class: 'chk' }, c, ' ' + m)))),
       el('fieldset', { class: 'uplf' }, el('legend', {}, 'Résultats d\u2019exportation'), res)),
-    ...dirs.map(([l, e]) => el('div', { class: 'olr' }, el('b', { style: 'min-width:210px' }, l + ' :'), e)),
-    el('p', { class: 'hint' }, 'Avec Chrome ou Edge, « Exporter » demande où enregistrer wsjtx_log.adi : choisissez le répertoire du programme (indiqué ci-dessus pour mémoire).'),
-    el('div', { class: 'wbtns', style: 'justify-content:center' }, el('button', { class: 'ok', onclick: exp }, '✔ Exporter'))), { w: 700, x: 260, y: 40 });
+    ...dirs.map(([l, e, pick, st, forget]) => el('div', { class: 'olr' }, el('b', { style: 'min-width:210px' }, l + ' :'), e, pick, forget, st)),
+    el('p', { class: 'hint' }, FSA ? 'Cliquez une fois sur 📁 à côté d’un répertoire et choisissez ce dossier (par ex. C:\\Users\\<vous>\\AppData\\Local\\JTDX) : ensuite, « Exporter » y écrit wsjtx_log.adi directement, dans tous les dossiers choisis (le navigateur peut redemander l’autorisation une fois par session). Sans dossier choisi, « Exporter » demande où enregistrer le fichier.'
+      : 'Ce navigateur ne permet pas d’écrire dans un dossier : le fichier est téléchargé. Avec Chrome ou Edge, il peut être écrit directement dans le dossier de WSJT-X / JTDX.'),
+    el('div', { class: 'wbtns', style: 'justify-content:center' }, el('button', { class: 'ok', onclick: exp }, '✔ Exporter'))), { w: 760, x: 260, y: 40 });
 }
 const qslActions = () => (CONFIG && Array.isArray(CONFIG.qslactions) && CONFIG.qslactions.length ? CONFIG.qslactions : QSL_ACTIONS_DEF);
 // Options pour l'ajout de QSO's (comme Swisslog)
@@ -7051,6 +7076,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.65'),
+    el('ul', {}, ['Export de log vers WSJT-X/JTDX : bouton 📁 à côté de chaque répertoire — choisissez une fois le dossier de WSJT-X, JTDX, JTDX-ON… ; ensuite « Exporter » écrit wsjtx_log.adi directement dans tous les dossiers choisis (Chrome / Edge), sans téléchargement ni copie. Correction : la boîte « Enregistrer sous » était refusée par le navigateur après un long export (le fichier était alors téléchargé)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.64'),
     el('ul', {}, ['Couleurs par fenêtre : bouton 🎨 dans la barre de titre de chaque fenêtre (ou Options › Couleurs de la fenêtre active) — couleur de fond, couleur des caractères, avec ou sans les cadres et tableaux intérieurs, aperçu immédiat, « Appliquer à toutes les fenêtres ouvertes », « Couleurs d’origine » ; gardées pour chaque fenêtre. La police reste dans Options › Police de caractère pour la fenêtre active'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.63'),
