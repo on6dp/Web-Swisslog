@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '2.70'; // à augmenter à chaque mise à jour publiée
+const VERSION = '2.71'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1409,11 +1409,17 @@ function linkWho(tok) {
 const EXT_FILE = path.join(DATA, 'ext.json');
 const extConf = (dir = DATA) => readJson(path.join(dir, 'ext.json'));
 const extSave = (c) => fs.writeFileSync(EXT_FILE, JSON.stringify(c, null, 1), { mode: 0o600 });
+// plusieurs clés (une par programme : JTDX-ON, SWISSLOG Web du PC…) ; ancien format (une seule clé « hash ») repris comme première clé
+function extKeys(c) {
+  if (Array.isArray(c.keys)) return c.keys;
+  return c.hash ? [{ id: 'k1', name: c.lastFrom ? String(c.lastFrom).split(/[\s/(]/)[0].slice(0, 30) || 'Clé 1' : 'Clé 1', hash: c.hash, created: c.created, lastUse: c.lastUse, added: c.added || 0, lastFrom: c.lastFrom }] : [];
+}
+function extKeyOf(c, tok) { const h = sha(tok); return extKeys(c).find((k) => k.hash && k.hash.length === 64 && crypto.timingSafeEqual(Buffer.from(k.hash), Buffer.from(h))) || null; }
+function extTouch(tok, add, from) { const c = extConf(), keys = extKeys(c), k = extKeyOf({ keys }, tok); if (!k) return; k.lastUse = new Date().toISOString(); k.lastFrom = String(from || '').slice(0, 80); k.added = (k.added || 0) + (add || 0); extSave({ keys }); }
 function extWho(tok) {
   const m = /^([A-Za-z0-9/_-]{1,20})\.([a-f0-9]{48})$/.exec(String(tok || '')); if (!m) return null;
-  const eq = (h) => h && h.length === 64 && crypto.timingSafeEqual(Buffer.from(h), Buffer.from(sha(tok)));
-  if (m[1] === syncPrefix()) return eq(extConf().hash) ? 'self' : null;
-  if (!TENANT && typeof tenants !== 'undefined' && tenants) { const u = tenants.get(m[1]); if (u && u.status === 'active' && eq(extConf(tenants.dirOf(u.call)).hash)) return { tenant: u.call }; }
+  if (m[1] === syncPrefix()) return extKeyOf(extConf(), tok) ? 'self' : null;
+  if (!TENANT && typeof tenants !== 'undefined' && tenants) { const u = tenants.get(m[1]); if (u && u.status === 'active' && extKeyOf(extConf(tenants.dirOf(u.call)), tok)) return { tenant: u.call }; }
   return null;
 }
 // statuts venus de Swisslog (PC) pour des QSO déjà en ligne : on ne fait qu'ajouter (une case cochée sur le PC se coche en ligne ; on ne décoche jamais,
@@ -1722,11 +1728,19 @@ const server = http.createServer(async (req, res) => {
       const isBearer = /^Bearer /i.test(String(req.headers.authorization || ''));
       if (isBearer && extWho(String(req.headers.authorization).slice(7).trim()) !== 'self') return send(res, 401, { error: 'Clé API invalide' });
       const c = extConf();
-      if (p === '/api/ext/status' && req.method === 'GET' && !isBearer) { const { hash, ...pub } = c; return send(res, 200, { ...pub, hasKey: !!hash, carnet: dbName }); }
-      if (p === '/api/ext/key' && req.method === 'POST' && !isBearer) {
-        const tok = `${syncPrefix()}.${crypto.randomBytes(24).toString('hex')}`; extSave({ hash: sha(tok), created: new Date().toISOString(), added: 0 }); return send(res, 200, { key: tok });
+      const pubKeys = () => extKeys(extConf()).map(({ hash, ...k }) => k);
+      if (p === '/api/ext/status' && req.method === 'GET' && !isBearer) { const keys = pubKeys(); return send(res, 200, { keys, hasKey: keys.length > 0, carnet: dbName }); }
+      if (p === '/api/ext/key' && req.method === 'POST' && !isBearer) { // nouvelle clé, nommée (les autres restent valables)
+        let b = {}; try { b = JSON.parse((await readBody(req, 2000)).toString('utf8') || '{}'); } catch (_) {}
+        const keys = extKeys(extConf()); if (keys.length >= 20) return send(res, 400, { error: 'Au plus 20 clés' });
+        const name = String(b.name || '').trim().slice(0, 30) || `Clé ${keys.length + 1}`, tok = `${syncPrefix()}.${crypto.randomBytes(24).toString('hex')}`;
+        keys.push({ id: 'k' + crypto.randomBytes(4).toString('hex'), name, hash: sha(tok), created: new Date().toISOString(), added: 0 }); extSave({ keys });
+        return send(res, 200, { key: tok, name, keys: pubKeys() });
       }
-      if (p === '/api/ext/key' && req.method === 'DELETE' && !isBearer) { extSave({}); return send(res, 200, { ok: true }); }
+      if (p === '/api/ext/key' && req.method === 'DELETE' && !isBearer) { const id = u.searchParams.get('id'); extSave({ keys: id ? extKeys(extConf()).filter((k) => k.id !== id) : [] }); return send(res, 200, { ok: true, keys: pubKeys() }); }
+      if (p === '/api/ext/key' && req.method === 'PUT' && !isBearer) { const b = JSON.parse((await readBody(req, 2000)).toString('utf8') || '{}'), keys = extKeys(extConf()), k = keys.find((x) => x.id === b.id); if (!k) return send(res, 404, { error: 'clé inconnue' });
+        k.name = String(b.name || '').trim().slice(0, 30) || k.name; extSave({ keys }); return send(res, 200, { ok: true, keys: pubKeys() }); }
+      const tokNow = isBearer ? String(req.headers.authorization).slice(7).trim() : '', ua = String(req.headers['user-agent'] || '');
       if (!isBearer) return send(res, 403, { error: 'clé requise (en-tête Authorization: Bearer <clé>)' });
       if (p === '/api/ext/ping' && req.method === 'GET') return send(res, 200, { ok: true, call: stationCall(), carnet: dbName, version: VERSION });
       // corps : texte ADIF (1 à 1000 enregistrements terminés par <EOR>, en-tête facultatif) ou JSON { "adif": "…" } ; doublon = même indicatif, date et bande à 2 min près
@@ -1736,7 +1750,7 @@ const server = http.createServer(async (req, res) => {
         if (!(after >= 0)) return send(res, 200, { n: 0, upto: max, max, version: VERSION });
         const rows = db.prepare(`SELECT * FROM qso WHERE id > ? ${u.searchParams.get('mirror') === '1' ? "AND (extra IS NULL OR NOT json_valid(extra) OR json_extract(extra, '$.app_swl_src') IS NOT 'mirror')" : ''} ORDER BY id LIMIT ?`).all(after, lim);
         const upto = rows.length === lim ? rows[rows.length - 1].id : Math.max(after, rows.length ? rows[rows.length - 1].id : after, max);
-        extSave({ ...extConf(), lastUse: new Date().toISOString(), lastFrom: String(req.headers['user-agent'] || '').slice(0, 80) });
+        extTouch(tokNow, 0, ua);
         return send(res, 200, { n: rows.length, upto, max, version: VERSION, adif: rows.map((q) => rowToAdif({ ...q, station_callsign: String(q.station_callsign || stationCall()).toUpperCase().trim() })).join('') });
       }
       if (p === '/api/ext/qso' && req.method === 'POST') {
@@ -1751,7 +1765,7 @@ const server = http.createServer(async (req, res) => {
           if (x && x.id) { out.added++; e.status = 'added'; e.id = x.id; } else if (x && x.dup) { out.duplicates++; e.status = 'duplicate'; } else { out.rejected++; e.status = 'rejected'; e.error = (x && x.error) || 'illisible'; }
           out.results.push(e); }); } finally { if (mir) db.exec('COMMIT'); }
         if (mir && out.added > 20) sse('udplog', { call: `${out.added} QSO venus de SWISSLOG Web (PC)`, src: 'mirror' });
-        extSave({ ...extConf(), lastUse: new Date().toISOString(), added: (c.added || 0) + out.added, lastFrom: String(req.headers['user-agent'] || '').slice(0, 80) });
+        extTouch(tokNow, out.added, ua);
         return send(res, out.added || out.duplicates ? 200 : 422, out);
       }
       return send(res, 404, { error: 'inconnu' });

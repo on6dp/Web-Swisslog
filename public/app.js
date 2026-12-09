@@ -1481,7 +1481,7 @@ async function winMirror() {
       el('div', { class: 'olr' }, el('b', { style: 'min-width:150px' }, 'Adresse :'), url),
       el('div', { class: 'olr' }, el('b', { style: 'min-width:150px' }, 'Clé :'), key, el('button', { title: TR_('Afficher / cacher ce que vous tapez'), onclick: (ev) => { key.type = key.type === 'password' ? 'text' : 'password'; ev.currentTarget.classList.toggle('on'); } }, '👁')),
       el('div', { class: 'olr' }, el('b', { style: 'min-width:150px' }, 'Toutes les :'), mins, el('span', {}, 'minute(s)'))),
-    el('p', { class: 'hint' }, 'La clé se crée sur le log en ligne : Fichier › Programmes externes (API) › Créer la clé (une seule clé active : si JTDX-ON ou un autre programme l’utilise déjà, mettez-y la même).'),
+    el('p', { class: 'hint' }, 'La clé se crée sur le log en ligne : Fichier › Programmes externes (API) — tapez un nom (ex. PC) puis « Créer une clé » ; les clés des autres programmes (JTDX-ON…) restent valables.'),
     el('label', { class: 'chk' }, act, ' ', el('b', {}, 'Synchronisation automatique active')),
     el('label', { class: 'chk' }, all, ' ' + TR_('Au premier passage : recevoir tout le log en ligne (sinon seulement les nouveaux QSO)')),
     el('label', { class: 'chk' }, ex, ' ' + TR_('Au premier passage : envoyer aussi les QSO déjà dans ce log (sinon seulement les nouveaux)')),
@@ -1506,10 +1506,19 @@ async function winExtApi() {
   const copy = (inp) => el('button', { title: 'Copier', onclick: async () => { try { await navigator.clipboard.writeText(inp.value); } catch (_) { inp.select(); document.execCommand('copy'); } st.textContent = TR_('Copié.'); } }, '📋');
   const url = ro(location.origin + '/api/ext/qso', 420), ping = ro(location.origin + '/api/ext/ping', 420);
   const keyBox = el('div', { class: 'olr', hidden: true });
-  const make = () => { const go = async () => { try { const k = await jpost('/api/ext/key', {}); const inp = ro(k.key, 470);
-      keyBox.replaceChildren(el('b', {}, 'Clé :'), inp, copy(inp)); keyBox.hidden = false; inp.focus();
+  // une clé par programme (JTDX-ON, SWISSLOG Web du PC…) : chacune se crée et se supprime sans déranger les autres
+  const kname = el('input', { placeholder: TR_('nom (ex. JTDX-ON, PC)'), 'aria-label': 'Nom de la nouvelle clé', style: 'width:200px', maxlength: 30 });
+  const make = async () => { try { const k = await jpost('/api/ext/key', { name: kname.value }); const inp = ro(k.key, 470);
+      keyBox.replaceChildren(el('b', {}, k.name + ' :'), inp, copy(inp)); keyBox.hidden = false; inp.focus(); kname.value = ''; C.keys = k.keys; drawKeys();
       st.replaceChildren(el('b', { style: 'color:#dc2626' }, 'Copiez la clé maintenant : elle n’est affichée qu’une fois.'), ' ', el('span', {}, 'Collez-la dans le programme qui envoie les QSO.')); } catch (e) { alertWin(e.message); } };
-    if (C.hasKey) warnYesNo('Une clé existe déjà : en créer une nouvelle désactive l’ancienne (il faudra mettre la nouvelle dans vos programmes). Continuer ?', go); else go(); };
+  const keysBox = el('div', {});
+  const drawKeys = () => { const L = C.keys || [];
+    keysBox.replaceChildren(L.length ? el('table', { class: 'mini-table' }, el('thead', {}, el('tr', {}, ...['Programme', 'Créée le', 'Dernier usage', 'QSO ajoutés', ''].map((h) => el('th', {}, h)))),
+      el('tbody', {}, ...L.map((k) => el('tr', {}, el('td', {}, el('b', {}, k.name)), el('td', {}, fdt(k.created)), el('td', {}, fdt(k.lastUse) + (k.lastFrom ? ' (' + k.lastFrom + ')' : '')), el('td', { class: 'r' }, String(k.added || 0)),
+        el('td', {}, el('button', { title: TR_('Renommer'), onclick: async () => { const nn = prompt(TR_('Nouveau nom :'), k.name); if (!nn) return; try { C.keys = (await jpost('/api/ext/key', { id: k.id, name: nn }, 'PUT')).keys; drawKeys(); } catch (e) { alertWin(e.message); } } }, '✎'),
+          el('button', { title: TR_('Supprimer cette clé'), onclick: () => warnYesNo(`${TR_('Supprimer la clé')} « ${k.name} » ? ${TR_('Le programme qui l’utilise ne pourra plus envoyer ni relever de QSO ; les autres clés restent valables.')}`, async () => { try { C.keys = (await jpost('/api/ext/key?id=' + encodeURIComponent(k.id), {}, 'DELETE')).keys; drawKeys(); } catch (e) { alertWin(e.message); } }) }, '🗑'))))))
+      : el('p', { class: 'hint' }, TR_('Aucune clé pour l’instant.'))); };
+  drawKeys();
   const pre = (t) => el('pre', { style: 'margin:0;padding:8px 10px;border-radius:8px;background:#0f172a;color:#e2e8f0;font:12px/1.45 ui-monospace,Consolas,monospace;white-space:pre-wrap;user-select:all' }, t);
   makeWin(id, 'Programmes externes (API)', el('div', { class: 'qsw', style: 'gap:8px' },
     el('div', { class: 'qph' }, 'Un logiciel de trafic (JTDX-ON, un script…) peut envoyer ses QSO à ce log par internet, en ADIF :'),
@@ -1517,18 +1526,15 @@ async function winExtApi() {
       el('div', { class: 'olr' }, el('b', {}, 'Adresse (POST) :'), url, copy(url)),
       el('div', { class: 'olr' }, el('b', {}, 'Test (GET) :'), ping, copy(ping))),
     el('ul', { class: 'hint', style: 'margin:0 0 0 18px' },
-      el('li', {}, el('b', {}, 'Authentification : '), 'en-tête ', el('code', {}, 'Authorization: Bearer <clé>'), ' (la clé se crée ci-dessous ; une seule clé active à la fois).'),
+      el('li', {}, el('b', {}, 'Authentification : '), 'en-tête ', el('code', {}, 'Authorization: Bearer <clé>'), ' (les clés se créent ci-dessous, une par programme).'),
       el('li', {}, el('b', {}, 'Corps : '), 'le texte ADIF (', el('code', {}, 'Content-Type: text/plain'), '), de 1 à 1000 QSO terminés par ', el('code', {}, '<EOR>'), ', en-tête ADIF facultatif ; ou du JSON ', el('code', {}, '{"adif":"…"}'), '.'),
       el('li', {}, el('b', {}, 'Champs : '), 'CALL et QSO_DATE obligatoires ; TIME_ON, BAND ou FREQ, MODE, RST_SENT, RST_RCVD, GRIDSQUARE, STATION_CALLSIGN… comme dans un fichier ADIF. Pays, zones, distance sont calculés.'),
       el('li', {}, el('b', {}, 'Réponse (JSON) : '), el('code', {}, '{"added":1,"duplicates":0,"rejected":0,"results":[…]}'), ' — doublon = même indicatif, date et bande à 2 minutes près ; le QSO part ensuite vers LoTW, eQSL, Club Log… si l’envoi automatique est activé.')),
     pre(`curl -X POST ${location.origin}/api/ext/qso \\\n  -H "Authorization: Bearer <clé>" -H "Content-Type: text/plain" \\\n  --data-binary "<CALL:5>DL1AB<QSO_DATE:8>20261208<TIME_ON:6>153000<BAND:3>20m<FREQ:9>14.074000<MODE:3>FT8<RST_SENT:3>-10<RST_RCVD:3>-12<STATION_CALLSIGN:5>ON6DP<EOR>"`),
     keyBox,
-    el('div', { class: 'olr awbar', style: 'flex-wrap:wrap' }, el('b', {}, 'État : '),
-      el('span', {}, C.hasKey ? `clé active depuis le ${fdt(C.created)} — carnet ${C.carnet}` : 'pas encore de clé'),
-      el('span', { style: 'flex-basis:100%' }, `Dernier envoi : ${fdt(C.lastUse)}${C.lastFrom ? ' (' + C.lastFrom + ')' : ''} — ${C.added || 0} QSO ajoutés au total`)),
+    el('div', { class: 'olr awbar' }, el('b', {}, TR_('Clés (une par programme)') + ' — ' + TR_('carnet') + ' ' + C.carnet)), keysBox,
     st,
-    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: make }, C.hasKey ? '🔑 Nouvelle clé' : '🔑 Créer la clé'),
-      C.hasKey ? el('button', { onclick: () => warnYesNo('Supprimer la clé ? Les programmes externes ne pourront plus envoyer de QSO.', async () => { await jpost('/api/ext/key', {}, 'DELETE'); winExtApi(); }) }, '🗑 Supprimer la clé') : '',
+    el('div', { class: 'wbtns' }, kname, el('button', { class: 'ok', onclick: make }, '🔑 ' + TR_('Créer une clé')),
       el('span', { style: 'flex:1' }), el('button', { onclick: () => closeWin(id) }, 'Fermer'))), { w: 900, h: 600, x: 180, y: 40 });
 }
 async function winLink() {
@@ -7118,6 +7124,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.71'),
+    el('ul', {}, ['Programmes externes (API) : plusieurs clés, une par programme (JTDX-ON, SWISSLOG Web du PC…), chacune avec son nom, sa date de dernier usage et son nombre de QSO ; on en crée, renomme ou supprime une sans toucher aux autres. La clé existante est gardée (première de la liste)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.70'),
     el('ul', {}, ['Fichier › Synchroniser avec un SWISSLOG Web en ligne : un SWISSLOG Web installé sur le PC (installateur Windows) et swisslog.on6dp.be s’échangent leurs nouveaux QSO toutes les minutes (adresse + clé de Fichier › Programmes externes (API) du log en ligne) ; premier passage : tout le log en ligne est recopié ; doublons ignorés ; les QSO faits sur le PC partent vers LoTW, eQSL… par le log en ligne', 'API : relève des QSO (GET /api/ext/qso?after=…) pour cette synchronisation'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.69'),

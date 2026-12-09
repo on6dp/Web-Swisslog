@@ -1920,6 +1920,25 @@ Object.assign(I18N_WIN, {
 "Sera refait au prochain passage.":["Will be redone at the next pass.", "Wird beim nächsten Durchlauf neu gemacht.", "Se rehará en la próxima pasada.", "Sarà rifatto al prossimo passaggio.", "Será refeito na próxima passagem.", "Wordt bij de volgende doorgang opnieuw gedaan."],
 "Afficher / cacher ce que vous tapez":["Show / hide what you type", "Eingabe anzeigen / verbergen", "Mostrar / ocultar lo que escribe", "Mostra / nascondi ciò che digiti", "Mostrar / ocultar o que escreve", "Tonen / verbergen wat u typt"],
 });
+// plusieurs clés API (v2.71)
+Object.assign(I18N_WIN, {
+"nom (ex. JTDX-ON, PC)":["name (e.g. JTDX-ON, PC)", "Name (z. B. JTDX-ON, PC)", "nombre (p. ej. JTDX-ON, PC)", "nome (es. JTDX-ON, PC)", "nome (p. ex. JTDX-ON, PC)", "naam (bv. JTDX-ON, PC)"],
+"Nom de la nouvelle clé":["Name of the new key", "Name des neuen Schlüssels", "Nombre de la nueva clave", "Nome della nuova chiave", "Nome da nova chave", "Naam van de nieuwe sleutel"],
+"Programme":["Program", "Programm", "Programa", "Programma", "Programa", "Programma"],
+"Créée le":["Created on", "Erstellt am", "Creada el", "Creata il", "Criada em", "Gemaakt op"],
+"Dernier usage":["Last used", "Zuletzt verwendet", "Último uso", "Ultimo uso", "Última utilização", "Laatst gebruikt"],
+"QSO ajoutés":["QSOs added", "QSOs hinzugefügt", "QSO añadidos", "QSO aggiunti", "QSO adicionados", "QSO's toegevoegd"],
+"Renommer":["Rename", "Umbenennen", "Renombrar", "Rinomina", "Mudar o nome", "Hernoemen"],
+"Nouveau nom :":["New name:", "Neuer Name:", "Nuevo nombre:", "Nuovo nome:", "Novo nome:", "Nieuwe naam:"],
+"Supprimer cette clé":["Delete this key", "Diesen Schlüssel löschen", "Borrar esta clave", "Elimina questa chiave", "Eliminar esta chave", "Deze sleutel verwijderen"],
+"Supprimer la clé":["Delete the key", "Schlüssel löschen", "Borrar la clave", "Elimina la chiave", "Eliminar a chave", "Sleutel verwijderen"],
+"Le programme qui l’utilise ne pourra plus envoyer ni relever de QSO ; les autres clés restent valables.":["The program using it will no longer be able to send or fetch QSOs; the other keys stay valid.", "Das Programm, das ihn nutzt, kann keine QSOs mehr senden oder abrufen; die anderen Schlüssel bleiben gültig.", "El programa que la usa ya no podrá enviar ni recoger QSO; las demás claves siguen siendo válidas.", "Il programma che la usa non potrà più inviare né prelevare QSO; le altre chiavi restano valide.", "O programa que a usa deixará de poder enviar ou receber QSO; as outras chaves continuam válidas.", "Het programma dat hem gebruikt, kan geen QSO's meer sturen of ophalen; de andere sleutels blijven geldig."],
+"Aucune clé pour l’instant.":["No key yet.", "Noch kein Schlüssel.", "Todavía ninguna clave.", "Ancora nessuna chiave.", "Ainda nenhuma chave.", "Nog geen sleutel."],
+"Clés (une par programme)":["Keys (one per program)", "Schlüssel (einer pro Programm)", "Claves (una por programa)", "Chiavi (una per programma)", "Chaves (uma por programa)", "Sleutels (één per programma)"],
+"Créer une clé":["Create a key", "Schlüssel erstellen", "Crear una clave", "Crea una chiave", "Criar uma chave", "Sleutel maken"],
+"(les clés se créent ci-dessous, une par programme).":["(keys are created below, one per program).", "(die Schlüssel werden unten erstellt, einer pro Programm).", "(las claves se crean abajo, una por programa).", "(le chiavi si creano qui sotto, una per programma).", "(as chaves criam-se abaixo, uma por programa).", "(de sleutels worden hieronder gemaakt, één per programma)."],
+"La clé se crée sur le log en ligne : Fichier › Programmes externes (API) — tapez un nom (ex. PC) puis « Créer une clé » ; les clés des autres programmes (JTDX-ON…) restent valables.":["The key is created on the online log: File › External programs (API) — type a name (e.g. PC) then “Create a key”; the keys of the other programs (JTDX-ON…) stay valid.", "Der Schlüssel wird im Online-Log erstellt: Datei › Externe Programme (API) — Namen eingeben (z. B. PC), dann „Schlüssel erstellen“; die Schlüssel der anderen Programme (JTDX-ON…) bleiben gültig.", "La clave se crea en el log en línea: Archivo › Programas externos (API) — escriba un nombre (p. ej. PC) y luego «Crear una clave»; las claves de los demás programas (JTDX-ON…) siguen siendo válidas.", "La chiave si crea sul log online: File › Programmi esterni (API) — digitate un nome (es. PC) poi «Crea una chiave»; le chiavi degli altri programmi (JTDX-ON…) restano valide.", "A chave cria-se no log online: Ficheiro › Programas externos (API) — escreva um nome (p. ex. PC) e depois «Criar uma chave»; as chaves dos outros programas (JTDX-ON…) continuam válidas.", "De sleutel wordt op het online log gemaakt: Bestand › Externe programma's (API) — typ een naam (bv. PC) en dan „Sleutel maken”; de sleutels van de andere programma's (JTDX-ON…) blijven geldig."],
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire
