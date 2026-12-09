@@ -7126,6 +7126,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.74'),
+    el('ul', {}, ['Couleurs par fenêtre : les menus déroulants (Fonctions…) et les listes de suggestions restent opaques et lisibles quand la fenêtre a une couleur de fond'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.73'),
     el('ul', {}, ['Synchroniser avec un SWISSLOG Web en ligne : les tables de référence du log en ligne (base des statistiques avec les listes de membres des clubs, table des pays de Swisslog, cty.dat) sont recopiées sur le PC au premier passage, puis une fois par jour'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.72'),
