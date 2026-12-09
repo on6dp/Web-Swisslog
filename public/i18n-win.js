@@ -1954,6 +1954,9 @@ Object.assign(I18N_WIN, {
 "Supprimer le carnet":["Delete the logbook", "Logbuch löschen", "Borrar el libro", "Elimina il registro", "Eliminar o diário", "Logboek verwijderen"],
 "Le fichier est mis de côté dans data/sauvegardes/carnets-supprimes : il reste récupérable.":["The file is set aside in data/sauvegardes/carnets-supprimes: it can still be recovered.", "Die Datei wird in data/sauvegardes/carnets-supprimes aufbewahrt: sie bleibt wiederherstellbar.", "El fichero se guarda aparte en data/sauvegardes/carnets-supprimes: sigue siendo recuperable.", "Il file viene messo da parte in data/sauvegardes/carnets-supprimes: resta recuperabile.", "O ficheiro fica guardado em data/sauvegardes/carnets-supprimes: continua recuperável.", "Het bestand wordt bewaard in data/sauvegardes/carnets-supprimes: het blijft herstelbaar."],
 });
+Object.assign(I18N_WIN, {
+"Heure GMT (UTC)":["GMT time (UTC)","GMT-Zeit (UTC)","Hora GMT (UTC)","Ora GMT (UTC)","Hora GMT (UTC)","GMT-tijd (UTC)"],
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire

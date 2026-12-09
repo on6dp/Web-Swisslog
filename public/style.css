@@ -107,7 +107,7 @@ table.grid tbody tr.sel{background:#bfdbfe}
 .qthgrid>span{text-align:right}
 .pair{display:flex;gap:4px;align-items:center;min-width:0}
 .pair input{flex:1}
-.clock{text-align:center;font-family:"JetBrains Mono",Consolas,monospace;font-weight:700;font-size:15px;padding:4px;border-radius:9px;background:#0f172a;color:#fde047}
+.clock,.win.wcolall .wbody .clock{text-align:center;font-family:"JetBrains Mono",Consolas,monospace;font-weight:800;font-size:15px;padding:4px 10px;border-radius:9px;background:#f1f5f9!important;color:#1e3a8a!important;border:1px solid #1e3a8a}
 .wbtns{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;padding:10px 12px;border-top:1px solid #cbd5e1}
 .mini-table{border-collapse:collapse;width:100%}
 .mini-table th{background:#1f2a37;color:#fff;text-align:left;padding:4px 8px;font-weight:700}

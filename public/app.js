@@ -3139,7 +3139,7 @@ function qsoForm(mode, data = {}) {
     if (AO().modeFromQrg && CONFIG && Array.isArray(CONFIG.bandplan)) { const r = CONFIG.bandplan.find((x) => k >= +x[1] && k <= +x[2] && x[3]); if (r && MODES.includes(r[3])) { f.mode.value = r[3]; f.mode.dispatchEvent(new Event('change')); } } }); // QO-100 : SAT / QO-100 comme pour les QSO existants
   // --- onglet QTH
   const qthList = el('datalist', { id: 'qthn-' + mode }); let qths = [], lastPrev = [], qthAuto = false;
-  const clock = el('div', { class: 'clock' }, '--:--:--');
+  const clock = el('div', { class: 'clock', title: 'Heure GMT (UTC)' }, '--:--:-- GMT');
   const inc = (f['x:app_on6dplog_incomplete'] = el('input', { type: 'checkbox', checked: extra.app_on6dplog_incomplete === 'Y', 'aria-label': 'Incomplet' }));
   const qthL = el('div', { class: 'qthgrid2' },
     L('Nom QTH:'), el('span', { class: 'qthnw' }, (f['x:qth_name'] = el('input', { 'aria-label': 'Nom QTH', list: 'qthn-' + mode, value: extra.qth_name || '', placeholder: 'HomeQTH', title: 'Nom du QTH de la station (HomeQTH, portable…) : choisir dans la liste ou taper un nouveau nom' })), qthList), el('span'), clock,
@@ -3538,7 +3538,7 @@ function winAdd(pre) {
       ['Recherche QRZ.com', () => callbook('qrz')], ['Recherche HamQTH', () => callbook('hamqth')], SEP, ['Ferme la fenêtre', () => closeWin('add')]]);
   const { win } = makeWin('add', `${TR_('Ajout de QSOs')}   ${TR_('Cond.tr.')}: ${S.info.myCall || 'ON6DP'} Home/${S.info.myCall || 'ON6DP'} - HomeQTH/HomeQTH`, body, { w: 900, x: Math.max(0, $('#desk').clientWidth - 920), y: 40 });
   body.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'TEXTAREA') { e.preventDefault(); save(); } if (e.key === 'Escape') abandon(); });
-  const t = setInterval(() => { Q.clock.textContent = utcNow().slice(11, 19); }, 1000);
+  const t = setInterval(() => { Q.clock.textContent = utcNow().slice(11, 19) + ' GMT'; }, 1000);
   win.onclose = () => clearInterval(t);
   fillPre(win);
   Q.f.call.focus();
@@ -3561,7 +3561,7 @@ async function winEdit(id) {
   if (store.get('editOnTop', true)) { win.classList.add('ontop'); front(win); }
   win.applyOpts = Q.applyOpts;
   body.addEventListener('keydown', (e) => { if (e.ctrlKey && (e.key === 'o' || e.key === 'O')) { e.preventDefault(); e.stopPropagation(); winAddOptions(); return; } if (e.ctrlKey && (e.key === 'q' || e.key === 'Q')) { e.preventDefault(); e.stopPropagation(); printQso(Q.collect(), id); return; } if (e.key === 'Enter' && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'TEXTAREA') { e.preventDefault(); save(); } });
-  const t = setInterval(() => { Q.clock.textContent = utcNow().slice(11, 19); }, 1000);
+  const t = setInterval(() => { Q.clock.textContent = utcNow().slice(11, 19) + ' GMT'; }, 1000);
   win.onclose = () => clearInterval(t);
   Q.lookup();
 }
@@ -7131,6 +7131,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.78'),
+    el('ul', {}, ['Fenêtre QSO : l’horloge s’affiche en bleu foncé sur fond clair, suivie de « GMT » (ex. 23:04:45 GMT), lisible aussi avec une couleur de fenêtre 🎨'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.77'),
     el('ul', {}, ['Fenêtre QSO, tableau « Statistique / Valeur » : titres en noir, lignes de séparation noires et trait entre les deux colonnes (lisible aussi avec une couleur de fenêtre 🎨)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.76'),
