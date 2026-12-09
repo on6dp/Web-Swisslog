@@ -7124,6 +7124,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.72'),
+    el('ul', {}, ['Synchroniser avec un SWISSLOG Web en ligne : refus clair si l’adresse est ce log-ci (réglage fait par erreur sur le log en ligne au lieu du SWISSLOG Web du PC)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.71'),
     el('ul', {}, ['Programmes externes (API) : plusieurs clés, une par programme (JTDX-ON, SWISSLOG Web du PC…), chacune avec son nom, sa date de dernier usage et son nombre de QSO ; on en crée, renomme ou supprime une sans toucher aux autres. La clé existante est gardée (première de la liste)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.70'),

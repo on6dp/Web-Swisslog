@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '2.71'; // à augmenter à chaque mise à jour publiée
+const VERSION = '2.72'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1231,6 +1231,8 @@ function revealSecret(b, dir, check) {
 //  - envoi : QSO faits ici (n° > pushAfter, pas « mirror ») → POST /api/ext/qso (le log en ligne les envoie ensuite à LoTW, eQSL… selon ses réglages)
 // Doublons ignorés des deux côtés (même indicatif, date, bande à 2 min). Modifications, suppressions et confirmations ultérieures : pas relayées.
 const MIRROR_FILE = path.join(DATA, 'mirror.json');
+// identifiant de cette installation : empêche de synchroniser un log avec lui-même
+const INSTANCE_ID = (() => { const f = path.join(DATA, 'instance.json'); let j = readJson(f); if (!j.id) { j = { id: crypto.randomBytes(8).toString('hex') }; try { fs.writeFileSync(f, JSON.stringify(j)); } catch (_) {} } return j.id; })();
 const mirrorConf = () => readJson(MIRROR_FILE);
 const mirrorSave = (c) => fs.writeFileSync(MIRROR_FILE, JSON.stringify(c, null, 1), { mode: 0o600 });
 let mirrorBusy = false, mirrorTimer = null;
@@ -1245,6 +1247,7 @@ async function mirrorRun(why) {
   const c = mirrorConf(); if (!c.url || !c.key || mirrorBusy) return null; mirrorBusy = true;
   const st = { at: new Date().toISOString(), pulled: 0, pushed: 0, dups: 0, why };
   try {
+    const ping = await mirrorFetch(c, '/api/ext/ping'); if (ping.instance && ping.instance === INSTANCE_ID) throw new Error('cette adresse est ce log-ci : la synchronisation se règle dans le SWISSLOG Web du PC (http://localhost:9100), pas sur le log en ligne');
     if (!(c.pullAfter >= 0)) { const j = await mirrorFetch(c, '/api/ext/qso?after=-1'); c.pullAfter = c.pullAll ? 0 : j.max; }
     if (!(c.pushAfter >= 0)) c.pushAfter = c.pushExisting ? 0 : db.prepare('SELECT IFNULL(MAX(id), 0) m FROM qso').get().m;
     // relève (au plus 25 × 2000 QSO par passage : le premier passage d'un gros log prend quelques minutes)
@@ -1742,7 +1745,7 @@ const server = http.createServer(async (req, res) => {
         k.name = String(b.name || '').trim().slice(0, 30) || k.name; extSave({ keys }); return send(res, 200, { ok: true, keys: pubKeys() }); }
       const tokNow = isBearer ? String(req.headers.authorization).slice(7).trim() : '', ua = String(req.headers['user-agent'] || '');
       if (!isBearer) return send(res, 403, { error: 'clé requise (en-tête Authorization: Bearer <clé>)' });
-      if (p === '/api/ext/ping' && req.method === 'GET') return send(res, 200, { ok: true, call: stationCall(), carnet: dbName, version: VERSION });
+      if (p === '/api/ext/ping' && req.method === 'GET') return send(res, 200, { ok: true, call: stationCall(), carnet: dbName, version: VERSION, instance: INSTANCE_ID });
       // corps : texte ADIF (1 à 1000 enregistrements terminés par <EOR>, en-tête facultatif) ou JSON { "adif": "…" } ; doublon = même indicatif, date et bande à 2 min près
       // relève par un autre SWISSLOG Web : QSO de n° > after (2000 au plus), en ADIF ; mirror=1 : sans ceux qu'il a lui-même envoyés ; after < 0 : seulement le n° le plus grand
       if (p === '/api/ext/qso' && req.method === 'GET') {
@@ -1783,7 +1786,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/mirror/run' && req.method === 'POST') { if (mirrorBusy) return send(res, 409, { error: 'Synchronisation déjà en cours' }); const r = await mirrorRun('manuel'); return r ? send(res, 200, r) : send(res, 400, { error: 'Adresse ou clé manquante' }); }
     if (p === '/api/mirror/test' && req.method === 'POST') { const c = mirrorConf(); if (!c.url || !c.key) return send(res, 400, { error: 'Adresse ou clé manquante' });
-      try { const j = await mirrorFetch(c, '/api/ext/ping'); return send(res, 200, j); } catch (e) { return send(res, 200, { error: e.name === 'TimeoutError' ? 'délai dépassé' : e.message }); } }
+      try { const j = await mirrorFetch(c, '/api/ext/ping'); if (j.instance && j.instance === INSTANCE_ID) return send(res, 200, { error: 'Cette adresse est ce log-ci : la synchronisation se règle dans le SWISSLOG Web du PC (http://localhost:9100), pas sur le log en ligne.' }); return send(res, 200, j); } catch (e) { return send(res, 200, { error: e.name === 'TimeoutError' ? 'délai dépassé' : e.message }); } }
     // Fichier › Synchroniser avec Ultimate Remote : clé (fenêtre) et relève des QSO par Ultimate Remote (clé « Bearer »)
     if (p.startsWith('/api/link/')) {
       const isBearer = /^Bearer /i.test(String(req.headers.authorization || ''));
