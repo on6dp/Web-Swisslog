@@ -2065,6 +2065,18 @@ Object.assign(I18N_WIN, {
 "Nouvelle version installée : rechargement…":["New version installed: reloading…","Neue Version installiert: wird neu geladen…","Nueva versión instalada: recargando…","Nuova versione installata: ricaricamento…","Nova versão instalada: a recarregar…","Nieuwe versie geïnstalleerd: herladen…"],
 "La mise à jour n’a pas abouti : utilisez le bouton « Télécharger l’installateur ».":["The update did not complete: use the “Download the installer” button.","Die Aktualisierung ist nicht gelungen: Schaltfläche „Installationsprogramm herunterladen“ verwenden.","La actualización no se completó: use el botón «Descargar el instalador».","L’aggiornamento non è riuscito: usate il pulsante «Scarica il programma di installazione».","A atualização não terminou: use o botão «Descarregar o instalador».","De update is niet gelukt: gebruik de knop „Installatieprogramma downloaden”."],
 });
+Object.assign(I18N_WIN, {
+"filtrer (ex. DCE, POTA, WWFF…)":["filter (e.g. DCE, POTA, WWFF…)","filtern (z. B. DCE, POTA, WWFF…)","filtrar (p. ej. DCE, POTA, WWFF…)","filtrare (es. DCE, POTA, WWFF…)","filtrar (ex. DCE, POTA, WWFF…)","filteren (bv. DCE, POTA, WWFF…)"],
+"Filtrer les listes":["Filter the lists","Listen filtern","Filtrar las listas","Filtrare le liste","Filtrar as listas","Lijsten filteren"],
+"non chargée":["not loaded","nicht geladen","no cargada","non caricata","não carregada","niet geladen"],
+"listes":["lists","Listen","listas","liste","listas","lijsten"],
+"cochée(s)":["ticked","angekreuzt","marcada(s)","spuntata/e","marcada(s)","aangevinkt"],
+"Tout cocher / décocher":["Tick / untick all","Alle an-/abwählen","Marcar / desmarcar todo","Spunta / togli tutto","Marcar / desmarcar tudo","Alles aan-/uitvinken"],
+"Cochez d’abord les listes à mettre à jour.":["First tick the lists to update.","Zuerst die zu aktualisierenden Listen ankreuzen.","Marque primero las listas que actualizar.","Spuntate prima le liste da aggiornare.","Marque primeiro as listas a atualizar.","Vink eerst de bij te werken lijsten aan."],
+"Mettre à jour la sélection":["Update the selection","Auswahl aktualisieren","Actualizar la selección","Aggiorna la selezione","Atualizar a seleção","Selectie bijwerken"],
+"Mise à jour COMPLÈTE":["FULL update", "VOLLSTÄNDIGE Aktualisierung", "Actualización COMPLETA", "Aggiornamento COMPLETO", "Atualização COMPLETA", "VOLLEDIGE update"],
+"Mettre à jour information de diplômes (internet)…":["Update award information (internet)…", "Diplominformationen aktualisieren (Internet)…", "Actualizar información de diplomas (internet)…", "Aggiorna informazioni diplomi (internet)…", "Atualizar informação de diplomas (internet)…", "Diploma-informatie bijwerken (internet)…"],
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire

@@ -327,9 +327,7 @@ const MENUS = () => ({
     ['Définit les groupes de QSOs', () => winGroups('define')], SEP,
     ["Mise à jour des QSO's basés sur la statistique du call", () => winMemberUpdate()],
     ['Table Information', null, { sub: [['Création / Supprime', () => winInfCreate()], ['Export / Import / Edition', () => winInfEdit()], ['Attribue les tables d\'information', () => winInfAssign()]] }],
-    ['Mettre à jour information de diplômes (internet)', null, { subFn: () => { if (!AWINFO) loadAwinfo(); const l = AWINFO || [];
-      return [...l.map((x) => [`Mise à jour ${x.names.join(' / ')}`, () => awinfoRun([x.table], x.name)]), ...(l.length ? [SEP] : []),
-        ['Mise à jour COMPLÈTE', () => awinfoRun(null, '')], ['Mise à jour COMPLÈTE et arrêter l\'ordinateur', NA]]; } }],
+    ['Mettre à jour information de diplômes (internet)…', () => winAwinfo()],
     [() => `Mise à jour de la base de données statistiques${STATV.date ? ` (Dernière version: ${new Date(STATV.date).toLocaleDateString('fr-BE', { day: 'numeric', month: 'short', year: 'numeric' })})` : ''}`, () => statUpdateOnline()],
     [() => `Mise à jour de la table des pays${CTRYV.date ? ` (Dernière version: ${new Date(CTRYV.date).toLocaleDateString('fr-BE', { day: 'numeric', month: 'short', year: 'numeric' })})` : ''}`, () => ctryUpdateOnline()], SEP,
     ['Administration des diplômes', () => winAwards()],
@@ -1383,6 +1381,28 @@ function loadAwinfo() { return api('/api/awinfo').then((l) => (AWINFO = l)).catc
 async function awinfoRun(tables, name) {
   try { const r = await jpost('/api/awinfo', tables ? { tables } : { all: true }); jobWin(name ? `Importation de la liste des membres ${name} vers la base` : 'Mettre à jour information de diplômes (internet)', r.id); setTimeout(loadAwinfo, 2000); }
   catch (e) { alertWin(e.message); } }
+// fenêtre compacte (au lieu d'un sous-menu qui remplissait tout l'écran) : filtre, listes en colonnes avec cases à cocher et date de mise à jour
+async function winAwinfo() {
+  const id = 'awinfo'; if (wins.has(id)) return makeWin(id);
+  const l = await loadAwinfo() || [], q = el('input', { type: 'search', placeholder: TR_('filtrer (ex. DCE, POTA, WWFF…)'), 'aria-label': TR_('Filtrer les listes'), style: 'width:260px' });
+  const boxes = new Map(), grid = el('div', { class: 'awgrid' }), cnt = el('span', { class: 'hint' });
+  const fdt = (d) => (d ? new Date(d).toLocaleDateString('fr-BE') : '—');
+  for (const x of l) { const cb = el('input', { type: 'checkbox' }); boxes.set(x.table, cb);
+    const row = el('label', { class: 'awitem', title: `${x.names.join(' / ')} — ${x.table}` }, cb, el('b', {}, x.names.join(' / ')), el('span', { class: 'hint' }, x.present ? fdt(x.last) : TR_('non chargée')));
+    row._txt = (x.names.join(' ') + ' ' + x.table).toUpperCase(); grid.append(row); cb.addEventListener('change', () => count()); }
+  const count = () => { const n = [...boxes.values()].filter((c) => c.checked).length; cnt.textContent = `${l.length} ${TR_('listes')} — ${n} ${TR_('cochée(s)')}`; };
+  q.addEventListener('input', () => { const s = q.value.trim().toUpperCase(); for (const r of grid.children) r.hidden = !!s && !r._txt.includes(s); });
+  const visible = () => [...grid.children].filter((r) => !r.hidden);
+  count();
+  makeWin(id, TR_('Mettre à jour information de diplômes (internet)'), el('div', { class: 'qsw', style: 'gap:8px;height:100%' },
+    el('div', { class: 'olr', style: 'gap:10px;flex-wrap:wrap' }, q, el('button', { onclick: () => { const v = visible(); const all = v.every((r) => r.querySelector('input').checked); v.forEach((r) => (r.querySelector('input').checked = !all)); count(); } }, TR_('Tout cocher / décocher')), cnt),
+    el('div', { class: 'awscroll' }, grid),
+    el('div', { class: 'wbtns' },
+      el('button', { class: 'ok', onclick: () => { const sel = l.filter((x) => boxes.get(x.table).checked); if (!sel.length) return alertWin(TR_('Cochez d’abord les listes à mettre à jour.')); closeWin(id); awinfoRun(sel.map((x) => x.table), sel.length === 1 ? sel[0].name : ''); } }, '⟳ ' + TR_('Mettre à jour la sélection')),
+      el('button', { onclick: () => { closeWin(id); awinfoRun(null, ''); } }, TR_('Mise à jour COMPLÈTE')),
+      el('button', { onclick: () => closeWin(id) }, 'Ferme'))), { w: Math.min(980, window.innerWidth - 60), h: Math.min(560, window.innerHeight - 140), x: 120, y: 60 });
+  q.focus();
+}
 function jobWin(title, jobId) {
   const id = 'job' + jobId, bar = el('div', { class: 'qsbar sgbar' }, el('div')), pct = el('div', { class: 'uplpct' }, '0%'), cnt = el('div', { class: 'gmsg', style: 'text-align:center' });
   makeWin(id, title, el('div', { class: 'qsw statupd' }, cnt, el('div', { class: 'uplbar' }, bar, pct)), { w: 560, x: 320, y: 140 });
@@ -7268,6 +7288,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.07'),
+    el('ul', {}, ['Outils › Mettre à jour information de diplômes (internet)… : petite fenêtre au lieu du très long sous-menu — filtre, listes en colonnes avec cases à cocher et date de la dernière mise à jour, « Mettre à jour la sélection » ou « Mise à jour COMPLÈTE »'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.06'),
     el('ul', {}, ['Version PC : la pastille 🔔 Nouvelle version propose « ⚡ Installer maintenant » — SWISSLOG Web télécharge l’installateur, se ferme, installe la nouvelle version en silence (navigateur, indicatif, port… repris) et redémarre ; le carnet ouvert est rouvert et la page se recharge toute seule'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.05'),

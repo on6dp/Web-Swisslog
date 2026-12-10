@@ -899,3 +899,9 @@ table.inflk tbody tr{cursor:pointer}table.inflk tbody tr.sel td{background:#1d4e
 .mini-table.stat td,.mini-table.stat th{border-bottom:1px solid #000}
 .mini-table.stat td:first-child,.mini-table.stat th:first-child{border-right:1px solid #000}
 .mini-table.stat tr:last-child td{border-bottom:0}
+
+/* Outils › Mettre à jour information de diplômes : listes en colonnes, défilement dans la fenêtre */
+.awscroll{flex:1;min-height:0;overflow:auto;border:1px solid #94a3b8;border-radius:10px;background:#fff;padding:6px}
+.awgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:2px 12px}
+.awitem{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:6px;padding:2px 4px;border-radius:6px;cursor:pointer}
+.awitem:hover{background:#eff6ff}.awitem b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.awitem[hidden]{display:none}
