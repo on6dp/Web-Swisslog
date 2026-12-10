@@ -2043,6 +2043,12 @@ Object.assign(I18N_WIN, {
 "relu jusqu’au n°":["read up to no.","gelesen bis Nr.","leído hasta el n.º","letto fino al n.","lido até ao n.º","gelezen tot nr."],
 "en cours":["in progress","läuft","en curso","in corso","em curso","bezig"],
 });
+Object.assign(I18N_WIN, {
+"Les modifications et les confirmations sont recopiées aussi, dans les deux sens : la plus récente gagne, et une confirmation ou un envoi déjà coché n’est jamais retiré. Les suppressions ne sont pas recopiées.":["Changes and confirmations are copied too, both ways: the most recent wins, and a confirmation or upload already ticked is never removed. Deletions are not copied.","Änderungen und Bestätigungen werden ebenfalls übertragen, in beide Richtungen: die neueste gewinnt, und eine bereits angekreuzte Bestätigung oder Übertragung wird nie entfernt. Löschungen werden nicht übertragen.","Las modificaciones y las confirmaciones también se copian, en ambos sentidos: gana la más reciente, y una confirmación o un envío ya marcado nunca se quita. Los borrados no se copian.","Anche le modifiche e le conferme vengono copiate, nei due sensi: vince la più recente, e una conferma o un invio già spuntato non viene mai tolto. Le cancellazioni non vengono copiate.","As alterações e as confirmações também são copiadas, nos dois sentidos: ganha a mais recente, e uma confirmação ou um envio já marcado nunca é retirado. As eliminações não são copiadas.","Wijzigingen en bevestigingen worden ook overgenomen, in beide richtingen: de meest recente wint, en een al aangevinkte bevestiging of upload wordt nooit weggehaald. Verwijderingen worden niet overgenomen."],
+"modifications":["changes", "Änderungen", "modificaciones", "modifiche", "alterações", "wijzigingen"],
+"reçues":["received", "empfangen", "recibidas", "ricevute", "recebidas", "ontvangen"],
+"envoyées":["sent", "gesendet", "enviadas", "inviate", "enviadas", "verzonden"],
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire

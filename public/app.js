@@ -1534,7 +1534,7 @@ async function winMirror() {
   const pairsGet = () => [...pairsBox.children].map((r) => r._get()).filter((x) => x.local);
   const st = el('div', { class: 'gmsg' }), box = el('div', {});
   const show = (c) => { const L = c.last || {};
-    for (const r of pairsBox.children) { const P = (c.pairs || []).find((x) => x.local === r._local()); r._info.replaceChildren(!P ? '' : el('span', {}, `${(P.count || 0).toLocaleString('fr-BE')} QSO — ${TR_('Dernier passage')} : ${fdt(P.last && P.last.at)}${P.last && !P.last.error ? ` (${P.last.pulled || 0} ${TR_('reçus')}, ${P.last.pushed || 0} ${TR_('envoyés')})` : ''}`),
+    for (const r of pairsBox.children) { const P = (c.pairs || []).find((x) => x.local === r._local()); r._info.replaceChildren(!P ? '' : el('span', {}, `${(P.count || 0).toLocaleString('fr-BE')} QSO — ${TR_('Dernier passage')} : ${fdt(P.last && P.last.at)}${P.last && !P.last.error ? ` (${P.last.pulled || 0} ${TR_('reçus')}, ${P.last.pushed || 0} ${TR_('envoyés')}${P.last.modIn || P.last.modOut ? ` ; ${TR_('modifications')} : ${P.last.modIn || 0} ${TR_('reçues')}, ${P.last.modOut || 0} ${TR_('envoyées')}` : ''})` : ''}`),
       P && P.progress ? el('div', { style: 'color:#1d4ed8;font-weight:700' }, `⏳ ${TR_('en cours')} : ${(P.progress.pulled || 0).toLocaleString('fr-BE')} ${TR_('reçus')}, ${(P.progress.dups || 0).toLocaleString('fr-BE')} ${TR_('doublons ignorés')} — ${TR_('relu jusqu’au n°')} ${(P.progress.upto || 0).toLocaleString('fr-BE')} / ${(P.progress.max || 0).toLocaleString('fr-BE')}`) : '',
       P && P.lastError ? el('div', { style: 'color:#b91c1c;font-weight:700' }, '✖ ' + errTxt(P.lastError)) : ''); }
     box.replaceChildren(el('div', { class: 'olr awbar', style: 'flex-wrap:wrap' }, el('b', {}, 'État : '),
@@ -1564,7 +1564,7 @@ async function winMirror() {
     el('ul', { class: 'hint', style: 'margin:0 0 0 18px' },
       el('li', {}, 'Les doublons (même indicatif, date, bande, mode et mêmes références (châteaux…), à 2 minutes près) sont ignorés des deux côtés.'),
       el('li', {}, 'Les QSO faits ici partent ensuite vers LoTW, eQSL, Club Log… par le log en ligne, selon ses réglages : ne réglez pas aussi l’envoi automatique ici.'),
-      el('li', {}, 'Les modifications, suppressions et confirmations reçues plus tard ne sont pas recopiées.'),
+      el('li', {}, TR_('Les modifications et les confirmations sont recopiées aussi, dans les deux sens : la plus récente gagne, et une confirmation ou un envoi déjà coché n’est jamais retiré. Les suppressions ne sont pas recopiées.')),
       el('li', {}, 'Les tables de référence du log en ligne (statistiques et listes de membres des clubs, table des pays de Swisslog, cty.dat) sont recopiées au premier passage, puis une fois par jour.')),
     box, st,
     el('div', { class: 'wbtns' },
@@ -7223,6 +7223,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.00'),
+    el('ul', {}, ['Synchronisation : les MODIFICATIONS sont recopiées aussi, dans les deux sens et entre tous les PC (nom, QTH, références, cartes QSL, LoTW, eQSL, Club Log…) — la modification la plus récente gagne ; une confirmation ou un envoi déjà coché n’est jamais retiré', 'Chaque QSO a maintenant un identifiant stable, le même en ligne et sur chaque PC (les numéros de QSO, eux, restent propres à chaque log)', 'Les suppressions ne sont pas recopiées (à faire de chaque côté)', 'À installer d’abord sur le log en ligne, puis sur les PC'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.99'),
     el('ul', {}, ['Fenêtre de synchronisation : mise à jour toute seule toutes les 4 secondes (nombre de QSO de chaque carnet) et avancement du passage en cours (« ⏳ en cours : … reçus, … doublons ignorés — relu jusqu’au n° … / … »)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.98'),

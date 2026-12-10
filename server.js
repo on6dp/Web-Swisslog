@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '2.99'; // à augmenter à chaque mise à jour publiée
+const VERSION = '3.00'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -244,6 +244,7 @@ function openDb(name) {
   // QSO déjà dans le carnet : QO-100 par défaut (QRG ≥ 2 400 000 kHz, SAT_MODE / SAT_NAME vides)
   try { const n = db.prepare("UPDATE qso SET prop_mode = COALESCE(NULLIF(prop_mode, ''), 'SAT'), sat_name = COALESCE(NULLIF(sat_name, ''), 'QO-100') WHERE freq >= 2400000 AND (IFNULL(prop_mode, '') = '' OR IFNULL(sat_name, '') = '')").run().changes; if (n) console.log(`QO-100 : ${n} QSO complétés (SAT / QO-100)`); } catch (e) { console.log('QO-100 : ' + e.message); }
   insertStmt = db.prepare(`INSERT INTO qso (${cols}) VALUES (${FIELDS.map((f) => ':' + f).join(',')})`);
+  try { ensureUids(db); } catch (e) { console.log('identifiants des QSO : ' + e.message); }
   fs.writeFileSync(CURRENT, name);
   try { sse('carnet', { name, pending: pendingCount() }); } catch (_) {} // toutes les pages ouvertes (autres onglets, autres appareils) suivent le changement de carnet
 }
@@ -1114,6 +1115,37 @@ const tsec = (x) => { x = String(x || '').replace(/:/g, '').padEnd(6, '0'); retu
 function occOf(D, q) { return D.prepare("SELECT time_on, mode FROM qso WHERE call=? AND qso_date=? AND IFNULL(band,'')=? AND id<=?").all(q.call, q.qso_date, q.band || '', q.id).filter((r) => Math.abs(tsec(r.time_on) - tsec(q.time_on)) <= 120 && sameMode(r.mode, q.mode)).length || 1; }
 const withOcc = (adif, n) => String(adif).replace(/<EOR>/i, `<APP_SWL_OCC:${String(n).length}>${n}<EOR>`);
 const takeOcc = (r) => { const n = parseInt(r.app_swl_occ, 10); delete r.app_swl_occ; return n > 0 ? n : 0; };
+// ---------- synchronisation des modifications : « la modification la plus récente gagne », confirmations jamais retirées
+// identifiant des QSO déjà présents avant la 3.00 : calculé de la même façon partout (indicatif, date, heure, bande, mode, rang) → le même QSO a le même identifiant en ligne et sur chaque PC
+function uidKey(r) { return [String(r.call || '').toUpperCase().trim(), String(r.qso_date || '').replace(/\D/g, ''), String(r.time_on || '').replace(/\D/g, '').padEnd(6, '0').slice(0, 6), String(r.band || '').toLowerCase().trim(), String(r.mode || '').toUpperCase().trim()].join('|'); }
+function ensureUids(D) {
+  try { const m = D.prepare("SELECT v FROM meta WHERE k='uid_v'").get(); if (m && m.v === '1') return; } catch (_) {}
+  const rows = D.prepare("SELECT id, call, qso_date, time_on, band, mode, extra FROM qso WHERE (CASE WHEN json_valid(extra) THEN json_extract(extra, '$.app_swl_uid') END) IS NULL ORDER BY id").all();
+  if (rows.length) { const seen = new Map(), up = D.prepare("UPDATE qso SET extra = json_set(CASE WHEN json_valid(extra) THEN extra ELSE '{}' END, '$.app_swl_uid', ?) WHERE id = ?");
+    D.exec('BEGIN'); try { for (const r of rows) { const k = uidKey(r), n = (seen.get(k) || 0) + 1; seen.set(k, n); up.run(crypto.createHash('sha1').update(k + '#' + n).digest('hex').slice(0, 32), r.id); } D.exec('COMMIT'); } catch (e) { D.exec('ROLLBACK'); throw e; } }
+  setMeta(D, 'uid_v', '1');
+}
+const CONF_RE = /(^|_)(qsl_rcvd|qsl_sent|lotw_rcvd|lotw_sent|eqsl_rcvd|eqsl_sent|upload_status)$/i, YES = (v) => /^[YV]$/i.test(String(v ?? '').trim());
+const DATE_RE = /(qslrdate|qslsdate|qsl_rdate|qsl_sdate|upload_date)$/i;
+const pX = (e) => { if (!e) return {}; if (typeof e === 'object') return e; try { return JSON.parse(e) || {}; } catch (_) { return {}; } };
+// QSO modifié tel qu'il voyage : identifiant, date de modification, champs
+function chgOut(q) { const x = pX(q.extra), row = {}; for (const f of FIELDS) if (f !== 'extra') row[f] = q[f] ?? null; const ex = { ...x }; delete ex.app_swl_src; delete ex.app_swl_from; row.extra = ex; return { uid: x.app_swl_uid, mod: x.app_swl_mod || '', row }; }
+// applique une modification reçue si elle est plus récente que la fiche d'ici ; les confirmations / envois déjà cochés ici sont gardés
+function applyChange(D, rec) {
+  if (!rec || !rec.uid || !rec.mod || !rec.row) return 'bad';
+  let cur = D.prepare("SELECT * FROM qso WHERE (CASE WHEN json_valid(extra) THEN json_extract(extra, '$.app_swl_uid') END) = ? LIMIT 1").get(rec.uid);
+  if (!cur) { // identifiant inconnu ici : le même QSO à 2 minutes près, s'il n'y en a qu'un
+    const R = rec.row, c = D.prepare("SELECT * FROM qso WHERE call=? AND qso_date=? AND IFNULL(band,'')=?").all(R.call, R.qso_date, R.band || '').filter((r) => Math.abs(tsec(r.time_on) - tsec(R.time_on)) <= 120 && sameMode(r.mode, R.mode));
+    if (c.length !== 1) return 'unknown'; cur = c[0]; }
+  const lx = pX(cur.extra); if (lx.app_swl_mod && String(rec.mod) <= String(lx.app_swl_mod)) return 'older';
+  const R = rec.row, nx = { ...pX(R.extra) }, set = {}; let kept = false; // kept : une confirmation d'ici a été gardée → la fiche fusionnée doit repartir vers l'expéditeur
+  for (const f of FIELDS) { if (f === 'extra') continue; let v = R[f] === undefined ? cur[f] : R[f]; if (CONF_RE.test(f) && YES(cur[f]) && !YES(v)) { v = cur[f]; kept = true; } set[f] = v; }
+  for (const [k, v] of Object.entries(lx)) { if (CONF_RE.test(k) && YES(v) && !YES(nx[k])) { nx[k] = v; kept = true; } else if (DATE_RE.test(k) && v && !nx[k]) nx[k] = v; }
+  for (const k of ['app_swl_src', 'app_swl_from']) { if (lx[k] !== undefined) nx[k] = lx[k]; else delete nx[k]; }
+  nx.app_swl_uid = rec.uid; nx.app_swl_mod = kept ? new Date(Date.parse(rec.mod) + 1).toISOString() : String(rec.mod); // +1 ms : un peu plus récente que celle reçue, elle repart
+  const cols = Object.keys(set); D.prepare(`UPDATE qso SET ${cols.map((c) => `"${c}" = ?`).join(', ')}, extra = ? WHERE id = ?`).run(...cols.map((c) => set[c]), JSON.stringify(nx), cur.id);
+  return 'applied';
+}
 const sameMode = (a, b) => { a = String(a || '').toUpperCase().trim(); b = String(b || '').toUpperCase().trim(); return !a || !b || a === 'MFSK' || b === 'MFSK' || a === b; };
 function logRealtime(q, src, o = {}) {
   try {
@@ -1125,9 +1157,10 @@ function logRealtime(q, src, o = {}) {
     const near = D.prepare("SELECT time_on, mode, extra, iota FROM qso WHERE call=? AND qso_date=? AND IFNULL(band,'')=?").all(q.call, q.qso_date, q.band || '').filter((r) => Math.abs(s(String(r.time_on || '').replace(/:/g, '')) - s(q.time_on)) <= 120 && sameMode(r.mode, q.mode));
     const dup = o.occ ? near.length >= o.occ : near.some((r) => sameRefs(r, q)); // o.occ : rang « par exemplaire » transmis par la synchronisation
     if (dup) return { dup: true };
+    // marques de la synchronisation posées dès l'insertion (une mise à jour juste après compterait comme une « modification » à recopier)
+    if (o.mark || o.from) { let x = {}; try { x = q.extra ? (typeof q.extra === 'string' ? JSON.parse(q.extra) : q.extra) || {} : {}; } catch (_) { x = {}; }
+      if (o.mark) x.app_swl_src = o.mark; if (o.from) x.app_swl_from = o.from; else if (o.mark) delete x.app_swl_from; q.extra = JSON.stringify(x); } // app_swl_from : clé (PC) qui a envoyé ce QSO
     const r = ins.run(bindRow(q)), id = Number(r.lastInsertRowid);
-    if (o.mark) D.prepare("UPDATE qso SET extra = json_set(CASE WHEN json_valid(extra) THEN extra ELSE '{}' END, '$.app_swl_src', ?) WHERE id = ?").run(o.mark, id);
-    if (o.from) D.prepare("UPDATE qso SET extra = json_set(CASE WHEN json_valid(extra) THEN extra ELSE '{}' END, '$.app_swl_from', ?) WHERE id = ?").run(o.from, id); // clé (PC) qui a envoyé ce QSO
     if (!o.quiet) sse('udplog', { id, call: q.call, src }); if (!o.noUpload && D === db) { onlineUpload(id); cbFillLater(id); } else if (!o.noUpload && o.carnet) setImmediate(() => onlineUpload(id, undefined, 0, o.carnet)); // après la fin de la transaction de l'appelant
     return { id };
   } catch (e) { console.error('enregistrement temps réel :', e.message); return { error: e.message }; }
@@ -1368,7 +1401,7 @@ async function mirrorPair(c, P) {
   const at = new Date().toISOString(), st = { at, local: P.local, remote: P.remote, pulled: 0, pushed: 0, dups: 0 };
   if (!fs.existsSync(dbFile(P.local))) { st.error = `carnet ${P.local} introuvable`; mirrorPairSave(P.local, { lastError: { at, msg: st.error } }); return st; }
   // toujours une connexion à part (même pour le carnet ouvert) : ouvrir un autre carnet pendant la synchronisation ne la casse plus
-  const D = new DatabaseSync(dbFile(P.local)); D.exec('PRAGMA busy_timeout = 10000'); D.exec(SCHEMA); const ins = D.prepare(`INSERT INTO qso (${cols}) VALUES (${FIELDS.map((f) => ':' + f).join(',')})`);
+  const D = new DatabaseSync(dbFile(P.local)); D.exec('PRAGMA busy_timeout = 10000'); D.exec(SCHEMA); try { ensureUids(D); } catch (_) {} const ins = D.prepare(`INSERT INTO qso (${cols}) VALUES (${FIELDS.map((f) => ':' + f).join(',')})`);
   const H = { 'X-SWL-Carnet': P.remote }, F = (q, o = {}) => mirrorFetch(c, q, { ...o, headers: { ...H, ...(o.headers || {}) } });
   let pullAfter = P.pullAfter, pushAfter = P.pushAfter;
   try {
@@ -1399,6 +1432,24 @@ async function mirrorPair(c, P) {
       if (!rows.length) { pushAfter = Math.max(pushAfter, D.prepare('SELECT IFNULL(MAX(id), 0) m FROM qso').get().m); break; }
       const j = await F('/api/ext/qso', { method: 'POST', headers: { 'Content-Type': 'text/plain', 'X-SWL-Mirror': '1' }, body: rows.map((q) => withOcc(rowToAdif({ ...q, station_callsign: String(q.station_callsign || myCall).toUpperCase().trim() }), occOf(D, q))).join('') });
       st.pushed += +j.added || 0; st.dups += +j.duplicates || 0; pushAfter = rows[rows.length - 1].id; mirrorPairSave(P.local, { pushAfter });
+    }
+    // modifications (log en ligne 3.00+) : celles d'en ligne d'abord, puis celles d'ici ; la plus récente gagne, confirmations jamais retirées
+    st.modIn = 0; st.modOut = 0;
+    if (verNum(ping.version) >= verNum('3.00')) {
+      let cPull = P.chgPull, cPush = P.chgPush;
+      if (!(cPull >= 0)) { cPull = (await F('/api/ext/changes?after=-1')).max || 0; mirrorPairSave(P.local, { chgPull: cPull }); }
+      if (!(cPush >= 0)) { cPush = D.prepare('SELECT IFNULL(MAX(seq), 0) m FROM qso_chg').get().m; mirrorPairSave(P.local, { chgPush: cPush }); }
+      for (let page = 0; page < 20; page++) {
+        const j = await F(`/api/ext/changes?after=${cPull}&limit=500`); if (!j.rows || !j.rows.length) { cPull = Math.max(cPull, +j.max || 0); break; }
+        D.exec('BEGIN'); try { for (const rec of j.rows) if (applyChange(D, rec) === 'applied') st.modIn++; D.exec('COMMIT'); } catch (e) { D.exec('ROLLBACK'); throw e; }
+        cPull = +j.upto || cPull; mirrorPairSave(P.local, { chgPull: cPull });
+      }
+      for (let page = 0; page < 20; page++) {
+        const rows = D.prepare('SELECT c.seq, q.* FROM qso_chg c JOIN qso q ON q.id = c.id WHERE c.seq > ? ORDER BY c.seq LIMIT 500').all(cPush); if (!rows.length) break;
+        const j = await F('/api/ext/changes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rows: rows.map(chgOut) }) });
+        st.modOut += +j.applied || 0; cPush = rows[rows.length - 1].seq; mirrorPairSave(P.local, { chgPush: cPush });
+      }
+      // ce que l'on vient d'appliquer ici repart vers le log en ligne au passage suivant, où il est reconnu comme « pas plus récent » : sans effet
     }
     const cur = (mirrorConf().pairs.find((x) => x.local === P.local)) || {};
     mirrorPairSave(P.local, { progress: null, pullAfter, pushAfter, last: st, lastOk: at, lastError: null, pulledTotal: (cur.pulledTotal || 0) + st.pulled, pushedTotal: (cur.pushedTotal || 0) + st.pushed });
@@ -1895,8 +1946,8 @@ const server = http.createServer(async (req, res) => {
       let XD = db, XI = insertStmt, XN = dbName, Xown = false;
       const openX = () => { if (Xown) return true; XD = db; XI = insertStmt; XN = dbName; if (!want || want === dbName) return true;
         if (!fs.existsSync(dbFile(want))) { if (req.headers['x-swl-create'] !== '1') { send(res, 404, { error: `carnet ${want} introuvable` }); return false; } newCarnet(want); }
-        XD = new DatabaseSync(dbFile(want)); XD.exec('PRAGMA busy_timeout = 10000'); XD.exec(SCHEMA); XI = XD.prepare(`INSERT INTO qso (${cols}) VALUES (${FIELDS.map((f) => ':' + f).join(',')})`); XN = want; Xown = true; return true; };
-      if ((p === '/api/ext/ping' || (p === '/api/ext/qso' && req.method === 'GET')) && !openX()) return;
+        XD = new DatabaseSync(dbFile(want)); XD.exec('PRAGMA busy_timeout = 10000'); XD.exec(SCHEMA); try { ensureUids(XD); } catch (_) {} XI = XD.prepare(`INSERT INTO qso (${cols}) VALUES (${FIELDS.map((f) => ':' + f).join(',')})`); XN = want; Xown = true; return true; };
+      if ((p === '/api/ext/ping' || (p === '/api/ext/qso' && req.method === 'GET') || (p === '/api/ext/changes' && req.method === 'GET')) && !openX()) return;
       const XCall = () => { if (!Xown) return stationCall(); try { const r = XD.prepare("SELECT v FROM meta WHERE k='station_call'").get(); return (r && r.v) || stationCall(); } catch (_) { return stationCall(); } };
       try {
       // tables de référence pour un autre SWISSLOG Web (Fichier › Synchroniser avec un SWISSLOG Web en ligne) : liste, puis fichier (copie cohérente des bases SQLite)
@@ -1921,6 +1972,20 @@ const server = http.createServer(async (req, res) => {
         const upto = rows.length === lim ? rows[rows.length - 1].id : Math.max(after, rows.length ? rows[rows.length - 1].id : after, max);
         extTouch(tokNow, 0, ua);
         const xc = XCall(); return send(res, 200, { n: rows.length, upto, max, carnet: XN, version: VERSION, adif: rows.map((q) => { const a = rowToAdif({ ...q, station_callsign: String(q.station_callsign || xc).toUpperCase().trim() }); return mirQ ? withOcc(a, occOf(XD, q)) : a; }).join('') });
+      }
+      // modifications : QSO modifiés depuis le n° d'ordre « after » (GET) ; modifications envoyées par un PC (POST), appliquées si plus récentes
+      if (p === '/api/ext/changes' && req.method === 'GET') {
+        const after = parseInt(u.searchParams.get('after'), 10), lim = Math.max(1, Math.min(1000, parseInt(u.searchParams.get('limit'), 10) || 500)), max = XD.prepare('SELECT IFNULL(MAX(seq), 0) m FROM qso_chg').get().m;
+        if (!(after >= 0)) return send(res, 200, { max, rows: [] });
+        const rows = XD.prepare('SELECT c.seq, q.* FROM qso_chg c JOIN qso q ON q.id = c.id WHERE c.seq > ? ORDER BY c.seq LIMIT ?').all(after, lim);
+        return send(res, 200, { max, upto: rows.length ? rows[rows.length - 1].seq : max, rows: rows.map(chgOut) });
+      }
+      if (p === '/api/ext/changes' && req.method === 'POST') {
+        const b = JSON.parse((await readBody(req, 20 * 1024 * 1024)).toString('utf8') || '{}'); if (!openX()) return;
+        const out = { applied: 0, older: 0, unknown: 0 }; XD.exec('BEGIN');
+        try { for (const rec of (Array.isArray(b.rows) ? b.rows : []).slice(0, 2000)) { const r = applyChange(XD, rec); if (out[r] !== undefined) out[r]++; } XD.exec('COMMIT'); } catch (e) { XD.exec('ROLLBACK'); throw e; }
+        if (out.applied && !Xown) sse('udplog', { call: `${out.applied} QSO modifiés depuis SWISSLOG Web (PC)`, src: 'mirror' });
+        return send(res, 200, out);
       }
       if (p === '/api/ext/qso' && req.method === 'POST') {
         const raw = (await readBody(req, 5 * 1024 * 1024)).toString('utf8'); let text = raw; if (!openX()) return;

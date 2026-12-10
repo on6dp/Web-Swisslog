@@ -77,7 +77,8 @@ Node.js et SQLite inclus, service Windows « SWISSLOG Web », adresse `http://lo
 données dans `C:\ProgramData\SWISSLOG Web\data`. Il est reconstruit à chaque version par GitHub Actions (`.github/workflows/windows.yml`).
 
 **Fichier › Synchroniser avec un SWISSLOG Web en ligne** relie la version PC au log en ligne (adresse + clé de *Programmes externes (API)*) :
-une ligne par carnet (ex. ON6DP ↔ ON6DP, OP0P ↔ OP0P), échange des nouveaux QSO toutes les minutes dans les deux sens, doublons ignorés,
+une ligne par carnet (ex. ON6DP ↔ ON6DP, OP0P ↔ OP0P), échange des nouveaux QSO **et des modifications** toutes les minutes dans les deux sens et entre plusieurs PC
+(la modification la plus récente gagne, une confirmation n’est jamais retirée ; identifiant stable par QSO), doublons ignorés,
 carnet en ligne créé au premier passage s’il n’existe pas, refus d’un carnet dont l’indicatif n’est pas celui du carnet en ligne,
 tables de référence (statistiques, table des pays, cty.dat) recopiées une fois par jour.
 
