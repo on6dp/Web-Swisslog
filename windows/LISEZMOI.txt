@@ -2,8 +2,8 @@
 ===========================================
 
 SWISSLOG Web tourne sur ce PC comme un service Windows (« SWISSLOG Web »), qui démarre
-tout seul avec Windows. L'icône « SWISSLOG Web » ouvre le log dans une fenêtre Edge
-(ou Chrome) à l'adresse http://localhost:9100 (ou le port choisi à l'installation).
+tout seul avec Windows. L'icône « SWISSLOG Web » ouvre le log dans votre navigateur par défaut
+(Chrome ou Edge) à l'adresse http://localhost:9100 (ou le port choisi à l'installation).
 
 - Base de données : SQLite, comprise (rien d'autre à installer).
 - Vos données : C:\ProgramData\SWISSLOG Web\data

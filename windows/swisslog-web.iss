@@ -72,7 +72,7 @@ begin
   Result := S;
 end;
 
-// Lanceur : Edge (fenêtre d'application) s'il est trouvé, sinon Chrome, sinon le navigateur par défaut (explorer.exe + adresse).
+// Lanceur : le navigateur par défaut de Windows — Chrome ou Edge en fenêtre d'application, sinon (Firefox…) le navigateur par défaut (explorer.exe + adresse).
 // Plus de script .vbs : certains antivirus (AVG…) ou Windows avec VBScript désactivé l'empêchaient de s'ouvrir.
 function FindBrowser(Exe, Sub: String): String;
 var S: String;
@@ -90,10 +90,24 @@ begin
   Result := 'http://localhost:' + Trim(P.Values[2]) + '/';
 end;
 
-function LaunchExe(Param: String): String;
+// navigateur par défaut de Windows (choix de l'utilisateur) : ChromeHTML → Chrome, MSEdgeHTM → Edge, autre (Firefox…) → navigateur par défaut
+function DefaultProgId(): String;
+var S: String;
 begin
-  Result := FindBrowser('msedge.exe', 'Microsoft\Edge\Application');
-  if Result = '' then Result := FindBrowser('chrome.exe', 'Google\Chrome\Application');
+  Result := '';
+  if RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\Shell\Associations\UrlAssociations\http\UserChoice', 'ProgId', S) then Result := Lowercase(S);
+end;
+
+function LaunchExe(Param: String): String;
+var D: String;
+begin
+  D := DefaultProgId(); Result := '';
+  if Pos('chrome', D) > 0 then Result := FindBrowser('chrome.exe', 'Google\Chrome\Application')
+  else if Pos('msedge', D) > 0 then Result := FindBrowser('msedge.exe', 'Microsoft\Edge\Application')
+  else if D = '' then begin
+    Result := FindBrowser('chrome.exe', 'Google\Chrome\Application');
+    if Result = '' then Result := FindBrowser('msedge.exe', 'Microsoft\Edge\Application');
+  end;
   if Result = '' then Result := ExpandConstant('{win}\explorer.exe');
 end;
 

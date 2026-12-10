@@ -7187,6 +7187,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.88'),
+    el('ul', {}, ['Version Windows : l’icône ouvre SWISSLOG Web dans le navigateur par défaut de Windows (Chrome ou Edge en fenêtre d’application ; Firefox… en onglet), au lieu de toujours Edge'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.87'),
     el('ul', {}, ['Version PC : aucun carnet n’est ouvert au démarrage ; ⏻ Quitte (ou fermer la fenêtre depuis 2 minutes) ferme le carnet — au retour, Fichier › Ouvre la base de données s’affiche pour choisir le carnet', 'QSO reçus de JTDX, WSJT-X… pendant qu’aucun carnet n’est ouvert : gardés en attente, puis proposés au carnet qu’on ouvre', 'Le log en ligne n’est pas concerné : il garde toujours un carnet ouvert'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.86'),
