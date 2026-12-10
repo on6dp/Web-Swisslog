@@ -7220,6 +7220,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.98'),
+    el('ul', {}, ['Synchronisation « par exemplaire » (comme l’import ADIF) : une fiche présente 2 fois en ligne (activation de 2 châteaux à la même heure…) arrive 2 fois sur le PC, et inversement, même si rien ne distingue les deux fiches', 'Version PC : chaque carnet synchronisé relit une fois le log en ligne (2.98 ou plus) pour récupérer ces QSO'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.97'),
     el('ul', {}, ['QSO en double : les références sont comparées aussi (châteaux WCA/DCE…, POTA, SOTA, WWFF, IOTA, SIG) — une activation de plusieurs châteaux à la fois, notée une fois par référence à la même heure, n’est plus prise pour des doublons (synchronisation, JTDX, déplacement, Rechercher / supprimer les QSO en double)', 'Version PC : chaque carnet synchronisé relit une fois le log en ligne pour récupérer ces QSO'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.96'),

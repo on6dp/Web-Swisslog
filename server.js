@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '2.97'; // à augmenter à chaque mise à jour publiée
+const VERSION = '2.98'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1108,6 +1108,12 @@ function refSig(r) { let x = r.extra; if (typeof x === 'string') { try { x = JSO
   for (const [k, v] of Object.entries(x)) if (REF_RE.test(k) && String(v ?? '').trim()) out.push(k.toLowerCase() + '=' + String(v).trim().toUpperCase());
   if (r.iota && String(r.iota).trim()) out.push('iota=' + String(r.iota).trim().toUpperCase()); return [...new Set(out)].sort().join('|'); }
 const sameRefs = (a, b) => { const x = refSig(a), y = refSig(b); return !x || !y || x === y; };
+// synchronisation : « par exemplaire » (comme l'import ADIF) — chaque QSO transmis porte son rang parmi les QSO semblables
+// (même indicatif, date, bande, mode, à 2 minutes près) de son carnet : le 2e d'une activation de 2 châteaux arrive même si rien ne les distingue
+const tsec = (x) => { x = String(x || '').replace(/:/g, '').padEnd(6, '0'); return +x.slice(0, 2) * 3600 + +x.slice(2, 4) * 60 + +x.slice(4, 6); };
+function occOf(D, q) { return D.prepare("SELECT time_on, mode FROM qso WHERE call=? AND qso_date=? AND IFNULL(band,'')=? AND id<=?").all(q.call, q.qso_date, q.band || '', q.id).filter((r) => Math.abs(tsec(r.time_on) - tsec(q.time_on)) <= 120 && sameMode(r.mode, q.mode)).length || 1; }
+const withOcc = (adif, n) => String(adif).replace(/<EOR>/i, `<APP_SWL_OCC:${String(n).length}>${n}<EOR>`);
+const takeOcc = (r) => { const n = parseInt(r.app_swl_occ, 10); delete r.app_swl_occ; return n > 0 ? n : 0; };
 const sameMode = (a, b) => { a = String(a || '').toUpperCase().trim(); b = String(b || '').toUpperCase().trim(); return !a || !b || a === 'MFSK' || b === 'MFSK' || a === b; };
 function logRealtime(q, src, o = {}) {
   try {
@@ -1116,7 +1122,8 @@ function logRealtime(q, src, o = {}) {
     if (!o.d && !dbName) { fs.appendFileSync(PENDING, rowToAdif(q) + '\n'); sse('pending', { n: pendingCount(), call: q.call }); return { pending: true }; } // aucun carnet ouvert : mis en attente
     const D = o.d || db, ins = o.ins || insertStmt; // o.d / o.ins : un autre carnet que celui qui est ouvert (synchronisation)
     // doublon : même indicatif, date, bande ET mode (FT8 puis FT4 à la même minute = 2 QSO), à 2 minutes près ; MFSK ou mode vide = n'importe quel mode
-    const dup = D.prepare("SELECT time_on, mode, extra, iota FROM qso WHERE call=? AND qso_date=? AND IFNULL(band,'')=?").all(q.call, q.qso_date, q.band || '').some((r) => Math.abs(s(String(r.time_on || '').replace(/:/g, '')) - s(q.time_on)) <= 120 && sameMode(r.mode, q.mode) && sameRefs(r, q));
+    const near = D.prepare("SELECT time_on, mode, extra, iota FROM qso WHERE call=? AND qso_date=? AND IFNULL(band,'')=?").all(q.call, q.qso_date, q.band || '').filter((r) => Math.abs(s(String(r.time_on || '').replace(/:/g, '')) - s(q.time_on)) <= 120 && sameMode(r.mode, q.mode));
+    const dup = o.occ ? near.length >= o.occ : near.some((r) => sameRefs(r, q)); // o.occ : rang « par exemplaire » transmis par la synchronisation
     if (dup) return { dup: true };
     const r = ins.run(bindRow(q)), id = Number(r.lastInsertRowid);
     if (o.mark) D.prepare("UPDATE qso SET extra = json_set(CASE WHEN json_valid(extra) THEN extra ELSE '{}' END, '$.app_swl_src', ?) WHERE id = ?").run(o.mark, id);
@@ -1375,13 +1382,13 @@ async function mirrorPair(c, P) {
     if (RC.length && (LC.meta || LC.top) && !lm && !lt) { const e = new Error(`le carnet ${P.local} est celui de ${localCall.toUpperCase()}, le carnet en ligne ${P.remote} est celui de ${String(ping.call).toUpperCase()} : choisissez le bon carnet`); e.code = 'call'; e.info = { carnet: P.local, local: localCall.toUpperCase(), remote: String(ping.call).toUpperCase() }; throw e; }
     // log en ligne 2.94+ (QSO des autres PC transmis) : une fois, tout relire depuis le début pour récupérer les QSO des autres PC jusque-là retenus (doublons ignorés)
     // (2.96 : doublons comparés aussi sur le mode → une relecture de plus pour récupérer les QSO jusque-là pris pour des doublons)
-    if (!P.pull297 && verNum(ping.version) >= verNum('2.94')) { pullAfter = 0; mirrorPairSave(P.local, { pull294: true, pull296: true, pull297: true, pullAfter: 0 }); } // 2.97 : références (châteaux…) comparées aussi
+    if (!P.pull298 && verNum(ping.version) >= verNum('2.98')) { pullAfter = 0; mirrorPairSave(P.local, { pull294: true, pull296: true, pull297: true, pull298: true, pullAfter: 0 }); } // 2.98 : doublons « par exemplaire » (rang transmis par le log en ligne)
     if (!(pullAfter >= 0)) { const j = await F('/api/ext/qso?after=-1'); pullAfter = c.pullAll ? 0 : j.max; }
     if (!(pushAfter >= 0)) pushAfter = c.pushExisting ? 0 : D.prepare('SELECT IFNULL(MAX(id), 0) m FROM qso').get().m;
     // relève (au plus 25 × 2000 QSO par passage : le premier passage d'un gros log prend quelques minutes)
     for (let page = 0; page < 25; page++) {
       const j = await F(`/api/ext/qso?mirror=1&limit=2000&after=${pullAfter}`), recs = parseAdif(j.adif || '');
-      if (recs.length) { D.exec('BEGIN'); try { for (const r of recs) { const x = logRealtime(adifToRow(r), 'mirror', { noUpload: true, mark: 'mirror', quiet: true, d: D, ins }); if (x && x.id) st.pulled++; else if (x && x.dup) st.dups++; } } finally { D.exec('COMMIT'); } }
+      if (recs.length) { D.exec('BEGIN'); try { for (const r of recs) { const occ = takeOcc(r), x = logRealtime(adifToRow(r), 'mirror', { noUpload: true, mark: 'mirror', quiet: true, d: D, ins, occ }); if (x && x.id) st.pulled++; else if (x && x.dup) st.dups++; } } finally { D.exec('COMMIT'); } }
       const before = pullAfter; pullAfter = Math.max(pullAfter, +j.upto || 0); mirrorPairSave(P.local, { pullAfter });
       if (!recs.length || pullAfter === before) break;
     }
@@ -1390,7 +1397,7 @@ async function mirrorPair(c, P) {
     for (let page = 0; page < 25; page++) {
       const rows = D.prepare("SELECT * FROM qso WHERE id > ? AND (extra IS NULL OR NOT json_valid(extra) OR json_extract(extra, '$.app_swl_src') IS NOT 'mirror') ORDER BY id LIMIT 1000").all(pushAfter);
       if (!rows.length) { pushAfter = Math.max(pushAfter, D.prepare('SELECT IFNULL(MAX(id), 0) m FROM qso').get().m); break; }
-      const j = await F('/api/ext/qso', { method: 'POST', headers: { 'Content-Type': 'text/plain', 'X-SWL-Mirror': '1' }, body: rows.map((q) => rowToAdif({ ...q, station_callsign: String(q.station_callsign || myCall).toUpperCase().trim() })).join('') });
+      const j = await F('/api/ext/qso', { method: 'POST', headers: { 'Content-Type': 'text/plain', 'X-SWL-Mirror': '1' }, body: rows.map((q) => withOcc(rowToAdif({ ...q, station_callsign: String(q.station_callsign || myCall).toUpperCase().trim() }), occOf(D, q))).join('') });
       st.pushed += +j.added || 0; st.dups += +j.duplicates || 0; pushAfter = rows[rows.length - 1].id; mirrorPairSave(P.local, { pushAfter });
     }
     const cur = (mirrorConf().pairs.find((x) => x.local === P.local)) || {};
@@ -1913,7 +1920,7 @@ const server = http.createServer(async (req, res) => {
         const rows = XD.prepare(`SELECT * FROM qso WHERE id > ? ${mirQ ? "AND (extra IS NULL OR NOT json_valid(extra) OR json_extract(extra, '$.app_swl_from') IS NOT ?)" : ''} ORDER BY id LIMIT ?`).all(...(mirQ ? [after, kid || '-', lim] : [after, lim]));
         const upto = rows.length === lim ? rows[rows.length - 1].id : Math.max(after, rows.length ? rows[rows.length - 1].id : after, max);
         extTouch(tokNow, 0, ua);
-        const xc = XCall(); return send(res, 200, { n: rows.length, upto, max, carnet: XN, version: VERSION, adif: rows.map((q) => rowToAdif({ ...q, station_callsign: String(q.station_callsign || xc).toUpperCase().trim() })).join('') });
+        const xc = XCall(); return send(res, 200, { n: rows.length, upto, max, carnet: XN, version: VERSION, adif: rows.map((q) => { const a = rowToAdif({ ...q, station_callsign: String(q.station_callsign || xc).toUpperCase().trim() }); return mirQ ? withOcc(a, occOf(XD, q)) : a; }).join('') });
       }
       if (p === '/api/ext/qso' && req.method === 'POST') {
         const raw = (await readBody(req, 5 * 1024 * 1024)).toString('utf8'); let text = raw; if (!openX()) return;
@@ -1924,7 +1931,7 @@ const server = http.createServer(async (req, res) => {
         // envoi d'un autre SWISSLOG Web (Fichier › Synchroniser avec un SWISSLOG Web) : marqué, pour ne pas lui être renvoyé ; envoyé ensuite aux carnets en ligne d'ici
         // carnet qui n'est pas ouvert ici : enregistré sans envoi automatique (LoTW, eQSL…), ces réglages étant ceux du carnet ouvert
         const mir = req.headers['x-swl-mirror'] === '1', bulk = mir || Xown; if (bulk) XD.exec('BEGIN');
-        try { recs.forEach((r, i) => { const q = adifToRow(r); if (Xown && !r.station_callsign && !r.operator) q.station_callsign = String(XCall()).toUpperCase(); const x = logRealtime(q, mir ? 'mirror' : 'api', { ...(mir ? { mark: 'mirror', from: (kNow && kNow.id) || '', quiet: recs.length > 20 } : {}), ...(mir && recs.length > 20 ? { noUpload: true } : {}), ...(Xown ? { d: XD, ins: XI, quiet: true, carnet: XN } : {}) }), e = { record: i + 1, call: q && q.call ? String(q.call).toUpperCase() : '' };
+        try { recs.forEach((r, i) => { const occ = mir ? takeOcc(r) : 0; const q = adifToRow(r); if (Xown && !r.station_callsign && !r.operator) q.station_callsign = String(XCall()).toUpperCase(); const x = logRealtime(q, mir ? 'mirror' : 'api', { ...(mir ? { mark: 'mirror', from: (kNow && kNow.id) || '', quiet: recs.length > 20, occ } : {}), ...(mir && recs.length > 20 ? { noUpload: true } : {}), ...(Xown ? { d: XD, ins: XI, quiet: true, carnet: XN } : {}) }), e = { record: i + 1, call: q && q.call ? String(q.call).toUpperCase() : '' };
           if (x && x.id) { out.added++; e.status = 'added'; e.id = x.id; } else if (x && x.pending) { out.pending = (out.pending || 0) + 1; e.status = 'pending'; } else if (x && x.dup) { out.duplicates++; e.status = 'duplicate'; } else { out.rejected++; e.status = 'rejected'; e.error = (x && x.error) || 'illisible'; }
           out.results.push(e); }); } finally { if (bulk) XD.exec('COMMIT'); }
         out.carnet = XN;
