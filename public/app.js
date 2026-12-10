@@ -2937,7 +2937,9 @@ function front(w) { document.querySelectorAll('.win.front').forEach((x) => x.cla
   // rester sous la barre de menus (z-index 5000) : on renumérote quand le compteur monte trop
   if (zTop > 4500) { zTop = 100; [...wins.values()].sort((x, y) => (+x.style.zIndex || 0) - (+y.style.zIndex || 0)).forEach((x) => { x.style.zIndex = ++zTop; }); }
   w.style.zIndex = ++zTop;
-  for (const x of wins.values()) if (x !== w && x.classList.contains('ontop')) x.style.zIndex = ++zTop; }
+  for (const x of wins.values()) if (x !== w && x.classList.contains('ontop')) x.style.zIndex = ++zTop;
+  // questions et messages (Confirme, Avertissement, Message…) toujours au-dessus, même d'une fenêtre « Toujours en premier plan » : sinon Sauve attend une réponse cachée derrière
+  for (const x of wins.values()) if (/^(alert|confirm|warn|info|qthask|cbconfirm|telsrv)/.test(x.dataset.id || '')) x.style.zIndex = ++zTop; }
 // Fonctions › Toujours en premier plan (fenêtre d'édition de QSO)
 function toggleOnTop(id) { const w = wins.get(id); if (!w) return; const on = !w.classList.contains('ontop'); w.classList.toggle('ontop', on); if (id === 'edit') store.set('editOnTop', on); front(w); }
 // Fonctions › Imprime le QSO
@@ -7315,6 +7317,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.14'),
+    el('ul', {}, ['Edition de QSO « Toujours en premier plan » : les questions (« Confirme » pour le QTH, l’indicatif…) et les messages s’ouvrent maintenant au-dessus de la fenêtre ; avant, ils restaient cachés derrière et « Sauve » semblait ne rien faire'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.13'),
     el('ul', {}, ['Fenêtre QSO, tableau Statistique / Valeur : les boutons ▾ des listes de références restent alignés à droite de la case Valeur, quelle que soit la largeur de l’écran'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.12'),
