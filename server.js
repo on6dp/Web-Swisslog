@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '3.25'; // à augmenter à chaque mise à jour publiée
+const VERSION = '3.26'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-10'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -894,6 +894,15 @@ async function swlstatMdb(j) {
   const file = path.join(DATA, '.swlstat-cache.mdb'); fs.writeFileSync(file, z.data); swlstatCache = { file, t: Date.now() }; return file;
 }
 function awinfoUpdate(tables) {
+  // version PC : pas de lecture de Swlstat.mdb ; on reprend tout de suite du log en ligne la base des statistiques et les listes (membres, références)
+  if (WINPC) return qsync.run('awinfo', async (j) => {
+    j.title = 'Listes des membres / références : reprise du log en ligne';
+    const c = mirrorConf(); if (!c.url || !c.key) throw new Error('La synchronisation avec le log en ligne n’est pas réglée (Fichier › Synchronisation) : les listes ne peuvent venir que de là.');
+    j.say('Version PC : les listes sont mises à jour dans le log en ligne ; reprise de sa base des statistiques et de ses listes…');
+    const st = {}; await mirrorFiles(c, st); mirrorSave({ ...mirrorConf(), filesAt: new Date().toISOString() });
+    j.say(st.files && st.files.length ? `Reçu du log en ligne : ${st.files.join(', ')}.` : 'Déjà à jour : ce PC a les mêmes listes que le log en ligne.');
+    j.say('Pour des listes plus récentes, lancez d’abord cette mise à jour dans le log en ligne, puis ici.');
+  });
   if (!mdbAvailable()) throw new Error(MDB_MSG);
   const want = [...new Set(tables.map((t) => String(t).toUpperCase()).filter((t) => /^INF_[A-Z0-9_]+$/.test(t)))]; if (!want.length) throw new Error('Aucune liste choisie');
   return qsync.run('awinfo', async (j) => {
