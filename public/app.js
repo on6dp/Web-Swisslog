@@ -908,7 +908,7 @@ async function load() {
 }
 async function loadInfo() {
   S.info = await api('/api/info');
-  // titre : « SWISSLOG Web 2.90 by ON6DP » ; à droite, le carnet ouvert (« Logbook OP0P ») pour être sûr d'être dans le bon log
+  // titre : « SWISSLOG Web 2.90 by ON6DP » ; au milieu, le carnet ouvert (« Logbook OP0P ») pour être sûr d'être dans le bon log
   document.title = S.info.db ? `SWISSLOG Web — ${TR_('Logbook')} ${S.info.db}` : 'SWISSLOG Web';
   $('#tb-title').textContent = `SWISSLOG Web ${S.info.version} by ON6DP`;
   { const lb = $('#tb-logbook'); if (lb) { const base = (c) => String(c || '').toUpperCase().split('/').sort((a, b) => b.length - a.length)[0];
@@ -7191,8 +7191,10 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.91'),
+    el('ul', {}, ['« Logbook … » au milieu de la barre de titre, en plus grand (à droite sur les écrans étroits)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.90'),
-    el('ul', {}, ['Barre de titre : « SWISSLOG Web 2.90 by ON6DP », et à droite le carnet ouvert bien visible (« Logbook ON6DP », « Logbook OP0P »…) ; « Aucun logbook ouvert » en rouge sur la page de départ du PC', 'Onglet du navigateur : « SWISSLOG Web — Logbook ON6DP » (ou « SWISSLOG Web » sans carnet)'].map((t) => el('li', {}, t))),
+    el('ul', {}, ['Barre de titre : « SWISSLOG Web 2.90 by ON6DP », et au milieu le carnet ouvert en grand (« Logbook ON6DP », « Logbook OP0P »…) ; « Aucun logbook ouvert » en rouge sur la page de départ du PC', 'Onglet du navigateur : « SWISSLOG Web — Logbook ON6DP » (ou « SWISSLOG Web » sans carnet)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.89'),
     el('ul', {}, ['Installateur Windows : nouvelle page « Navigateur » — Google Chrome (proposé en premier s’il est installé), Microsoft Edge ou le navigateur par défaut ; l’icône du bureau l’utilise, et le choix est retenu pour les mises à jour'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.88'),
