@@ -61,7 +61,7 @@ function eyeToggle(i, b, src) {
 }
 async function revealSaved(i, b, src, pw) {
   let r;
-  try { r = await jpost('/api/secret/reveal', { ...src, password: pw || '' }); }
+  try { r = await jpost('/api/secret/reveal', { carnet: (S.info && S.info.db) || '', ...src, password: pw || '' }); }
   catch (e) { const d = e.data || {}; if (d.need !== 'password') return alertWin(e.message);
     const id = 'revealpw'; if (wins.has(id)) closeWin(id);
     const inp = el('input', { type: 'password', autocomplete: 'current-password', 'aria-label': 'Mot de passe de connexion à SWISSLOG Web', style: 'width:220px' }), err = el('div', { class: 'hint', style: 'color:#b91c1c;min-height:16px' }, pw ? TR_(d.error || '') : '');
@@ -1052,7 +1052,7 @@ async function winQslSync(kind) {
   const stepB = el('button', { title: L ? 'Exécute seulement l’étape choisie à gauche' : 'Démarre à l’étape choisie à gauche et fait les suivantes', onclick: () => run(L ? [sel] : STEPS.slice(Math.max(0, STEPS.findIndex((x) => x[0] === sel))).map((x) => x[0])) }, L ? 'Exécuter l’étape' : 'Démarrer sync');
   drawSteps(''); drawPanel();
   api('/api/qslsync/running?kind=' + kind).then((r) => { if (r && r.id) attach(r.id); else if (r && r.last) { job = r.last; quiet = true; poll().finally(() => { quiet = false; }); } }).catch(() => {});
-  makeWin(id, L ? 'Opérations LOTW' : 'Opérations eQSL', el('div', { class: 'qsw' }, el('div', { class: 'tabs' }, ...tabs),
+  makeWin(id, TR_(L ? 'Opérations LOTW' : 'Opérations eQSL') + (cfg._carnet ? ` — ${TR_('carnet')} ${cfg._carnet}` : ''), el('div', { class: 'qsw' }, el('div', { class: 'tabs' }, ...tabs),
     el('div', { class: 'wbtns', style: 'justify-content:flex-start' }, runB, stopB, el('button', { onclick: () => window.open(L ? 'https://lotw.arrl.org/lotwuser/default' : 'https://www.eqsl.cc/qslcard/Index.cfm', '_blank', 'noopener') }, L ? 'Ouvrir la page Web LOTW' : 'Ouvrir la page Web eQSL')),
     box, el('div', { class: 'wbtns' }, stepB, el('span', { style: 'flex:1' }), el('button', { onclick: () => { if (timer) clearInterval(timer); closeWin(id); } }, 'Fermer'))), { w: 1000, h: 640, x: 120, y: 20 });
 }
@@ -2323,7 +2323,7 @@ setInterval(() => { if (OLOG && OLOG.hrdlog && OLOG.hrdlog.onair && typeof TRX !
 setTimeout(ologInfo, 2000);
 async function winOnlineLogs() {
   const id = 'onlinelogs'; if (wins.has(id)) return makeWin(id);
-  const c = await api('/api/onlinelogs'), out = {}; for (const k of Object.keys(c)) out[k] = {};
+  const c = await api('/api/onlinelogs'), out = {}; for (const k of Object.keys(c)) if (k[0] !== '_') out[k] = {};
   const ck = (k, f, l) => { const i = el('input', { type: 'checkbox', checked: !!c[k][f] }); out[k][f] = () => i.checked; return el('label', { class: 'chk' }, i, ' ' + l); };
   const tx = (k, f, l, w) => { const i = el('input', { value: c[k][f] ?? '', 'aria-label': l, style: `width:${w || 220}px` }); out[k][f] = () => i.value; return el('div', { class: 'olr' }, el('b', {}, l), i); };
   const sec = (k, f, l) => { const i = el('input', { type: 'password', autocomplete: 'new-password', 'aria-label': l, placeholder: c[k]['has_' + f] ? '●●●●●● (enregistré)' : '', title: c[k]['has_' + f] ? 'Une valeur est enregistrée : collez-en une nouvelle ici pour la remplacer' : '', style: 'width:220px' }); out[k][f] = () => i.value;
@@ -2398,10 +2398,16 @@ async function winOnlineLogs() {
     ['UDP', el('div', { class: 'olp' }, auto('udp'), ck('udp', 'n1mm', 'Format N1MM XML'), ck('udp', 'adif', 'Format ADIF'), el('div', { class: 'olf' }, tx('udp', 'ip', 'Adresse IP :', 160), tx('udp', 'port', 'Port :', 80)),
       el('p', { class: 'hint' }, 'Les paquets partent du serveur du log (le VPS) : 127.0.0.1 est le VPS lui-même.'))],
   ];
-  const keys = ['clublog', 'eqsl', 'hamlog', 'hamlogon', 'hamqth', 'hrdlog', 'qrz', 'udp'], box = el('div', {}, P[0][1]);
+  const keys = ['clublog', 'eqsl', 'hamlog', 'hamlogon', 'hamqth', 'hrdlog', 'qrz', 'udp'], box = el('div', { class: 'olbox' }, P[0][1]);
   const tabs = P.map(([t], i) => el('button', { class: 'tab' + (i ? '' : ' on'), onclick: () => { tabs.forEach((b, j) => b.classList.toggle('on', i === j)); box.replaceChildren(P[i][1]); } }, t));
   const msg = el('span', { class: 'gmsg' });
-  makeWin(id, 'Configuration de carnets de trafic en ligne', el('div', { class: 'olw' }, el('div', { class: 'tabs' }, ...tabs), box, msg,
+  // un jeu de comptes PAR CARNET : on règle ceux du carnet ouvert ; un carnet sans réglages n'envoie rien (jamais OP0P avec les comptes d'ON6DP)
+  const mine = (c._others || []).filter((x) => x.set), fromSel = el('select', { 'aria-label': TR_('Reprendre les réglages du carnet') }, ...mine.map((x) => el('option', { value: x.name }, x.name)));
+  const head = el('div', { class: 'olr awbar', style: 'flex-wrap:wrap;gap:6px' }, el('b', {}, `${TR_('Comptes du carnet')} ${c._carnet || ''}`), el('span', {}, `(${TR_('indicatif')} ${c._call || ''})`),
+    el('span', { class: 'hint', style: 'flex-basis:100%' }, c._set || c._carnet === c._main ? TR_('Chaque carnet a ses propres comptes : ouvrez un autre carnet (Fichier › Ouvre la base de données) pour régler les siens.') : TR_('Ce carnet n’a pas encore ses propres comptes : rien n’est envoyé pour lui. Réglez-les ici, ou reprenez ceux d’un autre carnet puis adaptez indicatif, pseudo, clés…')),
+    mine.length ? el('span', { class: 'olr' }, el('button', { title: TR_('Copie tous les réglages (mots de passe compris) ; les envois automatiques sont décochés, à recocher après avoir adapté indicatif, pseudo, clés…'), onclick: () => warnYesNo(`${TR_('Remplacer les réglages du carnet')} ${c._carnet} ${TR_('par ceux du carnet')} ${fromSel.value} ?`, async () => {
+      try { await jpost('/api/onlinelogs/copy', { from: fromSel.value }); closeWin(id); await ologInfo(); winOnlineLogs(); } catch (e) { msg.textContent = TR_('Erreur') + ' : ' + TR_(e.message); } }) }, '📋 ' + TR_('Reprendre les réglages du carnet')), fromSel) : '');
+  makeWin(id, `${TR_('Configuration de carnets de trafic en ligne')} — ${c._carnet || ''}`, el('div', { class: 'olw' }, head, el('div', { class: 'tabs' }, ...tabs), box, msg,
     el('div', { class: 'wbtns', style: 'justify-content:center' }, el('button', { class: 'ok', onclick: async () => {
       const b = Object.fromEntries(keys.map((k) => [k, Object.fromEntries(Object.entries(out[k]).map(([f, g]) => [f, g()]))]));
       try { await jpost('/api/onlinelogs', b, 'PUT'); await ologInfo(); closeWin(id); } catch (e) { msg.textContent = 'Erreur : ' + e.message; } } }, '✔ OK'))), { w: 660, h: Math.max(480, Math.min(820, window.innerHeight - 130)), x: 240, y: 20 });
@@ -7154,6 +7160,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.84'),
+    el('ul', {}, ['Carnets de trafic en ligne (LoTW, Club Log, eQSL, HRDLOG, HAMLOG, HAMLOG.ONLINE, QRZ, HamQTH, UDP) : des comptes PAR CARNET — Options › Carnets de trafic en ligne règle ceux du carnet ouvert', 'Un carnet sans réglages n’envoie rien : les QSO d’OP0P ne partent plus jamais avec les comptes d’ON6DP', '« 📋 Reprendre les réglages du carnet » : copie les comptes d’un autre carnet (envois automatiques décochés), à adapter (indicatif, pseudo eQSL, clé QRZ du logbook…)', 'Un QSO reçu dans un carnet qui n’est pas ouvert (synchronisation du PC, clé API liée au carnet) part vers les carnets en ligne avec les comptes de CE carnet', 'Le premier remplissage d’un carnet par la synchronisation (paquets de plus de 20 QSO) n’envoie rien aux carnets en ligne'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.83'),
     el('ul', {}, ['Synchronisation : corrige l’erreur « HTTP 500 database is not open » quand on ouvre un autre carnet (sur le PC ou en ligne) pendant un passage', 'Retaper la même clé dans la fenêtre de synchronisation ne fait plus recommencer la synchronisation depuis le début'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.82'),

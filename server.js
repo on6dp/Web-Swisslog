@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '2.83'; // à augmenter à chaque mise à jour publiée
+const VERSION = '2.84'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -644,7 +644,19 @@ const N1MM_FILE = path.join(DATA, 'n1mm.json');
 const n1mmConf = () => { try { return { enabled: false, port: 12060, ...JSON.parse(fs.readFileSync(N1MM_FILE, 'utf8')) }; } catch (_) { return { enabled: false, port: 12060 }; } };
 // ports utilisés par l'enregistrement en temps réel (5 emplacements « mise en log » + DM780 / N1MM)
 const swup = new SwUpdates(path.join(DATA, 'swisslog-releases.json')); swup.start(); // nouvelles versions de Swisslog (Aide › Nouveautés)
-const olog = new OnlineLogs(path.join(DATA, 'onlinelogs.json')); olog.product = `SWISSLOG-Web/${VERSION}`; olog.myCall = MY_CALL;
+// Comptes des carnets de trafic en ligne (LoTW, Club Log, eQSL, HRDLOG, HAMLOG, QRZ, HamQTH…) : un jeu de réglages PAR CARNET.
+// Le carnet principal (celui de MY_CALL, sinon celui ouvert lors du passage à la 2.84) garde onlinelogs.json ; les autres ont onlinelogs-<CARNET>.json.
+// Un carnet sans réglages n'envoie rien (jamais les QSO d'OP0P avec les comptes d'ON6DP).
+function olMainIn(dir, guess) { const f = path.join(dir, 'onlinelogs-main.json'), j = readJson(f) || {}; if (j.carnet) return j.carnet;
+  if (!guess) return null; try { fs.writeFileSync(f, JSON.stringify({ carnet: guess }), { mode: 0o600 }); } catch (_) {} return guess; }
+const olMain = () => olMainIn(DATA, fs.existsSync(dbFile(MY_CALL)) ? MY_CALL : dbName);
+const olFileIn = (dir, n, main) => path.join(dir, !n || !main || n === main ? 'onlinelogs.json' : `onlinelogs-${n}.json`);
+const olFile = (n) => olFileIn(DATA, n, olMain());
+const OLS = new Map();
+function carnetCall(n) { if (n === dbName) return stationCall(); try { const d = new DatabaseSync(dbFile(n), { readOnly: true }); try { const r = d.prepare("SELECT v FROM meta WHERE k='station_call'").get(); return (r && r.v) || MY_CALL; } finally { d.close(); } } catch (_) { return MY_CALL; } }
+function OL(n = dbName) { const f = olFile(n); let o = OLS.get(f); if (!o) { o = new OnlineLogs(f); o.product = `SWISSLOG-Web/${VERSION}`; OLS.set(f, o); } o.carnet = n; o.myCall = carnetCall(n); return o; }
+// « olog » = les réglages du carnet ouvert (les fenêtres et outils travaillent sur le carnet ouvert)
+const olog = new Proxy({}, { get: (_, k) => { const o = OL(); const v = o[k]; return typeof v === 'function' ? v.bind(o) : v; }, set: (_, k, v) => { OL()[k] = v; return true; } });
 // Outils › Synchronisation LOTW / eQSL
 const qsync = new QslSync({ db: () => db, dataDir: DATA, conf: () => olog.conf(), saveConf: (c) => olog.writeRaw(c), parseAdif, rowToAdif, bandOf: (khz) => bandOf(khz), sse: (e, d) => sse(e, d) });
 // LoTW automatique : confirmations téléchargées et importées toutes les X heures (Outils › Synchronisation LOTW › Configuration)
@@ -657,22 +669,26 @@ setInterval(() => { try { const c = olog.conf(), L = c.lotw; if (!L.autoGet || !
 // Carnets de trafic en ligne : chaque nouveau QSO est envoyé (Club Log, eQSL, HamQTH, HRDLOG, QRZ, UDP) ; résultat aux navigateurs
 const UPKEY = { 'Club Log': 'clublog', HamQTH: 'hamqth', HRDLOG: 'hrdlog', 'QRZ Logbook': 'qrzcom', HAMLOG: 'hamlogeu', 'HAMLOG.ONLINE': 'hamlogonline' };
 // QSO envoyé à un carnet en ligne : <service>_qso_upload_status = Y et date (champs ADIF, comme Swisslog)
-function markUploaded(id, results) {
+function markUploaded(id, results, D = db) {
   const ok = results.filter((r) => r.ok && UPKEY[r.svc]); if (!ok.length) return;
-  const q = db.prepare('SELECT extra FROM qso WHERE id=?').get(id); if (!q) return; let x = {}; try { x = JSON.parse(q.extra || '{}') || {}; } catch (_) {}
+  const q = D.prepare('SELECT extra FROM qso WHERE id=?').get(id); if (!q) return; let x = {}; try { x = JSON.parse(q.extra || '{}') || {}; } catch (_) {}
   const d = new Date().toISOString().slice(0, 10); for (const r of ok) { x[UPKEY[r.svc] + '_qso_upload_status'] = 'Y'; x[UPKEY[r.svc] + '_qso_upload_date'] = d; }
-  db.prepare('UPDATE qso SET extra=? WHERE id=?').run(JSON.stringify(x), id);
+  D.prepare('UPDATE qso SET extra=? WHERE id=?').run(JSON.stringify(x), id);
 }
+// travail sur un carnet quelconque : le carnet ouvert, ou une connexion à part, refermée aussitôt
+function withCarnet(n, fn) { if (!n || n === dbName) return fn(db); const d = new DatabaseSync(dbFile(n)); try { d.exec('PRAGMA busy_timeout = 10000'); return fn(d); } finally { d.close(); } }
 // envoi d'un nouveau QSO aux carnets en ligne ; un service injoignable ou trop lent (eQSL…) est réessayé seul après 2, 10 puis 30 minutes,
 // et l'avertissement n'apparaît qu'après le dernier essai manqué
 const OL_RETRY = [2, 10, 30];
-function onlineUpload(id, only, tries = 0) {
-  try { const q = db.prepare('SELECT * FROM qso WHERE id=?').get(id); if (!q) return;
-    olog.upload(q, rowToAdif(q), only).then((r) => { markUploaded(id, r);
+// carnet : celui où le QSO a été enregistré (ses propres comptes), même s'il n'est pas — ou plus — le carnet ouvert
+function onlineUpload(id, only, tries = 0, carnet = dbName) {
+  try { if (carnet !== dbName && !fs.existsSync(dbFile(carnet))) return; const q = withCarnet(carnet, (D) => D.prepare('SELECT * FROM qso WHERE id=?').get(id)); if (!q) return;
+    if (!String(q.station_callsign || '').trim()) q.station_callsign = carnetCall(carnet); // indicatif de CE carnet (OP0P), pas celui du carnet ouvert
+    OL(carnet).upload(q, rowToAdif(q), only).then((r) => { try { withCarnet(carnet, (D) => markUploaded(id, r, D)); } catch (_) {}
       const later = r.filter((x) => !x.ok && x.transient && x.key && tries < OL_RETRY.length);
-      for (const x of later) setTimeout(() => onlineUpload(id, x.key, tries + 1), OL_RETRY[tries] * 60000).unref?.();
+      for (const x of later) setTimeout(() => onlineUpload(id, x.key, tries + 1, carnet), OL_RETRY[tries] * 60000).unref?.();
       const show = r.filter((x) => !later.includes(x)).map((x) => (tries && x.ok ? { ...x, msg: x.msg + ` (${tries + 1}e essai)` } : !x.ok && tries ? { ...x, msg: x.msg + ` — ${tries + 1} essais` } : x));
-      if (show.length) sse('olog', { id, call: q.call, results: show }); }).catch(() => {}); } catch (_) {} }
+      if (show.length) sse('olog', { id, call: q.call, carnet, results: show }); }).catch(() => {}); } catch (_) {} }
 // Outils › Club Log › Définir le DXCC à partir de Club Log : DXCC, pays, continent, zone CQ de chaque QSO selon Club Log (API dxcc, clé API requise)
 function clublogDxcc(o) {
   return qsync.run('cldxcc', async (j) => {
@@ -1062,7 +1078,7 @@ function logRealtime(q, src, o = {}) {
     if (dup) return { dup: true };
     const r = ins.run(bindRow(q)), id = Number(r.lastInsertRowid);
     if (o.mark) D.prepare("UPDATE qso SET extra = json_set(CASE WHEN json_valid(extra) THEN extra ELSE '{}' END, '$.app_swl_src', ?) WHERE id = ?").run(o.mark, id);
-    if (!o.quiet) sse('udplog', { id, call: q.call, src }); if (!o.noUpload && D === db) { onlineUpload(id); cbFillLater(id); }
+    if (!o.quiet) sse('udplog', { id, call: q.call, src }); if (!o.noUpload && D === db) { onlineUpload(id); cbFillLater(id); } else if (!o.noUpload && o.carnet) setImmediate(() => onlineUpload(id, undefined, 0, o.carnet)); // après la fin de la transaction de l'appelant
     return { id };
   } catch (e) { console.error('enregistrement temps réel :', e.message); return { error: e.message }; }
 }
@@ -1220,16 +1236,16 @@ async function runRefresh(job, ids, F, CB = {}) {
 // ---------------------------------------------------------------- relire un mot de passe / une clé enregistré(e) (bouton 👁 sur un champ vide)
 // seulement après le mot de passe de connexion à SWISSLOG Web (vérifié par le processus principal, avant le passage au log d'un compte inscrit)
 const REVEAL = { clublog: ['password', 'apikey', 'token'], eqsl: ['password'], hamqth: ['password'], hrdlog: ['code'], lotw: ['password', 'tqslPass'] };
-function readSecret(dir, svc, field) {
+function readSecret(dir, svc, field, carnet) {
   svc = String(svc || ''); field = String(field || '');
   if (svc === 'callbook') { const c = readJson(path.join(dir, 'callbook.json')) || {}; if (!['qrz', 'qrzcq', 'hamqth', 'hamcall'].includes(field)) return null;
     return (c[field] || {}).password || (field === 'qrz' && c.password) || ''; }
   if (!REVEAL[svc] || !REVEAL[svc].includes(field)) return null;
-  const c = readJson(path.join(dir, 'onlinelogs.json')) || {}; return (c[svc] || {})[field] || '';
+  const n = NAME_RE.test(String(carnet || '')) ? carnet : '', c = readJson(olFileIn(dir, n, olMainIn(dir))) || {}; return (c[svc] || {})[field] || '';
 }
 const revealFails = new Map();
 function revealSecret(b, dir, check) {
-  const v = readSecret(dir, b.svc, b.field); if (v === null) return [400, { error: 'champ inconnu' }];
+  const v = readSecret(dir, b.svc, b.field, b.carnet); if (v === null) return [400, { error: 'champ inconnu' }];
   if (check) { const r = check(String(b.password || '')); if (r !== true) return [403, r]; }
   if (!v) return [200, { value: '', empty: true }];
   return [200, { value: v }];
@@ -1856,7 +1872,7 @@ const server = http.createServer(async (req, res) => {
         // envoi d'un autre SWISSLOG Web (Fichier › Synchroniser avec un SWISSLOG Web) : marqué, pour ne pas lui être renvoyé ; envoyé ensuite aux carnets en ligne d'ici
         // carnet qui n'est pas ouvert ici : enregistré sans envoi automatique (LoTW, eQSL…), ces réglages étant ceux du carnet ouvert
         const mir = req.headers['x-swl-mirror'] === '1', bulk = mir || Xown; if (bulk) XD.exec('BEGIN');
-        try { recs.forEach((r, i) => { const q = adifToRow(r), x = logRealtime(q, mir ? 'mirror' : 'api', { ...(mir ? { mark: 'mirror', quiet: recs.length > 20 } : {}), ...(Xown ? { d: XD, ins: XI, quiet: true } : {}) }), e = { record: i + 1, call: q && q.call ? String(q.call).toUpperCase() : '' };
+        try { recs.forEach((r, i) => { const q = adifToRow(r); if (Xown && !r.station_callsign && !r.operator) q.station_callsign = String(XCall()).toUpperCase(); const x = logRealtime(q, mir ? 'mirror' : 'api', { ...(mir ? { mark: 'mirror', quiet: recs.length > 20 } : {}), ...(mir && recs.length > 20 ? { noUpload: true } : {}), ...(Xown ? { d: XD, ins: XI, quiet: true, carnet: XN } : {}) }), e = { record: i + 1, call: q && q.call ? String(q.call).toUpperCase() : '' };
           if (x && x.id) { out.added++; e.status = 'added'; e.id = x.id; } else if (x && x.dup) { out.duplicates++; e.status = 'duplicate'; } else { out.rejected++; e.status = 'rejected'; e.error = (x && x.error) || 'illisible'; }
           out.results.push(e); }); } finally { if (bulk) XD.exec('COMMIT'); }
         out.carnet = XN;
@@ -2987,8 +3003,14 @@ const server = http.createServer(async (req, res) => {
     m = p.match(/^\/api\/qslsync\/file\/([\w.-]+\.adi)$/i);
     if (m && req.method === 'GET') { const f = path.join(qsync.dir(), m[1]); if (!fs.existsSync(f)) return send(res, 404, { error: 'fichier introuvable' }); return send(res, 200, fs.readFileSync(f), 'application/octet-stream', { 'Content-Disposition': `attachment; filename="${m[1]}"` }); }
     if (m && req.method === 'POST') { try { return send(res, 200, { n: qsync.markFile(m[1]) }); } catch (e) { return send(res, 400, { error: e.message }); } }
-    if (p === '/api/onlinelogs' && req.method === 'GET') return send(res, 200, olog.info());
-    if (p === '/api/onlinelogs' && req.method === 'PUT') { olog.save(JSON.parse((await readBody(req)).toString('utf8'))); return send(res, 200, olog.info()); }
+    if (p === '/api/onlinelogs' && req.method === 'GET') { const others = listDbs().filter((x) => x.qsos !== null && x.name !== dbName).map((x) => ({ name: x.name, set: fs.existsSync(olFile(x.name)) }));
+      return send(res, 200, { ...olog.info(), _carnet: dbName, _call: stationCall(), _main: olMain(), _set: fs.existsSync(olFile(dbName)), _others: others }); }
+    // reprendre les réglages d'un autre carnet (mots de passe compris, côté serveur) — envois automatiques décochés : à recocher après avoir adapté indicatif, pseudo, clé…
+    if (p === '/api/onlinelogs/copy' && req.method === 'POST') { const b = JSON.parse((await readBody(req, 2000)).toString('utf8') || '{}');
+      if (!NAME_RE.test(b.from || '') || b.from === dbName || !fs.existsSync(olFile(b.from))) return send(res, 404, { error: 'Ce carnet n’a pas de réglages à reprendre' });
+      const c = readJson(olFile(b.from)) || {}; for (const k of Object.keys(c)) if (c[k] && typeof c[k] === 'object') { if ('auto' in c[k]) c[k].auto = false; if ('autoGet' in c[k]) c[k].autoGet = false; if ('pcSign' in c[k]) c[k].pcSign = false; for (const f of ['last', 'lastsync', 'lastAuto', 'from']) delete c[k][f]; }
+      OL().writeRaw(c); return send(res, 200, { ok: true }); }
+    if (p === '/api/onlinelogs' && req.method === 'PUT') { olMain(); olog.save(JSON.parse((await readBody(req)).toString('utf8'))); return send(res, 200, olog.info()); }
     if (p === '/api/onlinelogs/onair' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')); try { return send(res, 200, await olog.onAir(b)); } catch (e) { return send(res, 200, { error: e.message }); } }
     if (p === '/api/n1mm' && req.method === 'PUT') {
       const b = JSON.parse((await readBody(req)).toString('utf8')), c = { enabled: !!b.enabled, port: Math.max(1024, Math.min(65535, +b.port || 12060)) };

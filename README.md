@@ -29,7 +29,8 @@ Fichiers : `public/guide.html` (français) et `public/guide-xx.html`. Dans l’a
 - **DX-Cluster**, cartes de bande, carte du monde, azimut.
 - **WSJT-X, JTDX, MSHV, JS8Call, N1MM** : QSO reçus en direct par UDP.
 - **Transceiver par CAT** (Web Serial, Chrome / Edge) : fréquence, mode, S-mètre, 2 VFO, split ; WinKeyer ; rotor.
-- **Carnets en ligne** : LoTW (avec signature TQSL automatique par le PC), eQSL, Club Log (API à token), QRZ, HamQTH, HRDLOG.
+- **Carnets en ligne** : LoTW (avec signature TQSL automatique par le PC), eQSL, Club Log (API à token), QRZ, HamQTH, HRDLOG, HAMLOG.EU, HAMLOG.ONLINE — **comptes propres à chaque carnet** (ex. ON6DP et OP0P : LoTW, eQSL… séparés ; un carnet sans réglages n’envoie rien).
+- **Programmes externes (API)** : plusieurs clés nommées (JTDX-ON, PC…), chacune pouvant être liée à un carnet.
 - **Synchronisation avec Swisslog sur le PC**, dans les deux sens (petit programme Windows, mise à jour automatique).
 - **Comptes** : inscription avec confirmation par e-mail, un log séparé par inscrit, accord de l’administrateur.
 - **7 langues** : français, nederlands, english, deutsch, español, italiano, português.
@@ -68,6 +69,17 @@ cd /home/on6dp/web-swisslog && git pull && bash install.sh
 ```
 puis Ctrl+F5 dans le navigateur. La version s’affiche dans la barre de titre ; l’historique est dans Aide › Nouveautés du log web.
 Les données Swisslog (table des pays, statistiques, listes de membres) se mettent à jour seules chaque nuit.
+
+## Version Windows (PC)
+
+Un installateur Windows (`SWISSLOG-Web-Setup-<version>.exe`, onglet **Releases** du dépôt) installe SWISSLOG Web sur un PC, sans VPS :
+Node.js et SQLite inclus, service Windows « SWISSLOG Web », adresse `http://localhost:9100` (joignable seulement depuis ce PC),
+données dans `C:\ProgramData\SWISSLOG Web\data`. Il est reconstruit à chaque version par GitHub Actions (`.github/workflows/windows.yml`).
+
+**Fichier › Synchroniser avec un SWISSLOG Web en ligne** relie la version PC au log en ligne (adresse + clé de *Programmes externes (API)*) :
+une ligne par carnet (ex. ON6DP ↔ ON6DP, OP0P ↔ OP0P), échange des nouveaux QSO toutes les minutes dans les deux sens, doublons ignorés,
+carnet en ligne créé au premier passage s’il n’existe pas, refus d’un carnet dont l’indicatif n’est pas celui du carnet en ligne,
+tables de référence (statistiques, table des pays, cty.dat) recopiées une fois par jour.
 
 ## Ports réseau (selon les fonctions utilisées)
 ```
