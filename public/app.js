@@ -7340,6 +7340,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.24'),
+    el('ul', {}, ['Version PC : au lieu de « mdbtools absent du serveur », un message explique que les bases Access (.mdb) de Swisslog se lisent dans le log en ligne, et que le résultat arrive ensuite sur le PC par la synchronisation'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.23'),
     el('ul', {}, ['Statistique (nouveau) › Sélectionner le rapport : les définitions de diplômes (DIG, DFCF, IOTA, DXCC Full…) n’y apparaissent plus ; elles restent dans Outils › Diplômes'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.22'),

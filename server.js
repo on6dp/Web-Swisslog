@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '3.23'; // à augmenter à chaque mise à jour publiée
+const VERSION = '3.24'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-10'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -341,6 +341,9 @@ async function runBackup(job, { carnet, name, format, description, segMo }) {
 }
 // ---------------------------------------------------------------- import d'une base Swisslog (Fichier › Importation QSO's › BD SWISSLOG)
 const DXCC_JSON = path.join(DATA, 'dxcc-swisslog.json');
+// bases Access (.mdb) : lues avec mdbtools, présent sur le serveur Linux du log en ligne mais pas sur la version PC
+const MDB_MSG = WINPC ? 'Version PC : les bases Access (.mdb) de Swisslog ne peuvent pas être lues ici. Faites cette opération dans le log en ligne : le résultat (QSO, base des statistiques, informations des diplômes) arrive ensuite sur ce PC par la synchronisation.'
+  : 'mdbtools absent du serveur : sudo apt install -y mdbtools sqlite3';
 const fileKind = (f) => {
   const b = Buffer.alloc(32); const fd = fs.openSync(f, 'r'); fs.readSync(fd, b, 0, 32, 0); fs.closeSync(fd);
   if (b.toString('latin1', 0, 16) === 'SQLite format 3\0') return 'sqlite';
@@ -454,7 +457,7 @@ const STATV_FILE = path.join(DATA, 'swlstat-version.json');
 const statVersion = () => { try { return JSON.parse(fs.readFileSync(STATV_FILE, 'utf8')); } catch (_) { return {}; } };
 async function statUpdateOnline() {
   if (statJob && statJob.phase !== 'terminé' && statJob.phase !== 'erreur') throw new Error('Un chargement est déjà en cours');
-  if (!mdbAvailable()) throw new Error('mdbtools absent du serveur : sudo apt install -y mdbtools sqlite3');
+  if (!mdbAvailable()) throw new Error(MDB_MSG);
   const job0 = statJob = { phase: 'téléchargement', pct: 0, text: 'Téléchargement de Swlstat.zip…', warnings: [], name: 'Swlstat.zip' };
   (async () => {
     const r = await fetch('https://www.swisslogforwindows.com/Download/Swlstat.zip', { signal: AbortSignal.timeout(600000) }); if (!r.ok) throw new Error('swisslogforwindows.com : HTTP ' + r.status);
@@ -891,7 +894,7 @@ async function swlstatMdb(j) {
   const file = path.join(DATA, '.swlstat-cache.mdb'); fs.writeFileSync(file, z.data); swlstatCache = { file, t: Date.now() }; return file;
 }
 function awinfoUpdate(tables) {
-  if (!mdbAvailable()) throw new Error('mdbtools absent du serveur : sudo apt install -y mdbtools sqlite3');
+  if (!mdbAvailable()) throw new Error(MDB_MSG);
   const want = [...new Set(tables.map((t) => String(t).toUpperCase()).filter((t) => /^INF_[A-Z0-9_]+$/.test(t)))]; if (!want.length) throw new Error('Aucune liste choisie');
   return qsync.run('awinfo', async (j) => {
     j.title = 'Mettre à jour information de diplômes (internet)';
@@ -2438,7 +2441,7 @@ const server = http.createServer(async (req, res) => {
     }
     // ---------- tables d'une base Access quelconque (Importe fichiers Access/DBase/Paradox)
     if (p === '/api/mdb/open' && req.method === 'POST') {
-      if (!mdbAvailable()) return send(res, 400, { error: 'mdbtools absent du serveur : sudo apt install -y mdbtools sqlite3' });
+      if (!mdbAvailable()) return send(res, 400, { error: MDB_MSG });
       const token = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
       const dir = path.join(DATA, '.mdb-' + token); fs.mkdirSync(dir, { recursive: true });
       const f = path.join(dir, 'source.mdb');
@@ -2507,7 +2510,7 @@ const server = http.createServer(async (req, res) => {
       try { await saveBody(req, raw); } catch (e) { fs.rmSync(dir, { recursive: true, force: true }); return send(res, 400, { error: e.message }); }
       const kind = fileKind(raw);
       if (!kind) { fs.rmSync(dir, { recursive: true, force: true }); return send(res, 400, { error: "Ce fichier n'est ni une base Swisslog (.mdb) ni une base convertie (.sqlite)" }); }
-      if (kind === 'mdb' && !mdbAvailable()) { fs.rmSync(dir, { recursive: true, force: true }); return send(res, 400, { error: 'mdbtools et sqlite3 ne sont pas installés sur le serveur : sudo apt install -y mdbtools sqlite3' }); }
+      if (kind === 'mdb' && !mdbAvailable()) { fs.rmSync(dir, { recursive: true, force: true }); return send(res, 400, { error: MDB_MSG }); }
       swl = { dir, name: String(u.searchParams.get('name') || 'source').slice(0, 200), kind, file: kind === 'sqlite' ? raw : path.join(dir, 'carnet.sqlite'), info: null };
       const job = swl.job = { action: 'chargement', phase: kind === 'mdb' ? 'conversion' : 'analyse', pct: 0, text: '', log: [], warnings: [] };
       (async () => {
@@ -2541,7 +2544,7 @@ const server = http.createServer(async (req, res) => {
         const src = path.join(dir, 'source'); await saveBody(req, src, 200 * 1024 ** 2);
         const kind = fileKind(src);
         let file = src;
-        if (kind === 'mdb') { if (!mdbAvailable()) throw new Error('mdbtools et sqlite3 absents du serveur'); file = path.join(dir, 'ctry.sqlite'); await convertMdb(src, file, ['DXCC_TAB']); }
+        if (kind === 'mdb') { if (!mdbAvailable()) throw new Error(MDB_MSG); file = path.join(dir, 'ctry.sqlite'); await convertMdb(src, file, ['DXCC_TAB']); }
         else if (kind !== 'sqlite') throw new Error("Ce fichier n'est pas Swlctry.mdb");
         const c = new DatabaseSync(file, { readOnly: true }); const map = {};
         for (const r of c.prepare('SELECT DXCC_ABBR, DXCC_CODE FROM DXCC_TAB').all()) if (r.DXCC_ABBR && +r.DXCC_CODE) map[String(r.DXCC_ABBR).toUpperCase()] = +r.DXCC_CODE;
@@ -3424,7 +3427,7 @@ const server = http.createServer(async (req, res) => {
       try { await saveBody(req, raw); } catch (e) { fs.rmSync(dir, { recursive: true, force: true }); return send(res, 400, { error: e.message }); }
       const kind = fileKind(raw);
       if (!kind) { fs.rmSync(dir, { recursive: true, force: true }); return send(res, 400, { error: "Ce fichier n'est ni une base Access (.mdb) ni une base SQLite" }); }
-      if (kind === 'mdb' && !mdbAvailable()) { fs.rmSync(dir, { recursive: true, force: true }); return send(res, 400, { error: 'mdbtools absent du serveur : sudo apt install -y mdbtools sqlite3' }); }
+      if (kind === 'mdb' && !mdbAvailable()) { fs.rmSync(dir, { recursive: true, force: true }); return send(res, 400, { error: MDB_MSG }); }
       loadStatSource(dir, raw, kind, String(u.searchParams.get('name') || '').slice(0, 200));
       return send(res, 200, { ok: true });
     }
@@ -3631,7 +3634,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/ctry/update-online') {
       if (req.method === 'GET') return send(res, 200, { job: ctryJob, version: (() => { try { return JSON.parse(fs.readFileSync(CTRYV_FILE, 'utf8')); } catch (_) { return {}; } })() });
       if (ctryJob && !ctryJob.done) return send(res, 409, { error: 'Une mise à jour est déjà en cours' });
-      if (!mdbAvailable()) return send(res, 409, { error: 'mdbtools absent du serveur : sudo apt install -y mdbtools sqlite3' });
+      if (!mdbAvailable()) return send(res, 409, { error: MDB_MSG });
       ctryUpdateOnline();
       return send(res, 200, { ok: true });
     }
