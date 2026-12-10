@@ -5430,7 +5430,7 @@ async function winStatNew(classic) {
   let stats = []; try { stats = (await api('/api/statdb')).stats || []; } catch (_) {}
   if (!stats.some((s) => /^DXCC$/i.test(s.name))) stats.unshift({ type: 'S', name: 'DXCC', description: 'DXCC award' });
   stats.sort((a, b) => a.name.localeCompare(b.name, 'fr', { numeric: true }));
-  let reps = JSON.parse(JSON.stringify(CONFIG.statreps || [])), curStat = store.get('statCur', 'DXCC'), cur = reps.find((r) => r.name === store.get('statRep', '')) || reps[0] || null, dirty = false;
+  let reps = JSON.parse(JSON.stringify(CONFIG.statreps || [])), curStat = store.get('statCur', 'DXCC'), cur = reps.find((r) => r.name === store.get('statRep', '') && !(r.repid && r.statid)) || reps.find((r) => !(r.repid && r.statid)) || null, dirty = false;
   const msg = el('div', { class: 'gmsg', 'aria-live': 'polite' });
   const statList = el('div', { class: 'stlist', role: 'listbox', 'aria-label': 'Sélectionner une statistique' });
   const open = store.get('statOpen', { P: false, S: true });
@@ -5439,7 +5439,8 @@ async function winStatNew(classic) {
   const grp = (k, t) => { const l = stats.filter((s) => (s.type === 'P' ? 'P' : 'S') === k); return [el('div', { class: 'stgrp', role: 'button', tabindex: 0, onclick: () => { open[k] = !open[k]; store.set('statOpen', open); drawStats(); } }, `${open[k] ? '⊟' : '⊞'} ${t} (${l.length})`), ...(open[k] ? l.map(item) : [])]; };
   const drawStats = () => statList.replaceChildren(...grp('P', 'Privé'), ...grp('S', 'Standard'));
   const repList = el('div', { class: 'stlist small', role: 'listbox', 'aria-label': 'Sélectionner le rapport' });
-  const drawReps = () => repList.replaceChildren(el('div', { class: 'stgrp' }, '⊟ Privé'), ...[...reps].sort((x, y) => x.name.localeCompare(y.name, 'fr', { numeric: true })).map((r) => el('div', { class: 'sti' + (r === cur ? ' cur' : ''), role: 'option', tabindex: 0, onclick: () => { takeForm(); if (cur && !cur.name) reps = reps.filter((x) => x !== cur); cur = r; fill(); drawReps(); } }, r.name || '(sans nom)')));
+  // les définitions de diplômes (avec une statistique : DIG, DFCF, IOTA, DXCC Full…) appartiennent à la fenêtre Diplômes, pas aux rapports de statistiques
+  const drawReps = () => repList.replaceChildren(el('div', { class: 'stgrp' }, '⊟ Privé'), ...[...reps].filter((r) => !(r.repid && r.statid)).sort((x, y) => x.name.localeCompare(y.name, 'fr', { numeric: true })).map((r) => el('div', { class: 'sti' + (r === cur ? ' cur' : ''), role: 'option', tabindex: 0, onclick: () => { takeForm(); if (cur && !cur.name) reps = reps.filter((x) => x !== cur); cur = r; fill(); drawReps(); } }, r.name || '(sans nom)')));
   const fName = el('input', { 'aria-label': 'Nom', oninput: () => { dirty = true; } }), fDesc = el('input', { 'aria-label': 'Descr', oninput: () => { dirty = true; } });
   const BANDS = [...(CONFIG.bands || []).map((b) => b[0]), ...(CONFIG.repbands || []).map((g) => g.name)], MODES = [...(CONFIG.modes || []).map((m) => m[0]), ...(CONFIG.repmodes || []).map((g) => g.name)];
   const checks = (list) => { const m = new Map(); const box = el('div', { class: 'stchecks' }, ...list.map((n) => { const c = el('input', { type: 'checkbox', onchange: () => { dirty = true; } }); m.set(n, c); return el('label', { class: 'chk' }, c, ' ' + n); })); return { box, m }; };
@@ -7339,6 +7340,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.23'),
+    el('ul', {}, ['Statistique (nouveau) › Sélectionner le rapport : les définitions de diplômes (DIG, DFCF, IOTA, DXCC Full…) n’y apparaissent plus ; elles restent dans Outils › Diplômes'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.22'),
     el('ul', {}, ['Statistiques : le « Contrôle SQL » de Swisslog est maintenant lu en entier (AND, OR, NOT, parenthèses, LIKE / NOT LIKE, BETWEEN, dates, LoTW reçu, mode, satellite, eQSL AG) — DXCC-LOTW, DXCC-SSB / CW / RTTY, WAS-LOTW, WAE-SSB / CW / RTTY, WAZ-LOTW, IOTA-LOTW, eWPX… comptaient 0 QSO', 'WPX, WPX-QSL, WPX-LOTW, GAPA : préfixe WPX repris de la base Swisslog (Compléter les QSO existants)', 'Références dans un autre format que la table d’information (DCI : AG001 ↔ DCI-AG001 ; ancienne référence OLD_REF / ANTIGUA_REF) : le QSO est compté sur la bonne ligne et le nom de la référence s’affiche', 'Administration des diplômes : le contrôle par pays (P_DXCC) des statistiques fonctionne de nouveau'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.21'),
