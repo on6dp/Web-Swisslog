@@ -1535,6 +1535,7 @@ async function winMirror() {
   const st = el('div', { class: 'gmsg' }), box = el('div', {});
   const show = (c) => { const L = c.last || {};
     for (const r of pairsBox.children) { const P = (c.pairs || []).find((x) => x.local === r._local()); r._info.replaceChildren(!P ? '' : el('span', {}, `${(P.count || 0).toLocaleString('fr-BE')} QSO — ${TR_('Dernier passage')} : ${fdt(P.last && P.last.at)}${P.last && !P.last.error ? ` (${P.last.pulled || 0} ${TR_('reçus')}, ${P.last.pushed || 0} ${TR_('envoyés')})` : ''}`),
+      P && P.progress ? el('div', { style: 'color:#1d4ed8;font-weight:700' }, `⏳ ${TR_('en cours')} : ${(P.progress.pulled || 0).toLocaleString('fr-BE')} ${TR_('reçus')}, ${(P.progress.dups || 0).toLocaleString('fr-BE')} ${TR_('doublons ignorés')} — ${TR_('relu jusqu’au n°')} ${(P.progress.upto || 0).toLocaleString('fr-BE')} / ${(P.progress.max || 0).toLocaleString('fr-BE')}`) : '',
       P && P.lastError ? el('div', { style: 'color:#b91c1c;font-weight:700' }, '✖ ' + errTxt(P.lastError)) : ''); }
     box.replaceChildren(el('div', { class: 'olr awbar', style: 'flex-wrap:wrap' }, el('b', {}, 'État : '),
       el('span', {}, c.active && c.hasKey ? TR_('active') + ` — ${TR_('toutes les')} ${c.minutes || 1} min` : TR_('arrêtée')),
@@ -1545,6 +1546,8 @@ async function winMirror() {
   show(C);
   const save = async (extra = {}) => { const r = await jpost('/api/mirror/conf', { url: url.value, key: key.value, pairs: pairsGet(), active: act.checked, pullAll: all.checked, pushExisting: ex.checked, minutes: +mins.value, ...extra }); key.value = ''; key.placeholder = r.hasKey ? '●●●●●● (enregistrée)' : TR_('collez la clé ici'); return r; };
   const refresh = async () => { try { show(await api('/api/mirror/status')); } catch (_) {} };
+  // la fenêtre se met à jour toute seule (nombre de QSO, passage en cours) tant qu'elle est ouverte
+  const live = setInterval(() => { if (!wins.has(id)) return clearInterval(live); refresh(); }, 4000);
   makeWin(id, 'Synchroniser avec un SWISSLOG Web en ligne', el('div', { class: 'qsw', style: 'gap:8px' },
     el('div', { class: 'qph' }, 'Ce log et un SWISSLOG Web en ligne (par ex. swisslog.on6dp.be) s’échangent leurs nouveaux QSO, toutes les minutes.'),
     el('div', { class: 'olf', style: 'align-items:stretch;gap:6px' },
@@ -7220,6 +7223,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.99'),
+    el('ul', {}, ['Fenêtre de synchronisation : mise à jour toute seule toutes les 4 secondes (nombre de QSO de chaque carnet) et avancement du passage en cours (« ⏳ en cours : … reçus, … doublons ignorés — relu jusqu’au n° … / … »)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.98'),
     el('ul', {}, ['Synchronisation « par exemplaire » (comme l’import ADIF) : une fiche présente 2 fois en ligne (activation de 2 châteaux à la même heure…) arrive 2 fois sur le PC, et inversement, même si rien ne distingue les deux fiches', 'Version PC : chaque carnet synchronisé relit une fois le log en ligne (2.98 ou plus) pour récupérer ces QSO'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.97'),

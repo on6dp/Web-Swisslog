@@ -2039,6 +2039,10 @@ Object.assign(I18N_WIN, {
 "y étaient déjà (retirés d’ici seulement)":["were already there (only removed here)","waren schon dort (nur hier entfernt)","ya estaban allí (solo quitados de aquí)","c’erano già (solo tolti da qui)","já lá estavam (apenas retirados daqui)","waren er al (alleen hier verwijderd)"],
 "Déplacer":["Move","Verschieben","Mover","Sposta","Mover","Verplaatsen"],
 });
+Object.assign(I18N_WIN, {
+"relu jusqu’au n°":["read up to no.","gelesen bis Nr.","leído hasta el n.º","letto fino al n.","lido até ao n.º","gelezen tot nr."],
+"en cours":["in progress","läuft","en curso","in corso","em curso","bezig"],
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire

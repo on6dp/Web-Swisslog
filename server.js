@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '2.98'; // à augmenter à chaque mise à jour publiée
+const VERSION = '2.99'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1389,7 +1389,7 @@ async function mirrorPair(c, P) {
     for (let page = 0; page < 25; page++) {
       const j = await F(`/api/ext/qso?mirror=1&limit=2000&after=${pullAfter}`), recs = parseAdif(j.adif || '');
       if (recs.length) { D.exec('BEGIN'); try { for (const r of recs) { const occ = takeOcc(r), x = logRealtime(adifToRow(r), 'mirror', { noUpload: true, mark: 'mirror', quiet: true, d: D, ins, occ }); if (x && x.id) st.pulled++; else if (x && x.dup) st.dups++; } } finally { D.exec('COMMIT'); } }
-      const before = pullAfter; pullAfter = Math.max(pullAfter, +j.upto || 0); mirrorPairSave(P.local, { pullAfter });
+      const before = pullAfter; pullAfter = Math.max(pullAfter, +j.upto || 0); mirrorPairSave(P.local, { pullAfter, progress: { at: new Date().toISOString(), pulled: st.pulled, dups: st.dups, upto: pullAfter, max: +j.max || 0 } }); // avancement visible dans la fenêtre
       if (!recs.length || pullAfter === before) break;
     }
     // envoi des QSO faits ici
@@ -1401,9 +1401,9 @@ async function mirrorPair(c, P) {
       st.pushed += +j.added || 0; st.dups += +j.duplicates || 0; pushAfter = rows[rows.length - 1].id; mirrorPairSave(P.local, { pushAfter });
     }
     const cur = (mirrorConf().pairs.find((x) => x.local === P.local)) || {};
-    mirrorPairSave(P.local, { pullAfter, pushAfter, last: st, lastOk: at, lastError: null, pulledTotal: (cur.pulledTotal || 0) + st.pulled, pushedTotal: (cur.pushedTotal || 0) + st.pushed });
+    mirrorPairSave(P.local, { progress: null, pullAfter, pushAfter, last: st, lastOk: at, lastError: null, pulledTotal: (cur.pulledTotal || 0) + st.pulled, pushedTotal: (cur.pushedTotal || 0) + st.pushed });
     if (st.pulled && P.local === dbName) sse('udplog', { call: `${st.pulled} QSO venus du log en ligne`, src: 'mirror' });
-  } catch (e) { st.error = e.name === 'TimeoutError' ? 'délai dépassé' : e.message; st.code = e.code; if (e.info) st.info = e.info; mirrorPairSave(P.local, { last: st, lastError: { at, msg: st.error, code: e.code, ...(e.info || {}) } }); }
+  } catch (e) { st.error = e.name === 'TimeoutError' ? 'délai dépassé' : e.message; st.code = e.code; if (e.info) st.info = e.info; mirrorPairSave(P.local, { progress: null, last: st, lastError: { at, msg: st.error, code: e.code, ...(e.info || {}) } }); }
   finally { try { D.close(); } catch (_) {} }
   return st;
 }
