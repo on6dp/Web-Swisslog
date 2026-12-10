@@ -7339,6 +7339,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.22'),
+    el('ul', {}, ['Statistiques : le « Contrôle SQL » de Swisslog est maintenant lu en entier (AND, OR, NOT, parenthèses, LIKE / NOT LIKE, BETWEEN, dates, LoTW reçu, mode, satellite, eQSL AG) — DXCC-LOTW, DXCC-SSB / CW / RTTY, WAS-LOTW, WAE-SSB / CW / RTTY, WAZ-LOTW, IOTA-LOTW, eWPX… comptaient 0 QSO', 'WPX, WPX-QSL, WPX-LOTW, GAPA : préfixe WPX repris de la base Swisslog (Compléter les QSO existants)', 'Références dans un autre format que la table d’information (DCI : AG001 ↔ DCI-AG001 ; ancienne référence OLD_REF / ANTIGUA_REF) : le QSO est compté sur la bonne ligne et le nom de la référence s’affiche', 'Administration des diplômes : le contrôle par pays (P_DXCC) des statistiques fonctionne de nouveau'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.21'),
     el('ul', {}, ['Statistiques : les contrôles SQL avec « NOT IN » sont maintenant compris ; la statistique US_COUNTIES (P_REGION NOT IN (\'DC\', \'AE\')) ne comptait plus aucun QSO — elle recense de nouveau les comtés des USA'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.20'),

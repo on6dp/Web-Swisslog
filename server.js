@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '3.21'; // à augmenter à chaque mise à jour publiée
+const VERSION = '3.22'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-10'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -983,11 +983,12 @@ function awardData(repid, o = {}) {
   const stat = statNameById(aw.statid), K = statMatrix.keyer({ db, swlctry, statdb, sdb: sdbOpen(), lookupCty, stat });
   const ctrl = new Map(db.prepare('SELECT qso, status, submit, credit FROM award_ctrl WHERE repid=?').all(+repid).map((r) => [r.qso, r]));
   const bands = aw.bands.length ? aw.bands : ['ALLBands'], modes = aw.modes.length ? aw.modes : ['Mixed'], rows = [], keysDone = new Map();
-  for (const q of db.prepare('SELECT id, call, qso_date, band, mode, qsl_rcvd, lotw_rcvd, eqsl_rcvd, cqz, ituz, iota, cont, gridsquare, wwff, dxcc, country, extra FROM qso').iterate()) {
+  const awDx = statMatrix.makeDxKey(swlctry, lookupCty);
+  for (const q of db.prepare('SELECT id, call, qso_date, band, mode, qsl_rcvd, lotw_rcvd, eqsl_rcvd, cqz, ituz, iota, cont, gridsquare, wwff, dxcc, country, prop_mode, extra FROM qso').iterate()) {
     let x = {}; if (q.extra) { try { x = JSON.parse(q.extra); } catch (_) {} }
     const b = String(q.band || '').toLowerCase(), m = statMatrix.modeOf(q), sm = statMatrix.subOf(q, x);
     const qb = bands.map((e) => awBand(e, b)), qm = modes.map((e) => awMode(e, m, sm)); if (!qb.some(Boolean) || !qm.some(Boolean)) continue;
-    if (K.checks.length && !K.checks.every((c) => { const v = String(statMatrix.swlValue(q, x, c.field, () => null) ?? '').toUpperCase(); return c.neg ? !c.vals.includes(v) : c.vals.includes(v); })) continue;
+    if (K.check && !K.check(q, x, awDx)) continue;
     const k = K.keyOf(q, x); if (!k) continue;
     const c = ctrl.get(q.id), card = q.qsl_rcvd === 'Y', lotw = q.lotw_rcvd === 'Y';
     if (c && c.status >= 10 && c.status <= 12) keysDone.set(k, Math.max(keysDone.get(k) || 0, c.status));
@@ -3542,11 +3543,11 @@ const server = http.createServer(async (req, res) => {
       if (!/^(P_DIPL_\d{1,2}|C_SP\d{1,2})$/.test(nf)) return send(res, 400, { error: 'Nouveau champ invalide' });
       const def = s.prepare('SELECT * FROM PRIV_STAT WHERE NAME = ?').get(String(b.name || '')); if (!def) return send(res, 404, { error: 'statistique privée introuvable' });
       const of = String(def.FIELD || '').replace(/^.*\./, '').toUpperCase(), xk = (f) => (f.startsWith('C_SP') ? 'app_swisslog_c_sp' + f.slice(4) : 'app_swisslog_p_dipl_' + f.slice(7));
-      const checks = statMatrix.parseCheck(def.CHECKSQL), dxKey = statMatrix.makeDxKey(swlctry, lookupCty), ok = xk(of), nk = xk(nf); let n = 0;
+      const chk = statMatrix.checker(def.CHECKSQL), dxKey = statMatrix.makeDxKey(swlctry, lookupCty), ok = xk(of), nk = xk(nf); let n = 0;
       const up = db.prepare('UPDATE qso SET extra=? WHERE id=?');
       db.exec('BEGIN');
-      try { for (const q of db.prepare("SELECT id, call, qso_date, dxcc, cont, cqz, ituz, iota, gridsquare, wwff, extra FROM qso WHERE extra LIKE ?").iterate('%' + ok + '%')) { let x; try { x = JSON.parse(q.extra) || {}; } catch (_) { continue; }
-          if (!x[ok]) continue; if (checks.length && !checks.every((c) => { const val = String(statMatrix.swlValue(q, x, c.field, dxKey) ?? '').toUpperCase(); return c.neg ? !c.vals.includes(val) : c.vals.includes(val); })) continue;
+      try { for (const q of db.prepare("SELECT id, call, qso_date, band, mode, qsl_rcvd, lotw_rcvd, eqsl_rcvd, prop_mode, dxcc, cont, cqz, ituz, iota, gridsquare, wwff, extra FROM qso WHERE extra LIKE ?").iterate('%' + ok + '%')) { let x; try { x = JSON.parse(q.extra) || {}; } catch (_) { continue; }
+          if (!x[ok]) continue; if (!chk(q, x, dxKey)) continue;
           x[nk] = x[ok]; delete x[ok]; up.run(JSON.stringify(x), q.id); n++; }
         db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
       s.prepare('UPDATE PRIV_STAT SET FIELD = ? WHERE NAME = ?').run(nf, def.NAME);

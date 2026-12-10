@@ -350,6 +350,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li>Ficheiro › Importação de QSO › BD SWISSLOG › <b>🧩 Completar os QSO existentes</b>: não acrescenta QSO; preenche os campos vazios dos QSO do diário (Região, Sub-região, IOTA, referências de diplomas, datas QSL…) com os da base Swisslog .mdb — útil quando o diário vem de uma exportação ADIF incompleta. Janela QSO › <b>Região</b>: uma região por linha, com botão ▾.</li>
 <li>BD SWISSLOG › Completar: o relatório mostra primeiro Região, Sub-região, IOTA e referências de diplomas, depois o número de campos internos do Swisslog retomados (números de sequência, condições… sem efeito nas estatísticas).</li>
 <li>Estatísticas: o «Controlo SQL» aceita também <b>NOT IN</b> (US_COUNTIES: P_REGION NOT IN ('DC', 'AE')).</li>
+<li>Estatísticas: o <b>Controlo SQL</b> do Swisslog é lido por inteiro (AND, OR, NOT, LIKE, BETWEEN, datas, LoTW recebido, modo, satélite); uma referência escrita noutro formato que a tabela de informação (AG001 ↔ DCI-AG001, referência antiga) é contada na linha certa, com o seu nome.</li>
 </ul>
 <h3>Senhas guardadas (👁)</h3>
 <p>Uma senha ou chave guardada nunca é enviada ao navegador. O botão <b>👁</b> num campo vazio «(guardada)» pede a sua <b>senha de acesso ao SWISSLOG Web</b> e depois mostra o valor guardado. 5 erros: 15 minutos de espera.</p>

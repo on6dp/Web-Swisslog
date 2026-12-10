@@ -350,6 +350,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li>File › QSO import › SWISSLOG DB › <b>🧩 Complete existing QSOs</b>: adds no QSO; fills the empty fields of the logbook QSOs (Region, Sub-region, IOTA, award references, QSL dates…) with those of the Swisslog .mdb database — useful when the logbook came from an incomplete ADIF export. QSO window › <b>Region</b>: one region per line, with a ▾ button.</li>
 <li>SWISSLOG DB › Complete: the report first shows Region, Sub-region, IOTA and award references, then the number of internal Swisslog fields taken (sequence numbers, conditions… with no effect on the statistics).</li>
 <li>Statistics: the “SQL check” also accepts <b>NOT IN</b> (US_COUNTIES: P_REGION NOT IN ('DC', 'AE')).</li>
+<li>Statistics: the Swisslog <b>SQL check</b> is read in full (AND, OR, NOT, LIKE, BETWEEN, dates, LoTW received, mode, satellite); a reference entered in another format than the information table (AG001 ↔ DCI-AG001, old reference) is counted on the right line, with its name.</li>
 </ul>
 <h3>Saved passwords (👁)</h3>
 <p>A saved password or key is never sent to the browser. The <b>👁</b> button on an empty “(saved)” field asks for your <b>SWISSLOG Web login password</b>, then shows the saved value. 5 errors: 15 minutes wait.</p>

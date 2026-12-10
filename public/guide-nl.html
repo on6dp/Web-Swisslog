@@ -350,6 +350,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li>Bestand › QSO-import › SWISSLOG-DB › <b>🧩 Bestaande QSO's aanvullen</b>: voegt geen QSO toe; vult de lege velden van de QSO's (Regio, Subregio, IOTA, diplomareferenties, QSL-data…) aan uit de Swisslog-database .mdb — handig als het logboek uit een onvolledige ADIF-export komt. QSO-venster › <b>Regio</b>: één regio per regel, met knop ▾.</li>
 <li>SWISSLOG-DB › Aanvullen: het verslag toont eerst Regio, Subregio, IOTA en diplomareferenties, daarna het aantal overgenomen interne Swisslog-velden (volgnummers, condities… zonder invloed op de statistieken).</li>
 <li>Statistieken: de „SQL-controle” begrijpt ook <b>NOT IN</b> (US_COUNTIES: P_REGION NOT IN ('DC', 'AE')).</li>
+<li>Statistieken: de <b>SQL-controle</b> van Swisslog wordt volledig gelezen (AND, OR, NOT, LIKE, BETWEEN, data, LoTW ontvangen, mode, satelliet); een referentie in een ander formaat dan de infotabel (AG001 ↔ DCI-AG001, oude referentie) wordt op de juiste regel geteld, met haar naam.</li>
 </ul>
 <h3>Opgeslagen wachtwoorden (👁)</h3>
 <p>Een opgeslagen wachtwoord of sleutel wordt nooit naar de browser gestuurd. De knop <b>👁</b> op een leeg veld „(opgeslagen)” vraagt uw <b>SWISSLOG Web-aanmeldwachtwoord</b> en toont daarna de opgeslagen waarde. 5 fouten: 15 minuten wachten.</p>

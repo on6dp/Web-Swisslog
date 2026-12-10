@@ -350,6 +350,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li>File › Importazione QSO › BD SWISSLOG › <b>🧩 Completare i QSO esistenti</b>: non aggiunge QSO; riempie i campi vuoti dei QSO del registro (Regione, Sottoregione, IOTA, referenze diplomi, date QSL…) con quelli della base Swisslog .mdb — utile quando il registro viene da un’esportazione ADIF incompleta. Finestra QSO › <b>Regione</b>: una regione per riga, con pulsante ▾.</li>
 <li>BD SWISSLOG › Completare: il resoconto mostra prima Regione, Sottoregione, IOTA e referenze diplomi, poi il numero di campi interni di Swisslog ripresi (numeri di sequenza, condizioni… senza effetto sulle statistiche).</li>
 <li>Statistiche: il «Controllo SQL» accetta anche <b>NOT IN</b> (US_COUNTIES: P_REGION NOT IN ('DC', 'AE')).</li>
+<li>Statistiche: il <b>Controllo SQL</b> di Swisslog è letto per intero (AND, OR, NOT, LIKE, BETWEEN, date, LoTW ricevuto, modo, satellite); una referenza scritta in un formato diverso dalla tabella informativa (AG001 ↔ DCI-AG001, vecchia referenza) è contata sulla riga giusta, con il suo nome.</li>
 </ul>
 <h3>Password salvate (👁)</h3>
 <p>Una password o una chiave salvata non viene mai inviata al browser. Il pulsante <b>👁</b> su un campo vuoto «(salvata)» chiede la <b>password di accesso a SWISSLOG Web</b>, poi mostra il valore salvato. 5 errori: 15 minuti di attesa.</p>
