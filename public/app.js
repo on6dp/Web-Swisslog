@@ -339,10 +339,10 @@ const MENUS = () => ({
       const id = 'rsprog', bar = el('div', { class: 'qsbar sgbar' }, el('div')), pct = el('div', { class: 'uplpct' }, '0%'), cnt = el('div', { class: 'gmsg', style: 'text-align:center' });
       let r; try { r = await jpost('/api/resequence', {}); } catch (e) { return alertWin(e.message); }
       makeWin(id, 'Les QSOs sont à nouveau séquencés', el('div', { class: 'qsw statupd' }, cnt, el('div', { class: 'uplbar' }, bar, pct)), { w: 560, x: 320, y: 140 });
-      await new Promise((done) => { const t = setInterval(async () => { const j = await api('/api/resequence').catch(() => null); if (!j) return;
+      await new Promise((done) => { let fin = false, busy = false; const t = setInterval(async () => { if (fin || busy) return; busy = true; const j = await api('/api/resequence').catch(() => null); busy = false; if (!j || fin) return; // une seule demande à la fois : le séquençage occupe le serveur, les réponses arrivaient ensemble
         const p = j.phase === 'copie' ? Math.round((j.pct || 0) * 0.5) : j.phase === 'tri' ? 50 + Math.round((j.pct || 0) / 2) : 100;
         bar.firstChild.style.width = p + '%'; pct.textContent = p + '%'; cnt.textContent = j.phase === 'copie' ? 'Copie de sécurité…' : `${Math.round((p / 100) * r.total).toLocaleString('fr-BE')}/${r.total.toLocaleString('fr-BE')}`;
-        if (j.done) { clearInterval(t); closeWin(id); if (j.error) alertWin('Erreur : ' + j.error); else infoWin(`La table du Carnet de trafic a été triée avec succès !${j.changed ? `\n${j.changed.toLocaleString('fr-BE')} QSO renumérotés (n° 1 = le plus ancien). Copie de sécurité : ${j.backup}.` : ''}`); done(); } }, 700); });
+        if (j.done) { fin = true; clearInterval(t); closeWin(id); if (j.error) alertWin('Erreur : ' + j.error); else infoWin(`La table du Carnet de trafic a été triée avec succès !${j.changed ? `\n${j.changed.toLocaleString('fr-BE')} QSO renumérotés (n° 1 = le plus ancien). Copie de sécurité : ${j.backup}.` : ''}`); done(); } }, 700); });
       S.page = 0; load();
     })],
     ['Mise à zéro du compteur de BD', async () => { const c = await api('/api/dbcounter'); const next = (c.seq ?? c.max) + 1;
@@ -7340,6 +7340,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.29'),
+    el('ul', {}, ['Outils › Séquencer à nouveau les QSOs : le message « La table du Carnet de trafic a été triée avec succès » ne s’ouvre plus qu’une fois (il pouvait s’afficher 5 fois sur un gros log)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.28'),
     el('ul', {}, ['Outils › Séquencer à nouveau les QSOs avec la synchronisation : les QSO ne sont plus tous marqués « modifiés » (pas de renvoi des 165 000 QSO aux autres PC), les nouveaux QSO gardent des numéros plus grands que les anciens, les QSO pas encore envoyés le sont quand même ; quand le log en ligne est séquencé, les PC relisent une fois tout le log en ligne (doublons ignorés)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.27'),
