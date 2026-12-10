@@ -7317,6 +7317,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.15'),
+    el('ul', {}, ['Fenêtres d’ajout et d’édition de QSO : l’indicatif est affiché en caractères plus gras'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.14'),
     el('ul', {}, ['Edition de QSO « Toujours en premier plan » : les questions (« Confirme » pour le QTH, l’indicatif…) et les messages s’ouvrent maintenant au-dessus de la fenêtre ; avant, ils restaient cachés derrière et « Sauve » semblait ne rien faire'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.13'),

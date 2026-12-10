@@ -908,3 +908,6 @@ table.inflk tbody tr{cursor:pointer}table.inflk tbody tr.sel td{background:#1d4e
 
 .clfilt{display:flex;flex-direction:column;gap:3px}.clfrow{display:flex;flex-wrap:wrap;align-items:center;gap:3px}.clfrow b{min-width:62px;font-size:12px}
 .clf{padding:1px 7px!important;font-size:12px;font-weight:700;border-radius:8px;min-width:30px}.clf.on{background:#2563eb!important;color:#fff!important;border-color:#1d4ed8!important}.clf.all.on{background:#16a34a!important;border-color:#15803d!important}
+
+/* indicatif de la fenêtre QSO bien gras (comme Swisslog) */
+.qhead .callin,.qsobody input.callin{font-weight:900!important;-webkit-text-stroke:.6px currentColor;letter-spacing:.04em}
