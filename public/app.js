@@ -67,6 +67,17 @@ const simDate = () => { if (!SIM || SIM.mode === 'real') return new Date(); cons
   const iv = Math.max(1000, hms(SIM.interval)), n = Math.floor((Date.now() - SIM.t0) / iv); return new Date(base + n * hms(SIM.step)); };
 const utcNow = () => simDate().toISOString();
 const fmtDate = (d) => (d && d.length === 10 ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : d || '');
+// heure tapée → hh:mm ou hh:mm:ss (1238 → 12:38, 938 → 09:38, 123845 → 12:38:45) ; ok:false si impossible
+function normTime(s) { s = String(s || '').trim(); if (!s) return { ok: true, v: '' };
+  let h, m, x; const c = s.match(/^(\d{1,2})[:h.](\d{2})(?:[:.](\d{2}))?$/i), d = s.match(/^(\d{3,6})$/);
+  if (c) { h = +c[1]; m = +c[2]; x = c[3]; } else if (d) { const n = d[1]; if (n.length === 5) return { ok: false, v: s }; const hm = n.length <= 4 ? n.padStart(4, '0') : n.slice(0, 4); h = +hm.slice(0, 2); m = +hm.slice(2, 4); x = n.length === 6 ? n.slice(4, 6) : undefined; } else return { ok: false, v: s };
+  if (h > 23 || m > 59 || (x !== undefined && +x > 59)) return { ok: false, v: s };
+  const p = (n) => String(n).padStart(2, '0'); return { ok: true, v: `${p(h)}:${p(m)}${x !== undefined ? ':' + p(+x) : ''}` }; }
+// date tapée → jj/mm/aaaa (10122026, 10-12-2026, 10.12.2026, 2026-12-10 acceptés) ; ok:false si la date n'existe pas
+function normDate(s) { s = String(s || '').trim(); if (!s) return { ok: true, v: '' }; let d, m, y, r;
+  if ((r = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/))) [, d, m, y] = r; else if ((r = s.match(/^(\d{2})(\d{2})(\d{4})$/))) [, d, m, y] = r; else if ((r = s.match(/^(\d{4})-(\d{2})-(\d{2})$/))) [, y, m, d] = r; else return { ok: false, v: s };
+  const dt = new Date(Date.UTC(+y, +m - 1, +d)); if (dt.getUTCFullYear() !== +y || dt.getUTCMonth() !== +m - 1 || dt.getUTCDate() !== +d || +y < 1900) return { ok: false, v: s };
+  const p = (n) => String(n).padStart(2, '0'); return { ok: true, v: `${p(+d)}/${p(+m)}/${y}` }; }
 const toIsoDate = (d) => { const m = (d || '').match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? `${m[3]}-${m[2]}-${m[1]}` : d; };
 // heure ADIF « 200600 » ou « 2006 » → « 20:06:00 »
 const hhmmss = (t) => { const d = String(t || '').replace(/\D/g, ''); return d.length >= 4 ? `${d.slice(0, 2)}:${d.slice(2, 4)}:${(d.slice(4, 6) || '00').padEnd(2, '0')}` : String(t || ''); };
@@ -3251,7 +3262,7 @@ function qsoForm(mode, data = {}) {
     defs.sort((x, y) => x.name.localeCompare(y.name, 'fr', { numeric: true })); statKeys = defs.map((d) => d.key);
     statBody.replaceChildren(...defs.map((d) => { let i = f['x:' + d.key]; if (!i) { i = xin(d.key, { 'aria-label': d.name, class: 'cell up' }); const o = OLDK[d.name]; if (!i.value && o && o !== d.key && extra[o]) i.value = extra[o]; }
       if (d.refs && !i._refs) { i._refs = true; refPicker(i, d.name, () => out.dxcc.value); }
-      return el('tr', {}, el('td', {}, d.name + ':'), el('td', { class: 'refcell' }, i, d.refs ? el('button', { class: 'refbtn', type: 'button', title: `Liste des références ${d.name}`, 'aria-label': `Liste des références ${d.name}`, onclick: (e) => { e.stopPropagation(); refPopup(i, d.name, out.dxcc.value); } }, '▾') : '')); }));
+      return el('tr', {}, el('td', { title: d.name }, d.name + ':'), el('td', { class: 'refcell' }, i, d.refs ? el('button', { class: 'refbtn', type: 'button', title: `Liste des références ${d.name}`, 'aria-label': `Liste des références ${d.name}`, onclick: (e) => { e.stopPropagation(); refPopup(i, d.name, out.dxcc.value); } }, '▾') : '')); }));
   };
   drawStats(data.call || '');
   const qthPane = el('div', { class: 'qthpane' }, qthL, el('div', { class: 'statbox' },
@@ -3492,6 +3503,21 @@ function qsoForm(mode, data = {}) {
     if (mode === 'add' && !f.call.value) { started = false; }
     clearTimeout(tmr); tmr = setTimeout(lookup, 300);
   });
+  // heure et date : on peut taper 1238 ou 123845 (converti en 12:38 / 12:38:45), 10122026 (converti en 10/12/2026) ; une valeur impossible est signalée
+  const fixTime = (i) => { const r = normTime(i.value); i.classList.toggle('bad', !r.ok); if (r.ok) i.value = r.v; return r.ok; };
+  const fixDate = (i) => { const r = normDate(i.value); i.classList.toggle('bad', !r.ok); if (r.ok) i.value = r.v; return r.ok; };
+  for (const k of ['time_on', 'time_off']) f[k].addEventListener('change', () => fixTime(f[k]));
+  f.qso_date.addEventListener('change', () => fixDate(f.qso_date));
+  // saisie en temps réel (Options) : Date et Début en jaune, remplis tout seuls et non modifiables ; sinon champs normaux, date et heure libres
+  const applyRt = () => { const rt = mode === 'add' && AO().realtime; for (const k of ['qso_date', 'time_on']) { f[k].classList.toggle('rt', rt); f[k].readOnly = rt; f[k].title = rt ? TR_('Saisie en temps réel : date et heure prises automatiquement (Fonctions › Options pour les taper)') : ''; } };
+  applyRt(); f.call.addEventListener('focus', applyRt);
+  const validate = (q) => {
+    if (!fixDate(f.qso_date) || !q.qso_date) { f.qso_date.focus(); return TR_('Date invalide : tapez jj/mm/aaaa (ou jjmmaaaa)'); }
+    if (!fixTime(f.time_on)) { f.time_on.focus(); return TR_('Heure de début invalide : tapez hh:mm (ou hhmm), ex. 12:38'); }
+    if (!fixTime(f.time_off)) { f.time_off.focus(); return TR_('Heure de fin invalide : tapez hh:mm (ou hhmm), ex. 12:38'); }
+    if (mode === 'add' && !AO().realtime && !f.time_on.value) { f.time_on.focus(); return TR_('Heure de début manquante (saisie en temps réel désactivée)'); }
+    return '';
+  };
   f['x:qth_name'].addEventListener('input', () => { qthAuto = false; });
   f['x:qth_name'].addEventListener('change', () => { const x = qths.find((y) => y.name.toUpperCase() === f['x:qth_name'].value.trim().toUpperCase()); if (x) { f['x:qth_name'].value = x.name; if (x.qth) f.qth.value = x.qth; if (x.grid) { f.gridsquare.value = x.grid; lookup(); } } });
   f.gridsquare.addEventListener('change', lookup);
@@ -3504,7 +3530,8 @@ function qsoForm(mode, data = {}) {
       q[k] = c.classList.contains('up') ? c.value.trim().toUpperCase() : c.value.trim();
     }
     q.call = q.call.toUpperCase(); q.gridsquare = q.gridsquare.toUpperCase();
-    q.qso_date = toIsoDate(q.qso_date);
+    q.qso_date = toIsoDate(normDate(q.qso_date).v || q.qso_date);
+    for (const k of ['time_on', 'time_off']) { const r = normTime(q[k]); if (r.ok && r.v) q[k] = r.v.length === 5 ? r.v + ':00' : r.v; } // enregistré en hh:mm:ss
     q.freq = q.freq ? parseFloat(q.freq.replace(/\s/g, '').replace(',', '.')) : null;
     for (const k of ['cqz', 'ituz']) q[k] = q[k] ? parseInt(q[k], 10) : null;
     for (const k of Object.keys(q)) if (q[k] === '') q[k] = null;
@@ -3568,6 +3595,7 @@ function qsoForm(mode, data = {}) {
   }
   // options : champs modes spéciaux / satellite, séquence d'entrée (ordre de la touche Tab)
   function applyOpts() {
+    try { applyRt(); } catch (_) {} // saisie en temps réel cochée / décochée dans les Options
     const o = AO(); prop.hidden = !o.special;
     for (const [k] of SEQ_FIELDS) if (f[k]) f[k].removeAttribute('tabindex');
     o.seq.forEach((k, i) => { if (f[k]) f[k].tabIndex = i + 1; });
@@ -3587,7 +3615,7 @@ function qsoForm(mode, data = {}) {
     if (digits <= 2 && suf.length <= 4) return true;
     return confirmAsk(`L’indicatif ${q.call} compte ${digits > 2 ? digits + ' chiffres' : 'un suffixe de ' + suf.length + ' lettres'}. Enregistrer quand même ?`, 'Oui, enregistrer');
   }
-  return { head, prop, tabs, pane, f, clock, collect, lookup, reset, fmenu, showTab, qthCheck, saveStation, applyOpts, applyQslRule, callCheck };
+  return { head, prop, tabs, pane, f, clock, collect, lookup, reset, fmenu, showTab, qthCheck, saveStation, applyOpts, applyQslRule, callCheck, validate, applyRt };
 }
 function qsoBody(Q, buttons, menuItems) {
   return el('div', { class: 'qsobody' }, Q.fmenu(menuItems), Q.head, Q.prop, Q.pane, Q.tabs, el('div', { class: 'wbtns qbtns' }, ...buttons));
@@ -3601,6 +3629,7 @@ function winAdd(pre) {
   const save = async () => {
     const q = Q.collect();
     if (!q.call) { msg.textContent = 'Indicatif manquant.'; Q.f.call.focus(); return; }
+    { const err = Q.validate(q); if (err) { msg.textContent = err; return; } }
     if (!q.rst_sent) q.rst_sent = rstDef(q.mode, 1) || null;
     if (!q.rst_rcvd) q.rst_rcvd = rstDef(q.mode, 2) || null;
     if (!q.time_on) q.time_on = utcNow().slice(11, 19);
@@ -3624,6 +3653,7 @@ function winAdd(pre) {
     [['Options', () => winAddOptions(), { k: 'Ctrl+O' }], SEP, ['Sauve', save, { k: 'Entrée' }], ['Nouveau', abandon, { k: 'Échap' }], SEP, ['QSO précédents', () => Q.showTab('Préc.QSOs')], ['Nouveaux QSO du jour', () => Q.showTab('Nouv.QSOs')], SEP,
       ['Recherche QRZ.com', () => callbook('qrz')], ['Recherche HamQTH', () => callbook('hamqth')], SEP, ['Ferme la fenêtre', () => closeWin('add')]]);
   const { win } = makeWin('add', `${TR_('Ajout de QSOs')}   ${TR_('Cond.tr.')}: ${S.info.myCall || 'ON6DP'} Home/${S.info.myCall || 'ON6DP'} - HomeQTH/HomeQTH`, body, { w: 900, x: Math.max(0, $('#desk').clientWidth - 920), y: 40 });
+  win.applyOpts = Q.applyOpts; // Options modifiées : saisie en temps réel, séquence d'entrée… appliquées tout de suite
   body.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'TEXTAREA') { e.preventDefault(); save(); } if (e.key === 'Escape') abandon(); });
   const t = setInterval(() => { Q.clock.textContent = utcNow().slice(11, 19) + ' GMT'; }, 1000);
   win.onclose = () => clearInterval(t);
@@ -3637,7 +3667,7 @@ async function winEdit(id) {
   const Q = qsoForm('edit', q);
   const msg = el('span', { class: 'savemsg' });
   const save = async () => {
-    try { const q = Q.collect(); if (!(await Q.callCheck(q))) return; if (!(await Q.qthCheck(q))) return; await jpost('/api/qso/' + id, q, 'PUT'); await Q.saveStation(q.call); closeWin('edit'); load(); }
+    try { const q = Q.collect(); { const err = Q.validate(q); if (err) { msg.textContent = err; return; } } if (!(await Q.callCheck(q))) return; if (!(await Q.qthCheck(q))) return; await jpost('/api/qso/' + id, q, 'PUT'); await Q.saveStation(q.call); closeWin('edit'); load(); }
     catch (e) { msg.textContent = 'Erreur : ' + e.message; }
   };
   const body = qsoBody(Q, [msg, el('button', { class: 'ok', onclick: save }, 'Sauve'), el('button', { class: 'danger', onclick: () => closeWin('edit') }, 'Abandon'), el('button', { onclick: () => winHelp() }, 'Aide')],
@@ -7223,6 +7253,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.03'),
+    el('ul', {}, ['Fenêtres d’ajout et d’édition de QSO : l’heure peut se taper 1238 (ou 123845) et devient 12:38 (12:38:45) à l’écran ; la date 10122026 devient 10/12/2026 ; une heure ou une date impossible est refusée avec un message (enregistrée toujours en hh:mm:ss)', 'Saisie en temps réel (Fonctions › Options) : Date et Début en jaune, remplis automatiquement et non modifiables ; option décochée : champs normaux (blancs), date et heure libres, l’heure de début est alors obligatoire', 'Petite fenêtre Statistique / Valeur : 1re colonne de largeur fixe, la colonne Valeur reste alignée quels que soient les noms des statistiques (nom trop long coupé, en entier au survol)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.02'),
     el('ul', {}, ['Déplacer des QSO vers un autre carnet : sur un PC synchronisé, les QSO déplacés partent maintenant aussi vers le log en ligne et les autres PC (avant, ils restaient sur ce PC)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.01'),

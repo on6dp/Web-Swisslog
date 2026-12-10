@@ -2049,6 +2049,13 @@ Object.assign(I18N_WIN, {
 "reçues":["received", "empfangen", "recibidas", "ricevute", "recebidas", "ontvangen"],
 "envoyées":["sent", "gesendet", "enviadas", "inviate", "enviadas", "verzonden"],
 });
+Object.assign(I18N_WIN, {
+"Saisie en temps réel : date et heure prises automatiquement (Fonctions › Options pour les taper)":["Real-time entry: date and time taken automatically (Functions › Options to type them)","Echtzeit-Eingabe: Datum und Zeit werden automatisch übernommen (Funktionen › Optionen, um sie einzutippen)","Entrada en tiempo real: fecha y hora tomadas automáticamente (Funciones › Opciones para teclearlas)","Inserimento in tempo reale: data e ora prese automaticamente (Funzioni › Opzioni per digitarle)","Entrada em tempo real: data e hora tomadas automaticamente (Funções › Opções para as escrever)","Invoer in real time: datum en tijd automatisch overgenomen (Functies › Opties om ze te typen)"],
+"Date invalide : tapez jj/mm/aaaa (ou jjmmaaaa)":["Invalid date: type dd/mm/yyyy (or ddmmyyyy)","Ungültiges Datum: TT/MM/JJJJ (oder TTMMJJJJ) eingeben","Fecha no válida: teclee dd/mm/aaaa (o ddmmaaaa)","Data non valida: digitate gg/mm/aaaa (o ggmmaaaa)","Data inválida: escreva dd/mm/aaaa (ou ddmmaaaa)","Ongeldige datum: typ dd/mm/jjjj (of ddmmjjjj)"],
+"Heure de début invalide : tapez hh:mm (ou hhmm), ex. 12:38":["Invalid start time: type hh:mm (or hhmm), e.g. 12:38","Ungültige Beginnzeit: hh:mm (oder hhmm) eingeben, z. B. 12:38","Hora de inicio no válida: teclee hh:mm (o hhmm), p. ej. 12:38","Ora di inizio non valida: digitate hh:mm (o hhmm), es. 12:38","Hora de início inválida: escreva hh:mm (ou hhmm), ex. 12:38","Ongeldige begintijd: typ hh:mm (of hhmm), bv. 12:38"],
+"Heure de fin invalide : tapez hh:mm (ou hhmm), ex. 12:38":["Invalid end time: type hh:mm (or hhmm), e.g. 12:38","Ungültige Endzeit: hh:mm (oder hhmm) eingeben, z. B. 12:38","Hora de fin no válida: teclee hh:mm (o hhmm), p. ej. 12:38","Ora di fine non valida: digitate hh:mm (o hhmm), es. 12:38","Hora de fim inválida: escreva hh:mm (ou hhmm), ex. 12:38","Ongeldige eindtijd: typ hh:mm (of hhmm), bv. 12:38"],
+"Heure de début manquante (saisie en temps réel désactivée)":["Start time missing (real-time entry off)","Beginnzeit fehlt (Echtzeit-Eingabe aus)","Falta la hora de inicio (entrada en tiempo real desactivada)","Manca l’ora di inizio (inserimento in tempo reale disattivato)","Falta a hora de início (entrada em tempo real desligada)","Begintijd ontbreekt (invoer in real time uit)"],
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire

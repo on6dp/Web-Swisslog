@@ -102,7 +102,7 @@ table.grid tbody tr.sel{background:#bfdbfe}
 .form label{display:flex;flex-direction:column;gap:3px;font-weight:700}
 .form .s2{grid-column:span 2}
 .form .callin{border:2px solid #1d4ed8;font-size:18px;font-weight:700;font-family:"JetBrains Mono",Consolas,monospace;text-transform:uppercase}
-.form .time{background:#fef3c7;border-color:#b45309}
+.form .time.rt{background:#fef3c7;border-color:#b45309}
 .tabs{display:flex;flex-wrap:wrap;gap:3px;padding:0 10px;border-bottom:2px solid #1d4ed8}
 .tabs button{border-bottom:0;border-radius:9px 9px 0 0;padding:5px 9px;font-weight:700}
 .tabs button.on{background:#1d4ed8;color:#fff;border-color:#1d4ed8}
@@ -158,7 +158,7 @@ table.grid tbody tr.sel{background:#bfdbfe}
 .pair input,.pair select{flex:1;min-width:0}
 .pair input.ro,.pair input.num{min-width:46px}
 .pair input[type=checkbox]{flex:0 0 auto}
-input.time{background:#fef08a;border-color:#a16207}
+input.time.rt{background:#fef08a;border-color:#a16207}input.bad{border:2px solid #dc2626!important;background:#fee2e2!important}
 input.num{text-align:right}
 input.up{text-transform:uppercase}
 input.ro{background:#f1f5f9}
@@ -892,7 +892,9 @@ table.inflk tbody tr{cursor:pointer}table.inflk tbody tr.sel td{background:#1d4e
 #carnet-col{margin-left:auto}
 /* tableau « Statistique / Valeur » de la fenêtre QSO : titres en noir, lignes et séparation de colonnes noires (lisible aussi avec une couleur de fenêtre 🎨) */
 .statscroll{border-color:#000}
-.mini-table.stat{border-collapse:collapse;width:100%}
+.mini-table.stat{border-collapse:collapse;width:100%;table-layout:fixed}
+/* Statistique / Valeur : 1re colonne de largeur fixe (nom trop long coupé, en entier au survol) → la colonne Valeur reste alignée quels que soient les noms des statistiques */
+.mini-table.stat th:first-child,.mini-table.stat td:first-child{width:56%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mini-table.stat th,.win.wcolall .wbody .mini-table.stat thead th{background:#e2e8f0!important;color:#000!important;font-weight:800;border-bottom:1px solid #000}
 .mini-table.stat td,.mini-table.stat th{border-bottom:1px solid #000}
 .mini-table.stat td:first-child,.mini-table.stat th:first-child{border-right:1px solid #000}
