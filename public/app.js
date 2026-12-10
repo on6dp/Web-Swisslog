@@ -2602,17 +2602,27 @@ async function winTelnet() {
   // onglets « Serveurs actifs » (console de la connexion) et « Serveurs disponibles » (liste des DX-Clusters, Départ autom. = celui auquel le log se connecte)
   let conf = await api('/api/cluster/conf').catch(() => ({})), servers = (conf.servers || []).slice(), cur = -1;
   const sb = el('tbody'), save = async (patch = {}) => { conf = await jpost('/api/cluster/conf', { servers, ...patch }, 'PUT'); servers = conf.servers.slice(); drawS(); };
-  const drawS = () => sb.replaceChildren(...servers.map((s, i) => { const ck = el('input', { type: 'checkbox', checked: !!s.auto, 'aria-label': 'Départ automatique ' + s.name });
+  // filtre (nom, host, description) et tri par colonne ; « ↻ dxcluster.info » reprend la liste actuelle de l'annuaire
+  let flt = '', srt = null, sdir = 1; const fin = el('input', { type: 'search', placeholder: TR_('filtrer (indicatif, host, lieu…)'), 'aria-label': TR_('Filtrer les serveurs'), style: 'width:220px' }), cnt = el('span', { class: 'gmsg' });
+  fin.addEventListener('input', () => { flt = fin.value.trim().toUpperCase(); drawS(); });
+  const SKEYS = ['type', 'auto', 'name', 'host', 'desc', 'port', 'alt'];
+  const refresh = async (b) => { b.disabled = true; cnt.textContent = TR_('Lecture de dxcluster.info…'); try { const r = await jpost('/api/cluster/servers/refresh', {}); conf = r; servers = r.servers.slice(); cur = -1; drawS();
+    infoWin(TR_('Liste des DX-Clusters') + ' : ' + r.found + ' ' + TR_('serveurs actifs sur dxcluster.info') + ' — ' + r.added + ' ' + TR_('ajoutés') + ', ' + r.updated + ' ' + TR_('mis à jour') + '.'); } catch (e) { alertWin(e.message); drawS(); } b.disabled = false; };
+  const drawS = () => { const idx = servers.map((s, i) => i).filter((i) => { const s = servers[i]; return !flt || `${s.name} ${s.host} ${s.desc} ${s.alt || ''}`.toUpperCase().includes(flt); });
+    if (srt) idx.sort((a, b) => { const x = servers[a][srt], y = servers[b][srt]; return (srt === 'port' ? (+x || 0) - (+y || 0) : srt === 'auto' ? (!!y) - (!!x) : String(x || '').localeCompare(String(y || ''))) * sdir; });
+    cnt.textContent = (flt ? idx.length + ' / ' : '') + servers.length + ' ' + TR_('serveurs');
+    sb.replaceChildren(...idx.map((i, n) => { const s = servers[i], ck = el('input', { type: 'checkbox', checked: !!s.auto, 'aria-label': 'Départ automatique ' + s.name });
     ck.addEventListener('click', (e) => e.stopPropagation()); ck.addEventListener('change', () => { servers.forEach((x, j) => { x.auto = j === i && ck.checked; }); save(ck.checked ? { host: s.host, port: s.port, enabled: true } : { enabled: false }).catch((er) => alertWin(er.message)); });
-    return el('tr', { class: (i % 2 ? 'alt' : '') + (i === cur ? ' cur' : ''), onclick: () => { cur = i; drawS(); }, ondblclick: () => connectTo(i) }, el('td', {}, s.type), el('td', { class: 'c' }, ck), el('td', { class: 'b' }, s.name), el('td', {}, s.host), el('td', {}, s.desc), el('td', {}, s.port), el('td', {}, s.alt || '')); }));
+    return el('tr', { class: (n % 2 ? 'alt' : '') + (i === cur ? ' cur' : ''), onclick: () => { cur = i; drawS(); }, ondblclick: () => connectTo(i) }, el('td', {}, s.type), el('td', { class: 'c' }, ck), el('td', { class: 'b' }, s.name), el('td', {}, s.host), el('td', {}, s.desc), el('td', {}, s.port), el('td', {}, s.alt || '')); })); };
   const connectTo = (i) => { const s = servers[i]; if (!s) return; servers.forEach((x, j) => { x.auto = j === i; }); save({ host: s.host, port: s.port, enabled: true }).then(() => { tab(0); }).catch((er) => alertWin(er.message)); };
   const editSrv = (i) => { const s = i >= 0 ? { ...servers[i] } : { type: 'DXC', auto: false, name: '', host: '', desc: '', port: 7300, alt: '' }, F = {}, wid = 'telsrv';
     const fl = (k, l, w) => el('label', { class: 'agl' }, el('span', {}, l), (F[k] = el('input', { value: s[k] ?? '', 'aria-label': l, style: w ? `width:${w}px` : '' })));
     makeWin(wid, i >= 0 ? 'Edite le serveur ' + s.name : 'Ajoute un serveur', el('div', { class: 'cbedit' }, fl('type', 'Type', 80), fl('name', 'Nom'), fl('host', 'Host'), fl('port', 'Port', 100), fl('desc', 'Description'), fl('alt', 'AltHost'),
       el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: async () => { const n = { ...s }; for (const k of Object.keys(F)) n[k] = k === 'port' ? +F[k].value || 7300 : F[k].value.trim(); if (!n.host) return;
         if (i >= 0) servers[i] = n; else servers.push(n); try { await save(); closeWin(wid); } catch (er) { alertWin(er.message); } } }, '✔ OK'), el('button', { onclick: () => closeWin(wid) }, 'Annuler'))), { w: 460, x: 420, y: 120 }); };
-  const pActive = el('div', { class: 'tnpane' }, out, el('div', { class: 'cbrow' }, inp, el('button', { onclick: sendCmd }, 'Envoie'))), pList = el('div', { class: 'tnpane tnlist swgrid', hidden: true },
-    el('table', {}, el('thead', {}, el('tr', {}, ...['Type', 'Départ autom.', 'Nom', 'Host', 'Description', 'Port', 'AltHost'].map((h) => el('th', {}, h)))), sb));
+  const pActive = el('div', { class: 'tnpane' }, out, el('div', { class: 'cbrow' }, inp, el('button', { onclick: sendCmd }, 'Envoie'))), pList = el('div', { class: 'tnpane', hidden: true },
+    el('div', { class: 'cbrow tnfilter' }, fin, cnt, el('button', { title: TR_('Reprendre la liste actuelle des DX-Clusters actifs de dxcluster.info (les serveurs ajoutés à la main sont gardés)'), onclick: (e) => refresh(e.currentTarget) }, '↻ dxcluster.info')),
+    el('div', { class: 'tnlist swgrid' }, el('table', {}, el('thead', {}, el('tr', {}, ...['Type', 'Départ autom.', 'Nom', 'Host', 'Description', 'Port', 'AltHost'].map((h, k) => el('th', { class: 'srt', title: TR_('Trier'), onclick: () => { sdir = srt === SKEYS[k] ? -sdir : 1; srt = SKEYS[k]; drawS(); } }, h)))), sb)));
   const tabs = [el('button', { class: 'tab on', onclick: () => tab(0) }, 'Serveurs actifs'), el('button', { class: 'tab', onclick: () => tab(1) }, 'Serveurs disponibles')];
   const tab = (k) => { tabs.forEach((b, j) => b.classList.toggle('on', j === k)); pActive.hidden = k !== 0; pList.hidden = k !== 1; };
   drawS();
@@ -7294,6 +7304,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.10'),
+    el('ul', {}, ['Fenêtre de contrôle Telnet › Serveurs disponibles : la liste reprend les 389 DX-Clusters actifs de l’annuaire dxcluster.info (mise à jour du 10/12/2026) ; les serveurs ajoutés à la main sont gardés et ceux qu’on supprime ne reviennent pas', 'Bouton « ↻ dxcluster.info » pour reprendre à tout moment la liste actuelle de l’annuaire (nouveaux serveurs ajoutés, host et port mis à jour)', 'Filtre (indicatif, host, lieu) et tri en cliquant sur les titres de colonnes'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.09'),
     el('ul', {}, ['Swisslog 5.118 : références DEE espagnoles à 4 chiffres (EB-001 → EB-0001) et références LLOTA préfixées LL (ES-0001 → LLES-0001) — les QSO déjà dans le carnet sont convertis une fois, à l’ouverture du carnet', 'Version PC : plus d’erreur « mdbtools absent » dans Aide › Nouvelles et historique — la table des pays, les statistiques et les listes de membres viennent du log en ligne par la synchronisation'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.08'),

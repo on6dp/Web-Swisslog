@@ -2088,6 +2088,16 @@ Object.assign(I18N_WIN, {
 Object.assign(I18N_WIN, {
 "Version PC : table des pays, statistiques et listes de membres reçues du log en ligne par la synchronisation (une fois par jour).":["PC version: country table, statistics and member lists received from the online log by the synchronisation (once a day).","PC-Version: Ländertabelle, Statistiken und Mitgliederlisten kommen per Synchronisation vom Online-Log (einmal täglich).","Versión PC: tabla de países, estadísticas y listas de socios recibidas del log en línea por la sincronización (una vez al día).","Versione PC: tabella dei paesi, statistiche ed elenchi dei soci ricevuti dal log online tramite la sincronizzazione (una volta al giorno).","Versão PC: tabela de países, estatísticas e listas de sócios recebidas do log online pela sincronização (uma vez por dia).","Pc-versie: landentabel, statistieken en ledenlijsten komen via de synchronisatie van het online log (één keer per dag)."],
 });
+Object.assign(I18N_WIN, {
+"filtrer (indicatif, host, lieu…)":["filter (call, host, place…)","filtern (Rufzeichen, Host, Ort…)","filtrar (indicativo, host, lugar…)","filtra (nominativo, host, luogo…)","filtrar (indicativo, host, local…)","filteren (roepnaam, host, plaats…)"],
+"Filtrer les serveurs":["Filter the servers","Server filtern","Filtrar los servidores","Filtra i server","Filtrar os servidores","Servers filteren"],
+"Lecture de dxcluster.info…":["Reading dxcluster.info…","dxcluster.info wird gelesen…","Leyendo dxcluster.info…","Lettura di dxcluster.info…","A ler dxcluster.info…","dxcluster.info wordt gelezen…"],
+"Liste des DX-Clusters":["DX cluster list","DX-Cluster-Liste","Lista de DX-Clusters","Elenco dei DX-Cluster","Lista de DX-Clusters","Lijst van DX-clusters"],
+"serveurs actifs sur dxcluster.info":["active servers on dxcluster.info","aktive Server auf dxcluster.info","servidores activos en dxcluster.info","server attivi su dxcluster.info","servidores ativos em dxcluster.info","actieve servers op dxcluster.info"],
+"ajoutés":["added","hinzugefügt","añadidos","aggiunti","adicionados","toegevoegd"],
+"serveurs":["servers","Server","servidores","server","servidores","servers"],
+"Reprendre la liste actuelle des DX-Clusters actifs de dxcluster.info (les serveurs ajoutés à la main sont gardés)":["Load the current list of active DX clusters from dxcluster.info (servers added by hand are kept)","Aktuelle Liste der aktiven DX-Cluster von dxcluster.info übernehmen (von Hand hinzugefügte Server bleiben)","Cargar la lista actual de DX-Clusters activos de dxcluster.info (se conservan los servidores añadidos a mano)","Riprendere l'elenco attuale dei DX-Cluster attivi da dxcluster.info (i server aggiunti a mano sono conservati)","Carregar a lista atual de DX-Clusters ativos de dxcluster.info (os servidores adicionados à mão são mantidos)","De huidige lijst van actieve DX-clusters van dxcluster.info overnemen (met de hand toegevoegde servers blijven behouden)"],
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire
