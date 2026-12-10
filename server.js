@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '3.05'; // à augmenter à chaque mise à jour publiée
+const VERSION = '3.06'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -401,7 +401,9 @@ const dbSize = (n) => fileSize(dbFile(n)) + fileSize(dbFile(n) + '-wal');
     if (fs.existsSync(dbFile('log')) && !fs.existsSync(dbFile(start)))
       for (const ext of ['', '-wal', '-shm']) if (fs.existsSync(dbFile('log') + ext)) fs.renameSync(dbFile('log') + ext, dbFile(start) + ext);
   }
-  if (WINPC) closeDb(); else openDb(NAME_RE.test(start) ? start : MY_CALL);
+  // version PC : aucun carnet au démarrage, sauf juste après une mise à jour automatique (on rouvre le carnet qui était ouvert)
+  let reopen = null; try { let r = null; try { r = JSON.parse(fs.readFileSync(path.join(DATA, 'reopen.json'), 'utf8')); } catch (_) {} fs.rmSync(path.join(DATA, 'reopen.json'), { force: true }); if (r && r.carnet && NAME_RE.test(r.carnet) && Date.now() - (+r.at || 0) < 20 * 60e3 && fs.existsSync(dbFile(r.carnet))) reopen = r.carnet; } catch (_) {}
+  if (WINPC) { if (reopen) openDb(reopen); else closeDb(); } else openDb(NAME_RE.test(start) ? start : MY_CALL);
 }
 
 
@@ -659,7 +661,7 @@ const n1mmConf = () => { try { return { enabled: false, port: 12060, ...JSON.par
 // ports utilisés par l'enregistrement en temps réel (5 emplacements « mise en log » + DM780 / N1MM)
 // nouvelle version de SWISSLOG Web (dépôt GitHub on6dp/Web-Swisslog), vérifiée au démarrage puis toutes les 10 minutes :
 // version PC → dernier installateur Windows publié (win-v…) ; log en ligne → version de server.js sur la branche main
-let upd = { latest: null, url: null, at: null };
+let upd = { latest: null, url: null, at: null }, updJob = null;
 const verNum = (v) => String(v || '').split('.').map((n) => parseInt(n, 10) || 0).concat([0, 0, 0]).slice(0, 3).reduce((a, n) => a * 1000 + n, 0);
 async function updCheck() {
   const at = new Date().toISOString(), H = { 'User-Agent': 'SWISSLOG-Web/' + VERSION, Accept: 'application/vnd.github+json' };
@@ -1865,7 +1867,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/info' && req.method === 'GET') {
       const all = db.prepare('SELECT COUNT(*) n, COUNT(DISTINCT call) c FROM qso').get();
-      return send(res, 200, { winpc: WINPC, pending: pendingCount(), update: updInfo(), tenant: TENANT || null, accounts: !!(tenants && auth.enabled) || (!!TENANT && req.headers['x-swl-coadmin'] === '1'), coadmin: !!TENANT && req.headers['x-swl-coadmin'] === '1', myCall: stationCall(), myGrid: stationGrid(), defaultCall: MY_CALL, defaultGrid: MY_GRID, qsos: all.n, calls: all.c, cty: cty.loaded, ctyVersion: cty.version || null, db: dbName, dbFile: dbFile(dbName), version: VERSION, versionDate: VERSION_DATE });
+      return send(res, 200, { winpc: WINPC, pending: pendingCount(), update: updInfo(), tenant: TENANT || null, accounts: !!(tenants && auth.enabled) || (!!TENANT && req.headers['x-swl-coadmin'] === '1'), coadmin: !!TENANT && req.headers['x-swl-coadmin'] === '1', myCall: stationCall(), myGrid: stationGrid(), defaultCall: MY_CALL, defaultGrid: MY_GRID, qsos: all.n, calls: all.c, cty: cty.loaded, ctyVersion: cty.version || null, db: dbName, dbFile: dbName ? dbFile(dbName) : '—', version: VERSION, versionDate: VERSION_DATE });
     }
     // Fonctions › Rechercher les QSO en double : même indicatif, date, bande (et mode), heures proches ; on garde un exemplaire par groupe
     // (de préférence celui qui n'a pas été ajouté par la synchronisation du PC, puis le plus ancien N°) ; groupes de QSO « QSO en double » / « … à supprimer »
@@ -2539,6 +2541,30 @@ const server = http.createServer(async (req, res) => {
     // Quitter (version PC) : le carnet est fermé ; au retour, l'utilisateur rouvre celui qu'il veut
     if (p === '/api/dbs/close' && req.method === 'POST') { if (WINPC) closeDb(); return send(res, 200, { ok: true, closed: WINPC }); }
     // QSO reçus pendant qu'aucun carnet n'était ouvert : nombre, mise dans le carnet ouvert, ou mise de côté
+    // version PC : mise à jour automatique — l'installateur est téléchargé ici puis lancé en silence (par une tâche planifiée Windows, indépendante
+    // du service) : il arrête SWISSLOG Web, remplace les fichiers, le redémarre ; le carnet ouvert est rouvert, la page se recharge toute seule
+    if (p === '/api/update/install' && req.method === 'POST') {
+      if (!WINPC) return send(res, 400, { error: 'Mise à jour automatique : version PC seulement' });
+      const U = updInfo(); if (!U || !/^https:\/\/github\.com\/on6dp\/Web-Swisslog\/releases\/download\/[^\s"]+\.exe$/.test(U.url || '')) return send(res, 400, { error: 'Aucune nouvelle version à installer' });
+      if (updJob && updJob.state === 'download') return send(res, 200, updJob);
+      updJob = { state: 'download', version: U.version, at: new Date().toISOString() }; send(res, 200, updJob);
+      (async () => {
+        try {
+          const dir = path.join(process.env.ProgramData || 'C:\\ProgramData', 'SWISSLOGWebUpdate'); fs.mkdirSync(dir, { recursive: true });
+          const f = path.join(dir, `Setup-${U.version}.exe`), r = await fetch(U.url, { signal: AbortSignal.timeout(10 * 60e3) }); if (!r.ok) throw new Error('téléchargement : HTTP ' + r.status);
+          const buf = Buffer.from(await r.arrayBuffer()); if (buf.length < 5e6 || buf[0] !== 0x4d || buf[1] !== 0x5a) throw new Error('fichier téléchargé invalide');
+          fs.writeFileSync(f, buf); fs.writeFileSync(path.join(DATA, 'reopen.json'), JSON.stringify({ carnet: dbName, at: Date.now() }));
+          updJob = { ...updJob, state: 'install' };
+          const cmd = `${f} /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /LOG=${path.join(dir, 'install.log')}`;
+          try { const { execFileSync } = require('node:child_process');
+            execFileSync('schtasks', ['/Create', '/TN', 'SWISSLOG Web mise a jour', '/TR', cmd, '/SC', 'ONCE', '/ST', '23:59', '/RU', 'SYSTEM', '/RL', 'HIGHEST', '/F'], { windowsHide: true, stdio: 'ignore' });
+            execFileSync('schtasks', ['/Run', '/TN', 'SWISSLOG Web mise a jour'], { windowsHide: true, stdio: 'ignore' });
+          } catch (_) { const c = spawn('cmd.exe', ['/c', 'start', '""', f, '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-'], { detached: true, stdio: 'ignore', windowsHide: true }); c.on('error', (e) => { updJob = { ...updJob, state: 'error', msg: e.message }; try { fs.rmSync(path.join(DATA, 'reopen.json'), { force: true }); } catch (_) {} }); c.unref(); }
+        } catch (e) { updJob = { ...updJob, state: 'error', msg: e.message }; try { fs.rmSync(path.join(DATA, 'reopen.json'), { force: true }); } catch (_) {} }
+      })();
+      return;
+    }
+    if (p === '/api/update/install' && req.method === 'GET') return send(res, 200, updJob || { state: 'none' });
     if (p === '/api/update' && req.method === 'GET') { if (u.searchParams.get('refresh')) await updCheck(); return send(res, 200, { current: VERSION, update: updInfo(), checked: upd.at }); }
     if (p === '/api/pending' && req.method === 'GET') return send(res, 200, { n: pendingCount(), carnet: dbName });
     if (p === '/api/pending' && req.method === 'POST') {

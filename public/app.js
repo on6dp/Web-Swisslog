@@ -918,12 +918,27 @@ async function load() {
   } catch (e) { $('#st-left').textContent = 'Erreur : ' + e.message; }
 }
 // fenêtre « Nouvelle version » : installateur Windows (version PC) ou commande de mise à jour du serveur (log en ligne)
+// version PC : téléchargement + installation silencieuse par le service ; on attend que la nouvelle version réponde, puis la page se recharge
+async function autoUpdate(U, btn, msg) {
+  btn.disabled = true; msg.textContent = '⏳ ' + TR_('Téléchargement de la nouvelle version…');
+  try { await jpost('/api/update/install', {}); } catch (e) { btn.disabled = false; msg.textContent = '✖ ' + e.message; return; }
+  const t0 = Date.now(); let down = false;
+  const tick = async () => {
+    if (Date.now() - t0 > 8 * 60e3) { msg.textContent = '✖ ' + TR_('La mise à jour n’a pas abouti : utilisez le bouton « Télécharger l’installateur ».'); btn.disabled = false; return; }
+    try { const i = await api('/api/info'); if (i.version === U.version) { msg.textContent = '✔ ' + TR_('Nouvelle version installée : rechargement…'); setTimeout(() => location.reload(), 1200); return; }
+      if (!down) { const j = await api('/api/update/install').catch(() => ({})); if (j.state === 'error') { msg.textContent = '✖ ' + (j.msg || ''); btn.disabled = false; return; } msg.textContent = '⏳ ' + (j.state === 'install' ? TR_('Installation en cours : SWISSLOG Web va se fermer puis redémarrer…') : TR_('Téléchargement de la nouvelle version…')); } }
+    catch (_) { down = true; msg.textContent = '⏳ ' + TR_('Installation en cours : SWISSLOG Web va se fermer puis redémarrer…'); }
+    setTimeout(tick, 3000); };
+  setTimeout(tick, 2000);
+}
 function updateWin(U) {
-  const id = 'updwin'; if (wins.has(id)) closeWin(id);
+  const id = 'updwin'; if (wins.has(id)) closeWin(id); const upMsg = el('div', { class: 'gmsg', style: 'font-weight:700' });
   const cmd = 'cd /home/on6dp/web-swisslog && git pull && bash install.sh';
   makeWin(id, `${TR_('Nouvelle version')} ${U.version}`, el('div', { class: 'cbedit', style: 'display:flex;flex-direction:column;gap:10px' },
     el('b', {}, `${TR_('Version installée')} : ${S.info.version} — ${TR_('nouvelle version')} : ${U.version}`),
-    S.info.winpc ? el('div', {}, el('p', {}, TR_('Téléchargez l’installateur et lancez-le par-dessus l’ancien (vos carnets et réglages sont gardés), puis Ctrl+F5.')), el('a', { href: U.url, target: '_blank', rel: 'noopener', class: 'btnlink' }, '⬇ ' + TR_('Télécharger l’installateur') + ` ${U.version}`))
+    S.info.winpc ? el('div', { style: 'display:flex;flex-direction:column;gap:8px' }, el('p', {}, TR_('Installation automatique : SWISSLOG Web télécharge la nouvelle version, se ferme, l’installe et redémarre tout seul (vos carnets et réglages sont gardés, le carnet ouvert est rouvert) ; la page se recharge d’elle-même dans une minute ou deux.')),
+        el('button', { class: 'ok', onclick: (ev) => autoUpdate(U, ev.currentTarget, upMsg) }, '⚡ ' + TR_('Installer maintenant') + ` ${U.version}`), upMsg,
+        el('p', { class: 'hint' }, TR_('Ou à la main : téléchargez l’installateur et lancez-le par-dessus l’ancien.')), el('a', { href: U.url, target: '_blank', rel: 'noopener', class: 'btnlink' }, '⬇ ' + TR_('Télécharger l’installateur') + ` ${U.version}`))
       : el('div', {}, el('p', {}, TR_('Sur le serveur (PuTTY), tapez :')), el('pre', { class: 'mono', style: 'background:#0f172a;color:#e2e8f0;padding:8px 10px;border-radius:8px;user-select:all' }, cmd),
         el('button', { onclick: () => { navigator.clipboard?.writeText(cmd); } }, '📋 ' + TR_('Copier')), el('p', { class: 'hint' }, TR_('Puis Ctrl+F5 dans le navigateur : la pastille disparaît.'))),
     el('div', { class: 'wbtns' }, el('button', { onclick: () => window.open('https://github.com/on6dp/Web-Swisslog/commits/main', '_blank', 'noopener') }, TR_('Voir les nouveautés')), el('button', { onclick: () => closeWin(id) }, 'Ferme'))), { w: 560, x: 380, y: 80 });
@@ -7253,6 +7268,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.06'),
+    el('ul', {}, ['Version PC : la pastille 🔔 Nouvelle version propose « ⚡ Installer maintenant » — SWISSLOG Web télécharge l’installateur, se ferme, installe la nouvelle version en silence (navigateur, indicatif, port… repris) et redémarre ; le carnet ouvert est rouvert et la page se recharge toute seule'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.05'),
     el('ul', {}, ['Pastille « 🔔 Nouvelle version » : vérification sur GitHub toutes les 10 minutes (au lieu de 3 heures), page mise à jour toutes les 5 minutes'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.04'),
