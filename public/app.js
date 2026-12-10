@@ -7187,6 +7187,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.89'),
+    el('ul', {}, ['Installateur Windows : nouvelle page « Navigateur » — Google Chrome (proposé en premier s’il est installé), Microsoft Edge ou le navigateur par défaut ; l’icône du bureau l’utilise, et le choix est retenu pour les mises à jour'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.88'),
     el('ul', {}, ['Version Windows : l’icône ouvre SWISSLOG Web dans le navigateur par défaut de Windows (Chrome ou Edge en fenêtre d’application ; Firefox… en onglet), au lieu de toujours Edge'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.87'),

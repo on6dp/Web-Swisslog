@@ -64,7 +64,7 @@ Filename: "{app}\SWISSLOG-Web-Service.exe"; Parameters: "stop"; Flags: runhidden
 Filename: "{app}\SWISSLOG-Web-Service.exe"; Parameters: "uninstall"; Flags: runhidden waituntilterminated; RunOnceId: "uninst"
 
 [Code]
-var P: TInputQueryWizardPage;
+var P: TInputQueryWizardPage; B: TInputOptionWizardPage; BKind: array of String; BPath: array of String;
 
 function Xml(S: String): String;
 begin
@@ -90,25 +90,13 @@ begin
   Result := 'http://localhost:' + Trim(P.Values[2]) + '/';
 end;
 
-// navigateur par défaut de Windows (choix de l'utilisateur) : ChromeHTML → Chrome, MSEdgeHTM → Edge, autre (Firefox…) → navigateur par défaut
-function DefaultProgId(): String;
-var S: String;
-begin
-  Result := '';
-  if RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\Shell\Associations\UrlAssociations\http\UserChoice', 'ProgId', S) then Result := Lowercase(S);
-end;
-
+// navigateur choisi dans l'assistant (page « Navigateur ») : Chrome ou Edge en fenêtre d'application, ou le navigateur par défaut de Windows
 function LaunchExe(Param: String): String;
-var D: String;
+var i: Integer;
 begin
-  D := DefaultProgId(); Result := '';
-  if Pos('chrome', D) > 0 then Result := FindBrowser('chrome.exe', 'Google\Chrome\Application')
-  else if Pos('msedge', D) > 0 then Result := FindBrowser('msedge.exe', 'Microsoft\Edge\Application')
-  else if D = '' then begin
-    Result := FindBrowser('chrome.exe', 'Google\Chrome\Application');
-    if Result = '' then Result := FindBrowser('msedge.exe', 'Microsoft\Edge\Application');
-  end;
-  if Result = '' then Result := ExpandConstant('{win}\explorer.exe');
+  Result := ExpandConstant('{win}\explorer.exe');
+  if B = nil then exit; i := B.SelectedValueIndex;
+  if (i >= 0) and (i < GetArrayLength(BPath)) and (BPath[i] <> '') then Result := BPath[i];
 end;
 
 function LaunchArgs(Param: String): String;
@@ -116,7 +104,15 @@ begin
   if Pos('explorer.exe', Lowercase(LaunchExe(''))) > 0 then Result := AppUrl() else Result := '--app=' + AppUrl();
 end;
 
+procedure AddBrowser(Kind, Caption, Path: String);
+var n: Integer;
+begin
+  n := GetArrayLength(BKind); SetArrayLength(BKind, n + 1); SetArrayLength(BPath, n + 1);
+  BKind[n] := Kind; BPath[n] := Path; B.Add(Caption);
+end;
+
 procedure InitializeWizard;
+var n: Integer;
 begin
   P := CreateInputQueryPage(wpSelectDir, 'Votre station', 'Indicatif, locator et port du log',
     'Ces réglages peuvent être modifiés plus tard en relançant l''installateur.');
@@ -126,6 +122,14 @@ begin
   P.Values[0] := GetPreviousData('Call', '');
   P.Values[1] := GetPreviousData('Grid', '');
   P.Values[2] := GetPreviousData('Port', '9100');
+  // navigateur pour l'icône : Chrome (s'il est installé, proposé en premier), Edge, ou le navigateur par défaut de Windows
+  B := CreateInputOptionPage(P.ID, 'Navigateur', 'Dans quel navigateur ouvrir SWISSLOG Web ?',
+    'L''icône « SWISSLOG Web » ouvrira le log dans ce navigateur (Chrome et Edge : fenêtre d''application, sans barre d''adresse).', True, False);
+  if FindBrowser('chrome.exe', 'Google\Chrome\Application') <> '' then AddBrowser('chrome', 'Google Chrome', FindBrowser('chrome.exe', 'Google\Chrome\Application'));
+  if FindBrowser('msedge.exe', 'Microsoft\Edge\Application') <> '' then AddBrowser('edge', 'Microsoft Edge', FindBrowser('msedge.exe', 'Microsoft\Edge\Application'));
+  AddBrowser('default', 'Navigateur par défaut de Windows (Firefox…)', '');
+  B.SelectedValueIndex := 0;
+  for n := 0 to GetArrayLength(BKind) - 1 do if BKind[n] = GetPreviousData('Browser', '') then B.SelectedValueIndex := n;
 end;
 
 procedure RegisterPreviousData(PreviousDataKey: Integer);
@@ -133,6 +137,7 @@ begin
   SetPreviousData(PreviousDataKey, 'Call', P.Values[0]);
   SetPreviousData(PreviousDataKey, 'Grid', P.Values[1]);
   SetPreviousData(PreviousDataKey, 'Port', P.Values[2]);
+  if (B <> nil) and (B.SelectedValueIndex >= 0) then SetPreviousData(PreviousDataKey, 'Browser', BKind[B.SelectedValueIndex]);
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
