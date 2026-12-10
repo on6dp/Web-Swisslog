@@ -3964,7 +3964,11 @@ async function winSwl() {
           show(2);
         } else if (what === 'complete') {
           const c = r.completed || { matched: 0, updated: 0, per: {} }, NM = { state: TR_('Région'), cnty: TR_('S/Région'), iota: 'IOTA', gridsquare: 'Locator', qth: 'QTH', name: TR_('Nom'), cqz: 'WAZ', ituz: 'ITU', dxcc: 'DXCC' };
-          const top = Object.entries(c.per).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k, n]) => `${NM[k] || k.replace(/^app_swisslog_/, '')} : ${n.toLocaleString('fr-BE')}`);
+          // d'abord les champs utiles (Région, S/Région, IOTA, références de diplômes P_DIPL…), puis le nombre de champs internes de Swisslog
+          const useful = (k) => NM[k] || /^app_swisslog_p_dipl_\d+$/.test(k) || ['time_off', 'cont', 'country', 'qsl_via', 'comment', 'prop_mode', 'sat_name', 'freq'].includes(k) || /qsl[sr]date$/.test(k);
+          const lab = (k) => NM[k] || (/^app_swisslog_p_dipl_(\d+)$/.test(k) ? `${TR_('Diplôme')} P_DIPL_${k.match(/(\d+)$/)[1]}` : k.replace(/^app_swisslog_/, ''));
+          const E = Object.entries(c.per), U = E.filter(([k]) => useful(k)).sort((a, b) => (NM[b[0]] ? 1 : 0) - (NM[a[0]] ? 1 : 0) || b[1] - a[1]), O = E.filter(([k]) => !useful(k));
+          const top = U.map(([k, n]) => `${lab(k)} : ${n.toLocaleString('fr-BE')}`).concat(NM.cnty && !c.per.cnty ? [`${TR_('S/Région')} : 0`] : [], O.length ? [`${TR_('Autres champs internes de Swisslog')} : ${O.length}`] : []);
           status.textContent = `${TR_('Compléter terminé dans')} ${j.carnet} : ${c.matched.toLocaleString('fr-BE')} ${TR_('QSO retrouvés')}, ${c.updated.toLocaleString('fr-BE')} ${TR_('complétés')}.`;
           infoWin(`${TR_('Compléter les QSO existants')} — ${j.carnet}\n\n${c.matched.toLocaleString('fr-BE')} ${TR_('QSO retrouvés dans la base Swisslog')}, ${c.updated.toLocaleString('fr-BE')} ${TR_('complétés')}.${top.length ? '\n\n' + TR_('Champs remplis') + ' :\n' + top.join('\n') : ''}`);
           S.page = 0; load();
@@ -7335,6 +7339,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.20'),
+    el('ul', {}, ['BD SWISSLOG › Compléter les QSO existants : le compte rendu montre d’abord les champs utiles (Région, S/Région, IOTA, références de diplômes P_DIPL, heure de fin…), puis seulement le nombre de champs internes de Swisslog'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.19'),
     el('ul', {}, ['Fenêtre QSO › Région : la liste des régions s’affiche maintenant une région par ligne (« AL — W4 Alabama, Montgomery »), plus large et plus compacte, avec un bouton ▾ ; la région déjà choisie est mise en évidence', 'Fichier › Importation QSO’s › BD SWISSLOG : nouveau bouton « 🧩 Compléter les QSO existants » — n’ajoute aucun QSO, mais remplit les champs vides des QSO déjà dans le carnet (Région, S/Région, IOTA, références de diplômes P_DIPL, dates QSL…) avec ceux de la base Swisslog (.mdb) ; utile quand le carnet a été repris d’un export ADIF qui ne contenait pas ces champs'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.18'),

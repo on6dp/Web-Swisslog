@@ -2128,6 +2128,12 @@ Object.assign(I18N_WIN, {
 "Région du pays DXCC : tapez (liste dès 2 caractères) ou cliquez sur ▾ (table des pays de Swisslog)":["Region of the DXCC country: type (list from 2 characters) or click ▾ (Swisslog country table)","Region des DXCC-Landes: tippen (Liste ab 2 Zeichen) oder ▾ klicken (Swisslog-Ländertabelle)","Región del país DXCC: escriba (lista desde 2 caracteres) o pulse ▾ (tabla de países de Swisslog)","Regione del paese DXCC: digitate (elenco da 2 caratteri) o cliccate ▾ (tabella dei paesi di Swisslog)","Região do país DXCC: escreva (lista a partir de 2 caracteres) ou clique em ▾ (tabela de países do Swisslog)","Regio van het DXCC-land: typ (lijst vanaf 2 tekens) of klik op ▾ (landentabel van Swisslog)"],
 "Liste des régions du pays":["List of the country's regions","Liste der Regionen des Landes","Lista de regiones del país","Elenco delle regioni del paese","Lista das regiões do país","Lijst van de regio's van het land"],
 });
+Object.assign(I18N_WIN, {
+"Autres champs internes de Swisslog":["Other internal Swisslog fields","Andere interne Swisslog-Felder","Otros campos internos de Swisslog","Altri campi interni di Swisslog","Outros campos internos do Swisslog","Andere interne Swisslog-velden"],
+});
+Object.assign(I18N_WIN, {
+"Diplôme":["Award","Diplom","Diploma","Diploma","Diploma","Diploma"],
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire
