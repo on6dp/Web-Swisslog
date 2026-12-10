@@ -7205,6 +7205,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.94'),
+    el('ul', {}, ['Synchronisation de plusieurs PC : les QSO envoyés au log en ligne par un PC arrivent maintenant aussi sur les autres PC (avant, le PC2 ne recevait pas ceux du PC1 : ex. OP0P 42 101 QSO au lieu de 42 165)', 'Mise à jour du PC : au premier passage, chaque carnet relit tout le log en ligne une fois pour récupérer les QSO manquants (doublons ignorés : quelques minutes pour ON6DP)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.93'),
     el('ul', {}, ['Barre de titre : le nom du carnet en grand (« Logbook ON5VL »)', 'Nouvelle version disponible : pastille rouge « 🔔 Nouvelle version x.xx » qui clignote à côté du carnet ; un clic donne l’installateur (PC) ou la commande de mise à jour (log en ligne) ; elle disparaît une fois la mise à jour faite'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.92'),
