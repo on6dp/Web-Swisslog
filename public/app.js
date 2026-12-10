@@ -7223,6 +7223,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.01'),
+    el('ul', {}, ['Installation sur le VPS (install.sh) : attend jusqu’à 60 secondes que le log ait redémarré avant de vérifier la protection de l’accès (plus de faux « code 000 » avec un gros carnet)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.00'),
     el('ul', {}, ['Synchronisation : les MODIFICATIONS sont recopiées aussi, dans les deux sens et entre tous les PC (nom, QTH, références, cartes QSL, LoTW, eQSL, Club Log…) — la modification la plus récente gagne ; une confirmation ou un envoi déjà coché n’est jamais retiré', 'Chaque QSO a maintenant un identifiant stable, le même en ligne et sur chaque PC (les numéros de QSO, eux, restent propres à chaque log)', 'Les suppressions ne sont pas recopiées (à faire de chaque côté)', 'À installer d’abord sur le log en ligne, puis sur les PC'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.99'),

@@ -99,8 +99,9 @@ fi
 # 8. connexion par la page de démarrage du log (sous l'image Swisslog) au lieu de la fenêtre du navigateur :
 #    le log lit lui-même le mot de passe d'accès ; nginx ne demande plus rien une fois que le log refuse bien l'accès sans connexion
 sudo install -m 600 -o on6dplog -g on6dplog /etc/nginx/on6dp-log.htpasswd "$APP/data/access.htpasswd"
-sudo systemctl restart on6dp-log; sleep 2
-CODE=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/api/info" || echo 000)
+sudo systemctl restart on6dp-log
+# le log peut mettre plusieurs secondes à démarrer (gros carnets, mise à jour de la base) : on attend jusqu'à 60 s qu'il réponde
+CODE=000; for i in $(seq 1 60); do sleep 1; CODE=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/api/info" 2>/dev/null); [ -z "$CODE" ] && CODE=000; [ "$CODE" != "000" ] && break; done
 if [ "$CODE" = "401" ]; then
   if grep -q "auth_basic" "$SITE"; then sudo sed -i '/auth_basic/d' "$SITE" && sudo nginx -t && sudo systemctl reload nginx && echo "Connexion : page de démarrage du log (fenêtre du navigateur retirée)"; fi
 else
