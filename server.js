@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '3.27'; // à augmenter à chaque mise à jour publiée
+const VERSION = '3.28'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-10'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1493,6 +1493,8 @@ async function mirrorPair(c, P) {
     // log en ligne 2.94+ (QSO des autres PC transmis) : une fois, tout relire depuis le début pour récupérer les QSO des autres PC jusque-là retenus (doublons ignorés)
     // (2.96 : doublons comparés aussi sur le mode → une relecture de plus pour récupérer les QSO jusque-là pris pour des doublons)
     if (!P.pull298 && verNum(ping.version) >= verNum('2.98')) { pullAfter = 0; mirrorPairSave(P.local, { pull294: true, pull296: true, pull297: true, pull298: true, pullAfter: 0 }); } // 2.98 : doublons « par exemplaire » (rang transmis par le log en ligne)
+    // le log en ligne a été séquencé à nouveau (Outils › Séquencer à nouveau les QSOs) : ses numéros ont changé → tout relire une fois (doublons ignorés)
+    if (ping.reseq && ping.reseq !== P.reseqSeen) { if (P.reseqSeen !== undefined || pullAfter >= 0) pullAfter = 0; mirrorPairSave(P.local, { reseqSeen: ping.reseq, pullAfter: pullAfter >= 0 ? pullAfter : undefined }); }
     if (!(pullAfter >= 0)) { const j = await F('/api/ext/qso?after=-1'); pullAfter = c.pullAll ? 0 : j.max; }
     if (!(pushAfter >= 0)) pushAfter = c.pushExisting ? 0 : D.prepare('SELECT IFNULL(MAX(id), 0) m FROM qso').get().m;
     // relève (au plus 25 × 2000 QSO par passage : le premier passage d'un gros log prend quelques minutes)
@@ -2042,7 +2044,7 @@ const server = http.createServer(async (req, res) => {
         res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': fs.statSync(src).size });
         const rs = fs.createReadStream(src); rs.pipe(res); rs.on('close', () => { if (tmp) fs.rm(tmp, { force: true }, () => {}); }); return;
       }
-      if (p === '/api/ext/ping' && req.method === 'GET') return send(res, 200, { ok: true, call: XCall(), calls: (({ meta, top }) => [...new Set([Xown ? meta : stationCall(), top].filter(Boolean))])(carnetCalls(XD)), carnet: XN, open: dbName, carnets: true, version: VERSION, instance: INSTANCE_ID });
+      if (p === '/api/ext/ping' && req.method === 'GET') return send(res, 200, { ok: true, call: XCall(), calls: (({ meta, top }) => [...new Set([Xown ? meta : stationCall(), top].filter(Boolean))])(carnetCalls(XD)), carnet: XN, open: dbName, carnets: true, version: VERSION, instance: INSTANCE_ID, reseq: (() => { try { const r = XD.prepare("SELECT v FROM meta WHERE k='reseq_at'").get(); return r ? r.v : null; } catch (_) { return null; } })() });
       // corps : texte ADIF (1 à 1000 enregistrements terminés par <EOR>, en-tête facultatif) ou JSON { "adif": "…" } ; doublon = même indicatif, date et bande à 2 min près
       // relève par un autre SWISSLOG Web : QSO de n° > after (2000 au plus), en ADIF ; mirror=1 : sans ceux qu'il a lui-même envoyés ; after < 0 : seulement le n° le plus grand
       if (p === '/api/ext/qso' && req.method === 'GET') {
@@ -3595,17 +3597,31 @@ const server = http.createServer(async (req, res) => {
           db.exec('CREATE UNIQUE INDEX temp.rs_old ON rs(old)');
           const changed = db.prepare('SELECT COUNT(*) n FROM rs WHERE old <> nw').get().n; job.pct = 20;
           if (changed) {
+            // synchronisation : un changement de numéro n'est pas une modification du QSO (pas d'envoi des 165 000 QSO aux autres PC)
+            const seq0 = (() => { try { return +(db.prepare("SELECT seq FROM sqlite_sequence WHERE name = 'qso'").get() || {}).seq || 0; } catch (_) { return 0; } })();
+            const mc = mirrorConf(), mine = (mc.pairs || []).filter((x) => x.local === dbName && x.pushAfter >= 0);
+            const unpushed = new Map(mine.map((x) => [x.local, db.prepare("SELECT id FROM qso WHERE id > ? AND (extra IS NULL OR NOT json_valid(extra) OR json_extract(extra, '$.app_swl_src') IS NOT 'mirror')").all(x.pushAfter).map((r) => r.id)]));
+            db.exec('DROP TRIGGER IF EXISTS t_qso_mod');
             db.exec('UPDATE qso SET id = -id'); job.pct = 50;
             db.exec('UPDATE qso SET id = (SELECT nw FROM rs WHERE rs.old = -qso.id)'); job.pct = 85;
+            db.exec('CREATE TEMP TABLE cq AS SELECT rs.nw id, c.seq FROM qso_chg c JOIN rs ON rs.old = c.id'); db.exec('DELETE FROM qso_chg'); db.exec('INSERT OR REPLACE INTO qso_chg (id, seq) SELECT id, seq FROM temp.cq'); db.exec('DROP TABLE temp.cq');
+            db.exec(SCHEMA); // remet le déclencheur t_qso_mod
+            setMeta(db, 'reseq_at', new Date().toISOString());
+            // QSO pas encore envoyés au log en ligne : la synchronisation reprendra l'envoi à leur nouveau numéro (les QSO déjà là-bas sont reconnus comme doublons)
+            job.pend = mine.map((x) => { const ids = (unpushed.get(x.local) || []).map((o) => db.prepare('SELECT nw FROM rs WHERE old = ?').get(o)).filter(Boolean).map((r) => r.nw);
+              return [x.local, ids.length ? Math.min(...ids) - 1 : Math.max(seq0, db.prepare('SELECT IFNULL(MAX(id), 0) m FROM qso').get().m)]; });
+            job.seq0 = seq0;
             db.exec('CREATE TEMP TABLE gq AS SELECT g.grp, rs.nw qso FROM qso_grp_qso g JOIN rs ON rs.old = g.qso');
             db.exec('DELETE FROM qso_grp_qso'); db.exec('INSERT OR IGNORE INTO qso_grp_qso SELECT grp, qso FROM temp.gq'); db.exec('DROP TABLE temp.gq');
             // diplômes (AWARD_CTRL) : mêmes QSO, nouveaux numéros
             db.exec('CREATE TEMP TABLE aq AS SELECT a.repid, rs.nw qso, a.status, a.submit, a.credit FROM award_ctrl a JOIN rs ON rs.old = a.qso'); db.exec('DELETE FROM award_ctrl'); db.exec('INSERT OR IGNORE INTO award_ctrl SELECT * FROM temp.aq'); db.exec('DROP TABLE temp.aq');
-            try { db.exec("UPDATE sqlite_sequence SET seq = (SELECT IFNULL(MAX(id), 0) FROM qso) WHERE name = 'qso'"); } catch (_) {}
+            // les nouveaux QSO gardent des numéros plus grands que tous les anciens (la synchronisation repère les QSO à envoyer par leur numéro)
+            try { db.exec(`UPDATE sqlite_sequence SET seq = MAX(${+job.seq0 || 0}, (SELECT IFNULL(MAX(id), 0) FROM qso)) WHERE name = 'qso'`); } catch (_) {}
           }
           db.exec('DROP TABLE temp.rs'); db.exec('COMMIT');
+          for (const [l, pa] of job.pend || []) mirrorPairSave(l, { pushAfter: pa }); delete job.pend;
           Object.assign(job, { phase: 'terminé', pct: 100, done: true, changed, backup: name, n: db.prepare('SELECT COUNT(*) n FROM qso').get().n });
-        } catch (e) { db.exec('ROLLBACK'); try { db.exec('DROP TABLE IF EXISTS temp.rs'); } catch (_) {} throw e; }
+        } catch (e) { db.exec('ROLLBACK'); try { db.exec('DROP TABLE IF EXISTS temp.rs'); db.exec('DROP TABLE IF EXISTS temp.cq'); } catch (_) {} try { db.exec(SCHEMA); } catch (_) {} throw e; }
       })().catch((e) => Object.assign(job, { done: true, error: e.message }));
       return send(res, 200, { id: job.id, total });
     }

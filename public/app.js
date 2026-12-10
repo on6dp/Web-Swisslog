@@ -7340,6 +7340,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.28'),
+    el('ul', {}, ['Outils › Séquencer à nouveau les QSOs avec la synchronisation : les QSO ne sont plus tous marqués « modifiés » (pas de renvoi des 165 000 QSO aux autres PC), les nouveaux QSO gardent des numéros plus grands que les anciens, les QSO pas encore envoyés le sont quand même ; quand le log en ligne est séquencé, les PC relisent une fois tout le log en ligne (doublons ignorés)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.27'),
     el('ul', {}, ['Version PC : la mise à jour de la base des statistiques et de la table des pays reprend aussi tout de suite les données du log en ligne'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.26'),
