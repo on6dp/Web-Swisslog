@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '3.07'; // à augmenter à chaque mise à jour publiée
+const VERSION = '3.08'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -90,8 +90,19 @@ const DEFAULT_SORTRULES = [{ type: 'QSL', dxcc: 'W', qsl: 'alpha', mgr: 'alpha' 
 // Edite › Editer QSL Pse/Tnx : textes et coches imprimés sur les QSL selon que la QSL du correspondant est reçue ou non
 const DEFAULT_QSLTEXT = { pse: { pse: 'X', tnx: '', text: 'PSE QSL' }, tnx: { pse: '', tnx: 'X', text: 'TNX QSL' } };
 // Affiche › Statistique (nouveau) : rapports de statistique (table STATREP de Swisslog), par carnet
-const DEFAULT_STATREPS = [{ name: '5Band', desc: 'Bands : 80m,40m,20m,15m,10m / Modes: CW,SSB,RTTY', bands: ['80m', '40m', '20m', '15m', '10m'], modes: ['RTTY', 'SSB', 'CW', 'PSK31', 'JT65', 'FT8'],
-  order: 'bm', detail: true, total: true, description: true, wanted: false, deleted: true, wantedOnly: false }];
+// rapports de statistique proposés d'office (un carnet sans rapports repris de Swisslog) : bandes et modes courants, dont QO-100 (13cm)
+const SR = (name, desc, bands, modes) => ({ name, desc, bands, modes, order: 'bm', detail: true, total: true, description: true, wanted: false, deleted: true, wantedOnly: false });
+const HFB = ['160m', '80m', '60m', '40m', '30m', '20m', '17m', '15m', '12m', '10m'];
+const DEFAULT_STATREPS = [
+  SR('5Band', 'Bands : 80m,40m,20m,15m,10m / Modes: CW,SSB,RTTY', ['80m', '40m', '20m', '15m', '10m'], ['RTTY', 'SSB', 'CW', 'PSK31', 'JT65', 'FT8']),
+  SR('ALL', 'Toutes les bandes / tous les modes', ['ALLBands'], ['CW', 'SSB', 'AM', 'FM', 'RTTY', 'PSK31', 'FT8', 'FT4', 'JT65', 'DATA']),
+  SR('HF', 'HF 160m-10m / CW, SSB, DATA', HFB, ['CW', 'SSB', 'DATA', 'FT8', 'FT4']),
+  SR('WARC', 'WARC 30m, 17m, 12m', ['30m', '17m', '12m'], ['CW', 'SSB', 'DATA', 'FT8', 'FT4']),
+  SR('VHF-UHF', '6m, 4m, 2m, 70cm', ['6m', '4m', '2m', '70cm'], ['CW', 'SSB', 'FM', 'DATA', 'FT8', 'FT4']),
+  SR('QO-100', 'QO-100 (13cm) / CW, SSB, FT8, FT4, DATA', ['13cm'], ['CW', 'SSB', 'FT8', 'FT4', 'DATA']),
+  SR('CW', 'CW toutes bandes', ['ALLBands'], ['CW']),
+  SR('SSB', 'SSB toutes bandes', ['ALLBands'], ['SSB']),
+  SR('DIGI', 'Modes numériques toutes bandes (FT8, FT4, RTTY, PSK…)', ['ALLBands'], ['FT8', 'FT4', 'RTTY', 'PSK31', 'JT65', 'DATA'])];
 let cfgCache = null;
 function cfg() {
   if (cfgCache && cfgCache.db === dbName) return cfgCache.v;
@@ -1435,6 +1446,10 @@ async function mirrorPair(c, P) {
       const j = await F('/api/ext/qso', { method: 'POST', headers: { 'Content-Type': 'text/plain', 'X-SWL-Mirror': '1' }, body: rows.map((q) => withOcc(rowToAdif({ ...q, station_callsign: String(q.station_callsign || myCall).toUpperCase().trim() }), occOf(D, q))).join('') });
       st.pushed += +j.added || 0; st.dups += +j.duplicates || 0; pushAfter = rows[rows.length - 1].id; mirrorPairSave(P.local, { pushAfter });
     }
+    // rapports de statistique : un carnet du PC sans rapports à lui reprend une fois ceux du carnet en ligne (ex. repris de Swisslog)
+    if (!P.repsDone && verNum(ping.version) >= verNum('3.08')) { try { const has = D.prepare("SELECT v FROM meta WHERE k='cfg_statreps'").get();
+      if (!has) { const j = await F('/api/ext/statreps'); if (Array.isArray(j.statreps) && j.statreps.length) { setMeta(D, 'cfg_statreps', JSON.stringify(j.statreps)); if (P.local === dbName) cfgCache = null; st.reps = j.statreps.length; } }
+      mirrorPairSave(P.local, { repsDone: true }); } catch (_) {} }
     // modifications (log en ligne 3.00+) : celles d'en ligne d'abord, puis celles d'ici ; la plus récente gagne, confirmations jamais retirées
     st.modIn = 0; st.modOut = 0;
     if (verNum(ping.version) >= verNum('3.00')) {
@@ -1951,7 +1966,7 @@ const server = http.createServer(async (req, res) => {
       const openX = () => { if (Xown) return true; XD = db; XI = insertStmt; XN = dbName; if (!want || want === dbName) return true;
         if (!fs.existsSync(dbFile(want))) { if (req.headers['x-swl-create'] !== '1') { send(res, 404, { error: `carnet ${want} introuvable` }); return false; } newCarnet(want); }
         XD = new DatabaseSync(dbFile(want)); XD.exec('PRAGMA busy_timeout = 10000'); XD.exec(SCHEMA); try { ensureUids(XD); } catch (_) {} XI = XD.prepare(`INSERT INTO qso (${cols}) VALUES (${FIELDS.map((f) => ':' + f).join(',')})`); XN = want; Xown = true; return true; };
-      if ((p === '/api/ext/ping' || (p === '/api/ext/qso' && req.method === 'GET') || (p === '/api/ext/changes' && req.method === 'GET')) && !openX()) return;
+      if ((p === '/api/ext/ping' || (p === '/api/ext/qso' && req.method === 'GET') || (p === '/api/ext/changes' && req.method === 'GET') || p === '/api/ext/statreps') && !openX()) return;
       const XCall = () => { if (!Xown) return stationCall(); try { const r = XD.prepare("SELECT v FROM meta WHERE k='station_call'").get(); return (r && r.v) || stationCall(); } catch (_) { return stationCall(); } };
       try {
       // tables de référence pour un autre SWISSLOG Web (Fichier › Synchroniser avec un SWISSLOG Web en ligne) : liste, puis fichier (copie cohérente des bases SQLite)
@@ -1978,6 +1993,7 @@ const server = http.createServer(async (req, res) => {
         const xc = XCall(); return send(res, 200, { n: rows.length, upto, max, carnet: XN, version: VERSION, adif: rows.map((q) => { const a = rowToAdif({ ...q, station_callsign: String(q.station_callsign || xc).toUpperCase().trim() }); return mirQ ? withOcc(a, occOf(XD, q)) : a; }).join('') });
       }
       // modifications : QSO modifiés depuis le n° d'ordre « after » (GET) ; modifications envoyées par un PC (POST), appliquées si plus récentes
+      if (p === '/api/ext/statreps' && req.method === 'GET') { if (!openX()) return; let v = null; try { const r = XD.prepare("SELECT v FROM meta WHERE k='cfg_statreps'").get(); v = r ? JSON.parse(r.v) : null; } catch (_) {} return send(res, 200, { statreps: v }); }
       if (p === '/api/ext/changes' && req.method === 'GET') {
         const after = parseInt(u.searchParams.get('after'), 10), lim = Math.max(1, Math.min(1000, parseInt(u.searchParams.get('limit'), 10) || 500)), max = XD.prepare('SELECT IFNULL(MAX(seq), 0) m FROM qso_chg').get().m;
         if (!(after >= 0)) return send(res, 200, { max, rows: [] });
@@ -2932,6 +2948,14 @@ const server = http.createServer(async (req, res) => {
     }
 
     // reprise des rapports de statistique d'un carnet Swisslog (table STATREP) ; LAYOUT : 1 Détail, 2 Mode/Bande, 4 Total, 8 Description, 16 Supprimé, 32 Désiré, 64 Désirés seulement
+    // rapports de statistique d'un autre carnet (ex. ceux repris de Swisslog dans ON6DP) : ajoutés à ceux d'ici (même nom : remplacé)
+    if (p === '/api/statreps/copy' && req.method === 'POST') {
+      const b = JSON.parse((await readBody(req, 2000)).toString('utf8') || '{}'); if (!NAME_RE.test(b.from || '') || b.from === dbName || !fs.existsSync(dbFile(b.from))) return send(res, 404, { error: 'Carnet introuvable' });
+      let got = []; const d = new DatabaseSync(dbFile(b.from), { readOnly: true }); try { const r = d.prepare("SELECT v FROM meta WHERE k='cfg_statreps'").get(); got = r ? JSON.parse(r.v) || [] : []; } catch (_) {} finally { d.close(); }
+      if (!got.length) return send(res, 404, { error: 'Ce carnet n’a pas de rapports à reprendre' });
+      const names = new Set(got.map((r) => String(r.name).toLowerCase())), next = [...(cfg().statreps || []).filter((r) => !names.has(String(r.name).toLowerCase())), ...got];
+      setMeta(db, 'cfg_statreps', JSON.stringify(next)); cfgCache = null; return send(res, 200, { n: got.length, total: next.length });
+    }
     if (p === '/api/statreps/import' && req.method === 'POST') {
       const dir = path.join(DATA, '.srep-' + Date.now().toString(36)); fs.mkdirSync(dir, { recursive: true });
       const raw = path.join(dir, 'source');

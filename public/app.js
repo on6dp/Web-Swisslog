@@ -5424,6 +5424,11 @@ async function winStatNew(classic) {
     const f = upRep.files[0]; if (!f) return; msg.textContent = `Envoi de ${f.name} et lecture des rapports… (un gros carnet peut prendre quelques minutes)`;
     try { const r = await api('/api/statreps/import', { method: 'POST', body: f }); await loadConfig(); reps = JSON.parse(JSON.stringify(CONFIG.statreps || [])); cur = reps.find((x) => x.name === (cur && cur.name)) || reps[0] || null; fill(); drawReps(); msg.textContent = `${r.n} rapports de statistique repris de Swisslog.`; }
     catch (e) { msg.textContent = 'Erreur : ' + e.message; } upRep.value = ''; } });
+  // rapports d'un autre carnet du même log (ex. ceux repris de Swisslog dans ON6DP) : ajoutés ici
+  const copyReps = async () => { let L = []; try { L = (await api('/api/dbs')).list.filter((d) => d.name !== S.info.db); } catch (_) {} if (!L.length) return (msg.textContent = TR_('Aucun autre carnet.'));
+    const s = el('select', { 'aria-label': TR_('Carnet') }, ...L.map((d) => el('option', { value: d.name }, d.name))), wid = 'copyreps'; if (wins.has(wid)) closeWin(wid);
+    makeWin(wid, TR_('Rapports d’un autre carnet'), el('div', { class: 'cbedit', style: 'display:flex;flex-direction:column;gap:10px' }, el('b', {}, TR_('Reprendre les rapports de statistique du carnet :')), s,
+      el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: async () => { try { const r = await jpost('/api/statreps/copy', { from: s.value }); closeWin(wid); await loadConfig(); reps = JSON.parse(JSON.stringify(CONFIG.statreps || [])); cur = reps.find((x) => x.name === (cur && cur.name)) || reps[0] || null; fill(); drawReps(); msg.textContent = `${r.n} ${TR_('rapports repris du carnet')} ${s.value}.`; } catch (e) { alertWin(TR_(e.message)); } } }, '✔ OK'), el('button', { onclick: () => closeWin(wid) }, 'Ferme'))), { w: 420, x: 420, y: 160 }); };
   const tabD = el('button', { class: 'tab', onclick: () => tab('d') }, 'Diplômes'), tabS = el('button', { class: 'tab on', onclick: () => tab('s') }, 'Statistiques');
   const tab = (t) => { tabD.classList.toggle('on', t === 'd'); tabS.classList.toggle('on', t === 's'); msg.textContent = t === 'd' ? 'Diplômes : liste pas encore reprise, utilisez l’onglet Statistiques.' : ''; };
   makeWin(id, 'Sélectionner statistique / diplôme', el('div', { class: 'stwin' },
@@ -5440,7 +5445,8 @@ async function winStatNew(classic) {
           cur = { ...base, name: '' }; reps.push(cur); fill(); dirty = true; drawReps(); fName.focus(); msg.textContent = 'Nouveau rapport : donnez-lui un nom, choisissez les bandes et les modes, puis Sauve.'; } }, '⇄ Nouveau'),
         el('button', { onclick: save }, '💾 Sauve')),
       msg, el('div', { class: 'stbtns' }, el('button', { class: 'ok', onclick: ok }, '✔ OK'), el('button', { onclick: () => closeWin(id) }, '✖ Annuler'),
-        el('button', { title: 'Reprendre les rapports de statistique (table STATREP) de votre carnet Swisslog .mdb', onclick: () => upRep.click() }, '📂 Rapports de Swisslog')), upRep)),
+        el('button', { title: 'Reprendre les rapports de statistique (table STATREP) de votre carnet Swisslog .mdb', onclick: () => upRep.click() }, '📂 Rapports de Swisslog'),
+        el('button', { title: TR_('Reprendre les rapports de statistique d’un autre carnet (ex. ON6DP)'), onclick: () => copyReps() }, '📋 ' + TR_('Rapports d’un autre carnet'))), upRep)),
     { w: 1180, minW: 1100, h: 720, x: 80, y: 10 });
   drawStats(); drawReps(); fill();
   const c = statList.querySelector('.cur'); if (c) c.scrollIntoView({ block: 'center' });
@@ -7288,6 +7294,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.08'),
+    el('ul', {}, ['Statistique (nouveau) : un carnet sans rapports à lui propose maintenant 9 rapports (5Band, ALL, HF, WARC, VHF-UHF, QO-100, CW, SSB, DIGI) au lieu d’un seul', 'Bouton « 📋 Rapports d’un autre carnet » : reprend les rapports d’un autre carnet (ex. ceux repris de Swisslog dans ON6DP)', 'Version PC : un carnet synchronisé sans rapports à lui reprend une fois ceux du carnet en ligne'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.07'),
     el('ul', {}, ['Outils › Mettre à jour information de diplômes (internet)… : petite fenêtre au lieu du très long sous-menu — filtre, listes en colonnes avec cases à cocher et date de la dernière mise à jour, « Mettre à jour la sélection » ou « Mise à jour COMPLÈTE »'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.06'),

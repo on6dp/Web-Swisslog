@@ -2077,6 +2077,14 @@ Object.assign(I18N_WIN, {
 "Mise à jour COMPLÈTE":["FULL update", "VOLLSTÄNDIGE Aktualisierung", "Actualización COMPLETA", "Aggiornamento COMPLETO", "Atualização COMPLETA", "VOLLEDIGE update"],
 "Mettre à jour information de diplômes (internet)…":["Update award information (internet)…", "Diplominformationen aktualisieren (Internet)…", "Actualizar información de diplomas (internet)…", "Aggiorna informazioni diplomi (internet)…", "Atualizar informação de diplomas (internet)…", "Diploma-informatie bijwerken (internet)…"],
 });
+Object.assign(I18N_WIN, {
+"Reprendre les rapports de statistique d’un autre carnet (ex. ON6DP)":["Take over the statistics reports of another logbook (e.g. ON6DP)","Statistikberichte eines anderen Logbuchs übernehmen (z. B. ON6DP)","Retomar los informes de estadística de otro libro (p. ej. ON6DP)","Riprendere i rapporti di statistica di un altro registro (es. ON6DP)","Retomar os relatórios de estatística de outro diário (ex. ON6DP)","Statistiekrapporten van een ander logboek overnemen (bv. ON6DP)"],
+"Rapports d’un autre carnet":["Reports from another logbook","Berichte eines anderen Logbuchs","Informes de otro libro","Rapporti di un altro registro","Relatórios de outro diário","Rapporten van een ander logboek"],
+"Reprendre les rapports de statistique du carnet :":["Take over the statistics reports of logbook:","Statistikberichte übernehmen von Logbuch:","Retomar los informes de estadística del libro:","Riprendere i rapporti di statistica del registro:","Retomar os relatórios de estatística do diário:","Statistiekrapporten overnemen van logboek:"],
+"rapports repris du carnet":["reports taken over from logbook","Berichte übernommen aus Logbuch","informes retomados del libro","rapporti ripresi dal registro","relatórios retomados do diário","rapporten overgenomen uit logboek"],
+"Aucun autre carnet.":["No other logbook.","Kein anderes Logbuch.","Ningún otro libro.","Nessun altro registro.","Nenhum outro diário.","Geen ander logboek."],
+"Ce carnet n’a pas de rapports à reprendre":["That logbook has no reports to take over","Dieses Logbuch hat keine Berichte zum Übernehmen","Ese libro no tiene informes que retomar","Quel registro non ha rapporti da riprendere","Esse diário não tem relatórios a retomar","Dat logboek heeft geen rapporten om over te nemen"],
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire
