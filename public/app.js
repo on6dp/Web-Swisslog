@@ -7339,6 +7339,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.21'),
+    el('ul', {}, ['Statistiques : les contrôles SQL avec « NOT IN » sont maintenant compris ; la statistique US_COUNTIES (P_REGION NOT IN (\'DC\', \'AE\')) ne comptait plus aucun QSO — elle recense de nouveau les comtés des USA'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.20'),
     el('ul', {}, ['BD SWISSLOG › Compléter les QSO existants : le compte rendu montre d’abord les champs utiles (Région, S/Région, IOTA, références de diplômes P_DIPL, heure de fin…), puis seulement le nombre de champs internes de Swisslog'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.19'),
