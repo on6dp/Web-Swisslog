@@ -911,8 +911,7 @@ async function loadInfo() {
   // titre : « SWISSLOG Web 2.90 by ON6DP » ; au milieu, le carnet ouvert (« Logbook OP0P ») pour être sûr d'être dans le bon log
   document.title = S.info.db ? `SWISSLOG Web — ${TR_('Logbook')} ${S.info.db}` : 'SWISSLOG Web';
   $('#tb-title').textContent = `SWISSLOG Web ${S.info.version} by ON6DP`;
-  { const lb = $('#tb-logbook'); if (lb) { const base = (c) => String(c || '').toUpperCase().split('/').sort((a, b) => b.length - a.length)[0];
-    lb.textContent = S.info.db ? `${TR_('Logbook')} ${S.info.db}${S.info.myCall && base(S.info.myCall) !== String(S.info.db).toUpperCase() ? ` (${S.info.myCall})` : ''}` : TR_('Aucun logbook ouvert');
+  { const lb = $('#tb-logbook'); if (lb) { lb.textContent = S.info.db ? `${TR_('Logbook')} ${S.info.db}` : TR_('Aucun logbook ouvert');
     lb.classList.toggle('none', !S.info.db); lb.title = S.info.db ? TR_('Carnet ouvert — Fichier › Ouvre la base de données pour en changer') : TR_('Fichier › Ouvre la base de données'); } }
   $('#tb-info').textContent = `[${TR_('Affichage')}: ${TR_('Carnet de trafic')}, ${S.view ? '[' + S.view.path.replace(/^@queries\//, 'Queries/') + ']' : S.info.db || TR_('aucun carnet ouvert')} — ${TR_(S.source.label)}]`;
   { const tt = $('#carnet-tt'); if (tt) tt.textContent = `Affichage: Carnet de trafic, [${S.view ? S.view.path.replace(/^@queries\//, 'Queries/') : S.info.db}]`; }
@@ -7191,6 +7190,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.92'),
+    el('ul', {}, ['« Logbook ON5VL » : seulement le nom du carnet, sans l’indicatif de la station entre parenthèses'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.91'),
     el('ul', {}, ['« Logbook … » au milieu de la barre de titre, en plus grand (à droite sur les écrans étroits)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.90'),
