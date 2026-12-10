@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '3.18'; // à augmenter à chaque mise à jour publiée
+const VERSION = '3.19'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-10'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -2518,15 +2518,15 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true });
     }
     if (p === '/api/swl/source' && req.method === 'DELETE') { if (swlBusy()) return send(res, 409, { error: 'Une tâche est en cours' }); swlClear(); return send(res, 200, { ok: true }); }
-    if ((p === '/api/swl/read' || p === '/api/swl/import') && req.method === 'POST') {
+    if ((p === '/api/swl/read' || p === '/api/swl/import' || p === '/api/swl/complete') && req.method === 'POST') {
       if (!swl || !swl.info) return send(res, 400, { error: 'Choisissez d’abord la base source' });
       if (swlBusy()) return send(res, 409, { error: 'Une tâche est en cours' });
       const { filter = {}, sample } = JSON.parse((await readBody(req)).toString('utf8') || '{}');
-      const reading = p === '/api/swl/read';
-      const job = swl.job = { action: reading ? 'lecture' : 'import', phase: reading ? 'lecture' : 'import', pct: 0, log: [], carnet: dbName };
+      const reading = p === '/api/swl/read', complete = p === '/api/swl/complete';
+      const job = swl.job = { action: reading ? 'lecture' : complete ? 'compléter' : 'import', phase: reading ? 'lecture' : 'import', pct: 0, log: [], carnet: dbName };
       const carnet = dbName;
       (async () => {
-        const r = await swlWorker(job, swlData(reading ? { lecture: true, dest: dbFile(carnet), filter, sample: Math.min(+sample || 500, 5000) } : { carnet, mode: 'add', filter }));
+        const r = await swlWorker(job, swlData(reading ? { lecture: true, dest: dbFile(carnet), filter, sample: Math.min(+sample || 500, 5000) } : complete ? { carnet, complete: true, filter } : { carnet, mode: 'add', filter }));
         job.result = r;
         if (!reading && dbName === carnet) openDb(carnet);
         Object.assign(job, { phase: 'terminé', pct: 100 });

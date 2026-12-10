@@ -3236,7 +3236,7 @@ function refPopup(inp, name, dx, follow = false, src = null) {
   const q = el('input', { placeholder: 'Rechercher (référence ou nom)…', 'aria-label': 'Rechercher une référence' }), list = el('div', { class: 'reflist' }), info = el('div', { class: 'hint' });
   const pop = el('div', { class: 'fpop refpop', onclick: (e) => e.stopPropagation(), onmousedown: (e) => { if (follow) e.preventDefault(); } }, el('div', { class: 'fpt' }, `Références ${name}`), follow ? '' : q, info, list,
     el('div', { class: 'wbtns' }, el('button', { onclick: () => { inp.value = ''; inp.dispatchEvent(new Event('input')); P.close(); } }, 'Vider'), el('span', { style: 'flex:1' }), el('button', { onclick: () => P.close() }, 'Fermer')));
-  const r0 = inp.getBoundingClientRect(); pop.style.left = Math.max(8, Math.min(innerWidth - 420, r0.right - 400)) + 'px'; pop.style.top = Math.max(8, Math.min(innerHeight - 430, r0.bottom + 4)) + 'px';
+  const r0 = inp.getBoundingClientRect(); pop.style.left = Math.max(8, Math.min(innerWidth - 460, r0.right - 440)) + 'px'; pop.style.top = Math.max(8, Math.min(innerHeight - 430, r0.bottom + 4)) + 'px';
   let items = [], cur = -1;
   const choose = (k) => { inp.value = k.toUpperCase(); P.close(); inp.focus(); };
   const hl = () => items.forEach((x, i) => { x.classList.toggle('kb', i === cur); if (i === cur) x.scrollIntoView({ block: 'nearest' }); });
@@ -3263,7 +3263,11 @@ function qsoForm(mode, data = {}) {
   let extra = {}; try { extra = data.extra ? JSON.parse(data.extra) : {}; } catch (_) {}
   const inp = (k, a = {}) => (f[k] = el('input', { type: 'text', value: data[k] ?? '', 'aria-label': a['aria-label'] || k, ...a }));
   const xin = (k, a = {}) => (f['x:' + k] = el('input', { type: 'text', value: extra[k] ?? '', 'aria-label': a['aria-label'] || k, ...a }));
-  const rgList = el('datalist', { id: 'rgl-' + mode }); // régions du pays DXCC (ZS1 = ZS Western Cape…), remplies par lookup()
+  // régions du pays DXCC (ZS1 = ZS Western Cape…), remplies par lookup() ; liste maison, une région par ligne (« AL — W4 Alabama, Montgomery »)
+  let rgItems = [];
+  const rgSrc = (text) => { let T = String(text || '').toUpperCase().trim(); if (rgItems.some((g) => String(g.abbr).toUpperCase() === T)) T = ''; return Promise.resolve({ rows: rgItems.filter((g) => !T || `${g.abbr} ${g.name || ''}`.toUpperCase().includes(T)).map((g) => [g.abbr, g.name || '']) }); };
+  const rgField = () => { const i = xin('state', { 'aria-label': 'Région', title: TR_('Région du pays DXCC : tapez (liste dès 2 caractères) ou cliquez sur ▾ (table des pays de Swisslog)') }); refPicker(i, TR_('Région'), () => '', rgSrc);
+    return el('div', { class: 'refcell' }, i, el('button', { class: 'refbtn', type: 'button', title: TR_('Liste des régions du pays'), 'aria-label': TR_('Liste des régions du pays'), onclick: (e) => { e.stopPropagation(); refPopup(i, TR_('Région'), '', false, rgSrc); } }, '▾')); };
   // S/Région : liste des sous-régions du pays (OH COUNTIES, DOK, US_COUNTIES, WABP…) d'après les statistiques de Swisslog sur P_SUB_REGION
   const subSrc = (text) => api('/api/subregions?' + new URLSearchParams({ dx: (out.dxcc && out.dxcc.value) || '', call: (f.call && f.call.value) || '', date: (f.qso_date && normDate(f.qso_date.value).v.split('/').reverse().join('-')) || '', region: (f['x:state'] && f['x:state'].value) || '', q: text, limit: 400 }));
   const subRg = () => { const i = xin('cnty', { 'aria-label': 'Sous-région', title: TR_('Sous-région : tapez (liste dès 2 caractères) ou cliquez sur ▾') }); refPicker(i, TR_('S/Région'), () => (out.dxcc && out.dxcc.value) || '', subSrc);
@@ -3308,7 +3312,7 @@ function qsoForm(mode, data = {}) {
     L('Distance:'), el('div', { class: 'pair' }, ro('km', { 'aria-label': 'Distance' }), L('L.P'), ro('kmLp', { 'aria-label': 'Distance long path' })),
     L('Azimut:'), el('div', { class: 'pair' }, ro('az', { 'aria-label': 'Azimut' }), L('L.P'), ro('azLp', { 'aria-label': 'Azimut long path' })),
     L('Dif. Heure:'), ro('utc', { 'aria-label': 'Différence horaire' }), L('DXCC:'), ro('dxcc', { 'aria-label': 'Préfixe DXCC' }),
-    L('Région:'), el('span', { class: 'rgw' }, xin('state', { 'aria-label': 'Région', list: 'rgl-' + mode, title: 'Région du pays DXCC : tapez ou choisissez dans la liste (table des pays de Swisslog)' }), rgList), L('S/Région:'), subRg(),
+    L('Région:'), rgField(), L('S/Région:'), subRg(),
     L('IOTA:'), inp('iota', { class: 'up', 'aria-label': 'IOTA' }), L('WWFF:'), inp('wwff', { class: 'up', 'aria-label': 'WWFF' }),
     L('ITU:'), el('div', { class: 'pair' }, inp('ituz', { class: 'num', 'aria-label': 'Zone ITU' }), L('WAZ:'), inp('cqz', { class: 'num', 'aria-label': 'Zone WAZ' })),
     L('WAE:'), el('div', { class: 'pair' }, ro('wae', { 'aria-label': 'WAE' }), L('WPX:'), ro('wpx', { 'aria-label': 'WPX' }), L('Incomplet'), inc),
@@ -3529,7 +3533,7 @@ function qsoForm(mode, data = {}) {
         if (force || !f.ituz.value) f.ituz.value = e.ituz;
         out.utc.value = (e.utc - 1).toFixed(1); out.dxcc.value = e.pfx; out.wae.value = e.pfx;
       }
-      rgList.replaceChildren(...(r.regions || []).map((g) => el('option', { value: g.abbr }, `${g.abbr} = ${g.name || ''}`)));
+      rgItems = r.regions || [];
       if (mode === 'add' && r.region && !f['x:state'].value) f['x:state'].value = r.region;
       if (r.geo) {
         S.lastGeo = { call, ...r.geo, country: r.entity && r.entity.country }; updateCompass();
@@ -3922,7 +3926,8 @@ async function winSwl() {
   };
   const btnLect = el('button', { onclick: () => run('read') }, el('span', { 'aria-hidden': 'true' }, '📄 '), 'Lecture');
   const btnImp = el('button', { class: 'ok', onclick: () => run('import') }, el('span', { 'aria-hidden': 'true' }, '📥 '), 'Importe');
-  const busy = (b) => { btnLect.disabled = btnImp.disabled = searchBtn.disabled = b; };
+  const btnComp = el('button', { title: TR_('N’ajoute aucun QSO : remplit les champs vides des QSO déjà dans le carnet (Région, S/Région, IOTA, références de diplômes…) avec ceux de la base Swisslog'), onclick: () => run('complete') }, el('span', { 'aria-hidden': 'true' }, '🧩 '), TR_('Compléter les QSO existants'));
+  const busy = (b) => { btnLect.disabled = btnImp.disabled = btnComp.disabled = searchBtn.disabled = b; };
   pick.addEventListener('change', () => {
     const f = pick.files[0]; if (!f) return;
     busy(true); applyInfo(null); fname.value = f.name; setP(0);
@@ -3946,7 +3951,7 @@ async function winSwl() {
     if (!st.source || !st.source.info) return alertWin('Choisissez d’abord la base source avec recherche...');
     const go = async () => {
       busy(true); setP(0, what === 'read' ? 'Lecture…' : 'Import…', true);
-      try { await jpost(what === 'read' ? '/api/swl/read' : '/api/swl/import', { filter: filter() }); } catch (e) { busy(false); setP(0, 'Erreur'); status.textContent = 'Erreur : ' + e.message; return; }
+      try { await jpost(what === 'read' ? '/api/swl/read' : what === 'complete' ? '/api/swl/complete' : '/api/swl/import', { filter: filter() }); } catch (e) { busy(false); setP(0, 'Erreur'); status.textContent = 'Erreur : ' + e.message; return; }
       poll((s, j) => {
         const r = j.result;
         if (what === 'read') {
@@ -3957,13 +3962,22 @@ async function winSwl() {
           tabs.children[3].classList.toggle('hot', r.errors.length > 0);
           status.textContent = `Lecture : ${r.selected.toLocaleString('fr-BE')} QSO sélectionnés, ${r.toImport.toLocaleString('fr-BE')} à importer, ${r.already.toLocaleString('fr-BE')} déjà dans ${s.dest.carnet}, ${r.errors.length} erreurs. Cliquez sur Importe pour les ajouter.`;
           show(2);
+        } else if (what === 'complete') {
+          const c = r.completed || { matched: 0, updated: 0, per: {} }, NM = { state: TR_('Région'), cnty: TR_('S/Région'), iota: 'IOTA', gridsquare: 'Locator', qth: 'QTH', name: TR_('Nom'), cqz: 'WAZ', ituz: 'ITU', dxcc: 'DXCC' };
+          const top = Object.entries(c.per).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k, n]) => `${NM[k] || k.replace(/^app_swisslog_/, '')} : ${n.toLocaleString('fr-BE')}`);
+          status.textContent = `${TR_('Compléter terminé dans')} ${j.carnet} : ${c.matched.toLocaleString('fr-BE')} ${TR_('QSO retrouvés')}, ${c.updated.toLocaleString('fr-BE')} ${TR_('complétés')}.`;
+          infoWin(`${TR_('Compléter les QSO existants')} — ${j.carnet}\n\n${c.matched.toLocaleString('fr-BE')} ${TR_('QSO retrouvés dans la base Swisslog')}, ${c.updated.toLocaleString('fr-BE')} ${TR_('complétés')}.${top.length ? '\n\n' + TR_('Champs remplis') + ' :\n' + top.join('\n') : ''}`);
+          S.page = 0; load();
         } else {
           status.textContent = `Import terminé dans ${j.carnet} : ${r.n.toLocaleString('fr-BE')} QSO ajoutés` + (r.skipped ? `, ${r.skipped.toLocaleString('fr-BE')} déjà présents écartés` : '') + (r.bad ? `, ${r.bad} erreurs (voir la liste)` : '') + (r.dup ? `, ${r.dup} renumérotés` : '') + '.';
           S.page = 0; load();
         }
       });
     };
-    if (what === 'import') {
+    if (what === 'complete') {
+      const s = await api('/api/swl');
+      confirmWin(`${TR_('Compléter les QSO du carnet ouvert')} ${s.dest.carnet} ${TR_('avec les champs de')} ${st.source.name} ? ${TR_('Aucun QSO n’est ajouté et aucune valeur déjà remplie n’est remplacée ; seuls les champs vides sont remplis. Les modifications partent ensuite vers les autres PC par la synchronisation.')}`, TR_('Oui, compléter'), go);
+    } else if (what === 'import') {
       const s = await api('/api/swl');
       confirmWin(`Importer dans le carnet ouvert ${s.dest.carnet} les QSO de ${st.source.name} qui répondent aux critères ? Les QSO déjà présents sont écartés.`, 'Oui, importer', go);
     } else go();
@@ -3984,7 +3998,7 @@ async function winSwl() {
       el('span', { class: 'hint' }, `Destination : ${st.dest.carnet}`)),
     tabs, pane,
     el('div', { class: 'swlprog' }, el('span', { class: 'lbl' }, 'Progression:'), pbar),
-    el('div', { class: 'wbtns left' }, btnLect, btnImp, el('button', { onclick: () => alertWin('1. recherche... : choisissez la base Swisslog (.mdb, ou .sqlite déjà convertie) ; le serveur la convertit en SQL. 2. Réglez la période, les bandes, les modes et vos QTH. 3. Lecture : contrôle sans rien écrire (onglets 2 à 4). 4. Importe : ajoute les QSO au carnet ouvert ; ceux déjà présents sont écartés (un QSO présent plusieurs fois dans la source est gardé autant de fois). Dans un carnet vide, les N° record Swisslog sont conservés. « Numéros DXCC… » : envoyez une fois Swlctry.mdb pour avoir les numéros DXCC officiels.') }, 'Aide')),
+    el('div', { class: 'wbtns left' }, btnLect, btnImp, btnComp, el('button', { onclick: () => alertWin('1. recherche... : choisissez la base Swisslog (.mdb, ou .sqlite déjà convertie) ; le serveur la convertit en SQL. 2. Réglez la période, les bandes, les modes et vos QTH. 3. Lecture : contrôle sans rien écrire (onglets 2 à 4). 4. Importe : ajoute les QSO au carnet ouvert ; ceux déjà présents sont écartés (un QSO présent plusieurs fois dans la source est gardé autant de fois). Dans un carnet vide, les N° record Swisslog sont conservés. « Numéros DXCC… » : envoyez une fois Swlctry.mdb pour avoir les numéros DXCC officiels.') }, 'Aide')),
     status);
   const d = $('#desk');
   makeWin('swl', "Importation QSO's — BD SWISSLOG", body, { w: d.clientWidth, h: d.clientHeight, x: 0, y: 0 });
@@ -7321,6 +7335,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.19'),
+    el('ul', {}, ['Fenêtre QSO › Région : la liste des régions s’affiche maintenant une région par ligne (« AL — W4 Alabama, Montgomery »), plus large et plus compacte, avec un bouton ▾ ; la région déjà choisie est mise en évidence', 'Fichier › Importation QSO’s › BD SWISSLOG : nouveau bouton « 🧩 Compléter les QSO existants » — n’ajoute aucun QSO, mais remplit les champs vides des QSO déjà dans le carnet (Région, S/Région, IOTA, références de diplômes P_DIPL, dates QSL…) avec ceux de la base Swisslog (.mdb) ; utile quand le carnet a été repris d’un export ADIF qui ne contenait pas ces champs'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.18'),
     el('ul', {}, ['Callbook QRZ / HamQTH, stations américaines (USA, Alaska, Hawaï) : le comté est repris au format de Swisslog « XX-COMTÉ » (état en 2 lettres : CA-LOS ANGELES, MO-ST. CHARLES), comme la statistique US_COUNTIES ; « County », « Parish », « Saint »/« St. » sont ajustés pour retrouver le nom de la liste'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.17'),

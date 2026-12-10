@@ -806,7 +806,7 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:#dbeafe}
 .navrow .pnav{display:flex;align-items:center;gap:4px;font-weight:700}.navrow .pnav button{padding:1px 8px}.navrow .pgin{width:58px;text-align:center;font-weight:700;padding:2px 4px;border-radius:8px;border:1px solid #94a3b8}
 
 .refcell{display:flex;gap:3px;align-items:center;min-width:0;width:100%}.refcell .refbtn{flex:0 0 auto;margin-left:auto}.refcell input{flex:1;min-width:0}.refbtn{padding:0 6px;min-height:22px;font-size:12px;border-radius:6px}
-.refpop{width:400px;max-height:420px}.reflist{overflow:auto;max-height:300px;border:1px solid #cbd5e1;border-radius:8px}.refit{padding:3px 8px;cursor:pointer;border-bottom:1px solid #eef2f7;font-size:13px}.refit:hover{background:#dbeafe}.refit.on{background:#1d4ed8;color:#fff}
+.refpop{width:440px;max-height:420px}.reflist{overflow:auto;max-height:300px;border:1px solid #cbd5e1;border-radius:8px}.refit{padding:3px 8px;cursor:pointer;border-bottom:1px solid #eef2f7;font-size:13px}.refit:hover{background:#dbeafe}.refit.on{background:#1d4ed8;color:#fff}
 .refit.kb{background:#bfdbfe}
 
 .qpp2{display:flex;gap:10px;height:100%;min-height:0}.qpl{width:440px;flex:none;display:flex;flex-direction:column;gap:8px;min-height:0}.qpright{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;min-height:0}
@@ -912,3 +912,4 @@ table.inflk tbody tr{cursor:pointer}table.inflk tbody tr.sel td{background:#1d4e
 /* indicatif de la fenêtre QSO bien gras (comme Swisslog) */
 .qhead .callin,.qsobody input.callin{font-weight:800!important;letter-spacing:.02em}
 .refit .refst{color:#64748b;font-style:normal;font-size:11px}
+.refpop .refit{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
