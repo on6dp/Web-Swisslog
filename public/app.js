@@ -19,6 +19,7 @@ const api = async (url, opt = {}) => {
   const r = await fetch(url, opt);
   const j = await r.json().catch(() => ({}));
   if (r.status === 401 && j.login) { location.reload(); throw new Error('Connexion requise'); }
+  if (r.status === 409 && j.code === 'nodb') { try { winDbs(); } catch (_) {} throw Object.assign(new Error(TR_('Aucun carnet ouvert : Fichier › Ouvre la base de données')), { data: j }); }
   if (r.status === 409 && j.code === 'carnet') { carnetChanged(j.carnet, true); throw Object.assign(new Error(carnetMsg(j.carnet, true)), { data: j }); }
   if (!r.ok) throw Object.assign(new Error(j.error || r.statusText), { data: j });
   return j;
@@ -26,9 +27,18 @@ const api = async (url, opt = {}) => {
 // un autre carnet a été ouvert (autre onglet, autre appareil) : la page passe sur ce carnet et le dit
 const carnetMsg = (n, refused) => `${TR_('Le carnet ouvert est maintenant')} ${n} (${TR_('ouvert depuis un autre appareil ou onglet')})${refused ? ' : ' + TR_('rien n’a été enregistré') : ''}. ${TR_('L’affichage passe sur ce carnet ; les nouveaux QSO iront dans')} ${n}.`;
 let carnetBusy = 0;
-function carnetChanged(n, refused) {
-  if (!n || typeof S === 'undefined' || !S.info || S.info.db === n || Date.now() - carnetBusy < 3000) return; carnetBusy = Date.now();
-  S.page = 0; S.filters = {}; Promise.resolve(load()).catch(() => {}); if (!refused) alertWin(carnetMsg(n), 'Avertissement');
+function carnetChanged(n, refused, quiet) {
+  if (typeof S === 'undefined' || !S.info || n === undefined || n === null || (S.info.db || '') === n || Date.now() - carnetBusy < 3000) return; carnetBusy = Date.now();
+  S.page = 0; S.filters = {}; Promise.resolve(load()).catch(() => {});
+  if (!n) return; // carnet fermé (version PC, programme quitté) : load() affiche la fenêtre « Ouvre la base de données »
+  if (!refused && !quiet) alertWin(carnetMsg(n), 'Avertissement');
+}
+// QSO reçus (JTDX, WSJT-X, API…) pendant qu'aucun carnet n'était ouvert : proposés une fois au carnet qu'on ouvre
+const pendingAsked = new Set();
+function checkPending() {
+  if (!S.info || !S.info.db || !S.info.pending || pendingAsked.has(S.info.db)) return; pendingAsked.add(S.info.db);
+  warnYesNo(`${S.info.pending} ${TR_('QSO reçus pendant qu’aucun carnet n’était ouvert (JTDX, WSJT-X…). Les mettre dans le carnet')} ${S.info.db} ?`, async () => {
+    try { const r = await jpost('/api/pending', {}); infoWin(`${r.added} ${TR_('QSO ajoutés au carnet')} ${r.carnet}${r.dups ? `, ${r.dups} ${TR_('déjà présents')}` : ''}.`); await load(); } catch (e) { alertWin(e.message); } });
 }
 const jpost = (url, body, method = 'POST') => api(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 const store = {
@@ -892,13 +902,15 @@ async function load() {
     S.rows = r.rows; S.total = r.total;
     buildHead(); renderGroupBar(); renderRows(); await loadInfo();
     if (!CONFIG || CONFIG.carnet !== S.info.db) await loadConfig();
+    // version PC : aucun carnet ouvert (démarrage, programme quitté) → l'utilisateur choisit le sien ; sinon, QSO en attente éventuels
+    if (!S.info.db) { if (!wins.has('dbs')) winDbs(); } else checkPending();
   } catch (e) { $('#st-left').textContent = 'Erreur : ' + e.message; }
 }
 async function loadInfo() {
   S.info = await api('/api/info');
   document.title = `${S.info.myCall} Log v${S.info.version}`;
   $('#tb-title').textContent = `SWISSLOG Web ${S.info.version} ${TR_('licence à')} : ${S.info.tenant || store.get('regCall', '') || S.info.defaultCall || S.info.myCall}`;
-  $('#tb-info').textContent = `[${TR_('Affichage')}: ${TR_('Carnet de trafic')}, ${S.view ? '[' + S.view.path.replace(/^@queries\//, 'Queries/') + ']' : S.info.db} — ${TR_(S.source.label)}]`;
+  $('#tb-info').textContent = `[${TR_('Affichage')}: ${TR_('Carnet de trafic')}, ${S.view ? '[' + S.view.path.replace(/^@queries\//, 'Queries/') + ']' : S.info.db || TR_('aucun carnet ouvert')} — ${TR_(S.source.label)}]`;
   { const tt = $('#carnet-tt'); if (tt) tt.textContent = `Affichage: Carnet de trafic, [${S.view ? S.view.path.replace(/^@queries\//, 'Queries/') : S.info.db}]`; }
   $('#st-left').textContent = `${t("Nombre de QSO's")} = ${S.info.qsos.toLocaleString('fr-BE')}, ${t("Nombre d'Indicatifs")} = ${S.info.calls.toLocaleString('fr-BE')}, ${TR_('BD')} = ${S.info.dbFile}` + (S.info.cty ? '' : ' · ' + TR_('table des pays absente'));
   $('#st-right').textContent = `${t("Nbre d'enregistrements")}: ${S.total.toLocaleString('fr-BE')}`;
@@ -2310,13 +2322,14 @@ let clusterES = null; const clusterSubs = new Set();
 function clusterStream() {
   if (clusterES) return clusterES;
   clusterES = new EventSource('/api/cluster/stream');
-  for (const ev of ['spot', 'line', 'state', 'wsjtx', 'wsjtxst', 'wsjtxclr', 'udplog', 'olog', 'qslsync', 'refdata', 'carnet']) clusterES.addEventListener(ev, (e) => { const d = JSON.parse(e.data); for (const f of clusterSubs) f(ev, d); });
+  for (const ev of ['spot', 'line', 'state', 'wsjtx', 'wsjtxst', 'wsjtxclr', 'udplog', 'olog', 'qslsync', 'refdata', 'carnet', 'pending']) clusterES.addEventListener(ev, (e) => { const d = JSON.parse(e.data); for (const f of clusterSubs) f(ev, d); });
   return clusterES;
 }
 // enregistrement en temps réel (WSJT-X, JTDX, MSHV, JS8Call, DM780 / N1MM) : le carnet se recharge quand un QSO arrive
 const udplogSub = (ev, d) => {
   // carnet ouvert depuis un autre appareil ou onglet (ou par cette page : déjà à jour, rien à faire)
-  if (ev === 'carnet') { setTimeout(() => carnetChanged(d.name), 1500); return; }
+  if (ev === 'carnet') { setTimeout(() => carnetChanged(d.name, false, d.hello), d.hello ? 0 : 1500); return; }
+  if (ev === 'pending') { const s = document.getElementById('st-right'); if (s) s.textContent = `${d.call} : ${TR_('QSO mis en attente (aucun carnet ouvert)')} — ${d.n}`; if (S.info) S.info.pending = d.n; return; }
   // tables de référence remplacées (base des statistiques, table des pays) : listes de statistiques et versions relues
   if (ev === 'refdata') { memberDefs = null; AWINFO = null; api('/api/statdb/version').then((v) => (STATV = v)).catch(() => {}); const s = document.getElementById('st-right'); if (s) s.textContent = TR_('Tables de référence mises à jour'); return; }
   if (ev === 'olog') { const st = document.getElementById('st-right'), ok = d.results.filter((r) => r.ok).map((r) => r.svc);
@@ -4350,8 +4363,10 @@ async function doCompact() {
 async function reconnect() { try { const r = await api('/api/reconnect', { method: 'POST' }); memberDefs = null; CB_OPTS = null; await loadConfig(); await loadGroups().catch(() => {}); await load(); infoWin(`Connexion à la base de données rafraîchie : carnet ${S.info.db} (${(r.n || 0).toLocaleString('fr-BE')} QSO), configuration, statistiques et table des pays relus.`); } catch (e) { alertWin('Erreur : ' + e.message); } }
 // Sauve le bureau en quittant : aussi quand on ferme l'onglet ou le navigateur (pas seulement Fichier › Quitter)
 addEventListener('pagehide', () => { try { if (pref('saveOnQuit') && !WINONLY) saveDesk(); } catch (_) {} });
-function quit() {
+async function quit() {
   if (pref('saveOnQuit')) saveDesk();
+  // version PC : quitter ferme le carnet ; au retour, on rouvre celui qu'on veut (Fichier › Ouvre la base de données)
+  if (S.info && S.info.winpc) { try { await fetch('/api/dbs/close', { method: 'POST' }); } catch (_) {} }
   fetch('/api/logout', { method: 'POST' }).catch(() => {});
   document.body.replaceChildren(el('div', { class: 'quit' }, el('h1', {}, 'Session terminée'), el('p', {}, 'Le bureau a été sauvegardé et vous êtes déconnecté. Vous pouvez fermer cet onglet.'),
     el('button', { class: 'primary', onclick: () => location.reload() }, 'Rouvrir le carnet')));
@@ -7172,6 +7187,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.87'),
+    el('ul', {}, ['Version PC : aucun carnet n’est ouvert au démarrage ; ⏻ Quitte (ou fermer la fenêtre depuis 2 minutes) ferme le carnet — au retour, Fichier › Ouvre la base de données s’affiche pour choisir le carnet', 'QSO reçus de JTDX, WSJT-X… pendant qu’aucun carnet n’est ouvert : gardés en attente, puis proposés au carnet qu’on ouvre', 'Le log en ligne n’est pas concerné : il garde toujours un carnet ouvert'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.86'),
     el('ul', {}, ['Un seul carnet est ouvert pour tout le log : quand un carnet est ouvert depuis un autre appareil ou onglet, toutes les pages ouvertes passent sur ce carnet et le signalent (avant, une page pouvait encore afficher ON6DP alors qu’OP0P était ouvert)', 'Une page restée sur l’ancien carnet ne peut plus rien enregistrer dans le nouveau (ex. une fiche d’ON6DP modifiée dans OP0P) : l’enregistrement est refusé avec un message'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.85'),

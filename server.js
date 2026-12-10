@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '2.86'; // à augmenter à chaque mise à jour publiée
+const VERSION = '2.87'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -49,6 +49,9 @@ fs.mkdirSync(DATA, { recursive: true });
 const NAME_RE = /^[A-Za-z0-9_-]{1,40}$/;
 const dbFile = (n) => path.join(DATA, n + '.db');
 const CURRENT = path.join(DATA, 'current.txt');
+// Version Windows (PC) : aucun carnet ouvert au démarrage ni après avoir quitté — l'utilisateur ouvre celui qu'il veut (Fichier › Ouvre la base de données)
+const WINPC = process.env.SWL_WINDOWS === '1';
+const PENDING = path.join(DATA, 'qso-en-attente.adi'); // QSO reçus (JTDX, WSJT-X, API…) pendant qu'aucun carnet n'est ouvert
 let db = null, dbName = null, insertStmt = null;
 
 const SORTABLE = new Set(['id', ...FIELDS]);
@@ -242,8 +245,17 @@ function openDb(name) {
   try { const n = db.prepare("UPDATE qso SET prop_mode = COALESCE(NULLIF(prop_mode, ''), 'SAT'), sat_name = COALESCE(NULLIF(sat_name, ''), 'QO-100') WHERE freq >= 2400000 AND (IFNULL(prop_mode, '') = '' OR IFNULL(sat_name, '') = '')").run().changes; if (n) console.log(`QO-100 : ${n} QSO complétés (SAT / QO-100)`); } catch (e) { console.log('QO-100 : ' + e.message); }
   insertStmt = db.prepare(`INSERT INTO qso (${cols}) VALUES (${FIELDS.map((f) => ':' + f).join(',')})`);
   fs.writeFileSync(CURRENT, name);
-  try { sse('carnet', { name }); } catch (_) {} // toutes les pages ouvertes (autres onglets, autres appareils) suivent le changement de carnet
+  try { sse('carnet', { name, pending: pendingCount() }); } catch (_) {} // toutes les pages ouvertes (autres onglets, autres appareils) suivent le changement de carnet
 }
+// aucun carnet ouvert : base vide en mémoire (rien n'y est gardé), nom de carnet vide ; les QSO reçus vont dans qso-en-attente.adi
+function closeDb() {
+  if (db) try { db.close(); } catch (_) {}
+  db = new DatabaseSync(':memory:'); db.exec(SCHEMA); dbName = ''; cfgCache = null;
+  insertStmt = db.prepare(`INSERT INTO qso (${cols}) VALUES (${FIELDS.map((f) => ':' + f).join(',')})`);
+  try { fs.writeFileSync(CURRENT, ''); } catch (_) {}
+  try { sse('carnet', { name: '' }); } catch (_) {}
+}
+function pendingCount() { try { return (fs.readFileSync(PENDING, 'utf8').match(/<eor>/gi) || []).length; } catch (_) { return 0; } }
 function listDbs() {
   return fs.readdirSync(DATA).filter((f) => f.endsWith('.db') && NAME_RE.test(f.slice(0, -3)))
     .map((f) => {
@@ -388,7 +400,7 @@ const dbSize = (n) => fileSize(dbFile(n)) + fileSize(dbFile(n) + '-wal');
     if (fs.existsSync(dbFile('log')) && !fs.existsSync(dbFile(start)))
       for (const ext of ['', '-wal', '-shm']) if (fs.existsSync(dbFile('log') + ext)) fs.renameSync(dbFile('log') + ext, dbFile(start) + ext);
   }
-  openDb(NAME_RE.test(start) ? start : MY_CALL);
+  if (WINPC) closeDb(); else openDb(NAME_RE.test(start) ? start : MY_CALL);
 }
 
 
@@ -586,7 +598,7 @@ const CLUSTER_SERVERS = [['DXC', 'OP0P', 'op0p.no-ip.org', 'Neupre (CC-Cluster)'
 const CLUSTER_DEFAULT = { enabled: false, host: 'op0p.no-ip.org', port: 8000, call: '', commands: '', maxRows: 300, sound: false, servers: CLUSTER_SERVERS };
 const clusterConf = () => { try { return { ...CLUSTER_DEFAULT, ...JSON.parse(fs.readFileSync(CLUSTER_FILE, 'utf8')) }; } catch (_) { return { ...CLUSTER_DEFAULT }; } };
 const cluster = new Cluster();
-const sseClients = new Set();
+const sseClients = new Set(); let autoClose = null;
 const sse = (ev, data) => { const s = `event: ${ev}\ndata: ${JSON.stringify(data)}\n\n`; for (const r of sseClients) r.write(s); };
 // listes des utilisateurs LoTW et eQSL (AG), rechargées chaque jour
 const userLists = { lotw: new Set(), eqsl: new Set(), when: {} };
@@ -1074,6 +1086,7 @@ function logRealtime(q, src, o = {}) {
   try {
     if (!q || !q.call || !q.qso_date) return { error: 'CALL ou QSO_DATE manquant' }; q.call = String(q.call).toUpperCase(); if (q.freq) q.freq = Math.round(+q.freq * 1e4) / 1e4; enrich(q);
     const s = (t) => { t = String(t || '').replace(/:/g, '').padEnd(6, '0'); return +t.slice(0, 2) * 3600 + +t.slice(2, 4) * 60 + +t.slice(4, 6); };
+    if (!o.d && !dbName) { fs.appendFileSync(PENDING, rowToAdif(q) + '\n'); sse('pending', { n: pendingCount(), call: q.call }); return { pending: true }; } // aucun carnet ouvert : mis en attente
     const D = o.d || db, ins = o.ins || insertStmt; // o.d / o.ins : un autre carnet que celui qui est ouvert (synchronisation)
     const dup = D.prepare("SELECT time_on FROM qso WHERE call=? AND qso_date=? AND IFNULL(band,'')=?").all(q.call, q.qso_date, q.band || '').some((r) => Math.abs(s(String(r.time_on || '').replace(/:/g, '')) - s(q.time_on)) <= 120);
     if (dup) return { dup: true };
@@ -1760,7 +1773,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/info' && req.method === 'GET') {
       const all = db.prepare('SELECT COUNT(*) n, COUNT(DISTINCT call) c FROM qso').get();
-      return send(res, 200, { tenant: TENANT || null, accounts: !!(tenants && auth.enabled) || (!!TENANT && req.headers['x-swl-coadmin'] === '1'), coadmin: !!TENANT && req.headers['x-swl-coadmin'] === '1', myCall: stationCall(), myGrid: stationGrid(), defaultCall: MY_CALL, defaultGrid: MY_GRID, qsos: all.n, calls: all.c, cty: cty.loaded, ctyVersion: cty.version || null, db: dbName, dbFile: dbFile(dbName), version: VERSION, versionDate: VERSION_DATE });
+      return send(res, 200, { winpc: WINPC, pending: pendingCount(), tenant: TENANT || null, accounts: !!(tenants && auth.enabled) || (!!TENANT && req.headers['x-swl-coadmin'] === '1'), coadmin: !!TENANT && req.headers['x-swl-coadmin'] === '1', myCall: stationCall(), myGrid: stationGrid(), defaultCall: MY_CALL, defaultGrid: MY_GRID, qsos: all.n, calls: all.c, cty: cty.loaded, ctyVersion: cty.version || null, db: dbName, dbFile: dbFile(dbName), version: VERSION, versionDate: VERSION_DATE });
     }
     // Fonctions › Rechercher les QSO en double : même indicatif, date, bande (et mode), heures proches ; on garde un exemplaire par groupe
     // (de préférence celui qui n'a pas été ajouté par la synchronisation du PC, puis le plus ancien N°) ; groupes de QSO « QSO en double » / « … à supprimer »
@@ -1874,12 +1887,12 @@ const server = http.createServer(async (req, res) => {
         // carnet qui n'est pas ouvert ici : enregistré sans envoi automatique (LoTW, eQSL…), ces réglages étant ceux du carnet ouvert
         const mir = req.headers['x-swl-mirror'] === '1', bulk = mir || Xown; if (bulk) XD.exec('BEGIN');
         try { recs.forEach((r, i) => { const q = adifToRow(r); if (Xown && !r.station_callsign && !r.operator) q.station_callsign = String(XCall()).toUpperCase(); const x = logRealtime(q, mir ? 'mirror' : 'api', { ...(mir ? { mark: 'mirror', quiet: recs.length > 20 } : {}), ...(mir && recs.length > 20 ? { noUpload: true } : {}), ...(Xown ? { d: XD, ins: XI, quiet: true, carnet: XN } : {}) }), e = { record: i + 1, call: q && q.call ? String(q.call).toUpperCase() : '' };
-          if (x && x.id) { out.added++; e.status = 'added'; e.id = x.id; } else if (x && x.dup) { out.duplicates++; e.status = 'duplicate'; } else { out.rejected++; e.status = 'rejected'; e.error = (x && x.error) || 'illisible'; }
+          if (x && x.id) { out.added++; e.status = 'added'; e.id = x.id; } else if (x && x.pending) { out.pending = (out.pending || 0) + 1; e.status = 'pending'; } else if (x && x.dup) { out.duplicates++; e.status = 'duplicate'; } else { out.rejected++; e.status = 'rejected'; e.error = (x && x.error) || 'illisible'; }
           out.results.push(e); }); } finally { if (bulk) XD.exec('COMMIT'); }
         out.carnet = XN;
         if (mir && !Xown && out.added > 20) sse('udplog', { call: `${out.added} QSO venus de SWISSLOG Web (PC)`, src: 'mirror' });
         extTouch(tokNow, out.added, ua);
-        return send(res, out.added || out.duplicates ? 200 : 422, out);
+        return send(res, out.added || out.duplicates || out.pending ? 200 : 422, out);
       }
       return send(res, 404, { error: 'inconnu' });
       } finally { if (Xown) try { XD.close(); } catch (_) {} }
@@ -2088,6 +2101,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 404, { error: 'inconnu' });
     }
     // page restée sur un autre carnet (ex. OP0P ouvert depuis un autre appareil ou onglet) : on n'écrit rien dans le mauvais carnet
+    if (!dbName && req.method !== 'GET' && /^\/api\/(qso|import|onlinelogs|qslsync|config|station|groups|clublog|lotw|eqsl|upload|reseq|statreps|stats|backup|restore|replace|delete|bulk)/.test(p)) return send(res, 409, { error: 'Aucun carnet ouvert : Fichier › Ouvre la base de données', code: 'nodb' });
     { const want = String(req.headers['x-swl-db'] || ''); if (want && req.method !== 'GET' && want !== dbName && !/^\/api\/(dbs\/|login|logout|reconnect)/.test(p)) return send(res, 409, { error: `Le carnet ouvert est maintenant ${dbName} (ouvert depuis un autre appareil ou onglet) : rien n’a été enregistré.`, code: 'carnet', carnet: dbName }); }
     if (p === '/api/qso' && req.method === 'GET') return send(res, 200, listQso(u));
     if (p === '/api/distinct' && req.method === 'GET') {
@@ -2385,6 +2399,18 @@ const server = http.createServer(async (req, res) => {
       if (grid) setMeta(db, 'station_grid', String(grid).toUpperCase());
       return send(res, 200, { call: stationCall(), grid: stationGrid() });
     }
+    // Quitter (version PC) : le carnet est fermé ; au retour, l'utilisateur rouvre celui qu'il veut
+    if (p === '/api/dbs/close' && req.method === 'POST') { if (WINPC) closeDb(); return send(res, 200, { ok: true, closed: WINPC }); }
+    // QSO reçus pendant qu'aucun carnet n'était ouvert : nombre, mise dans le carnet ouvert, ou mise de côté
+    if (p === '/api/pending' && req.method === 'GET') return send(res, 200, { n: pendingCount(), carnet: dbName });
+    if (p === '/api/pending' && req.method === 'POST') {
+      if (!dbName) return send(res, 409, { error: 'Ouvrez d’abord un carnet (Fichier › Ouvre la base de données)', code: 'nodb' });
+      let txt = ''; try { txt = fs.readFileSync(PENDING, 'utf8'); } catch (_) {} const recs = parseAdif(txt); let added = 0, dups = 0;
+      for (const r of recs) { const x = logRealtime(adifToRow(r), 'attente'); if (x && x.id) added++; else if (x && x.dup) dups++; }
+      try { fs.mkdirSync(BACKUP_DIR, { recursive: true }); fs.renameSync(PENDING, path.join(BACKUP_DIR, `qso-en-attente-${new Date().toISOString().replace(/[:.]/g, '-')}-dans-${dbName}.adi`)); } catch (_) {}
+      return send(res, 200, { added, dups, carnet: dbName });
+    }
+    if (p === '/api/pending' && req.method === 'DELETE') { try { fs.mkdirSync(BACKUP_DIR, { recursive: true }); fs.renameSync(PENDING, path.join(BACKUP_DIR, `qso-en-attente-${new Date().toISOString().replace(/[:.]/g, '-')}-non-repris.adi`)); } catch (_) {} return send(res, 200, { ok: true }); }
     if (p === '/api/dbs/open' && req.method === 'POST') {
       const { name } = JSON.parse((await readBody(req)).toString('utf8'));
       if (!NAME_RE.test(name || '') || !fs.existsSync(dbFile(name))) return send(res, 404, { error: 'Carnet introuvable' });
@@ -2863,9 +2889,10 @@ const server = http.createServer(async (req, res) => {
     // ---------- DX-Cluster
     if (p === '/api/cluster/stream' && req.method === 'GET') {
       res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no', Connection: 'keep-alive' });
-      res.write(`event: state\ndata: ${JSON.stringify(cluster.state)}\n\n`); sseClients.add(res);
+      res.write(`event: state\ndata: ${JSON.stringify(cluster.state)}\n\n`); res.write(`event: carnet\ndata: ${JSON.stringify({ name: dbName, hello: true })}\n\n`); sseClients.add(res); clearTimeout(autoClose);
       const ping = setInterval(() => res.write(': ping\n\n'), 25000);
-      req.on('close', () => { clearInterval(ping); sseClients.delete(res); }); return;
+      // version PC : plus aucune page ouverte pendant 2 minutes (fenêtre fermée) = programme quitté → carnet fermé
+      req.on('close', () => { clearInterval(ping); sseClients.delete(res); if (WINPC && !sseClients.size) { clearTimeout(autoClose); autoClose = setTimeout(() => { if (!sseClients.size && dbName) closeDb(); }, 120e3); autoClose.unref?.(); } }); return;
     }
     if (p === '/api/cluster/spots' && req.method === 'GET') { const n = Math.min(2000, +(u.searchParams.get('n') || 300)); return send(res, 200, { state: cluster.state, spots: cluster.spots.slice(-n).map(enrichSpot), lists: { lotw: userLists.lotw.size, eqsl: userLists.eqsl.size } }); }
     if (p === '/api/cluster/lines' && req.method === 'GET') return send(res, 200, { state: cluster.state, lines: cluster.lines.slice(-500) });

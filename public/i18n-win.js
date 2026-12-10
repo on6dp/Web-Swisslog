@@ -2003,6 +2003,14 @@ Object.assign(I18N_WIN, {
 "rien n’a été enregistré":["nothing was saved","nichts wurde gespeichert","no se ha guardado nada","non è stato salvato nulla","nada foi guardado","er is niets opgeslagen"],
 "L’affichage passe sur ce carnet ; les nouveaux QSO iront dans":["The display switches to this logbook; new QSOs will go into","Die Anzeige wechselt zu diesem Logbuch; neue QSOs kommen in","La vista pasa a este libro; los nuevos QSO irán a","La visualizzazione passa a questo registro; i nuovi QSO andranno in","A visualização passa para este diário; os novos QSO irão para","De weergave schakelt naar dit logboek; nieuwe QSO's gaan naar"],
 });
+Object.assign(I18N_WIN, {
+"Aucun carnet ouvert : Fichier › Ouvre la base de données":["No logbook open: File › Open the database","Kein Logbuch offen: Datei › Datenbank öffnen","Ningún libro abierto: Archivo › Abrir la base de datos","Nessun registro aperto: File › Apri il database","Nenhum diário aberto: Ficheiro › Abrir a base de dados","Geen logboek open: Bestand › Database openen"],
+"QSO reçus pendant qu’aucun carnet n’était ouvert (JTDX, WSJT-X…). Les mettre dans le carnet":["QSOs received while no logbook was open (JTDX, WSJT-X…). Put them into logbook","QSOs empfangen, während kein Logbuch offen war (JTDX, WSJT-X…). In das Logbuch übernehmen","QSO recibidos mientras no había ningún libro abierto (JTDX, WSJT-X…). ¿Ponerlos en el libro","QSO ricevuti mentre nessun registro era aperto (JTDX, WSJT-X…). Metterli nel registro","QSO recebidos enquanto nenhum diário estava aberto (JTDX, WSJT-X…). Colocá-los no diário","QSO's ontvangen terwijl er geen logboek open was (JTDX, WSJT-X…). In logboek zetten"],
+"QSO ajoutés au carnet":["QSOs added to logbook","QSOs zum Logbuch hinzugefügt","QSO añadidos al libro","QSO aggiunti al registro","QSO adicionados ao diário","QSO's toegevoegd aan logboek"],
+"QSO mis en attente (aucun carnet ouvert)":["QSO put on hold (no logbook open)","QSO zurückgestellt (kein Logbuch offen)","QSO en espera (ningún libro abierto)","QSO in attesa (nessun registro aperto)","QSO em espera (nenhum diário aberto)","QSO in de wacht (geen logboek open)"],
+"aucun carnet ouvert":["no logbook open","kein Logbuch offen","ningún libro abierto","nessun registro aperto","nenhum diário aberto","geen logboek open"],
+"déjà présents":["already present","bereits vorhanden","ya presentes","già presenti","já presentes","al aanwezig"],
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire
