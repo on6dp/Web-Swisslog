@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '3.26'; // à augmenter à chaque mise à jour publiée
+const VERSION = '3.27'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-10'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -455,8 +455,16 @@ function loadStatSource(dir, raw, kind, name, after) {
 // Outils › Mise à jour de la base de données statistiques : Swlstat.zip du site de Swisslog (comme Swisslog)
 const STATV_FILE = path.join(DATA, 'swlstat-version.json');
 const statVersion = () => { try { return JSON.parse(fs.readFileSync(STATV_FILE, 'utf8')); } catch (_) { return {}; } };
+// version PC : base des statistiques, table des pays et listes reprises tout de suite du log en ligne (pas de lecture des .mdb sur le PC)
+async function pcRefPull() {
+  const c = mirrorConf(); if (!c.url || !c.key) throw new Error('La synchronisation avec le log en ligne n’est pas réglée (Fichier › Synchronisation) : sur la version PC, ces données viennent du log en ligne.');
+  const st = {}; await mirrorFiles(c, st); mirrorSave({ ...mirrorConf(), filesAt: new Date().toISOString() }); return st.files || [];
+}
 async function statUpdateOnline() {
   if (statJob && statJob.phase !== 'terminé' && statJob.phase !== 'erreur') throw new Error('Un chargement est déjà en cours');
+  if (WINPC) { const job = statJob = { phase: 'téléchargement', pct: 30, text: 'Reprise de la base des statistiques du log en ligne…', warnings: [], name: 'log en ligne' };
+    pcRefPull().then((f) => Object.assign(job, { phase: 'terminé', pct: 100, result: f.length ? `Reçu du log en ligne : ${f.join(', ')}` : 'Déjà à jour : même base des statistiques que le log en ligne (pour une base plus récente, mettez-la d’abord à jour dans le log en ligne)' }))
+      .catch((e) => Object.assign(job, { phase: 'erreur', error: e.message })); return; }
   if (!mdbAvailable()) throw new Error(MDB_MSG);
   const job0 = statJob = { phase: 'téléchargement', pct: 0, text: 'Téléchargement de Swlstat.zip…', warnings: [], name: 'Swlstat.zip' };
   (async () => {
@@ -897,9 +905,8 @@ function awinfoUpdate(tables) {
   // version PC : pas de lecture de Swlstat.mdb ; on reprend tout de suite du log en ligne la base des statistiques et les listes (membres, références)
   if (WINPC) return qsync.run('awinfo', async (j) => {
     j.title = 'Listes des membres / références : reprise du log en ligne';
-    const c = mirrorConf(); if (!c.url || !c.key) throw new Error('La synchronisation avec le log en ligne n’est pas réglée (Fichier › Synchronisation) : les listes ne peuvent venir que de là.');
     j.say('Version PC : les listes sont mises à jour dans le log en ligne ; reprise de sa base des statistiques et de ses listes…');
-    const st = {}; await mirrorFiles(c, st); mirrorSave({ ...mirrorConf(), filesAt: new Date().toISOString() });
+    const st = { files: await pcRefPull() };
     j.say(st.files && st.files.length ? `Reçu du log en ligne : ${st.files.join(', ')}.` : 'Déjà à jour : ce PC a les mêmes listes que le log en ligne.');
     j.say('Pour des listes plus récentes, lancez d’abord cette mise à jour dans le log en ligne, puis ici.');
   });
@@ -3643,6 +3650,9 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/ctry/update-online') {
       if (req.method === 'GET') return send(res, 200, { job: ctryJob, version: (() => { try { return JSON.parse(fs.readFileSync(CTRYV_FILE, 'utf8')); } catch (_) { return {}; } })() });
       if (ctryJob && !ctryJob.done) return send(res, 409, { error: 'Une mise à jour est déjà en cours' });
+      if (WINPC) { const job = ctryJob = { pct: 30, text: 'Reprise de la table des pays du log en ligne…', done: false };
+        pcRefPull().then((f) => Object.assign(job, { pct: 100, done: true, text: f.length ? `Reçu du log en ligne : ${f.join(', ')}` : 'Déjà à jour' })).catch((e) => Object.assign(job, { done: true, error: e.message }));
+        return send(res, 200, { ok: true }); }
       if (!mdbAvailable()) return send(res, 409, { error: MDB_MSG });
       ctryUpdateOnline();
       return send(res, 200, { ok: true });

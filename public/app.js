@@ -7340,8 +7340,10 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.27'),
+    el('ul', {}, ['Version PC : la mise à jour de la base des statistiques et de la table des pays reprend aussi tout de suite les données du log en ligne'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.26'),
-    el('ul', {}, ['Version PC : Outils › Mettre à jour information de diplômes et Téléchargement de la liste des membres / références reprennent tout de suite la base des statistiques et les listes du log en ligne (au lieu du message sur les bases .mdb)'].map((t) => el('li', {}, t))),
+    el('ul', {}, ['Version PC : Outils › Mise à jour de la base de données statistiques, Mise à jour de la table des pays et Mettre à jour information de diplômes reprennent tout de suite la base des statistiques, la table des pays et les listes du log en ligne (au lieu du message sur les bases .mdb)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.25'),
     el('ul', {}, ['Options › Interface Modes Numériques : JTDX-ON ajouté — « WSJT-X / JTDX / JTDX-ON / MSHV / JS8Call Réglages UDP » (même réception UDP que JTDX : QSO enregistrés et carte de bande)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.24'),
