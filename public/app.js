@@ -1079,7 +1079,7 @@ async function winQslSync(kind) {
         el('div', { class: 'olr' }, el('b', {}, 'Date début :'), from), el('div', { class: 'olr' }, el('b', {}, 'jusqu’au :'), to)),
       el('div', { class: 'qscols' }, el('div', {}, el('div', { class: 'qsth' }, 'Station LOTW :'), el('div', { class: 'qplist' }, ...(stCb.length ? stCb.map(([s, c]) => el('label', { class: 'chk' }, c, ' ' + s)) : [el('i', {}, 'Ajoutez vos lieux de station dans l’onglet Configuration')]))),
         el('div', {}, el('div', { class: 'qsth' }, 'Bande :'), el('div', { class: 'qplist' }, ...bCb.map(([b, c]) => el('label', { class: 'chk' }, c, ' ' + b))))));
-    else if (L) panel.replaceChildren(el('div', { class: 'qsopt' }, el('p', {}, sel === 'get' ? `Télécharge de LoTW les confirmations reçues depuis le ${C.last || '(début)'} (fichier lotwreport.adi).` : 'Marque « LOTW reçu » les QSO du carnet confirmés dans lotwreport.adi ; les QSO introuvables vont dans la Liste d’erreur.')));
+    else if (L) panel.replaceChildren(el('div', { class: 'qsopt' }, el('p', {}, sel === 'get' ? `Télécharge de LoTW les confirmations reçues depuis le ${C.last || from.value || '(début)'}${from.value || to.value ? `, pour les QSO du ${from.value || '…'} au ${to.value || '…'} (Date début / jusqu’au)` : ''} (fichier lotwreport.adi).` : 'Marque « LOTW reçu » les QSO du carnet confirmés dans lotwreport.adi ; les QSO introuvables vont dans la Liste d’erreur.')));
     else panel.replaceChildren(el('div', { class: 'qsopt' }, el('label', { class: 'chk' }, conf, ' Obtenir SEULEMENT les QSL confirmées'), el('label', { class: 'chk' }, since, ' Obtenir les QSL seulement depuis la dernière synchronisation'),
       el('div', { class: 'olr' }, el('b', {}, 'Dernière synchronisation :'), el('span', {}, C.lastsync ? C.lastsync + ' UTC' : '(jamais)')), el('div', { class: 'olr' }, el('b', {}, 'QSOs depuis :'), from), el('div', { class: 'olr' }, el('b', {}, 'QSO jusqu’au :'), to)));
   };
@@ -7315,6 +7315,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.12'),
+    el('ul', {}, ['Opérations LOTW › Obtenir les QSOs LOTW : la « Date début » et « jusqu’au » limitent maintenant aussi les confirmations demandées à LoTW (QSO faits entre ces dates) ; sans date « Confirmations depuis le », on part de la Date début et plus du 01/01/1990 — beaucoup plus rapide'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.11'),
     el('ul', {}, ['Messages DX DXCluster : boutons de modes (FT8, FT4, FT2, SSB, CW, RTTY, JTTY, Autres) et de bandes pour n’afficher que les spots voulus ; plusieurs boutons peuvent être allumés, « Tous » / « Toutes » enlève le filtre ; le choix est gardé', 'Connexion à un CC Cluster (op0p.no-ip.org:8000…) : SSB, CW, RTTY, FT8, FT4, FT2 et JTTY demandés d’office (set/skimmer, set/cw, set/rtty, set/ft8, set/ft4) ; case à décocher dans ⚙ Paramètres du DX-Cluster', 'Mode des spots : celui du commentaire, sinon les fréquences FT8 / FT4 habituelles, sinon le plan de bande du carnet (CW, SSB, FM) ; le son « nouveau DXCC » ne sonne que pour les spots affichés'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.10'),
