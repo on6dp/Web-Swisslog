@@ -1559,7 +1559,7 @@ async function winMirror() {
     el('label', { class: 'chk' }, all, ' ' + TR_('Au premier passage : recevoir tout le log en ligne (sinon seulement les nouveaux QSO)')),
     el('label', { class: 'chk' }, ex, ' ' + TR_('Au premier passage : envoyer aussi les QSO déjà dans ce log (sinon seulement les nouveaux)')),
     el('ul', { class: 'hint', style: 'margin:0 0 0 18px' },
-      el('li', {}, 'Les doublons (même indicatif, date et bande à 2 minutes près) sont ignorés des deux côtés.'),
+      el('li', {}, 'Les doublons (même indicatif, date, bande et mode à 2 minutes près) sont ignorés des deux côtés.'),
       el('li', {}, 'Les QSO faits ici partent ensuite vers LoTW, eQSL, Club Log… par le log en ligne, selon ses réglages : ne réglez pas aussi l’envoi automatique ici.'),
       el('li', {}, 'Les modifications, suppressions et confirmations reçues plus tard ne sont pas recopiées.'),
       el('li', {}, 'Les tables de référence du log en ligne (statistiques et listes de membres des clubs, table des pays de Swisslog, cty.dat) sont recopiées au premier passage, puis une fois par jour.')),
@@ -1608,7 +1608,7 @@ async function winExtApi() {
       el('li', {}, el('b', {}, 'Authentification : '), 'en-tête ', el('code', {}, 'Authorization: Bearer <clé>'), ' (les clés se créent ci-dessous, une par programme).'),
       el('li', {}, el('b', {}, 'Corps : '), 'le texte ADIF (', el('code', {}, 'Content-Type: text/plain'), '), de 1 à 1000 QSO terminés par ', el('code', {}, '<EOR>'), ', en-tête ADIF facultatif ; ou du JSON ', el('code', {}, '{"adif":"…"}'), '.'),
       el('li', {}, el('b', {}, 'Champs : '), 'CALL et QSO_DATE obligatoires ; TIME_ON, BAND ou FREQ, MODE, RST_SENT, RST_RCVD, GRIDSQUARE, STATION_CALLSIGN… comme dans un fichier ADIF. Pays, zones, distance sont calculés.'),
-      el('li', {}, el('b', {}, 'Réponse (JSON) : '), el('code', {}, '{"added":1,"duplicates":0,"rejected":0,"results":[…]}'), ' — doublon = même indicatif, date et bande à 2 minutes près ; le QSO part ensuite vers LoTW, eQSL, Club Log… si l’envoi automatique est activé.')),
+      el('li', {}, el('b', {}, 'Réponse (JSON) : '), el('code', {}, '{"added":1,"duplicates":0,"rejected":0,"results":[…]}'), ' — doublon = même indicatif, date, bande et mode à 2 minutes près ; le QSO part ensuite vers LoTW, eQSL, Club Log… si l’envoi automatique est activé.')),
     pre(`curl -X POST ${location.origin}/api/ext/qso \\\n  -H "Authorization: Bearer <clé>" -H "Content-Type: text/plain" \\\n  --data-binary "<CALL:5>DL1AB<QSO_DATE:8>20261208<TIME_ON:6>153000<BAND:3>20m<FREQ:9>14.074000<MODE:3>FT8<RST_SENT:3>-10<RST_RCVD:3>-12<STATION_CALLSIGN:5>ON6DP<EOR>"`),
     keyBox,
     el('div', { class: 'olr awbar' }, el('b', {}, TR_('Clés (une par programme)')), el('span', { class: 'hint' }, TR_('carnet ouvert') + ' : ' + C.carnet)), keysBox,
@@ -7220,6 +7220,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.96'),
+    el('ul', {}, ['QSO en double (synchronisation, JTDX, WSJT-X, API) : il faut maintenant aussi le même mode — un FT8 et un FT4 avec la même station, sur la même bande, à moins de 2 minutes, sont 2 QSO', 'Version PC : chaque carnet synchronisé relit une fois le log en ligne pour récupérer les QSO jusque-là pris pour des doublons'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.95'),
     el('ul', {}, ['Fonctions › Supprime › Déplacer les QSOs sélectionnés vers un autre carnet… (ex. QSO d’ON6DP arrivés dans OP0P) : copiés dans le carnet choisi, sauf s’ils y sont déjà, puis retirés du carnet ouvert'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.94'),

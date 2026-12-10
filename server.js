@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '2.95'; // à augmenter à chaque mise à jour publiée
+const VERSION = '2.96'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1101,13 +1101,15 @@ const udplogApply = () => { const c = wsjtxConf(), n = n1mmConf(), l = c.slots.m
   if (n.enabled) l.push({ key: 'n1mm', port: n.port }); udplog.configure(l); };
 // enregistrement en temps réel : doublon = même indicatif, date et bande à 2 minutes près
 // o.noUpload : pas d'envoi aux carnets en ligne ni de CallBook (QSO recopié d'un autre SWISSLOG Web) ; o.mark : origine notée dans extra (app_swl_src) ; o.quiet : pas d'avis à la page
+const sameMode = (a, b) => { a = String(a || '').toUpperCase().trim(); b = String(b || '').toUpperCase().trim(); return !a || !b || a === 'MFSK' || b === 'MFSK' || a === b; };
 function logRealtime(q, src, o = {}) {
   try {
     if (!q || !q.call || !q.qso_date) return { error: 'CALL ou QSO_DATE manquant' }; q.call = String(q.call).toUpperCase(); if (q.freq) q.freq = Math.round(+q.freq * 1e4) / 1e4; enrich(q);
     const s = (t) => { t = String(t || '').replace(/:/g, '').padEnd(6, '0'); return +t.slice(0, 2) * 3600 + +t.slice(2, 4) * 60 + +t.slice(4, 6); };
     if (!o.d && !dbName) { fs.appendFileSync(PENDING, rowToAdif(q) + '\n'); sse('pending', { n: pendingCount(), call: q.call }); return { pending: true }; } // aucun carnet ouvert : mis en attente
     const D = o.d || db, ins = o.ins || insertStmt; // o.d / o.ins : un autre carnet que celui qui est ouvert (synchronisation)
-    const dup = D.prepare("SELECT time_on FROM qso WHERE call=? AND qso_date=? AND IFNULL(band,'')=?").all(q.call, q.qso_date, q.band || '').some((r) => Math.abs(s(String(r.time_on || '').replace(/:/g, '')) - s(q.time_on)) <= 120);
+    // doublon : même indicatif, date, bande ET mode (FT8 puis FT4 à la même minute = 2 QSO), à 2 minutes près ; MFSK ou mode vide = n'importe quel mode
+    const dup = D.prepare("SELECT time_on, mode FROM qso WHERE call=? AND qso_date=? AND IFNULL(band,'')=?").all(q.call, q.qso_date, q.band || '').some((r) => Math.abs(s(String(r.time_on || '').replace(/:/g, '')) - s(q.time_on)) <= 120 && sameMode(r.mode, q.mode));
     if (dup) return { dup: true };
     const r = ins.run(bindRow(q)), id = Number(r.lastInsertRowid);
     if (o.mark) D.prepare("UPDATE qso SET extra = json_set(CASE WHEN json_valid(extra) THEN extra ELSE '{}' END, '$.app_swl_src', ?) WHERE id = ?").run(o.mark, id);
@@ -1365,7 +1367,8 @@ async function mirrorPair(c, P) {
     if (!lm && lt) setMeta(D, 'station_call', LC.top);
     if (RC.length && (LC.meta || LC.top) && !lm && !lt) { const e = new Error(`le carnet ${P.local} est celui de ${localCall.toUpperCase()}, le carnet en ligne ${P.remote} est celui de ${String(ping.call).toUpperCase()} : choisissez le bon carnet`); e.code = 'call'; e.info = { carnet: P.local, local: localCall.toUpperCase(), remote: String(ping.call).toUpperCase() }; throw e; }
     // log en ligne 2.94+ (QSO des autres PC transmis) : une fois, tout relire depuis le début pour récupérer les QSO des autres PC jusque-là retenus (doublons ignorés)
-    if (!P.pull294 && verNum(ping.version) >= verNum('2.94')) { pullAfter = 0; mirrorPairSave(P.local, { pull294: true, pullAfter: 0 }); }
+    // (2.96 : doublons comparés aussi sur le mode → une relecture de plus pour récupérer les QSO jusque-là pris pour des doublons)
+    if (!P.pull296 && verNum(ping.version) >= verNum('2.94')) { pullAfter = 0; mirrorPairSave(P.local, { pull294: true, pull296: true, pullAfter: 0 }); }
     if (!(pullAfter >= 0)) { const j = await F('/api/ext/qso?after=-1'); pullAfter = c.pullAll ? 0 : j.max; }
     if (!(pushAfter >= 0)) pushAfter = c.pushExisting ? 0 : D.prepare('SELECT IFNULL(MAX(id), 0) m FROM qso').get().m;
     // relève (au plus 25 × 2000 QSO par passage : le premier passage d'un gros log prend quelques minutes)
@@ -2207,11 +2210,11 @@ const server = http.createServer(async (req, res) => {
       try { T.exec('PRAGMA busy_timeout = 10000'); T.exec(SCHEMA);
         const s = (x) => { x = String(x || '').replace(/:/g, '').padEnd(6, '0'); return +x.slice(0, 2) * 3600 + +x.slice(2, 4) * 60 + +x.slice(4, 6); };
         const C = T.prepare('PRAGMA table_info(qso)').all().map((c) => c.name).filter((c) => c !== 'id'); const Q = (c) => '"' + c.replace(/"/g, '') + '"';
-        const ins = T.prepare(`INSERT INTO qso (${C.map(Q).join(',')}) VALUES (${C.map(() => '?').join(',')})`), dupQ = T.prepare("SELECT time_on FROM qso WHERE call=? AND qso_date=? AND IFNULL(band,'')=?");
+        const ins = T.prepare(`INSERT INTO qso (${C.map(Q).join(',')}) VALUES (${C.map(() => '?').join(',')})`), dupQ = T.prepare("SELECT time_on, mode FROM qso WHERE call=? AND qso_date=? AND IFNULL(band,'')=?");
         const get = db.prepare('SELECT * FROM qso WHERE id=?'), del = db.prepare('DELETE FROM qso WHERE id=?');
         T.exec('BEGIN'); db.exec('BEGIN');
         try { for (const id of ids) { const q = get.get(id); if (!q) continue;
-            const isDup = dupQ.all(q.call, q.qso_date, q.band || '').some((r) => Math.abs(s(r.time_on) - s(q.time_on)) <= 120);
+            const isDup = dupQ.all(q.call, q.qso_date, q.band || '').some((r) => Math.abs(s(r.time_on) - s(q.time_on)) <= 120 && sameMode(r.mode, q.mode));
             if (isDup) dups++; else { ins.run(...C.map((c) => (q[c] === undefined ? null : q[c]))); moved++; }
             del.run(id); }
           T.exec('COMMIT'); db.exec('COMMIT');
