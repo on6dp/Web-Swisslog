@@ -2011,6 +2011,12 @@ Object.assign(I18N_WIN, {
 "aucun carnet ouvert":["no logbook open","kein Logbuch offen","ningún libro abierto","nessun registro aperto","nenhum diário aberto","geen logboek open"],
 "déjà présents":["already present","bereits vorhanden","ya presentes","già presenti","já presentes","al aanwezig"],
 });
+Object.assign(I18N_WIN, {
+"Logbook":["Logbook","Logbuch","Libro","Registro","Diário","Logboek"],
+"Fichier › Ouvre la base de données":["File › Open the database","Datei › Datenbank öffnen","Archivo › Abrir la base de datos","File › Apri il database","Ficheiro › Abrir a base de dados","Bestand › Database openen"],
+"Aucun logbook ouvert":["No logbook open","Kein Logbuch offen","Ningún libro abierto","Nessun registro aperto","Nenhum diário aberto","Geen logboek open"],
+"Carnet ouvert — Fichier › Ouvre la base de données pour en changer":["Open logbook — File › Open the database to change it","Offenes Logbuch — Datei › Datenbank öffnen zum Wechseln","Libro abierto — Archivo › Abrir la base de datos para cambiarlo","Registro aperto — File › Apri il database per cambiarlo","Diário aberto — Ficheiro › Abrir a base de dados para o mudar","Open logboek — Bestand › Database openen om te wisselen"],
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire

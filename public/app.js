@@ -908,8 +908,12 @@ async function load() {
 }
 async function loadInfo() {
   S.info = await api('/api/info');
-  document.title = `${S.info.myCall} Log v${S.info.version}`;
-  $('#tb-title').textContent = `SWISSLOG Web ${S.info.version} ${TR_('licence à')} : ${S.info.tenant || store.get('regCall', '') || S.info.defaultCall || S.info.myCall}`;
+  // titre : « SWISSLOG Web 2.90 by ON6DP » ; à droite, le carnet ouvert (« Logbook OP0P ») pour être sûr d'être dans le bon log
+  document.title = S.info.db ? `SWISSLOG Web — ${TR_('Logbook')} ${S.info.db}` : 'SWISSLOG Web';
+  $('#tb-title').textContent = `SWISSLOG Web ${S.info.version} by ON6DP`;
+  { const lb = $('#tb-logbook'); if (lb) { const base = (c) => String(c || '').toUpperCase().split('/').sort((a, b) => b.length - a.length)[0];
+    lb.textContent = S.info.db ? `${TR_('Logbook')} ${S.info.db}${S.info.myCall && base(S.info.myCall) !== String(S.info.db).toUpperCase() ? ` (${S.info.myCall})` : ''}` : TR_('Aucun logbook ouvert');
+    lb.classList.toggle('none', !S.info.db); lb.title = S.info.db ? TR_('Carnet ouvert — Fichier › Ouvre la base de données pour en changer') : TR_('Fichier › Ouvre la base de données'); } }
   $('#tb-info').textContent = `[${TR_('Affichage')}: ${TR_('Carnet de trafic')}, ${S.view ? '[' + S.view.path.replace(/^@queries\//, 'Queries/') + ']' : S.info.db || TR_('aucun carnet ouvert')} — ${TR_(S.source.label)}]`;
   { const tt = $('#carnet-tt'); if (tt) tt.textContent = `Affichage: Carnet de trafic, [${S.view ? S.view.path.replace(/^@queries\//, 'Queries/') : S.info.db}]`; }
   $('#st-left').textContent = `${t("Nombre de QSO's")} = ${S.info.qsos.toLocaleString('fr-BE')}, ${t("Nombre d'Indicatifs")} = ${S.info.calls.toLocaleString('fr-BE')}, ${TR_('BD')} = ${S.info.dbFile}` + (S.info.cty ? '' : ' · ' + TR_('table des pays absente'));
@@ -6859,7 +6863,7 @@ function winAbout() {
       el('div', { class: 'abimg' }, el('img', { src: 'splash.png', alt: '' }), link))],
     ['Enregistrement', (() => { const c = el('input', { class: 'abcall up', value: reg, 'aria-label': 'Indicatif' });
       return el('div', { class: 'abp', style: 'flex-direction:column;justify-content:center;gap:24px' }, el('div', { class: 'olr' }, el('span', { style: 'min-width:100px' }, 'Indicatif :'), c),
-        el('button', { class: 'abreg', onclick: () => { const v = c.value.trim().toUpperCase(); if (!v) return; store.set('regCall', v); $('#tb-title').textContent = `SWISSLOG Web ${I.version} ${TR_('licence à')} : ${v}`; alertWin(`Enregistrement : ${v}`); } }, 'Ajoute l’enregistrement')); })()],
+        el('button', { class: 'abreg', onclick: () => { const v = c.value.trim().toUpperCase(); if (!v) return; store.set('regCall', v); alertWin(`Enregistrement : ${v}`); } }, 'Ajoute l’enregistrement')); })()],
     ['Crédits', el('div', { class: 'abp abc' }, el('div', { class: 'abcr' },
       el('h4', {}, 'Auteur original :'), el('div', {}, 'Walter Baur, HB9BJS'), el('h4', {}, 'Développeur actuel :'), el('div', {}, 'Jordi Quintero, EA3GCV'),
       el('h4', {}, 'Traducteurs :'), el('div', { class: 'abtr' }, el('i', {}, 'Français :'), el('span', {}, 'Guy Falcoz, F6DKQ'), el('i', {}, 'Allemand :'), el('span', {}, 'Kuno Zierholz, DF1SD'), el('i', {}, ''), el('span', {}, 'Michael (Mike) Ahlgrimm, DJ9BX'), el('i', {}, 'Italien :'), el('span', {}, 'Gabriele Riva, IU2RON')),
@@ -7187,6 +7191,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.90'),
+    el('ul', {}, ['Barre de titre : « SWISSLOG Web 2.90 by ON6DP », et à droite le carnet ouvert bien visible (« Logbook ON6DP », « Logbook OP0P »…) ; « Aucun logbook ouvert » en rouge sur la page de départ du PC', 'Onglet du navigateur : « SWISSLOG Web — Logbook ON6DP » (ou « SWISSLOG Web » sans carnet)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.89'),
     el('ul', {}, ['Installateur Windows : nouvelle page « Navigateur » — Google Chrome (proposé en premier s’il est installé), Microsoft Edge ou le navigateur par défaut ; l’icône du bureau l’utilise, et le choix est retenu pour les mises à jour'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.88'),

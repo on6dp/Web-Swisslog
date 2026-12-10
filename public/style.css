@@ -15,6 +15,8 @@ button.danger{color:#b91c1c;border-color:#b91c1c}
 #app{display:flex;flex-direction:column;height:100vh}
 #titlebar{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:center;padding:7px 14px;background:#1f2a37;color:#fff}
 #titlebar .sub{color:#e2e8f0}
+/* carnet ouvert, bien visible à droite de la barre de titre : « Logbook ON6DP » */
+#tb-logbook{margin-left:auto;padding:2px 12px;border-radius:999px;font-weight:800;letter-spacing:.3px;background:#fde047;color:#1e293b;border:2px solid #facc15;white-space:nowrap}#tb-logbook.none{background:#fee2e2;color:#991b1b;border-color:#fca5a5}#tb-logbook:empty{display:none}
 #titlebar .right{margin-left:auto}
 #titlebar strong{white-space:nowrap}
 #menubar{display:flex;flex-wrap:wrap;gap:2px;padding:3px 8px;background:#fff;border-bottom:1px solid #cbd5e1;position:relative;z-index:5000}
