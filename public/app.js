@@ -3318,7 +3318,7 @@ function qsoForm(mode, data = {}) {
     defs.sort((x, y) => x.name.localeCompare(y.name, 'fr', { numeric: true })); statKeys = defs.map((d) => d.key);
     statBody.replaceChildren(...defs.map((d) => { let i = f['x:' + d.key]; if (!i) { i = xin(d.key, { 'aria-label': d.name, class: 'cell up' }); const o = OLDK[d.name]; if (!i.value && o && o !== d.key && extra[o]) i.value = extra[o]; }
       if (d.refs && !i._refs) { i._refs = true; refPicker(i, d.name, () => out.dxcc.value); }
-      return el('tr', {}, el('td', { title: d.name }, d.name + ':'), el('td', { class: 'refcell' }, i, d.refs ? el('button', { class: 'refbtn', type: 'button', title: `Liste des références ${d.name}`, 'aria-label': `Liste des références ${d.name}`, onclick: (e) => { e.stopPropagation(); refPopup(i, d.name, out.dxcc.value); } }, '▾') : '')); }));
+      return el('tr', {}, el('td', { title: d.name }, d.name + ':'), el('td', {}, el('div', { class: 'refcell' }, i, d.refs ? el('button', { class: 'refbtn', type: 'button', title: `Liste des références ${d.name}`, 'aria-label': `Liste des références ${d.name}`, onclick: (e) => { e.stopPropagation(); refPopup(i, d.name, out.dxcc.value); } }, '▾') : ''))); }));
   };
   drawStats(data.call || '');
   const qthPane = el('div', { class: 'qthpane' }, qthL, el('div', { class: 'statbox' },
@@ -7315,6 +7315,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.13'),
+    el('ul', {}, ['Fenêtre QSO, tableau Statistique / Valeur : les boutons ▾ des listes de références restent alignés à droite de la case Valeur, quelle que soit la largeur de l’écran'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.12'),
     el('ul', {}, ['Opérations LOTW › Obtenir les QSOs LOTW : la « Date début » et « jusqu’au » limitent maintenant aussi les confirmations demandées à LoTW (QSO faits entre ces dates) ; sans date « Confirmations depuis le », on part de la Date début et plus du 01/01/1990 — beaucoup plus rapide'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.11'),
