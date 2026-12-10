@@ -222,7 +222,7 @@ const MENUS = () => ({
     ['Imprime le rapport', null, { sub: [['Imprime les QSOs sélectionnés', () => winReports({ show: true, src: 'win' }), { k: 'Ctrl+Q' }], ['Imprime tous les QSOs', () => winReports({ show: true, src: 'all' }), { k: 'Ctrl+P' }]] }],
     ['Imprime le tableau', () => printTable()], SEP,
     ['Edite', null, { sub: [['Edite le QSO sélectionné', () => editSel()], ["Modifie les QSO's sélectionnés", () => batchEdit(false)], ['Modifier tous les QSOs', () => batchEdit(true)]] }],
-    ['Supprime', null, { sub: [['Supprime les QSOs sélectionnés', () => delSel(), { k: 'Suppr' }], ['Supprime tous les QSOs', () => bulkDeleteShown()], SEP, ['Rechercher / supprimer les QSO en double…', () => winDupes()]] }], SEP,
+    ['Supprime', null, { sub: [['Supprime les QSOs sélectionnés', () => delSel(), { k: 'Suppr' }], ['Supprime tous les QSOs', () => bulkDeleteShown()], SEP, ['Déplacer les QSOs sélectionnés vers un autre carnet…', () => moveSel()], SEP, ['Rechercher / supprimer les QSO en double…', () => winDupes()]] }], SEP,
     ["Place l'indicateur QSL Envoyée", null, { sub: [
       ["Place l'indicateur QSL Envoyée dans les QSOs sélectionnés", () => qslSentWin(false)],
       ['Place l\'indicateur de QSL envoyée pour tous les QSOs', () => qslSentWin(true)]] }], SEP,
@@ -943,6 +943,21 @@ async function delSel() {
   if (S.selIds.size > 1) { const ids = [...S.selIds]; return confirmWin(`Supprimer définitivement les ${ids.length} QSO sélectionnés ?`, `Oui, supprimer ${ids.length} QSO`, async () => { const r = await jpost('/api/bulk', { filters: { ids }, action: 'delete' }); S.selId = null; S.selIds = new Set(); alertWin(`${r.n} QSO supprimés.`); load(); }); }
   const q = S.rows.find((x) => x.id === S.selId);
   confirmWin(`Supprimer définitivement le QSO n° ${S.selId}${q ? ' avec ' + q.call : ''} ?`, 'Oui, supprimer', async () => { await api('/api/qso/' + S.selId, { method: 'DELETE' }); S.selId = null; S.selIds = new Set(); load(); });
+}
+// QSO arrivés dans le mauvais carnet (ex. QSO d'ON6DP dans OP0P) : déplacés vers le carnet choisi
+async function moveSel() {
+  const ids = S.selIds && S.selIds.size ? [...S.selIds] : S.selId ? [S.selId] : [];
+  if (!ids.length) return alertWin(TR_('Sélectionnez d’abord les QSO à déplacer dans le carnet (Ctrl+clic ou Maj+clic pour en prendre plusieurs).'));
+  const r = await api('/api/dbs'), others = r.list.filter((d) => d.name !== r.current);
+  if (!others.length) return alertWin(TR_('Aucun autre carnet : créez-le d’abord (Fichier › Ouvre la base de données).'));
+  const id = 'moveqso'; if (wins.has(id)) closeWin(id);
+  const sel = el('select', { 'aria-label': TR_('Carnet') }, ...others.map((d) => el('option', { value: d.name }, `${d.name}${d.call ? ' (' + d.call + ')' : ''}`)));
+  const msg = el('div', { class: 'hint' });
+  makeWin(id, TR_('Déplacer les QSOs sélectionnés vers un autre carnet…'), el('div', { class: 'cbedit', style: 'display:flex;flex-direction:column;gap:10px' },
+    el('b', {}, `${ids.length} QSO — ${TR_('du carnet')} ${r.current} ${TR_('vers le carnet')} :`), sel,
+    el('p', { class: 'hint' }, TR_('Les QSO sont copiés dans le carnet choisi (sauf s’ils y sont déjà), puis retirés de celui-ci. Sur les PC synchronisés, retirez-les aussi du mauvais carnet : les suppressions ne sont pas recopiées.')), msg,
+    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: async () => { try { const x = await jpost('/api/qso/move', { ids, to: sel.value }); closeWin(id); S.selId = null; S.selIds = new Set(); await load();
+      infoWin(`${x.moved} ${TR_('QSO déplacés vers le carnet')} ${x.to}${x.dups ? ` ; ${x.dups} ${TR_('y étaient déjà (retirés d’ici seulement)')}` : ''}.`); } catch (e) { msg.textContent = TR_('Erreur') + ' : ' + TR_(e.message); } } }, '✔ ' + TR_('Déplacer')), el('button', { onclick: () => closeWin(id) }, 'Ferme'))), { w: 520, x: 380, y: 100 });
 }
 const hasFilter = (f) => Object.keys(f).length > 0;
 async function bulkDeleteShown() {
@@ -7205,6 +7220,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.95'),
+    el('ul', {}, ['Fonctions › Supprime › Déplacer les QSOs sélectionnés vers un autre carnet… (ex. QSO d’ON6DP arrivés dans OP0P) : copiés dans le carnet choisi, sauf s’ils y sont déjà, puis retirés du carnet ouvert'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.94'),
     el('ul', {}, ['Synchronisation de plusieurs PC : les QSO envoyés au log en ligne par un PC arrivent maintenant aussi sur les autres PC (avant, le PC2 ne recevait pas ceux du PC1 : ex. OP0P 42 101 QSO au lieu de 42 165)', 'Mise à jour du PC : au premier passage, chaque carnet relit tout le log en ligne une fois pour récupérer les QSO manquants (doublons ignorés : quelques minutes pour ON6DP)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.93'),

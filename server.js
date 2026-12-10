@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '2.94'; // à augmenter à chaque mise à jour publiée
+const VERSION = '2.95'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -2195,6 +2195,29 @@ const server = http.createServer(async (req, res) => {
       q.call = q.call.toUpperCase();
       const r = insertStmt.run(bindRow(q)); onlineUpload(Number(r.lastInsertRowid));
       return send(res, 200, { id: Number(r.lastInsertRowid) });
+    }
+    // Fonctions › Supprime › Déplacer les QSO sélectionnés vers un autre carnet (ex. QSO d'ON6DP arrivés dans OP0P) : copiés dans le carnet choisi
+    // (sauf s'ils y sont déjà : même indicatif, date et bande à 2 minutes près), puis retirés de celui-ci
+    if (p === '/api/qso/move' && req.method === 'POST') {
+      const b = JSON.parse((await readBody(req, 200000)).toString('utf8') || '{}'), ids = (Array.isArray(b.ids) ? b.ids : []).map(Number).filter((n) => n > 0).slice(0, 5000);
+      if (!NAME_RE.test(b.to || '') || !fs.existsSync(dbFile(b.to))) return send(res, 404, { error: 'Carnet introuvable' });
+      if (b.to === dbName) return send(res, 400, { error: 'C’est déjà le carnet ouvert' });
+      if (!ids.length) return send(res, 400, { error: 'Aucun QSO sélectionné' });
+      const T = new DatabaseSync(dbFile(b.to)); let moved = 0, dups = 0;
+      try { T.exec('PRAGMA busy_timeout = 10000'); T.exec(SCHEMA);
+        const s = (x) => { x = String(x || '').replace(/:/g, '').padEnd(6, '0'); return +x.slice(0, 2) * 3600 + +x.slice(2, 4) * 60 + +x.slice(4, 6); };
+        const C = T.prepare('PRAGMA table_info(qso)').all().map((c) => c.name).filter((c) => c !== 'id'); const Q = (c) => '"' + c.replace(/"/g, '') + '"';
+        const ins = T.prepare(`INSERT INTO qso (${C.map(Q).join(',')}) VALUES (${C.map(() => '?').join(',')})`), dupQ = T.prepare("SELECT time_on FROM qso WHERE call=? AND qso_date=? AND IFNULL(band,'')=?");
+        const get = db.prepare('SELECT * FROM qso WHERE id=?'), del = db.prepare('DELETE FROM qso WHERE id=?');
+        T.exec('BEGIN'); db.exec('BEGIN');
+        try { for (const id of ids) { const q = get.get(id); if (!q) continue;
+            const isDup = dupQ.all(q.call, q.qso_date, q.band || '').some((r) => Math.abs(s(r.time_on) - s(q.time_on)) <= 120);
+            if (isDup) dups++; else { ins.run(...C.map((c) => (q[c] === undefined ? null : q[c]))); moved++; }
+            del.run(id); }
+          T.exec('COMMIT'); db.exec('COMMIT');
+        } catch (e) { try { T.exec('ROLLBACK'); } catch (_) {} try { db.exec('ROLLBACK'); } catch (_) {} throw e; }
+      } finally { T.close(); }
+      return send(res, 200, { moved, dups, to: b.to });
     }
     let m = p.match(/^\/api\/qso\/(\d+)$/);
     if (m && req.method === 'GET') return send(res, 200, db.prepare('SELECT * FROM qso WHERE id=?').get(+m[1]) || {});
