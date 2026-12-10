@@ -7321,6 +7321,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.17'),
+    el('ul', {}, ['Fenêtres QSO : indicatif un peu moins gras qu’en 3.15'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.16'),
     el('ul', {}, ['Fenêtre QSO › S/Région : liste des sous-régions du pays (bouton ▾ ou en tapant), reprise des statistiques de Swisslog sur la sous-région : OH COUNTIES, DOK, US_COUNTIES, WABP, WANCA, RDA, Comarcas (selon la région)…', 'Callbook QRZ / HamQTH : la référence IOTA est reprise du champ IOTA de la fiche, ou à défaut d’une mention « EU-005 » dans l’adresse, le QTH, le nom ou l’info QSL ; elle va dans le champ IOTA du QSO (Copie, copie automatique, mise à jour des QSO)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.15'),

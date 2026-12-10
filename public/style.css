@@ -910,5 +910,5 @@ table.inflk tbody tr{cursor:pointer}table.inflk tbody tr.sel td{background:#1d4e
 .clf{padding:1px 7px!important;font-size:12px;font-weight:700;border-radius:8px;min-width:30px}.clf.on{background:#2563eb!important;color:#fff!important;border-color:#1d4ed8!important}.clf.all.on{background:#16a34a!important;border-color:#15803d!important}
 
 /* indicatif de la fenêtre QSO bien gras (comme Swisslog) */
-.qhead .callin,.qsobody input.callin{font-weight:900!important;-webkit-text-stroke:.6px currentColor;letter-spacing:.04em}
+.qhead .callin,.qsobody input.callin{font-weight:800!important;letter-spacing:.02em}
 .refit .refst{color:#64748b;font-style:normal;font-size:11px}
