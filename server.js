@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '3.01'; // à augmenter à chaque mise à jour publiée
+const VERSION = '3.02'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -2297,6 +2297,8 @@ const server = http.createServer(async (req, res) => {
         T.exec('BEGIN'); db.exec('BEGIN');
         try { for (const id of ids) { const q = get.get(id); if (!q) continue;
             const isDup = dupQ.all(q.call, q.qso_date, q.band || '').some((r) => Math.abs(s(r.time_on) - s(q.time_on)) <= 120 && sameMode(r.mode, q.mode) && sameRefs(r, q));
+            // dans le nouveau carnet, c'est un nouveau QSO fait ici : sans les marques de la synchronisation (sinon il ne repartirait pas vers le log en ligne / les autres PC)
+            if (!isDup) { const x = pX(q.extra); for (const k of ['app_swl_src', 'app_swl_from', 'app_swl_uid', 'app_swl_mod']) delete x[k]; q.extra = Object.keys(x).length ? JSON.stringify(x) : null; }
             if (isDup) dups++; else { ins.run(...C.map((c) => (q[c] === undefined ? null : q[c]))); moved++; }
             del.run(id); }
           T.exec('COMMIT'); db.exec('COMMIT');

@@ -7223,6 +7223,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.02'),
+    el('ul', {}, ['Déplacer des QSO vers un autre carnet : sur un PC synchronisé, les QSO déplacés partent maintenant aussi vers le log en ligne et les autres PC (avant, ils restaient sur ce PC)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.01'),
     el('ul', {}, ['Installation sur le VPS (install.sh) : attend jusqu’à 60 secondes que le log ait redémarré avant de vérifier la protection de l’accès (plus de faux « code 000 » avec un gros carnet)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.00'),
