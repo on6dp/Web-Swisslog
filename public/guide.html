@@ -145,7 +145,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 </ul>
 
 <h2 id="digital">9. WSJT-X, JTDX, MSHV, JS8Call, N1MM</h2>
-<p><b>Options › Interface Modes Numériques › WSJT-X / JTDX / MSHV / JS8Call Réglages UDP</b> :</p>
+<p><b>Options › Interface Modes Numériques › WSJT-X / JTDX / JTDX-ON / MSHV / JS8Call Réglages UDP</b> :</p>
 <ul>
 <li><b>Principale</b> : cochez <b>Actif</b>, port <b>2237</b>. Dans WSJT-X / JTDX : Réglages → Compte rendu → Serveur UDP = <b>swisslog.on6dp.be</b>, port 2237. Les décodages vont dans la carte de bande WSJT et <b>chaque QSO mis en log arrive directement dans le carnet</b> (doublons ignorés). <b>Redirection</b> renvoie une copie des paquets à un autre programme (GridTracker…).</li>
 <li><b>SEULEMENT les requêtes de mise en log de QSO</b> : 5 emplacements pour d'autres programmes (2ᵉ instance, JS8Call, « Secondary UDP server » ADIF) ; le 1er peut être en TCP.</li>
@@ -326,7 +326,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 </ol>
 <p>La fenêtre montre la date de la dernière relève et le nombre de QSO relevés. Les modifications et suppressions de QSO déjà relevés ne sont pas relayées. Cette clé est distincte de celle du programme du PC (chapitre 21) : l’une ne dérange pas l’autre. <b>Nouvelle clé</b> désactive l’ancienne ; <b>Supprimer la clé</b> arrête la relève.</p>
 <h3>Ultimate Remote → ce log</h3>
-<p><b>Options › Interface Modes Numériques › WSJT-X / JTDX / MSHV / JS8Call Réglages UDP</b>, cadre « SEULEMENT les requêtes de mise en log de QSO » : un emplacement <b>Actif</b> sur un port libre (ex. <b>2238</b>). Dans Ultimate Remote, onglet <b>UDP</b> de la configuration : adresse <code>127.0.0.1</code> (même serveur), port 2238, format « WSJT-X Logged ADIF », et vos indicatifs dans <b>Indicatifs</b> (ex. <code>ON6DP OP0P</code>). Un QSO revenu ainsi dans ce log n’est pas recopié une seconde fois dans Ultimate Remote.</p>
+<p><b>Options › Interface Modes Numériques › WSJT-X / JTDX / JTDX-ON / MSHV / JS8Call Réglages UDP</b>, cadre « SEULEMENT les requêtes de mise en log de QSO » : un emplacement <b>Actif</b> sur un port libre (ex. <b>2238</b>). Dans Ultimate Remote, onglet <b>UDP</b> de la configuration : adresse <code>127.0.0.1</code> (même serveur), port 2238, format « WSJT-X Logged ADIF », et vos indicatifs dans <b>Indicatifs</b> (ex. <code>ON6DP OP0P</code>). Un QSO revenu ainsi dans ce log n’est pas recopié une seconde fois dans Ultimate Remote.</p>
 <h2 id="recent">23. Autres fonctions</h2>
 <h3>Confirmations en ligne → Swisslog (PC)</h3>
 <p>Le programme de synchronisation du PC (chapitre 21) coche aussi dans la base Swisslog les QSL <b>LoTW</b> et <b>eQSL</b> reçues par ce log : case « reçue », sa date et le statut <b>Confirmed</b>, avec les valeurs que Swisslog utilise lui-même (LoTW = 1, eQSL = -1), pour que la croix apparaisse dans Swisslog. 200 confirmations par passage, les plus récentes d’abord. Avant d’écrire, une copie de la base est faite une fois par jour (dossier <code>copies-base</code>). Le résultat est dans <code>journal.txt</code> et dans <b>Fichier › Synchroniser avec Swisslog (PC)</b> (QSO introuvables avec la raison). Pour ne jamais écrire dans la base : <code>"ecrireConfirmations": false</code> dans <code>config.json</code>.</p>

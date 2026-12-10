@@ -155,7 +155,7 @@ const I18N = {
   'Transférer les nouveaux QSO vers QSOMAP.COM': ['Upload new QSOs to QSOMAP.COM', 'Neue QSOs an QSOMAP.COM übertragen', 'Transferir nuevos QSOs a QSOMAP.COM', 'Trasferisci i nuovi QSO a QSOMAP.COM', 'Transferir novos QSOs para QSOMAP.COM'],
   'Visualisation du log (sélection)': ['Log view (selection)', 'Log-Ansicht (Auswahl)', 'Visualización del log (selección)', 'Visualizzazione log (selezione)', 'Visualização do log (seleção)'],
   'Vue du Callbook': ['Callbook view', 'Callbook-Ansicht', 'Vista del Callbook', 'Vista Callbook', 'Vista do Callbook'],
-  'WSJT-X / JTDX / MSHV / JS8Call Réglages UDP': ['WSJT-X / JTDX / MSHV / JS8Call UDP settings', 'WSJT-X / JTDX / MSHV / JS8Call UDP-Einstellungen', 'WSJT-X / JTDX / MSHV / JS8Call ajustes UDP', 'WSJT-X / JTDX / MSHV / JS8Call impostazioni UDP', 'WSJT-X / JTDX / MSHV / JS8Call definições UDP'],
+  'WSJT-X / JTDX / JTDX-ON / MSHV / JS8Call Réglages UDP': ['WSJT-X / JTDX / JTDX-ON / MSHV / JS8Call UDP settings', 'WSJT-X / JTDX / JTDX-ON / MSHV / JS8Call UDP-Einstellungen', 'WSJT-X / JTDX / JTDX-ON / MSHV / JS8Call ajustes UDP', 'WSJT-X / JTDX / JTDX-ON / MSHV / JS8Call impostazioni UDP', 'WSJT-X / JTDX / JTDX-ON / MSHV / JS8Call definições UDP'],
   'Nouveautés dans Version': ['What’s new in version', 'Neuigkeiten in Version', 'Novedades en la versión', 'Novità nella versione', 'Novidades na versão'],
   'Nouveautés du log web (version': ['What’s new in the web log (version', 'Neuigkeiten im Web-Log (Version', 'Novedades del log web (versión', 'Novità del log web (versione', 'Novidades do log web (versão'],
   // --- barre d'état
@@ -367,7 +367,7 @@ const I18N_NL = {
 "Transférer les nouveaux QSO vers QSOMAP.COM": "Nieuwe QSO's naar QSOMAP.COM sturen",
 "Visualisation du log (sélection)": "Logweergave (selectie)",
 "Vue du Callbook": "Callbook-weergave",
-"WSJT-X / JTDX / MSHV / JS8Call Réglages UDP": "WSJT-X / JTDX / MSHV / JS8Call UDP-instellingen",
+"WSJT-X / JTDX / JTDX-ON / MSHV / JS8Call Réglages UDP": "WSJT-X / JTDX / JTDX-ON / MSHV / JS8Call UDP-instellingen",
 "Nouveautés dans Version": "Nieuw in versie",
 "Nouveautés du log web (version": "Nieuw in de weblog (versie",
 "Nombre de QSO's": "Aantal QSO's",

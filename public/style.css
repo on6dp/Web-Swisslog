@@ -650,7 +650,7 @@ body.detached #carnet,body.carnet-off #carnet,body.winonly #carnet{display:none!
 body.winrsz-gr *{cursor:ew-resize!important;user-select:none!important}body.winrsz-gb *{cursor:ns-resize!important;user-select:none!important}body.winrsz-gc *{cursor:nwse-resize!important;user-select:none!important}
 .win[data-id="bandmap"]{min-width:200px}
 .bmcall{font-weight:700}.bmcall.bmnew{font-weight:900}
-/* Carte de bande WSJT-X / JTDX / MSHV */
+/* Carte de bande WSJT-X / JTDX / JTDX-ON / MSHV */
 .jtscroll{background:#c0dcc0}.jtscroll .bmscale{fill:#d4e4f7}.jtcq .bmbg{fill:#86efac}.jtsnr{font:700 10px Arial;fill:#475569}.jttx{fill:#16a34a;stroke:#14532d}.jthelp{line-height:1.5;font-weight:600}
 .bmtools button{white-space:nowrap;padding:3px 7px}.bmtools select{min-width:0;flex:1 1 auto}.bmtools select:first-of-type{margin-left:0}
 /* Fenêtre de contrôle Telnet : serveurs */
@@ -723,7 +723,7 @@ body.carnetrsz-w,body.carnetrsz-w *{cursor:ew-resize!important;user-select:none!
 .rotb{display:grid;grid-template-columns:repeat(4,1fr);gap:4px 10px;padding:6px 8px;background:#f0f8ff;border:1px solid #64748b;border-radius:8px}
 .cwdw{display:flex;flex-direction:column;gap:6px}.cwdh{background:#a9c6ea;padding:6px 10px;border-radius:10px;font-weight:800;font-size:1.05em}.cwdp{display:flex;align-items:center;gap:8px;padding:24px 30px;background:#a9c6ea;border-radius:10px}
 .digp{display:flex;flex-direction:column;gap:10px;padding:12px 14px;background:#a9c6ea;border-radius:10px}
-/* WSJT-X / JTDX / MSHV / JS8Call Réglages UDP */
+/* WSJT-X / JTDX / JTDX-ON / MSHV / JS8Call Réglages UDP */
 .jtw{display:flex;flex-direction:column;gap:6px}.jtfs{border:1px solid #64748b;border-radius:10px;padding:4px 8px 8px;background:#a9c6ea;display:flex;flex-direction:column;gap:4px}.jtfs legend{font-weight:800;padding:0 4px}
 .jtslot{border:1px solid #64748b;border-radius:8px;padding:4px 8px;display:flex;flex-direction:column;gap:3px}.jtr{display:flex;align-items:flex-end;gap:10px}.jtc{display:flex;flex-direction:column;align-items:center;gap:2px}.jtc .jth{font-weight:700;font-size:.92em}
 .jtpr{display:flex;gap:4px;width:100%}.jtst{font-size:.85em;color:#166534;font-weight:700;margin-left:auto}

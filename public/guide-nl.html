@@ -145,7 +145,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 </ul>
 
 <h2 id="digital">9. WSJT-X, JTDX, MSHV, JS8Call, N1MM</h2>
-<p><b>Opties › Interface digitale modes › WSJT-X / JTDX / MSHV / JS8Call UDP-instellingen</b>:</p>
+<p><b>Opties › Interface digitale modes › WSJT-X / JTDX / JTDX-ON / MSHV / JS8Call UDP-instellingen</b>:</p>
 <ul>
 <li><b>Hoofd</b>: vink <b>Actief</b> aan, poort <b>2237</b>. In WSJT-X / JTDX: Settings → Reporting → UDP Server = <b>swisslog.on6dp.be</b>, poort 2237. De decoderingen gaan naar de WSJT-bandkaart en <b>elk gelogd QSO komt rechtstreeks in het logboek</b> (dubbels overgeslagen). <b>Doorsturen</b> stuurt een kopie van de pakketten naar een ander programma (GridTracker…).</li>
 <li><b>ALLEEN QSO-logverzoeken</b>: 5 plaatsen voor andere programma's (2e instantie, JS8Call, ADIF „Secondary UDP server”); de 1e kan TCP zijn.</li>
@@ -326,7 +326,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 </ol>
 <p>Het venster toont de datum van de laatste ophaling en het aantal opgehaalde QSO's. Wijzigingen en verwijderingen van reeds opgehaalde QSO's worden niet doorgegeven. Deze sleutel staat los van die van het pc-programma (hoofdstuk 21): de ene stoort de andere niet. <b>Nieuwe sleutel</b> schakelt de oude uit; <b>Sleutel verwijderen</b> stopt het ophalen.</p>
 <h3>Ultimate Remote → dit log</h3>
-<p><b>Opties › Interface digitale modes › WSJT-X / JTDX / MSHV / JS8Call UDP-instellingen</b>, kader „ALLEEN verzoeken om QSO's te loggen”: één <b>actieve</b> plaats op een vrije poort (bv. <b>2238</b>). In Ultimate Remote, tabblad <b>UDP</b> van de configuratie: adres <code>127.0.0.1</code> (zelfde server), poort 2238, formaat „WSJT-X Logged ADIF”, en uw roepnamen in <b>Indicatifs</b> (bv. <code>ON6DP OP0P</code>). Een QSO dat zo in dit log terugkomt, wordt geen tweede keer in Ultimate Remote gekopieerd.</p>
+<p><b>Opties › Interface digitale modes › WSJT-X / JTDX / JTDX-ON / MSHV / JS8Call UDP-instellingen</b>, kader „ALLEEN verzoeken om QSO's te loggen”: één <b>actieve</b> plaats op een vrije poort (bv. <b>2238</b>). In Ultimate Remote, tabblad <b>UDP</b> van de configuratie: adres <code>127.0.0.1</code> (zelfde server), poort 2238, formaat „WSJT-X Logged ADIF”, en uw roepnamen in <b>Indicatifs</b> (bv. <code>ON6DP OP0P</code>). Een QSO dat zo in dit log terugkomt, wordt geen tweede keer in Ultimate Remote gekopieerd.</p>
 <h2 id="recent">23. Andere functies</h2>
 <h3>Online bevestigingen → Swisslog (pc)</h3>
 <p>Het synchronisatieprogramma op de pc (hoofdstuk 21) vinkt in de Swisslog-database ook de <b>LoTW</b>- en <b>eQSL</b>-QSL's aan die dit log ontvangen heeft: vakje „ontvangen”, de datum en de status <b>Confirmed</b>, met de waarden die Swisslog zelf gebruikt (LoTW = 1, eQSL = -1), zodat het kruisje in Swisslog verschijnt. 200 bevestigingen per doorgang, de nieuwste eerst. Voor het schrijven wordt eenmaal per dag een kopie van de database gemaakt (map <code>copies-base</code>). Het resultaat staat in <code>journal.txt</code> en in <b>Bestand › Synchroniseren met Swisslog (pc)</b> (niet gevonden QSO's, met de reden). Om nooit in de database te schrijven: <code>"ecrireConfirmations": false</code> in <code>config.json</code>.</p>

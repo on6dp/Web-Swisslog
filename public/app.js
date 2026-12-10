@@ -289,7 +289,7 @@ const MENUS = () => ({
     ['Interface Modes Numériques', null, { subFn: () => { const it = ([t, k]) => [t, () => digIface(k, t), { chkFn: () => store.get('digIface', 'fldigi') === k }];
       return [...[['HamScope', 'hamscope'], ['MixW', 'mixw'], ['TrueTTY', 'truetty'], ['FLDIGI', 'fldigi'], ['MultiPSK', 'multipsk']].map(it), SEP,
         ['Digital Master 780 / N1MM', () => winN1mm()], ['JT65-HF HB9HQX Edition', () => digIface('jt65hf', 'JT65-HF HB9HQX Edition')],
-        ['WSJT-X / JTDX / MSHV / JS8Call Réglages UDP', () => winJtConf()]]; } }], SEP,
+        ['WSJT-X / JTDX / JTDX-ON / MSHV / JS8Call Réglages UDP', () => winJtConf()]]; } }], SEP,
     ['Activer la liaison vers DX Atlas', () => togglePref('dxatlas'), { chk: 'dxatlas' }], SEP,
     ["Rechercher l'état américain dans la base de données FCC pour les fenêtres de message DX et de cartes de bande", () => togglePref('fcc'), { chk: 'fcc' }],
     ['Recherche des activateurs LLOTA', () => togglePref('llota'), { chk: 'llota' }],
@@ -1681,7 +1681,7 @@ async function winLink() {
   makeWin(id, 'Synchroniser avec Ultimate Remote', el('div', { class: 'qsw', style: 'gap:8px' },
     el('div', { class: 'qph' }, 'Ultimate Remote (pilotage à distance de la station) relève ici les QSO de ce log qu’il n’a pas encore et les ajoute à son carnet :'),
     el('ul', { class: 'hint', style: 'margin:0 0 0 18px' }, el('li', {}, el('b', {}, 'ce log → Ultimate Remote : '), 'toutes les minutes, les nouveaux QSO (saisis ici, venus de WSJT-X, N1MM ou de Swisslog sur le PC) ; au premier passage, tout le log si vous le choisissez dans Ultimate Remote. Doublons ignorés, rien n’est renvoyé aux logs en ligne.'),
-      el('li', {}, el('b', {}, 'Ultimate Remote → ce log : '), 'par UDP (Options › Interface Modes Numériques › WSJT-X / JTDX / MSHV / JS8Call Réglages UDP, « SEULEMENT les requêtes de mise en log de QSO », un port libre, par exemple 2238).'),
+      el('li', {}, el('b', {}, 'Ultimate Remote → ce log : '), 'par UDP (Options › Interface Modes Numériques › WSJT-X / JTDX / JTDX-ON / MSHV / JS8Call Réglages UDP, « SEULEMENT les requêtes de mise en log de QSO », un port libre, par exemple 2238).'),
       el('li', {}, el('b', {}, 'Indicatif : '), 'chaque QSO arrive dans Ultimate Remote sous l’indicatif qui l’a fait (STATION_CALLSIGN ; à défaut, celui du log).'),
       el('li', {}, el('b', {}, 'Pas relayé : '), 'les modifications et suppressions de QSO déjà relevés.')),
     el('div', { class: 'olf', style: 'align-items:stretch;gap:6px' },
@@ -2277,7 +2277,7 @@ async function winJtMap() {
   }
   const zoom = (k) => { const c = (box.scrollTop + box.clientHeight / 2 - 12) / pph; pph = Math.min(6, Math.max(0.1, pph * k)); store.set('jtZoom', pph); draw(false); box.scrollTop = Math.max(0, c * pph + 12 - box.clientHeight / 2); };
   makeWin(id, title(), el('div', { class: 'bmwin' }, el('div', { class: 'bmtools' }, el('button', { title: 'Zoom avant', 'aria-label': 'Zoom avant', onclick: () => zoom(1.5) }, '🔍+'), el('button', { title: 'Zoom arrière', 'aria-label': 'Zoom arrière', onclick: () => zoom(1 / 1.5) }, '🔍−'),
-    sel, ageSel, el('button', { title: 'Réception UDP de WSJT-X / JTDX / MSHV', onclick: () => winJtConf(() => api('/api/wsjtx').then((r) => { info = r; inst = r.instances; draw(false); })) }, '⚙')), box, st),
+    sel, ageSel, el('button', { title: 'Réception UDP de WSJT-X / JTDX / JTDX-ON / MSHV', onclick: () => winJtConf(() => api('/api/wsjtx').then((r) => { info = r; inst = r.instances; draw(false); })) }, '⚙')), box, st),
     { w: 330, h: Math.min(820, $('#desk').clientHeight - 20), x: Math.max(0, $('#desk').clientWidth - 690), y: 4 });
   { let rt = null; new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => draw(false), 80); }).observe(box); }
   box.addEventListener('wheel', (e) => { if (e.ctrlKey) { e.preventDefault(); zoom(e.deltaY < 0 ? 1.25 : 0.8); } }, { passive: false });
@@ -2291,7 +2291,7 @@ async function winJtMap() {
   wins.get(id).onclose = () => { clusterUnsub(sub); clearInterval(tick); };
   draw(true); clusterSubs.add(sub); clusterStream();
 }
-// Options › Interface Modes Numériques › WSJT-X / JTDX / MSHV / JS8Call Réglages UDP (comme Swisslog)
+// Options › Interface Modes Numériques › WSJT-X / JTDX / JTDX-ON / MSHV / JS8Call Réglages UDP (comme Swisslog)
 //  Principale : décodages (Carte de bande WSJT) + mise en log ; Redirection : copie des paquets vers un autre programme (GridTracker…)
 //  SEULEMENT les requêtes de mise en log de QSO : 5 emplacements (UDP, ou TCP pour le 1er)
 async function winJtConf(done) {
@@ -2313,7 +2313,7 @@ async function winJtConf(done) {
     if (new Set(used).size < used.length) return alertWin('Deux fonctions actives utilisent le même port UDP : choisissez des ports différents.');
     if (n1.enabled && used.includes(+n1.port)) return alertWin(`Le port ${n1.port} est déjà utilisé par l’interface Digital Master 780 / N1MM : choisissez un autre port.`);
     try { const x = await jpost('/api/wsjtx/conf', b, 'PUT'); if (x.error) { msg.textContent = 'Erreur : ' + x.error; return; } closeWin(id); if (done) done(); } catch (e) { msg.textContent = 'Erreur : ' + e.message; } };
-  makeWin(id, 'WSJT-X / JTDX / MSHV / JS8Call Réglages UDP', el('div', { class: 'jtw' },
+  makeWin(id, 'WSJT-X / JTDX / JTDX-ON / MSHV / JS8Call Réglages UDP', el('div', { class: 'jtw' },
     el('div', { class: 'jtt' }, 'Principale'), el('div', { class: 'jtfs' }, el('div', { class: 'jtr' }, cell('Actif', M.on), cell('Adresse IP :', M.ip), cell('Port :', M.port), cell('Redirection', M.red), cell('Adresse IP :', M.rip), cell('Port :', M.rport)), row2(M)),
     el('div', { class: 'jtt' }, 'SEULEMENT les requêtes de mise en log de QSO'), el('div', { class: 'jtfs' }, ...S.map(slot)),
     el('div', { class: 'hint jthelp' }, el('b', {}, 'Dans WSJT-X / JTDX : '), `Réglages → Compte rendu → Serveur UDP : ${host}, port ${M.port.value}. Les QSO mis en log par le programme arrivent directement dans le carnet ; les emplacements « mise en log » servent aux autres programmes (2e instance, JS8Call, « Secondary UDP server » ADIF…). `,
@@ -7340,6 +7340,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.25'),
+    el('ul', {}, ['Options › Interface Modes Numériques : JTDX-ON ajouté — « WSJT-X / JTDX / JTDX-ON / MSHV / JS8Call Réglages UDP » (même réception UDP que JTDX : QSO enregistrés et carte de bande)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.24'),
     el('ul', {}, ['Version PC : au lieu de « mdbtools absent du serveur », un message explique que les bases Access (.mdb) de Swisslog se lisent dans le log en ligne, et que le résultat arrive ensuite sur le PC par la synchronisation'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.23'),
@@ -7792,11 +7794,11 @@ function winNews() {
     el('h3', {}, 'Version 0.98'),
     el('ul', {}, ['Options › Carnets de trafic en ligne comme Swisslog (CLUBLOG, eQSL, HAMLOG, HAMQTH, HRDLOG, QRZ, UDP) : chaque nouveau QSO est envoyé automatiquement ; mots de passe et clés restent sur le serveur ; HRDLOG « Statut sur l\'air » quand le CAT est connecté', 'Transférer les nouveaux QSO vers QSOMAP.COM : case à cocher ; lignes Packet supprimées', 'Options › Sauve les propriétés des fenêtres… : « Sauve les propriétés de la fenêtre » active (Défaut, Nouveau, Supprime, Description)', 'Options › Couleur de fond d\'écran et Couleurs Windows (barre de titre de la fenêtre active) : boîte « Couleurs » comme Windows (couleurs de base et personnalisées)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.97'),
-    el('ul', {}, ['WSJT-X / JTDX / MSHV / JS8Call Réglages UDP comme Swisslog : Principale (Actif, adresse, port, Redirection vers un autre programme) et 5 emplacements « SEULEMENT les requêtes de mise en log de QSO » (UDP, TCP pour le 1er)', 'Enregistrement en temps réel : les QSO mis en log par WSJT-X / JTDX / MSHV / JS8Call arrivent directement dans le carnet (doublons ignorés)', 'Digital Master 780 / N1MM : réception des QSO en UDP (port 12060), avec l\'avertissement de Swisslog si le port est déjà pris', 'Activer la liaison vers DX Atlas, Recherche des activateurs LLOTA et POTA : cases à cocher ; SIM PSK retiré du menu'].map((t) => el('li', {}, t))),
+    el('ul', {}, ['WSJT-X / JTDX / JTDX-ON / MSHV / JS8Call Réglages UDP comme Swisslog : Principale (Actif, adresse, port, Redirection vers un autre programme) et 5 emplacements « SEULEMENT les requêtes de mise en log de QSO » (UDP, TCP pour le 1er)', 'Enregistrement en temps réel : les QSO mis en log par WSJT-X / JTDX / JTDX-ON / MSHV / JS8Call arrivent directement dans le carnet (doublons ignorés)', 'Digital Master 780 / N1MM : réception des QSO en UDP (port 12060), avec l\'avertissement de Swisslog si le port est déjà pris', 'Activer la liaison vers DX Atlas, Recherche des activateurs LLOTA et POTA : cases à cocher ; SIM PSK retiré du menu'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.96'),
     el('ul', {}, ['Options › Interface Modes Numériques : HamScope Options (5 options) ; MixW, FLDIGI, TrueTTY, MultiPSK Options (2 options et emplacement du programme)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.94'),
-    el('ul', {}, ['Options › Interface Modes Numériques : HamScope, MixW, TrueTTY, FLDIGI, MultiPSK (le programme choisi est coché, fenêtre « HamScope Options »), Digital Master 780 / N1MM, JT65-HF HB9HQX Edition, WSJT-X / JTDX / MSHV / JS8Call Réglages UDP, SIM PSK'].map((t) => el('li', {}, t))),
+    el('ul', {}, ['Options › Interface Modes Numériques : HamScope, MixW, TrueTTY, FLDIGI, MultiPSK (le programme choisi est coché, fenêtre « HamScope Options »), Digital Master 780 / N1MM, JT65-HF HB9HQX Edition, WSJT-X / JTDX / JTDX-ON / MSHV / JS8Call Réglages UDP, SIM PSK'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.93'),
     el('ul', {}, ['Options › Interface Rotor › Rotor 1…4 : fenêtre « Interface contrôle Rotor » (interface, nom, départ automatique, port de communication, bandes gérées, Début / Arrêt)', 'Options › Interface Transceiver : 8 transceivers (FTX-1, GUOHETEC PMR-171, Transceiver 3…8), le transceiver actif est coché', 'Options › Interface CW : CWType, K1EL WinKeyer, CWGet, CW Skimmer, MRP40, SDC Skimmer, Aucun ; fenêtres CW Interface (CWType) et CW-GET Interface (CWGET) avec le fichier INI, Options CWSkimmer / MRP40 / SDC Skimmer (répertoire)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.92'),
@@ -8491,10 +8493,10 @@ function winTrx() {
   TRX.subs.add(draw); wins.get(id).onclose = () => TRX.subs.delete(draw); draw();
 }
 // Options › Interface CW : CWType, K1EL WinKeyer, CWGet, CW Skimmer, MRP40, SDC Skimmer, Aucun
-// Options › Interface Modes Numériques : programme choisi (coché) ; WSJT-X / JTDX / MSHV / JS8Call → réglages UDP
+// Options › Interface Modes Numériques : programme choisi (coché) ; WSJT-X / JTDX / JTDX-ON / MSHV / JS8Call → réglages UDP
 function digIface(k, t) {
   if (['hamscope', 'mixw', 'truetty', 'fldigi', 'multipsk'].includes(k)) { store.set('digIface', k); return winDigOpts(k, t); }
-  alertWin(`${t} : programme choisi pour les modes numériques. C\u2019est un programme qui tourne sur le PC de la station ; le log web reçoit déjà les QSO de WSJT-X / JTDX / MSHV / JS8Call par UDP (Réglages UDP). Pour ${t}, envoyez-moi la capture de sa fenêtre d\u2019options dans Swisslog et je la reproduis.`);
+  alertWin(`${t} : programme choisi pour les modes numériques. C\u2019est un programme qui tourne sur le PC de la station ; le log web reçoit déjà les QSO de WSJT-X / JTDX / JTDX-ON / MSHV / JS8Call par UDP (Réglages UDP). Pour ${t}, envoyez-moi la capture de sa fenêtre d\u2019options dans Swisslog et je la reproduis.`);
 }
 // « HamScope Options » (même fenêtre pour MixW, TrueTTY, FLDIGI, MultiPSK) : options gardées dans ce navigateur
 function winDigOpts(k, t) {

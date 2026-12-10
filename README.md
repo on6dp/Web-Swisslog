@@ -84,7 +84,7 @@ tables de référence (statistiques, table des pays, cty.dat) recopiées une foi
 
 ## Ports réseau (selon les fonctions utilisées)
 ```
-sudo ufw allow 2237/udp    # WSJT-X / JTDX / MSHV / JS8Call
+sudo ufw allow 2237/udp    # WSJT-X / JTDX / JTDX-ON / MSHV / JS8Call
 sudo ufw allow 12060/udp   # Digital Master 780 / N1MM
 ```
 

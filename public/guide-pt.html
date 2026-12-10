@@ -145,7 +145,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 </ul>
 
 <h2 id="digital">9. WSJT-X, JTDX, MSHV, JS8Call, N1MM</h2>
-<p><b>Opções › Interface de modos digitais › Definições UDP WSJT-X / JTDX / MSHV / JS8Call</b>:</p>
+<p><b>Opções › Interface de modos digitais › Definições UDP WSJT-X / JTDX / JTDX-ON / MSHV / JS8Call</b>:</p>
 <ul>
 <li><b>Principal</b>: marque <b>Ativo</b>, porta <b>2237</b>. No WSJT-X / JTDX: Settings → Reporting → UDP Server = <b>swisslog.on6dp.be</b>, porta 2237. As descodificações vão para o mapa de banda WSJT e <b>cada QSO registado chega diretamente ao livro</b> (duplicados ignorados). <b>Reencaminhamento</b> envia uma cópia dos pacotes para outro programa (GridTracker…).</li>
 <li><b>APENAS os pedidos de registo de QSO</b>: 5 posições para outros programas (2.ª instância, JS8Call, ADIF «Secondary UDP server»); a 1.ª pode ser TCP.</li>
@@ -326,7 +326,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 </ol>
 <p>A janela mostra a data da última recolha e o número de QSO recolhidos. As alterações e eliminações de QSO já recolhidos não são transmitidas. Esta chave é distinta da do programa do PC (capítulo 21): uma não incomoda a outra. <b>Nova chave</b> desativa a antiga; <b>Apagar a chave</b> para a recolha.</p>
 <h3>Ultimate Remote → este livro</h3>
-<p><b>Opções › Interface de modos digitais › Definições UDP WSJT-X / JTDX / MSHV / JS8Call</b>, quadro «SÓ os pedidos de registo de QSO»: uma posição <b>Ativa</b> numa porta livre (p. ex. <b>2238</b>). No Ultimate Remote, separador <b>UDP</b> da configuração: endereço <code>127.0.0.1</code> (mesmo servidor), porta 2238, formato «WSJT-X Logged ADIF», e os seus indicativos em <b>Indicatifs</b> (p. ex. <code>ON6DP OP0P</code>). Um QSO que volta assim a este livro não é copiado uma segunda vez no Ultimate Remote.</p>
+<p><b>Opções › Interface de modos digitais › Definições UDP WSJT-X / JTDX / JTDX-ON / MSHV / JS8Call</b>, quadro «SÓ os pedidos de registo de QSO»: uma posição <b>Ativa</b> numa porta livre (p. ex. <b>2238</b>). No Ultimate Remote, separador <b>UDP</b> da configuração: endereço <code>127.0.0.1</code> (mesmo servidor), porta 2238, formato «WSJT-X Logged ADIF», e os seus indicativos em <b>Indicatifs</b> (p. ex. <code>ON6DP OP0P</code>). Um QSO que volta assim a este livro não é copiado uma segunda vez no Ultimate Remote.</p>
 <h2 id="recent">23. Outras funções</h2>
 <h3>Confirmações online → Swisslog (PC)</h3>
 <p>O programa de sincronização do PC (capítulo 21) também marca na base do Swisslog as QSL <b>LoTW</b> e <b>eQSL</b> recebidas por este log: caixa «recebida», a sua data e o estado <b>Confirmed</b>, com os valores que o próprio Swisslog usa (LoTW = 1, eQSL = -1), para que a cruz apareça no Swisslog. 200 confirmações por passagem, as mais recentes primeiro. Antes de escrever, é feita uma cópia da base uma vez por dia (pasta <code>copies-base</code>). O resultado está em <code>journal.txt</code> e em <b>Ficheiro › Sincronizar com o Swisslog (PC)</b> (QSO não encontrados, com o motivo). Para nunca escrever na base: <code>"ecrireConfirmations": false</code> em <code>config.json</code>.</p>

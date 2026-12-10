@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '3.24'; // à augmenter à chaque mise à jour publiée
+const VERSION = '3.25'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-10'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -674,7 +674,7 @@ function enrichSpot(sp) {
   return o;
 }
 cluster.on('spot', (sp) => sse('spot', enrichSpot(sp)));
-// ---------------------------------------------------------------- WSJT-X / JTDX / MSHV (UDP) : Carte de bande WSJTX/JTDX/MSHV
+// ---------------------------------------------------------------- WSJT-X / JTDX / JTDX-ON / MSHV (UDP) : Carte de bande WSJTX/JTDX/MSHV
 const WSJTX_FILE = path.join(DATA, 'wsjtx.json');
 const WSJTX_DEF = { enabled: false, ip: '', port: 2237, redirect: false, rip: '', rport: 2333, prog: '', auto: false, slots: Array.from({ length: 5 }, () => ({ on: false, ip: '', port: 0, tcp: false, prog: '', auto: false })) };
 const wsjtxConf = () => { let c = {}; try { c = JSON.parse(fs.readFileSync(WSJTX_FILE, 'utf8')); } catch (_) {} const o = { ...WSJTX_DEF, ...c }; o.slots = WSJTX_DEF.slots.map((d, i) => ({ ...d, ...((c.slots || [])[i] || {}) })); return o; };
