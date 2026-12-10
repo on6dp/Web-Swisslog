@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '3.17'; // à augmenter à chaque mise à jour publiée
+const VERSION = '3.18'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-10'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1244,6 +1244,25 @@ cluster.on('line', (l) => sse('line', l));
 cluster.on('state', (s) => sse('state', s));
 
 const qrz = new Callbook(path.join(DATA, 'callbook.json')); // QRZ, QRZCQ ou HAMQTH (Options › Callbook CD / Bases de données Internet)
+// stations américaines (USA, Alaska, Hawaï) : comté au format de Swisslog « XX-COMTE » (état en 2 lettres, comme la statistique US_COUNTIES : CA-ALAMEDA, MO-ST. CHARLES)
+let usCtyMap = null, usCtyAt = '';
+function usCountyKeys() {
+  const v = (() => { try { return statVersion().date || ''; } catch (_) { return ''; } })(); if (usCtyMap && usCtyAt === v) return usCtyMap;
+  usCtyMap = new Map(); usCtyAt = v; const nk = (s) => String(s).toUpperCase().replace(/^(\w\w)-SAINTE?\b\.?/, '$1-ST').replace(/\bSAINTE?\b|\bST\b\.?/g, 'ST').replace(/\s+(COUNTY|PARISH|BOROUGH|CENSUS AREA|MUNICIPALITY|CITY AND BOROUGH)$/, '').replace(/[^A-Z0-9-]/g, '');
+  try { const s = sdbOpen(); for (const tb of ['PRIV_STAT', 'STD_STAT']) { let d; try { d = s.prepare(`SELECT DESCTABLE, DESCKEY FROM ${tb} WHERE UPPER(NAME) = 'US_COUNTIES'`).get(); } catch (_) {} if (!d || !/^INF_\w+$/.test(d.DESCTABLE || '')) continue;
+      const col = s.prepare(`PRAGMA table_info("${d.DESCTABLE}")`).all().map((c) => c.name).find((c) => c.toUpperCase() === String(d.DESCKEY || '').toUpperCase()); if (!col) continue;
+      for (const r of s.prepare(`SELECT "${col}" k FROM "${d.DESCTABLE}"`).all()) if (r.k) usCtyMap.set(nk(r.k), String(r.k).trim()); break; } } catch (_) {}
+  usCtyMap.nk = nk; return usCtyMap;
+}
+function usCounty(c) {
+  if (!c || !c.county) return c; const st = String(c.state || '').trim().toUpperCase();
+  const us = [291, 6, 110].includes(c.dxccnr) || /^(United States|USA|Alaska|Hawaii)/i.test(c.country || c.land || '');
+  if (!us || !/^[A-Z]{2}$/.test(st)) return c;
+  let name = String(c.county).trim().replace(/^[A-Z]{2}\s*[-,]\s*/i, ''); if (!name) return c;
+  const want = `${st}-${name.toUpperCase()}`, m = usCountyKeys(), hit = m.get(m.nk ? m.nk(want) : want);
+  return { ...c, countyRaw: c.county, county: hit || want };
+}
+{ const lk = qrz.lookup.bind(qrz); qrz.lookup = async (call) => usCounty(await lk(call)); }
 
 // ---------------------------------------------------------------- QSL-Manager : fichiers texte « INDICATIF MANAGER » (RACB, DF6EX…)
 let qslIdx = {};

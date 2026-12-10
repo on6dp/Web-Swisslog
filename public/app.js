@@ -7321,6 +7321,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.18'),
+    el('ul', {}, ['Callbook QRZ / HamQTH, stations américaines (USA, Alaska, Hawaï) : le comté est repris au format de Swisslog « XX-COMTÉ » (état en 2 lettres : CA-LOS ANGELES, MO-ST. CHARLES), comme la statistique US_COUNTIES ; « County », « Parish », « Saint »/« St. » sont ajustés pour retrouver le nom de la liste'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.17'),
     el('ul', {}, ['Fenêtres QSO : indicatif un peu moins gras qu’en 3.15'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.16'),
