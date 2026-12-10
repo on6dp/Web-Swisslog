@@ -2107,6 +2107,10 @@ Object.assign(I18N_WIN, {
 Object.assign(I18N_WIN, {
 "CC Cluster (OP0P…) : demander à la connexion tous les spots — SSB, CW, RTTY, FT8, FT4, FT2, JTTY (spots du RBN compris)":["CC Cluster (OP0P…): request all spots when connecting — SSB, CW, RTTY, FT8, FT4, FT2, JTTY (RBN spots included)","CC Cluster (OP0P…): beim Verbinden alle Spots anfordern — SSB, CW, RTTY, FT8, FT4, FT2, JTTY (RBN-Spots inbegriffen)","CC Cluster (OP0P…): pedir todos los spots al conectar — SSB, CW, RTTY, FT8, FT4, FT2, JTTY (spots del RBN incluidos)","CC Cluster (OP0P…): chiedere tutti gli spot alla connessione — SSB, CW, RTTY, FT8, FT4, FT2, JTTY (spot RBN compresi)","CC Cluster (OP0P…): pedir todos os spots ao ligar — SSB, CW, RTTY, FT8, FT4, FT2, JTTY (spots do RBN incluídos)","CC Cluster (OP0P…): bij het verbinden alle spots vragen — SSB, CW, RTTY, FT8, FT4, FT2, JTTY (RBN-spots inbegrepen)"],
 });
+Object.assign(I18N_WIN, {
+"Sous-région : tapez (liste dès 2 caractères) ou cliquez sur ▾":["Sub-region: type (list from 2 characters) or click ▾","Unterregion: tippen (Liste ab 2 Zeichen) oder ▾ klicken","Subregión: escriba (lista desde 2 caracteres) o pulse ▾","Sottoregione: digitate (elenco da 2 caratteri) o cliccate ▾","Sub-região: escreva (lista a partir de 2 caracteres) ou clique em ▾","Subregio: typ (lijst vanaf 2 tekens) of klik op ▾"],
+"Liste des sous-régions du pays":["List of the country's sub-regions","Liste der Unterregionen des Landes","Lista de subregiones del país","Elenco delle sottoregioni del paese","Lista das sub-regiões do país","Lijst van de subregio's van het land"],
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire

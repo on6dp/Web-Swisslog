@@ -3220,18 +3220,18 @@ async function winInfLookup(stat, call, onPick) {
 }
 // liste des références d'une statistique (POTA, SOTA, WCA, DME…) : en tapant (dès 2 caractères) la liste s'ouvre sous la case
 // avec les références qui commencent par le texte tapé (ex. « BE- » → BE-0001…) ; ↓ ↑ puis Entrée, ou clic ; bouton ▾ : liste avec recherche
-function refPicker(inp, name, dxOf) {
+function refPicker(inp, name, dxOf, src = null) {
   let t = null;
   inp.addEventListener('input', (e) => { if (e.isTrusted === false) return; clearTimeout(t); const q = inp.value.trim();
     if (q.length < 2) { if (inp._pop) inp._pop.close(); return; }
-    t = setTimeout(() => { if (inp._pop && inp._pop.follow) inp._pop.refresh(); else refPopup(inp, name, dxOf(), true); }, 250); });
+    t = setTimeout(() => { if (inp._pop && inp._pop.follow) inp._pop.refresh(); else refPopup(inp, name, dxOf(), true, src); }, 250); });
   inp.addEventListener('keydown', (e) => { const P = inp._pop; if (!P || !P.follow) return;
     const stop = () => { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); }; // la fenêtre QSO ne doit pas recevoir ces touches (Entrée = Sauve)
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { stop(); P.move(e.key === 'ArrowDown' ? 1 : -1); }
     else if (e.key === 'Enter') { if (P.pick()) stop(); } else if (e.key === 'Escape') { stop(); P.close(); } }, true);
   inp.addEventListener('blur', () => setTimeout(() => { if (inp._pop && inp._pop.follow && !inp._pop.el.matches(':hover')) inp._pop.close(); }, 200));
 }
-function refPopup(inp, name, dx, follow = false) {
+function refPopup(inp, name, dx, follow = false, src = null) {
   document.querySelectorAll('.refpop').forEach((x) => x._close && x._close());
   const q = el('input', { placeholder: 'Rechercher (référence ou nom)…', 'aria-label': 'Rechercher une référence' }), list = el('div', { class: 'reflist' }), info = el('div', { class: 'hint' });
   const pop = el('div', { class: 'fpop refpop', onclick: (e) => e.stopPropagation(), onmousedown: (e) => { if (follow) e.preventDefault(); } }, el('div', { class: 'fpt' }, `Références ${name}`), follow ? '' : q, info, list,
@@ -3246,8 +3246,8 @@ function refPopup(inp, name, dx, follow = false) {
     move: (d) => { if (!items.length) return; cur = (cur + d + items.length) % items.length; hl(); },
     pick: () => { if (cur < 0 || !items[cur]) return false; choose(items[cur].dataset.k); return true; },
     refresh: async () => { const text = (follow ? inp.value : q.value).trim(); info.textContent = 'Recherche…';
-      try { const r = await api('/api/statrefs?' + new URLSearchParams({ name, q: text, dx: dx || '', limit: 300 })); if (!pop.isConnected) return;
-        items = r.rows.map(([k, d]) => el('div', { class: 'refit' + (k.toUpperCase() === inp.value.trim().toUpperCase() ? ' on' : ''), 'data-k': k, title: d, onclick: () => choose(k) }, el('b', {}, k), d ? ' — ' + d : '')); cur = follow && items.length ? 0 : -1;
+      try { const r = src ? await src(text) : await api('/api/statrefs?' + new URLSearchParams({ name, q: text, dx: dx || '', limit: 300 })); if (!pop.isConnected) return;
+        items = r.rows.map(([k, d, st]) => el('div', { class: 'refit' + (k.toUpperCase() === inp.value.trim().toUpperCase() ? ' on' : ''), 'data-k': k, title: d + (st ? ` (${st})` : ''), onclick: () => choose(k) }, el('b', {}, k), d ? ' — ' + d : '', st && r.stats && r.stats.length > 1 ? el('i', { class: 'refst' }, ' · ' + st) : '')); cur = follow && items.length ? 0 : -1;
         list.replaceChildren(...items); hl();
         info.textContent = r.rows.length ? `${r.rows.length >= 300 ? '300 premières' : r.rows.length} référence(s)${text ? ` pour « ${text} »` : ''}${r.byDx ? ` du pays ${dx}` : ''} — ${follow ? '↓ ↑ puis Entrée, ou clic' : 'cliquez pour choisir'}` : (r.error ? 'Erreur : ' + r.error : text ? `Aucune référence pour « ${text} »` : 'Aucune référence (table d’information vide ? Outils › Mettre à jour information de diplômes)'); }
       catch (e) { info.textContent = 'Erreur : ' + e.message; } } };
@@ -3264,6 +3264,10 @@ function qsoForm(mode, data = {}) {
   const inp = (k, a = {}) => (f[k] = el('input', { type: 'text', value: data[k] ?? '', 'aria-label': a['aria-label'] || k, ...a }));
   const xin = (k, a = {}) => (f['x:' + k] = el('input', { type: 'text', value: extra[k] ?? '', 'aria-label': a['aria-label'] || k, ...a }));
   const rgList = el('datalist', { id: 'rgl-' + mode }); // régions du pays DXCC (ZS1 = ZS Western Cape…), remplies par lookup()
+  // S/Région : liste des sous-régions du pays (OH COUNTIES, DOK, US_COUNTIES, WABP…) d'après les statistiques de Swisslog sur P_SUB_REGION
+  const subSrc = (text) => api('/api/subregions?' + new URLSearchParams({ dx: (out.dxcc && out.dxcc.value) || '', call: (f.call && f.call.value) || '', date: (f.qso_date && normDate(f.qso_date.value).v.split('/').reverse().join('-')) || '', region: (f['x:state'] && f['x:state'].value) || '', q: text, limit: 400 }));
+  const subRg = () => { const i = xin('cnty', { 'aria-label': 'Sous-région', title: TR_('Sous-région : tapez (liste dès 2 caractères) ou cliquez sur ▾') }); refPicker(i, TR_('S/Région'), () => (out.dxcc && out.dxcc.value) || '', subSrc);
+    return el('div', { class: 'refcell' }, i, el('button', { class: 'refbtn', type: 'button', title: TR_('Liste des sous-régions du pays'), 'aria-label': TR_('Liste des sous-régions du pays'), onclick: (e) => { e.stopPropagation(); refPopup(i, TR_('S/Région'), (out.dxcc && out.dxcc.value) || '', false, subSrc); } }, '▾')); };
   const sel = (k, opts, v, a = {}) => (f[k] = el('select', { 'aria-label': a['aria-label'] || k, ...a }, opts.map((o) => el('option', { value: o, selected: o === v }, o))));
   const ro = (k, a = {}) => (out[k] = el('input', { type: 'text', readonly: true, class: 'ro', 'aria-label': a['aria-label'] || k, ...a }));
   const L = (t, cls) => el('span', { class: 'lbl ' + (cls || '') }, t);
@@ -3304,7 +3308,7 @@ function qsoForm(mode, data = {}) {
     L('Distance:'), el('div', { class: 'pair' }, ro('km', { 'aria-label': 'Distance' }), L('L.P'), ro('kmLp', { 'aria-label': 'Distance long path' })),
     L('Azimut:'), el('div', { class: 'pair' }, ro('az', { 'aria-label': 'Azimut' }), L('L.P'), ro('azLp', { 'aria-label': 'Azimut long path' })),
     L('Dif. Heure:'), ro('utc', { 'aria-label': 'Différence horaire' }), L('DXCC:'), ro('dxcc', { 'aria-label': 'Préfixe DXCC' }),
-    L('Région:'), el('span', { class: 'rgw' }, xin('state', { 'aria-label': 'Région', list: 'rgl-' + mode, title: 'Région du pays DXCC : tapez ou choisissez dans la liste (table des pays de Swisslog)' }), rgList), L('S/Région:'), xin('cnty', { 'aria-label': 'Sous-région' }),
+    L('Région:'), el('span', { class: 'rgw' }, xin('state', { 'aria-label': 'Région', list: 'rgl-' + mode, title: 'Région du pays DXCC : tapez ou choisissez dans la liste (table des pays de Swisslog)' }), rgList), L('S/Région:'), subRg(),
     L('IOTA:'), inp('iota', { class: 'up', 'aria-label': 'IOTA' }), L('WWFF:'), inp('wwff', { class: 'up', 'aria-label': 'WWFF' }),
     L('ITU:'), el('div', { class: 'pair' }, inp('ituz', { class: 'num', 'aria-label': 'Zone ITU' }), L('WAZ:'), inp('cqz', { class: 'num', 'aria-label': 'Zone WAZ' })),
     L('WAE:'), el('div', { class: 'pair' }, ro('wae', { 'aria-label': 'WAE' }), L('WPX:'), ro('wpx', { 'aria-label': 'WPX' }), L('Incomplet'), inc),
@@ -7317,6 +7321,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.16'),
+    el('ul', {}, ['Fenêtre QSO › S/Région : liste des sous-régions du pays (bouton ▾ ou en tapant), reprise des statistiques de Swisslog sur la sous-région : OH COUNTIES, DOK, US_COUNTIES, WABP, WANCA, RDA, Comarcas (selon la région)…', 'Callbook QRZ / HamQTH : la référence IOTA est reprise du champ IOTA de la fiche, ou à défaut d’une mention « EU-005 » dans l’adresse, le QTH, le nom ou l’info QSL ; elle va dans le champ IOTA du QSO (Copie, copie automatique, mise à jour des QSO)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.15'),
     el('ul', {}, ['Fenêtres d’ajout et d’édition de QSO : l’indicatif est affiché en caractères plus gras'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.14'),

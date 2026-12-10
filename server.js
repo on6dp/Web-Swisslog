@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '3.15'; // à augmenter à chaque mise à jour publiée
+const VERSION = '3.16'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-10'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -3456,6 +3456,28 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { dx, stats: [...seen.values()].sort((a, b) => a.name.localeCompare(b.name, 'fr', { numeric: true })) });
     }
     // Ajout / Edition de QSO, onglet QTH : liste des références d'une statistique (table d'information), filtrée par le texte tapé et le pays du QSO
+    // Edition de QSO › S/Région : sous-régions du pays (statistiques sur P_SUB_REGION : OH COUNTIES, DOK, US_COUNTIES, WANCA…), d'après le pays
+    // DXCC (et la région) de leur requête de contrôle, comme Swisslog
+    if (p === '/api/subregions' && req.method === 'GET') {
+      let s; try { s = sdbOpen(); } catch (_) { return send(res, 200, { rows: [], stats: [] }); }
+      const rg = String(u.searchParams.get('region') || '').trim().toUpperCase(), q = String(u.searchParams.get('q') || '').trim().slice(0, 60), lim = Math.min(1000, +(u.searchParams.get('limit') || 400));
+      // pays : préfixe DXCC de Swisslog d'après l'indicatif (table des pays : HB9, W, JA…), sinon celui affiché dans la fenêtre (cty.dat)
+      const dxs = new Set([String(u.searchParams.get('dx') || '').trim().toUpperCase()].filter(Boolean)), call = String(u.searchParams.get('call') || '').trim().toUpperCase();
+      if (call && swlctry.ok) try { const c = swlctry.lookup(call, String(u.searchParams.get('date') || '') || new Date().toISOString().slice(0, 10)); const a = c && (c.abbr || c.dxcc); if (a) dxs.add(String(a).toUpperCase()); } catch (_) {}
+      const dx = [...dxs][0] || '';
+      const qi = (x) => '"' + String(x).replace(/"/g, '""') + '"', list = (sql, f) => { const m = String(sql || '').match(new RegExp(f + '\\s*(?:=\\s*|IN\\s*\\()([^)\\n]+)', 'i')); return m ? (m[1].match(/'([^']*)'/g) || []).map((x) => x.slice(1, -1).toUpperCase()) : null; };
+      const defs = []; for (const tb of ['PRIV_STAT', 'STD_STAT']) { try { defs.push(...s.prepare(`SELECT NAME, FIELD, DESCTABLE, DESCKEY, DESCFIELD, CHECKSQL FROM ${tb} WHERE UPPER(FIELD) LIKE '%P_SUB_REGION'`).all()); } catch (_) {} }
+      const rows = [], stats = [];
+      for (const d of defs) {
+        const dxl = list(d.CHECKSQL, 'P_DXCC'), rgl = list(d.CHECKSQL, 'P_REGION'), tab = String(d.DESCTABLE || '').trim();
+        if (!dxl || !dxl.some((x) => dxs.has(x))) continue; if (rg && rgl && !rgl.includes(rg)) continue; if (!/^INF_[A-Za-z0-9_]+$/.test(tab) || !d.DESCKEY) continue;
+        let cols; try { cols = s.prepare(`PRAGMA table_info(${qi(tab)})`).all().map((c) => c.name); } catch (_) { continue; } if (!cols.length) continue;
+        const key = cols.find((c) => c.toUpperCase() === String(d.DESCKEY).toUpperCase()) || cols[0], desc = cols.find((c) => c.toUpperCase() === String(d.DESCFIELD || '').toUpperCase() && c !== key) || cols.find((c) => /NAME|DESC|NOM|BEZ|COUNTY|AREA/i.test(c) && c !== key) || null;
+        const w = q ? ` WHERE ${qi(key)} LIKE ?${desc ? ` OR ${qi(desc)} LIKE ?` : ''}` : '', a = q ? [q + '%', ...(desc ? ['%' + q + '%'] : [])] : [];
+        try { for (const r of s.prepare(`SELECT ${qi(key)} AS k${desc ? `, ${qi(desc)} AS d` : ''} FROM ${qi(tab)}${w} ORDER BY ${qi(key)} LIMIT ${lim}`).all(...a)) rows.push([String(r.k ?? '').trim(), r.d == null ? '' : String(r.d).trim(), d.NAME]); stats.push(d.NAME); } catch (_) {}
+      }
+      return send(res, 200, { rows: rows.filter((r) => r[0]).slice(0, lim), stats, byDx: true });
+    }
     if (p === '/api/statrefs' && req.method === 'GET') {
       let s; try { s = sdbOpen(); } catch (_) { return send(res, 200, { rows: [] }); }
       const name = String(u.searchParams.get('name') || ''), q = String(u.searchParams.get('q') || '').trim().slice(0, 60), dx = String(u.searchParams.get('dx') || '').trim().toUpperCase(), lim = Math.min(500, +(u.searchParams.get('limit') || 200));
