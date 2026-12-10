@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '2.85'; // à augmenter à chaque mise à jour publiée
+const VERSION = '2.86'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -242,6 +242,7 @@ function openDb(name) {
   try { const n = db.prepare("UPDATE qso SET prop_mode = COALESCE(NULLIF(prop_mode, ''), 'SAT'), sat_name = COALESCE(NULLIF(sat_name, ''), 'QO-100') WHERE freq >= 2400000 AND (IFNULL(prop_mode, '') = '' OR IFNULL(sat_name, '') = '')").run().changes; if (n) console.log(`QO-100 : ${n} QSO complétés (SAT / QO-100)`); } catch (e) { console.log('QO-100 : ' + e.message); }
   insertStmt = db.prepare(`INSERT INTO qso (${cols}) VALUES (${FIELDS.map((f) => ':' + f).join(',')})`);
   fs.writeFileSync(CURRENT, name);
+  try { sse('carnet', { name }); } catch (_) {} // toutes les pages ouvertes (autres onglets, autres appareils) suivent le changement de carnet
 }
 function listDbs() {
   return fs.readdirSync(DATA).filter((f) => f.endsWith('.db') && NAME_RE.test(f.slice(0, -3)))
@@ -2086,6 +2087,8 @@ const server = http.createServer(async (req, res) => {
       }
       return send(res, 404, { error: 'inconnu' });
     }
+    // page restée sur un autre carnet (ex. OP0P ouvert depuis un autre appareil ou onglet) : on n'écrit rien dans le mauvais carnet
+    { const want = String(req.headers['x-swl-db'] || ''); if (want && req.method !== 'GET' && want !== dbName && !/^\/api\/(dbs\/|login|logout|reconnect)/.test(p)) return send(res, 409, { error: `Le carnet ouvert est maintenant ${dbName} (ouvert depuis un autre appareil ou onglet) : rien n’a été enregistré.`, code: 'carnet', carnet: dbName }); }
     if (p === '/api/qso' && req.method === 'GET') return send(res, 200, listQso(u));
     if (p === '/api/distinct' && req.method === 'GET') {
       const prm = paramsObj(u), fld = String(prm.field || ''); if (!DISTINCT_FIELDS.has(fld)) return send(res, 400, { error: 'champ inconnu' });

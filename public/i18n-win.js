@@ -1997,6 +1997,12 @@ Object.assign(I18N_WIN, {
 "par ceux du carnet":["with those of logbook","durch die von Logbuch","por los del libro","con quelle del registro","pelas do diário","door die van logboek"],
 "Ce carnet n’a pas de réglages à reprendre":["That logbook has no settings to take over","Dieses Logbuch hat keine Einstellungen zum Übernehmen","Ese libro no tiene ajustes que retomar","Quel registro non ha impostazioni da riprendere","Esse diário não tem definições a retomar","Dat logboek heeft geen instellingen om over te nemen"],
 });
+Object.assign(I18N_WIN, {
+"Le carnet ouvert est maintenant":["The open logbook is now","Das offene Logbuch ist jetzt","El libro abierto es ahora","Il registro aperto è ora","O diário aberto é agora","Het open logboek is nu"],
+"ouvert depuis un autre appareil ou onglet":["opened from another device or tab","von einem anderen Gerät oder Tab geöffnet","abierto desde otro dispositivo o pestaña","aperto da un altro dispositivo o scheda","aberto a partir de outro dispositivo ou separador","geopend vanaf een ander apparaat of tabblad"],
+"rien n’a été enregistré":["nothing was saved","nichts wurde gespeichert","no se ha guardado nada","non è stato salvato nulla","nada foi guardado","er is niets opgeslagen"],
+"L’affichage passe sur ce carnet ; les nouveaux QSO iront dans":["The display switches to this logbook; new QSOs will go into","Die Anzeige wechselt zu diesem Logbuch; neue QSOs kommen in","La vista pasa a este libro; los nuevos QSO irán a","La visualizzazione passa a questo registro; i nuovi QSO andranno in","A visualização passa para este diário; os novos QSO irão para","De weergave schakelt naar dit logboek; nieuwe QSO's gaan naar"],
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire

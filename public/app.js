@@ -14,12 +14,22 @@ const el = (tag, attrs = {}, ...kids) => {
   return e;
 };
 const api = async (url, opt = {}) => {
+  // carnet affiché par cette page : le serveur refuse d'écrire si un autre carnet a été ouvert ailleurs entre-temps
+  if (opt.method && opt.method !== 'GET' && typeof S !== 'undefined' && S.info && S.info.db) opt = { ...opt, headers: { ...(opt.headers || {}), 'X-SWL-Db': S.info.db } };
   const r = await fetch(url, opt);
   const j = await r.json().catch(() => ({}));
   if (r.status === 401 && j.login) { location.reload(); throw new Error('Connexion requise'); }
+  if (r.status === 409 && j.code === 'carnet') { carnetChanged(j.carnet, true); throw Object.assign(new Error(carnetMsg(j.carnet, true)), { data: j }); }
   if (!r.ok) throw Object.assign(new Error(j.error || r.statusText), { data: j });
   return j;
 };
+// un autre carnet a été ouvert (autre onglet, autre appareil) : la page passe sur ce carnet et le dit
+const carnetMsg = (n, refused) => `${TR_('Le carnet ouvert est maintenant')} ${n} (${TR_('ouvert depuis un autre appareil ou onglet')})${refused ? ' : ' + TR_('rien n’a été enregistré') : ''}. ${TR_('L’affichage passe sur ce carnet ; les nouveaux QSO iront dans')} ${n}.`;
+let carnetBusy = 0;
+function carnetChanged(n, refused) {
+  if (!n || typeof S === 'undefined' || !S.info || S.info.db === n || Date.now() - carnetBusy < 3000) return; carnetBusy = Date.now();
+  S.page = 0; S.filters = {}; Promise.resolve(load()).catch(() => {}); if (!refused) alertWin(carnetMsg(n), 'Avertissement');
+}
 const jpost = (url, body, method = 'POST') => api(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 const store = {
   get(k, d) { try { const v = localStorage.getItem('on6dplog.' + k); return v ? JSON.parse(v) : d; } catch (_) { return d; } },
@@ -2300,16 +2310,18 @@ let clusterES = null; const clusterSubs = new Set();
 function clusterStream() {
   if (clusterES) return clusterES;
   clusterES = new EventSource('/api/cluster/stream');
-  for (const ev of ['spot', 'line', 'state', 'wsjtx', 'wsjtxst', 'wsjtxclr', 'udplog', 'olog', 'qslsync', 'refdata']) clusterES.addEventListener(ev, (e) => { const d = JSON.parse(e.data); for (const f of clusterSubs) f(ev, d); });
+  for (const ev of ['spot', 'line', 'state', 'wsjtx', 'wsjtxst', 'wsjtxclr', 'udplog', 'olog', 'qslsync', 'refdata', 'carnet']) clusterES.addEventListener(ev, (e) => { const d = JSON.parse(e.data); for (const f of clusterSubs) f(ev, d); });
   return clusterES;
 }
 // enregistrement en temps réel (WSJT-X, JTDX, MSHV, JS8Call, DM780 / N1MM) : le carnet se recharge quand un QSO arrive
 const udplogSub = (ev, d) => {
+  // carnet ouvert depuis un autre appareil ou onglet (ou par cette page : déjà à jour, rien à faire)
+  if (ev === 'carnet') { setTimeout(() => carnetChanged(d.name), 1500); return; }
   // tables de référence remplacées (base des statistiques, table des pays) : listes de statistiques et versions relues
   if (ev === 'refdata') { memberDefs = null; AWINFO = null; api('/api/statdb/version').then((v) => (STATV = v)).catch(() => {}); const s = document.getElementById('st-right'); if (s) s.textContent = TR_('Tables de référence mises à jour'); return; }
   if (ev === 'olog') { const st = document.getElementById('st-right'), ok = d.results.filter((r) => r.ok).map((r) => r.svc);
     if (st && ok.length) st.textContent = `${d.call} envoyé vers ${ok.join(', ')}`;
-    for (const r of d.results) if (!r.ok && !r.silent) alertWin(`${r.svc} : le QSO avec ${d.call} n\u2019a pas été envoyé.\n${r.msg}`, 'Avertissement');
+    for (const r of d.results) if (!r.ok && !r.silent) alertWin(`${r.svc} : le QSO avec ${d.call}${d.carnet && S.info && d.carnet !== S.info.db ? ` (${TR_('carnet')} ${d.carnet})` : ''} n\u2019a pas été envoyé.\n${r.msg}`, 'Avertissement');
     return; }
   // LoTW / eQSL (fenêtre, automatique, ou envoi par TQSL du PC) : le carnet se rafraîchit tout seul
   if (ev === 'qslsync' && d.done && d.kind === 'pcstatus' && wins.has && wins.has('pcsync')) { clearTimeout(udplogSub.w); udplogSub.w = setTimeout(() => { try { winPcSync(); } catch (_) {} }, 1500); }
@@ -7160,6 +7172,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.86'),
+    el('ul', {}, ['Un seul carnet est ouvert pour tout le log : quand un carnet est ouvert depuis un autre appareil ou onglet, toutes les pages ouvertes passent sur ce carnet et le signalent (avant, une page pouvait encore afficher ON6DP alors qu’OP0P était ouvert)', 'Une page restée sur l’ancien carnet ne peut plus rien enregistrer dans le nouveau (ex. une fiche d’ON6DP modifiée dans OP0P) : l’enregistrement est refusé avec un message'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.85'),
     el('ul', {}, ['Version Windows : l’icône « SWISSLOG Web » lance directement Edge (sinon Chrome, sinon le navigateur par défaut) au lieu d’un script .vbs, que certains antivirus ou Windows avec VBScript désactivé bloquaient'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.84'),
