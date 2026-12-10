@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '3.10'; // à augmenter à chaque mise à jour publiée
+const VERSION = '3.11'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-10'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -608,7 +608,7 @@ const dxclusters = require('./lib/dxclusters');
 const DXC_LIST = dxclusters.builtin();
 const CLUSTER_SERVERS = [{ type: 'DXC', name: 'OP0P', host: 'op0p.no-ip.org', desc: 'Neupre (CC Cluster)', port: 8000 }, ...DXC_LIST.servers.filter((s) => s.name !== 'OP0P')]
   .map(({ type, name, host, desc, port }) => ({ type, auto: name === 'OP0P', name, host, desc, port, alt: '' }));
-const CLUSTER_DEFAULT = { enabled: false, host: 'op0p.no-ip.org', port: 8000, call: '', commands: '', maxRows: 300, sound: false, servers: CLUSTER_SERVERS, listDate: DXC_LIST.date };
+const CLUSTER_DEFAULT = { enabled: false, host: 'op0p.no-ip.org', port: 8000, call: '', commands: '', maxRows: 300, sound: false, ccModes: true, servers: CLUSTER_SERVERS, listDate: DXC_LIST.date };
 const clusterConf = () => { try { return { ...CLUSTER_DEFAULT, ...JSON.parse(fs.readFileSync(CLUSTER_FILE, 'utf8')) }; } catch (_) { return { ...CLUSTER_DEFAULT }; } };
 const cluster = new Cluster();
 // une liste enregistrée avant cette liste-ci reçoit une fois les serveurs ajoutés depuis (ceux que l'utilisateur a supprimés ne reviennent pas)
@@ -634,12 +634,16 @@ async function refreshLists(force) {
     catch (e) { console.log(`liste ${k} : ${e.message}`); loadList(k); }
   }
 }
-const MODES_RX = /\b(FT8|FT4|FT2|CW|RTTY|PSK31|PSK63|PSK|JT65|JT9|MSK144|Q65|JS8|SSTV|OLIVIA|FM|AM|SSB|USB|LSB|DIGI|WSPR|FST4)\b/i;
-function spotMode(sp, band) {
+const MODES_RX = /\b(FT8|FT4|FT2|JTTY|CW|RTTY|PSK31|PSK63|PSK|JT65|JT9|MSK144|Q65|JS8|SSTV|OLIVIA|FM|AM|SSB|USB|LSB|DIGI|WSPR|FST4)\b/i;
+// mode d'un spot : celui écrit dans le commentaire, sinon les fréquences FT8 / FT4 habituelles, sinon le plan de bande du carnet (CW, SSB, FM)
+const FT8_QRG = [1840, 3573, 5357, 7074, 10136, 14074, 18100, 21074, 24915, 28074, 50313, 50323, 70154, 144174], FT4_QRG = [3575.5, 7047.5, 10140, 14080, 18104, 21140, 24919, 28180, 50318, 144170];
+function spotMode(sp) {
   const m = MODES_RX.exec(sp.comment); if (m) { const x = m[1].toUpperCase(); return x === 'USB' || x === 'LSB' ? 'SSB' : x; }
-  const k = sp.qrg % 1000; // fréquences FT8 habituelles
-  if ([1840, 3573, 5357, 7074, 10136, 14074, 18100, 21074, 24915, 28074, 50313].some((f) => Math.abs(sp.qrg - f) < 3)) return 'FT8';
-  void k; void band; return '';
+  if (FT8_QRG.some((f) => Math.abs(sp.qrg - f) < 3)) return 'FT8';
+  if (FT4_QRG.some((f) => Math.abs(sp.qrg - f) < 2)) return 'FT4';
+  try { const p = (cfg().bandplan || []).find((r) => sp.qrg >= r[1] && sp.qrg < r[2]); const md = p && String(p[3]).toUpperCase();
+    if (md === 'CW' || md === 'FM') return md; if (md === 'LSB' || md === 'USB' || md === 'SSB') return 'SSB'; } catch (_) {}
+  return '';
 }
 // état DXCC par bande : N = nouveau DXCC, B = nouvelle bande, W = contacté, C = confirmé
 let dxState = { at: 0, sig: '', map: new Map(), bands: [] };
@@ -655,7 +659,7 @@ function dxStatus() {
   return dxState;
 }
 function enrichSpot(sp) {
-  const band = bandOf(sp.qrg); const o = { ...sp, band, mode: spotMode(sp, band), lotw: userLists.lotw.has(sp.call) || userLists.lotw.has(sp.call.split('/').sort((a, b) => b.length - a.length)[0]), eqsl: userLists.eqsl.has(sp.call) };
+  const band = bandOf(sp.qrg); const o = { ...sp, band, mode: spotMode(sp), lotw: userLists.lotw.has(sp.call) || userLists.lotw.has(sp.call.split('/').sort((a, b) => b.length - a.length)[0]), eqsl: userLists.eqsl.has(sp.call) };
   try {
     const c = swlctry.ok ? swlctry.lookup(sp.call, new Date().toISOString().slice(0, 10)) : null;
     if (c) { o.dxcc = c.abbr || c.dxcc || ''; o.country = c.name || ''; }
@@ -3265,6 +3269,7 @@ const server = http.createServer(async (req, res) => {
       if (b.commands !== undefined) c.commands = String(b.commands).slice(0, 2000);
       if (b.maxRows !== undefined) c.maxRows = Math.max(50, Math.min(2000, +b.maxRows || 300));
       if (b.sound !== undefined) c.sound = !!b.sound;
+      if (b.ccModes !== undefined) c.ccModes = !!b.ccModes;
       if (Array.isArray(b.servers)) { const s = (x, n) => String(x ?? '').trim().slice(0, n), before = (c.servers || []).map((r) => String(r.name).toUpperCase());
         c.servers = b.servers.slice(0, 3000).map((r) => ({ type: s(r.type, 10) || 'DXC', auto: !!r.auto, name: s(r.name, 30), host: s(r.host, 120).replace(/[^\w.\-]/g, ''), desc: s(r.desc, 100), port: Math.max(1, Math.min(65535, +r.port || 7300)), alt: s(r.alt, 120).replace(/[^\w.\-]/g, '') })).filter((r) => r.host);
         // « Départ autom. » : ce serveur devient la connexion du log

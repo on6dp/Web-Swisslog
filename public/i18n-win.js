@@ -2098,6 +2098,15 @@ Object.assign(I18N_WIN, {
 "serveurs":["servers","Server","servidores","server","servidores","servers"],
 "Reprendre la liste actuelle des DX-Clusters actifs de dxcluster.info (les serveurs ajoutés à la main sont gardés)":["Load the current list of active DX clusters from dxcluster.info (servers added by hand are kept)","Aktuelle Liste der aktiven DX-Cluster von dxcluster.info übernehmen (von Hand hinzugefügte Server bleiben)","Cargar la lista actual de DX-Clusters activos de dxcluster.info (se conservan los servidores añadidos a mano)","Riprendere l'elenco attuale dei DX-Cluster attivi da dxcluster.info (i server aggiunti a mano sono conservati)","Carregar a lista atual de DX-Clusters ativos de dxcluster.info (os servidores adicionados à mão são mantidos)","De huidige lijst van actieve DX-clusters van dxcluster.info overnemen (met de hand toegevoegde servers blijven behouden)"],
 });
+Object.assign(I18N_WIN, {
+"Tout afficher":["Show all","Alle anzeigen","Mostrar todo","Mostra tutto","Mostrar tudo","Alles tonen"],
+"Modes":["Modes","Modes","Modos","Modi","Modos","Modes"],
+"Autres":["Others","Andere","Otros","Altri","Outros","Andere"],
+"Autres modes, ou mode inconnu":["Other modes, or unknown mode","Andere Modes oder unbekannter Mode","Otros modos, o modo desconocido","Altri modi, o modo sconosciuto","Outros modos, ou modo desconhecido","Andere modes, of onbekende mode"],
+});
+Object.assign(I18N_WIN, {
+"CC Cluster (OP0P…) : demander à la connexion tous les spots — SSB, CW, RTTY, FT8, FT4, FT2, JTTY (spots du RBN compris)":["CC Cluster (OP0P…): request all spots when connecting — SSB, CW, RTTY, FT8, FT4, FT2, JTTY (RBN spots included)","CC Cluster (OP0P…): beim Verbinden alle Spots anfordern — SSB, CW, RTTY, FT8, FT4, FT2, JTTY (RBN-Spots inbegriffen)","CC Cluster (OP0P…): pedir todos los spots al conectar — SSB, CW, RTTY, FT8, FT4, FT2, JTTY (spots del RBN incluidos)","CC Cluster (OP0P…): chiedere tutti gli spot alla connessione — SSB, CW, RTTY, FT8, FT4, FT2, JTTY (spot RBN compresi)","CC Cluster (OP0P…): pedir todos os spots ao ligar — SSB, CW, RTTY, FT8, FT4, FT2, JTTY (spots do RBN incluídos)","CC Cluster (OP0P…): bij het verbinden alle spots vragen — SSB, CW, RTTY, FT8, FT4, FT2, JTTY (RBN-spots inbegrepen)"],
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire

@@ -905,3 +905,6 @@ table.inflk tbody tr{cursor:pointer}table.inflk tbody tr.sel td{background:#1d4e
 .awgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:2px 12px}
 .awitem{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:6px;padding:2px 4px;border-radius:6px;cursor:pointer}
 .awitem:hover{background:#eff6ff}.awitem b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.awitem[hidden]{display:none}
+
+.clfilt{display:flex;flex-direction:column;gap:3px}.clfrow{display:flex;flex-wrap:wrap;align-items:center;gap:3px}.clfrow b{min-width:62px;font-size:12px}
+.clf{padding:1px 7px!important;font-size:12px;font-weight:700;border-radius:8px;min-width:30px}.clf.on{background:#2563eb!important;color:#fff!important;border-color:#1d4ed8!important}.clf.all.on{background:#16a34a!important;border-color:#15803d!important}
