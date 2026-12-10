@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '3.08'; // à augmenter à chaque mise à jour publiée
+const VERSION = '3.09'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -256,6 +256,7 @@ function openDb(name) {
   try { const n = db.prepare("UPDATE qso SET prop_mode = COALESCE(NULLIF(prop_mode, ''), 'SAT'), sat_name = COALESCE(NULLIF(sat_name, ''), 'QO-100') WHERE freq >= 2400000 AND (IFNULL(prop_mode, '') = '' OR IFNULL(sat_name, '') = '')").run().changes; if (n) console.log(`QO-100 : ${n} QSO complétés (SAT / QO-100)`); } catch (e) { console.log('QO-100 : ' + e.message); }
   insertStmt = db.prepare(`INSERT INTO qso (${cols}) VALUES (${FIELDS.map((f) => ':' + f).join(',')})`);
   try { ensureUids(db); } catch (e) { console.log('identifiants des QSO : ' + e.message); }
+  setTimeout(() => { if (dbName === name) try { convert5118(db); } catch (e) { console.log('Swisslog 5.118 (DEE / LLOTA) : ' + e.message); } }, 0); // après le démarrage (base des statistiques prête)
   fs.writeFileSync(CURRENT, name);
   try { sse('carnet', { name, pending: pendingCount() }); } catch (_) {} // toutes les pages ouvertes (autres onglets, autres appareils) suivent le changement de carnet
 }
@@ -481,7 +482,8 @@ function autoUpdate(why = 'nuit') {
   if (autoRunning) return autoRunning;
   autoRunning = (async () => {
     const done = [], errors = [], c = autoConf();
-    if (!mdbAvailable()) errors.push('mdbtools absent du serveur');
+    if (WINPC) c.note = 'version PC : table des pays, statistiques et listes de membres reçues du log en ligne par la synchronisation (une fois par jour)';
+    else if (!mdbAvailable()) errors.push('mdbtools absent du serveur');
     else {
       try { const d = await remoteDate('https://www.swisslogforwindows.com/Download/Swlctry.zip'), cur = readJson(CTRYV_FILE).date;
         if (d && (!cur || d > new Date(cur)) && !(ctryJob && !ctryJob.done)) { await ctryUpdateOnline().promise; done.push(`table des pays (${d.toISOString().slice(0, 10)})`); } }
@@ -1137,6 +1139,23 @@ function ensureUids(D) {
   if (rows.length) { const seen = new Map(), up = D.prepare("UPDATE qso SET extra = json_set(CASE WHEN json_valid(extra) THEN extra ELSE '{}' END, '$.app_swl_uid', ?) WHERE id = ?");
     D.exec('BEGIN'); try { for (const r of rows) { const k = uidKey(r), n = (seen.get(k) || 0) + 1; seen.set(k, n); up.run(crypto.createHash('sha1').update(k + '#' + n).digest('hex').slice(0, 32), r.id); } D.exec('COMMIT'); } catch (e) { D.exec('ROLLBACK'); throw e; } }
   setMeta(D, 'uid_v', '1');
+}
+// Swisslog 5.118 : références DEE à 4 chiffres (EB-001 → EB-0001) et LLOTA préfixées LL (ES-0001 → LLES-0001), converties une fois par carnet
+function convert5118(D) {
+  try { const m = D.prepare("SELECT v FROM meta WHERE k='conv5118'").get(); if (m) return 0; } catch (_) { return 0; }
+  if (!fs.existsSync(STATDB)) return 0; let s; try { s = sdbOpen(); } catch (_) { return 0; }
+  const keyOf = (name) => { for (const tb of ['PRIV_STAT', 'STD_STAT']) { try { const r = s.prepare(`SELECT FIELD FROM ${tb} WHERE UPPER(NAME) = ?`).get(name); const mm = r && String(r.FIELD || '').replace(/^.*\./, '').toUpperCase().match(/^P_DIPL_(\d+)$/); if (mm) return 'app_swisslog_p_dipl_' + mm[1]; } catch (_) {} } return null; };
+  const dee = keyOf('DEE'), llota = [keyOf('LLOTA'), 'app_on6dplog_llota'].filter(Boolean);
+  const fixDee = (v) => String(v).replace(/^([A-Z]{1,3})-(\d{1,3})$/i, (_, a, n) => `${a.toUpperCase()}-${n.padStart(4, '0')}`);
+  const fixLl = (v) => (/^LL/i.test(v) ? v : /^[A-Z0-9]{1,3}-\d+$/i.test(v) ? 'LL' + String(v).toUpperCase() : v);
+  const keys = [...(dee ? [dee] : []), ...llota]; let n = 0;
+  if (keys.length) {
+    const rows = D.prepare(`SELECT id, extra FROM qso WHERE ${keys.map(() => 'extra LIKE ?').join(' OR ')}`).all(...keys.map((k) => `%"${k}"%`)), up = D.prepare('UPDATE qso SET extra = ? WHERE id = ?');
+    D.exec('BEGIN'); try { for (const r of rows) { let x; try { x = JSON.parse(r.extra || '{}') || {}; } catch (_) { continue; } let ch = false;
+        if (dee && x[dee]) { const v = String(x[dee]).split(/[,;]\s*/).map(fixDee).join(', '); if (v !== String(x[dee])) { x[dee] = v; ch = true; } }
+        for (const k of llota) if (x[k]) { const v = String(x[k]).split(/[,;]\s*/).map(fixLl).join(', '); if (v !== String(x[k])) { x[k] = v; ch = true; } }
+        if (ch) { up.run(JSON.stringify(x), r.id); n++; } } D.exec('COMMIT'); } catch (e) { D.exec('ROLLBACK'); throw e; } }
+  setMeta(D, 'conv5118', String(n)); if (n) console.log(`Swisslog 5.118 : ${n} QSO avec références DEE / LLOTA converties au nouveau format`); return n;
 }
 const CONF_RE = /(^|_)(qsl_rcvd|qsl_sent|lotw_rcvd|lotw_sent|eqsl_rcvd|eqsl_sent|upload_status)$/i, YES = (v) => /^[YV]$/i.test(String(v ?? '').trim());
 const DATE_RE = /(qslrdate|qslsdate|qsl_rdate|qsl_sdate|upload_date)$/i;

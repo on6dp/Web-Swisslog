@@ -7281,7 +7281,7 @@ async function winSwNews() {
   const auto = el('div', { class: 'olr awbar', style: 'flex-wrap:wrap' });
   const drawAuto = async (A) => { if (S.info.tenant) return auto.remove(); try { A = A || await api('/api/autoupdate'); } catch (_) { return auto.remove(); }
     const cb = el('input', { type: 'checkbox', checked: A.enabled, onchange: async () => drawAuto(await jpost('/api/autoupdate', { enabled: cb.checked }, 'PUT')) });
-    const last = A.last ? `Dernière vérification : ${new Date(A.last).toLocaleString('fr-BE')} — ${A.done && A.done.length ? 'mis à jour : ' + A.done.join(', ') : 'rien de nouveau'}${A.errors && A.errors.length ? ' — erreur : ' + A.errors.join(' ; ') : ''}` : 'Pas encore vérifié.';
+    const last = S.info && S.info.winpc ? TR_('Version PC : table des pays, statistiques et listes de membres reçues du log en ligne par la synchronisation (une fois par jour).') : A.last ? `Dernière vérification : ${new Date(A.last).toLocaleString('fr-BE')} — ${A.done && A.done.length ? 'mis à jour : ' + A.done.join(', ') : 'rien de nouveau'}${A.errors && A.errors.length ? ' — erreur : ' + A.errors.join(' ; ') : ''}` : 'Pas encore vérifié.';
     auto.replaceChildren(el('label', { class: 'chk' }, cb, el('b', {}, ' Mise à jour automatique des données Swisslog chaque nuit (table des pays, base des statistiques, listes de membres / références)')),
       el('span', { class: 'hint', style: 'flex-basis:100%' }, A.running ? 'Mise à jour en cours…' : last),
       el('button', { disabled: A.running, onclick: async () => { drawAuto(await jpost('/api/autoupdate', {})); const t = setInterval(async () => { const B = await api('/api/autoupdate').catch(() => null); if (B && !B.running) { clearInterval(t); drawAuto(B); } }, 3000); } }, '⟳ Mettre à jour les données maintenant')); };
@@ -7294,6 +7294,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.09'),
+    el('ul', {}, ['Swisslog 5.118 : références DEE espagnoles à 4 chiffres (EB-001 → EB-0001) et références LLOTA préfixées LL (ES-0001 → LLES-0001) — les QSO déjà dans le carnet sont convertis une fois, à l’ouverture du carnet', 'Version PC : plus d’erreur « mdbtools absent » dans Aide › Nouvelles et historique — la table des pays, les statistiques et les listes de membres viennent du log en ligne par la synchronisation'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.08'),
     el('ul', {}, ['Statistique (nouveau) : un carnet sans rapports à lui propose maintenant 9 rapports (5Band, ALL, HF, WARC, VHF-UHF, QO-100, CW, SSB, DIGI) au lieu d’un seul', 'Bouton « 📋 Rapports d’un autre carnet » : reprend les rapports d’un autre carnet (ex. ceux repris de Swisslog dans ON6DP)', 'Version PC : un carnet synchronisé sans rapports à lui reprend une fois ceux du carnet en ligne'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.07'),

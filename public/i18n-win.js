@@ -2085,6 +2085,9 @@ Object.assign(I18N_WIN, {
 "Aucun autre carnet.":["No other logbook.","Kein anderes Logbuch.","Ningún otro libro.","Nessun altro registro.","Nenhum outro diário.","Geen ander logboek."],
 "Ce carnet n’a pas de rapports à reprendre":["That logbook has no reports to take over","Dieses Logbuch hat keine Berichte zum Übernehmen","Ese libro no tiene informes que retomar","Quel registro non ha rapporti da riprendere","Esse diário não tem relatórios a retomar","Dat logboek heeft geen rapporten om over te nemen"],
 });
+Object.assign(I18N_WIN, {
+"Version PC : table des pays, statistiques et listes de membres reçues du log en ligne par la synchronisation (une fois par jour).":["PC version: country table, statistics and member lists received from the online log by the synchronisation (once a day).","PC-Version: Ländertabelle, Statistiken und Mitgliederlisten kommen per Synchronisation vom Online-Log (einmal täglich).","Versión PC: tabla de países, estadísticas y listas de socios recibidas del log en línea por la sincronización (una vez al día).","Versione PC: tabella dei paesi, statistiche ed elenchi dei soci ricevuti dal log online tramite la sincronizzazione (una volta al giorno).","Versão PC: tabela de países, estatísticas e listas de sócios recebidas do log online pela sincronização (uma vez por dia).","Pc-versie: landentabel, statistieken en ledenlijsten komen via de synchronisatie van het online log (één keer per dag)."],
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire
