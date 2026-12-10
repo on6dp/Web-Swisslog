@@ -7160,6 +7160,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.85'),
+    el('ul', {}, ['Version Windows : l’icône « SWISSLOG Web » lance directement Edge (sinon Chrome, sinon le navigateur par défaut) au lieu d’un script .vbs, que certains antivirus ou Windows avec VBScript désactivé bloquaient'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.84'),
     el('ul', {}, ['Carnets de trafic en ligne (LoTW, Club Log, eQSL, HRDLOG, HAMLOG, HAMLOG.ONLINE, QRZ, HamQTH, UDP) : des comptes PAR CARNET — Options › Carnets de trafic en ligne règle ceux du carnet ouvert', 'Un carnet sans réglages n’envoie rien : les QSO d’OP0P ne partent plus jamais avec les comptes d’ON6DP', '« 📋 Reprendre les réglages du carnet » : copie les comptes d’un autre carnet (envois automatiques décochés), à adapter (indicatif, pseudo eQSL, clé QRZ du logbook…)', 'Un QSO reçu dans un carnet qui n’est pas ouvert (synchronisation du PC, clé API liée au carnet) part vers les carnets en ligne avec les comptes de CE carnet', 'Le premier remplissage d’un carnet par la synchronisation (paquets de plus de 20 QSO) n’envoie rien aux carnets en ligne'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.83'),

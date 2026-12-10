@@ -12,6 +12,8 @@ tout seul avec Windows. L'icône « SWISSLOG Web » ouvre le log dans une fenêt
 - Journal du service : C:\ProgramData\SWISSLOG Web\logs
 - Mise à jour : lancez le nouvel installateur par-dessus l'ancien.
 - Le log n'est accessible que depuis ce PC (127.0.0.1) : pas de mot de passe à la connexion.
+- Si l'icône n'ouvre rien : tapez http://localhost:9100 dans Edge ou Chrome (le service tourne
+  même sans fenêtre ouverte).
 
 Pour commencer : Fichier › Importe › ADIF pour reprendre un log existant.
 

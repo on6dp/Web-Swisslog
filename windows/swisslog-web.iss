@@ -50,14 +50,14 @@ Source: "swisslog.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "LISEZMOI.txt"; DestDir: "{app}"; Flags: ignoreversion isreadme
 
 [Icons]
-Name: "{group}\SWISSLOG Web"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\SWISSLOG Web.vbs"""; IconFilename: "{app}\swisslog.ico"
+Name: "{group}\SWISSLOG Web"; Filename: "{code:LaunchExe}"; Parameters: "{code:LaunchArgs}"; WorkingDir: "{app}"; IconFilename: "{app}\swisslog.ico"
 Name: "{group}\Dossier des données"; Filename: "{commonappdata}\SWISSLOG Web"
 Name: "{group}\Lisez-moi"; Filename: "{app}\LISEZMOI.txt"
 Name: "{group}\{cm:UninstallProgram,SWISSLOG Web}"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\SWISSLOG Web"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\SWISSLOG Web.vbs"""; IconFilename: "{app}\swisslog.ico"; Tasks: desktopicon
+Name: "{autodesktop}\SWISSLOG Web"; Filename: "{code:LaunchExe}"; Parameters: "{code:LaunchArgs}"; WorkingDir: "{app}"; IconFilename: "{app}\swisslog.ico"; Tasks: desktopicon
 
 [Run]
-Filename: "{sys}\wscript.exe"; Parameters: """{app}\SWISSLOG Web.vbs"""; Description: "Ouvrir SWISSLOG Web"; Flags: postinstall nowait skipifsilent
+Filename: "{code:LaunchExe}"; Parameters: "{code:LaunchArgs}"; WorkingDir: "{app}"; Description: "Ouvrir SWISSLOG Web"; Flags: postinstall nowait skipifsilent runasoriginaluser
 
 [UninstallRun]
 Filename: "{app}\SWISSLOG-Web-Service.exe"; Parameters: "stop"; Flags: runhidden waituntilterminated; RunOnceId: "stop"
@@ -70,6 +70,36 @@ function Xml(S: String): String;
 begin
   StringChangeEx(S, '&', '&amp;', True); StringChangeEx(S, '<', '&lt;', True); StringChangeEx(S, '>', '&gt;', True); StringChangeEx(S, '"', '&quot;', True);
   Result := S;
+end;
+
+// Lanceur : Edge (fenêtre d'application) s'il est trouvé, sinon Chrome, sinon le navigateur par défaut (explorer.exe + adresse).
+// Plus de script .vbs : certains antivirus (AVG…) ou Windows avec VBScript désactivé l'empêchaient de s'ouvrir.
+function FindBrowser(Exe, Sub: String): String;
+var S: String;
+begin
+  Result := '';
+  if RegQueryStringValue(HKLM, 'SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\' + Exe, '', S) and FileExists(RemoveQuotes(S)) then begin Result := RemoveQuotes(S); exit; end;
+  if RegQueryStringValue(HKCU, 'SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\' + Exe, '', S) and FileExists(RemoveQuotes(S)) then begin Result := RemoveQuotes(S); exit; end;
+  S := ExpandConstant('{commonpf32}\') + Sub + '\' + Exe; if FileExists(S) then begin Result := S; exit; end;
+  S := ExpandConstant('{commonpf64}\') + Sub + '\' + Exe; if FileExists(S) then begin Result := S; exit; end;
+  S := ExpandConstant('{localappdata}\') + Sub + '\' + Exe; if FileExists(S) then begin Result := S; exit; end;
+end;
+
+function AppUrl(): String;
+begin
+  Result := 'http://localhost:' + Trim(P.Values[2]) + '/';
+end;
+
+function LaunchExe(Param: String): String;
+begin
+  Result := FindBrowser('msedge.exe', 'Microsoft\Edge\Application');
+  if Result = '' then Result := FindBrowser('chrome.exe', 'Google\Chrome\Application');
+  if Result = '' then Result := ExpandConstant('{win}\explorer.exe');
+end;
+
+function LaunchArgs(Param: String): String;
+begin
+  if Pos('explorer.exe', Lowercase(LaunchExe(''))) > 0 then Result := AppUrl() else Result := '--app=' + AppUrl();
 end;
 
 procedure InitializeWizard;
