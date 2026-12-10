@@ -906,12 +906,27 @@ async function load() {
     if (!S.info.db) { if (!wins.has('dbs')) winDbs(); } else checkPending();
   } catch (e) { $('#st-left').textContent = 'Erreur : ' + e.message; }
 }
+// fenêtre « Nouvelle version » : installateur Windows (version PC) ou commande de mise à jour du serveur (log en ligne)
+function updateWin(U) {
+  const id = 'updwin'; if (wins.has(id)) closeWin(id);
+  const cmd = 'cd /home/on6dp/web-swisslog && git pull && bash install.sh';
+  makeWin(id, `${TR_('Nouvelle version')} ${U.version}`, el('div', { class: 'cbedit', style: 'display:flex;flex-direction:column;gap:10px' },
+    el('b', {}, `${TR_('Version installée')} : ${S.info.version} — ${TR_('nouvelle version')} : ${U.version}`),
+    S.info.winpc ? el('div', {}, el('p', {}, TR_('Téléchargez l’installateur et lancez-le par-dessus l’ancien (vos carnets et réglages sont gardés), puis Ctrl+F5.')), el('a', { href: U.url, target: '_blank', rel: 'noopener', class: 'btnlink' }, '⬇ ' + TR_('Télécharger l’installateur') + ` ${U.version}`))
+      : el('div', {}, el('p', {}, TR_('Sur le serveur (PuTTY), tapez :')), el('pre', { class: 'mono', style: 'background:#0f172a;color:#e2e8f0;padding:8px 10px;border-radius:8px;user-select:all' }, cmd),
+        el('button', { onclick: () => { navigator.clipboard?.writeText(cmd); } }, '📋 ' + TR_('Copier')), el('p', { class: 'hint' }, TR_('Puis Ctrl+F5 dans le navigateur : la pastille disparaît.'))),
+    el('div', { class: 'wbtns' }, el('button', { onclick: () => window.open('https://github.com/on6dp/Web-Swisslog/commits/main', '_blank', 'noopener') }, TR_('Voir les nouveautés')), el('button', { onclick: () => closeWin(id) }, 'Ferme'))), { w: 560, x: 380, y: 80 });
+}
+// la pastille « Nouvelle version » se met à jour aussi sans rien faire (toutes les 30 minutes)
+setInterval(() => { if (typeof S !== 'undefined' && S.info) loadInfo().catch(() => {}); }, 30 * 60e3);
 async function loadInfo() {
   S.info = await api('/api/info');
   // titre : « SWISSLOG Web 2.90 by ON6DP » ; au milieu, le carnet ouvert (« Logbook OP0P ») pour être sûr d'être dans le bon log
   document.title = S.info.db ? `SWISSLOG Web — ${TR_('Logbook')} ${S.info.db}` : 'SWISSLOG Web';
   $('#tb-title').textContent = `SWISSLOG Web ${S.info.version} by ON6DP`;
-  { const lb = $('#tb-logbook'); if (lb) { lb.textContent = S.info.db ? `${TR_('Logbook')} ${S.info.db}` : TR_('Aucun logbook ouvert');
+  { const lb = $('#tb-logbook'); if (lb) { if (S.info.db) lb.replaceChildren(el('span', {}, TR_('Logbook') + ' '), el('span', { class: 'lbname' }, S.info.db)); else lb.textContent = TR_('Aucun logbook ouvert');
+    // nouvelle version : pastille clignotante à côté du carnet ; disparaît d'elle-même une fois la mise à jour faite
+    const ub = $('#tb-update'); if (ub) { const U = S.info.update; ub.hidden = !U || !!S.info.tenant; if (U) { ub.textContent = `🔔 ${TR_('Nouvelle version')} ${U.version}`; ub.title = TR_('Cliquez pour savoir comment mettre à jour'); ub.onclick = () => updateWin(U); } }
     lb.classList.toggle('none', !S.info.db); lb.title = S.info.db ? TR_('Carnet ouvert — Fichier › Ouvre la base de données pour en changer') : TR_('Fichier › Ouvre la base de données'); } }
   $('#tb-info').textContent = `[${TR_('Affichage')}: ${TR_('Carnet de trafic')}, ${S.view ? '[' + S.view.path.replace(/^@queries\//, 'Queries/') + ']' : S.info.db || TR_('aucun carnet ouvert')} — ${TR_(S.source.label)}]`;
   { const tt = $('#carnet-tt'); if (tt) tt.textContent = `Affichage: Carnet de trafic, [${S.view ? S.view.path.replace(/^@queries\//, 'Queries/') : S.info.db}]`; }
@@ -7190,8 +7205,10 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 2.93'),
+    el('ul', {}, ['Barre de titre : le nom du carnet en grand (« Logbook ON5VL »)', 'Nouvelle version disponible : pastille rouge « 🔔 Nouvelle version x.xx » qui clignote à côté du carnet ; un clic donne l’installateur (PC) ou la commande de mise à jour (log en ligne) ; elle disparaît une fois la mise à jour faite'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.92'),
-    el('ul', {}, ['« Logbook ON5VL » : seulement le nom du carnet, sans l’indicatif de la station entre parenthèses'].map((t) => el('li', {}, t))),
+    el('ul', {}, ['« Logbook ON5VL » : seulement le nom du carnet, sans l’indicatif de la station entre parenthèses, et le nom du carnet en plus grand'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.91'),
     el('ul', {}, ['« Logbook … » au milieu de la barre de titre, en plus grand (à droite sur les écrans étroits)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.90'),

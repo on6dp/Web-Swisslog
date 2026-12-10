@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '2.92'; // à augmenter à chaque mise à jour publiée
+const VERSION = '2.93'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -656,6 +656,25 @@ const wsjtxConf = () => { let c = {}; try { c = JSON.parse(fs.readFileSync(WSJTX
 const N1MM_FILE = path.join(DATA, 'n1mm.json');
 const n1mmConf = () => { try { return { enabled: false, port: 12060, ...JSON.parse(fs.readFileSync(N1MM_FILE, 'utf8')) }; } catch (_) { return { enabled: false, port: 12060 }; } };
 // ports utilisés par l'enregistrement en temps réel (5 emplacements « mise en log » + DM780 / N1MM)
+// nouvelle version de SWISSLOG Web (dépôt GitHub on6dp/Web-Swisslog), vérifiée au démarrage puis toutes les 3 heures :
+// version PC → dernier installateur Windows publié (win-v…) ; log en ligne → version de server.js sur la branche main
+let upd = { latest: null, url: null, at: null };
+const verNum = (v) => String(v || '').split('.').map((n) => parseInt(n, 10) || 0).concat([0, 0, 0]).slice(0, 3).reduce((a, n) => a * 1000 + n, 0);
+async function updCheck() {
+  const at = new Date().toISOString(), H = { 'User-Agent': 'SWISSLOG-Web/' + VERSION, Accept: 'application/vnd.github+json' };
+  try {
+    if (WINPC) {
+      const j = await (await fetch('https://api.github.com/repos/on6dp/Web-Swisslog/releases?per_page=15', { headers: H, signal: AbortSignal.timeout(20000) })).json();
+      const rel = (Array.isArray(j) ? j : []).filter((x) => /^win-v[\d.]+/.test(x.tag_name || '') && (x.assets || []).some((a) => /\.exe$/i.test(a.name))).sort((a, b) => verNum(b.tag_name.slice(5)) - verNum(a.tag_name.slice(5)))[0];
+      if (rel) upd = { latest: rel.tag_name.match(/^win-v([\d.]+)/)[1].replace(/\.$/, ''), url: rel.assets.find((a) => /\.exe$/i.test(a.name)).browser_download_url, at };
+    } else {
+      const m = (await (await fetch('https://raw.githubusercontent.com/on6dp/Web-Swisslog/main/server.js', { headers: H, signal: AbortSignal.timeout(20000) })).text()).match(/const VERSION = '([\d.]+)'/);
+      if (m) upd = { latest: m[1], url: 'https://github.com/on6dp/Web-Swisslog', at };
+    }
+  } catch (_) {}
+}
+const updInfo = () => (upd.latest && verNum(upd.latest) > verNum(VERSION) ? { version: upd.latest, url: upd.url } : null);
+setTimeout(updCheck, 15000).unref?.(); setInterval(updCheck, 3 * 3600e3).unref();
 const swup = new SwUpdates(path.join(DATA, 'swisslog-releases.json')); swup.start(); // nouvelles versions de Swisslog (Aide › Nouveautés)
 // Comptes des carnets de trafic en ligne (LoTW, Club Log, eQSL, HRDLOG, HAMLOG, QRZ, HamQTH…) : un jeu de réglages PAR CARNET.
 // Le carnet principal (celui de MY_CALL, sinon celui ouvert lors du passage à la 2.84) garde onlinelogs.json ; les autres ont onlinelogs-<CARNET>.json.
@@ -1773,7 +1792,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/info' && req.method === 'GET') {
       const all = db.prepare('SELECT COUNT(*) n, COUNT(DISTINCT call) c FROM qso').get();
-      return send(res, 200, { winpc: WINPC, pending: pendingCount(), tenant: TENANT || null, accounts: !!(tenants && auth.enabled) || (!!TENANT && req.headers['x-swl-coadmin'] === '1'), coadmin: !!TENANT && req.headers['x-swl-coadmin'] === '1', myCall: stationCall(), myGrid: stationGrid(), defaultCall: MY_CALL, defaultGrid: MY_GRID, qsos: all.n, calls: all.c, cty: cty.loaded, ctyVersion: cty.version || null, db: dbName, dbFile: dbFile(dbName), version: VERSION, versionDate: VERSION_DATE });
+      return send(res, 200, { winpc: WINPC, pending: pendingCount(), update: updInfo(), tenant: TENANT || null, accounts: !!(tenants && auth.enabled) || (!!TENANT && req.headers['x-swl-coadmin'] === '1'), coadmin: !!TENANT && req.headers['x-swl-coadmin'] === '1', myCall: stationCall(), myGrid: stationGrid(), defaultCall: MY_CALL, defaultGrid: MY_GRID, qsos: all.n, calls: all.c, cty: cty.loaded, ctyVersion: cty.version || null, db: dbName, dbFile: dbFile(dbName), version: VERSION, versionDate: VERSION_DATE });
     }
     // Fonctions › Rechercher les QSO en double : même indicatif, date, bande (et mode), heures proches ; on garde un exemplaire par groupe
     // (de préférence celui qui n'a pas été ajouté par la synchronisation du PC, puis le plus ancien N°) ; groupes de QSO « QSO en double » / « … à supprimer »
@@ -2402,6 +2421,7 @@ const server = http.createServer(async (req, res) => {
     // Quitter (version PC) : le carnet est fermé ; au retour, l'utilisateur rouvre celui qu'il veut
     if (p === '/api/dbs/close' && req.method === 'POST') { if (WINPC) closeDb(); return send(res, 200, { ok: true, closed: WINPC }); }
     // QSO reçus pendant qu'aucun carnet n'était ouvert : nombre, mise dans le carnet ouvert, ou mise de côté
+    if (p === '/api/update' && req.method === 'GET') { if (u.searchParams.get('refresh')) await updCheck(); return send(res, 200, { current: VERSION, update: updInfo(), checked: upd.at }); }
     if (p === '/api/pending' && req.method === 'GET') return send(res, 200, { n: pendingCount(), carnet: dbName });
     if (p === '/api/pending' && req.method === 'POST') {
       if (!dbName) return send(res, 409, { error: 'Ouvrez d’abord un carnet (Fichier › Ouvre la base de données)', code: 'nodb' });

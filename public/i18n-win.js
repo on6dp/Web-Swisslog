@@ -2017,6 +2017,17 @@ Object.assign(I18N_WIN, {
 "Aucun logbook ouvert":["No logbook open","Kein Logbuch offen","Ningún libro abierto","Nessun registro aperto","Nenhum diário aberto","Geen logboek open"],
 "Carnet ouvert — Fichier › Ouvre la base de données pour en changer":["Open logbook — File › Open the database to change it","Offenes Logbuch — Datei › Datenbank öffnen zum Wechseln","Libro abierto — Archivo › Abrir la base de datos para cambiarlo","Registro aperto — File › Apri il database per cambiarlo","Diário aberto — Ficheiro › Abrir a base de dados para o mudar","Open logboek — Bestand › Database openen om te wisselen"],
 });
+Object.assign(I18N_WIN, {
+"Nouvelle version":["New version","Neue Version","Nueva versión","Nuova versione","Nova versão","Nieuwe versie"],
+"nouvelle version":["new version","neue Version","nueva versión","nuova versione","nova versão","nieuwe versie"],
+"Cliquez pour savoir comment mettre à jour":["Click to see how to update","Klicken, um zu sehen, wie man aktualisiert","Haga clic para ver cómo actualizar","Fare clic per vedere come aggiornare","Clique para ver como atualizar","Klik om te zien hoe u bijwerkt"],
+"Version installée":["Installed version","Installierte Version","Versión instalada","Versione installata","Versão instalada","Geïnstalleerde versie"],
+"Téléchargez l’installateur et lancez-le par-dessus l’ancien (vos carnets et réglages sont gardés), puis Ctrl+F5.":["Download the installer and run it over the old one (your logbooks and settings are kept), then Ctrl+F5.","Laden Sie das Installationsprogramm herunter und starten Sie es über das alte (Logbücher und Einstellungen bleiben erhalten), dann Strg+F5.","Descargue el instalador y ejecútelo sobre el anterior (se conservan sus libros y ajustes), luego Ctrl+F5.","Scaricate il programma di installazione e avviatelo sopra il vecchio (registri e impostazioni restano), poi Ctrl+F5.","Descarregue o instalador e execute-o por cima do antigo (os seus diários e definições são mantidos), depois Ctrl+F5.","Download het installatieprogramma en start het over het oude (uw logboeken en instellingen blijven bewaard), daarna Ctrl+F5."],
+"Télécharger l’installateur":["Download the installer","Installationsprogramm herunterladen","Descargar el instalador","Scarica il programma di installazione","Descarregar o instalador","Installatieprogramma downloaden"],
+"Sur le serveur (PuTTY), tapez :":["On the server (PuTTY), type:","Auf dem Server (PuTTY) eingeben:","En el servidor (PuTTY), escriba:","Sul server (PuTTY), digitate:","No servidor (PuTTY), escreva:","Typ op de server (PuTTY):"],
+"Puis Ctrl+F5 dans le navigateur : la pastille disparaît.":["Then Ctrl+F5 in the browser: the badge disappears.","Dann Strg+F5 im Browser: das Symbol verschwindet.","Luego Ctrl+F5 en el navegador: el aviso desaparece.","Poi Ctrl+F5 nel browser: l’avviso scompare.","Depois Ctrl+F5 no navegador: o aviso desaparece.","Daarna Ctrl+F5 in de browser: de melding verdwijnt."],
+"Voir les nouveautés":["See what’s new","Neuerungen ansehen","Ver las novedades","Vedere le novità","Ver as novidades","Nieuwigheden bekijken"],
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire

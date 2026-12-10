@@ -16,7 +16,9 @@ button.danger{color:#b91c1c;border-color:#b91c1c}
 #titlebar{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:center;padding:7px 14px;background:#1f2a37;color:#fff}
 #titlebar .sub{color:#e2e8f0}
 /* carnet ouvert, bien visible au milieu de la barre de titre : « Logbook ON6DP » */
-#titlebar{position:relative;min-height:42px}#tb-logbook{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:1.25em;padding:3px 18px;border-radius:999px;font-weight:800;letter-spacing:.4px;box-shadow:0 1px 4px rgba(0,0,0,.35);background:#fde047;color:#1e293b;border:2px solid #facc15;white-space:nowrap}#tb-logbook.none{background:#fee2e2;color:#991b1b;border-color:#fca5a5}#tb-logbook:empty{display:none}@media (max-width:1450px){#tb-logbook{position:static;transform:none;margin-left:auto}}
+#titlebar{position:relative;min-height:42px}#tb-center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:10px}#tb-center:has(#tb-logbook:empty){display:none}#tb-logbook{font-size:1.25em;padding:3px 18px;border-radius:999px;font-weight:800;letter-spacing:.4px;box-shadow:0 1px 4px rgba(0,0,0,.35);background:#fde047;color:#1e293b;border:2px solid #facc15;white-space:nowrap}#tb-logbook.none{background:#fee2e2;color:#991b1b;border-color:#fca5a5}#tb-logbook:empty{display:none}/* nouvelle version disponible : pastille qui clignote à côté du carnet, disparaît une fois la mise à jour faite */
+#tb-update{background:#dc2626;color:#fff;border:2px solid #fecaca;border-radius:999px;padding:3px 12px;font-weight:800;cursor:pointer;animation:tbblink 1.1s ease-in-out infinite;white-space:nowrap}#tb-update[hidden]{display:none}#tb-update:hover{animation:none;background:#b91c1c}@keyframes tbblink{0%,100%{opacity:1}50%{opacity:.25}}
+#tb-logbook .lbname{font-size:1.45em;font-weight:900;vertical-align:-2px;letter-spacing:.8px}@media (max-width:1450px){#tb-center{position:static;transform:none;margin-left:auto}}
 #titlebar .right{margin-left:auto}
 #titlebar strong{white-space:nowrap}
 #menubar{display:flex;flex-wrap:wrap;gap:2px;padding:3px 8px;background:#fff;border-bottom:1px solid #cbd5e1;position:relative;z-index:5000}
