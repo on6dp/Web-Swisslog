@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '3.04'; // à augmenter à chaque mise à jour publiée
+const VERSION = '3.05'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -657,7 +657,7 @@ const wsjtxConf = () => { let c = {}; try { c = JSON.parse(fs.readFileSync(WSJTX
 const N1MM_FILE = path.join(DATA, 'n1mm.json');
 const n1mmConf = () => { try { return { enabled: false, port: 12060, ...JSON.parse(fs.readFileSync(N1MM_FILE, 'utf8')) }; } catch (_) { return { enabled: false, port: 12060 }; } };
 // ports utilisés par l'enregistrement en temps réel (5 emplacements « mise en log » + DM780 / N1MM)
-// nouvelle version de SWISSLOG Web (dépôt GitHub on6dp/Web-Swisslog), vérifiée au démarrage puis toutes les 3 heures :
+// nouvelle version de SWISSLOG Web (dépôt GitHub on6dp/Web-Swisslog), vérifiée au démarrage puis toutes les 10 minutes :
 // version PC → dernier installateur Windows publié (win-v…) ; log en ligne → version de server.js sur la branche main
 let upd = { latest: null, url: null, at: null };
 const verNum = (v) => String(v || '').split('.').map((n) => parseInt(n, 10) || 0).concat([0, 0, 0]).slice(0, 3).reduce((a, n) => a * 1000 + n, 0);
@@ -675,7 +675,7 @@ async function updCheck() {
   } catch (_) {}
 }
 const updInfo = () => (upd.latest && verNum(upd.latest) > verNum(VERSION) ? { version: upd.latest, url: upd.url } : null);
-setTimeout(updCheck, 15000).unref?.(); setInterval(updCheck, 3 * 3600e3).unref();
+setTimeout(updCheck, 15000).unref?.(); setInterval(updCheck, 10 * 60e3).unref(); // toutes les 10 minutes
 const swup = new SwUpdates(path.join(DATA, 'swisslog-releases.json')); swup.start(); // nouvelles versions de Swisslog (Aide › Nouveautés)
 // Comptes des carnets de trafic en ligne (LoTW, Club Log, eQSL, HRDLOG, HAMLOG, QRZ, HamQTH…) : un jeu de réglages PAR CARNET.
 // Le carnet principal (celui de MY_CALL, sinon celui ouvert lors du passage à la 2.84) garde onlinelogs.json ; les autres ont onlinelogs-<CARNET>.json.

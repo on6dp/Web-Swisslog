@@ -928,8 +928,8 @@ function updateWin(U) {
         el('button', { onclick: () => { navigator.clipboard?.writeText(cmd); } }, '📋 ' + TR_('Copier')), el('p', { class: 'hint' }, TR_('Puis Ctrl+F5 dans le navigateur : la pastille disparaît.'))),
     el('div', { class: 'wbtns' }, el('button', { onclick: () => window.open('https://github.com/on6dp/Web-Swisslog/commits/main', '_blank', 'noopener') }, TR_('Voir les nouveautés')), el('button', { onclick: () => closeWin(id) }, 'Ferme'))), { w: 560, x: 380, y: 80 });
 }
-// la pastille « Nouvelle version » se met à jour aussi sans rien faire (toutes les 30 minutes)
-setInterval(() => { if (typeof S !== 'undefined' && S.info) loadInfo().catch(() => {}); }, 30 * 60e3);
+// la pastille « Nouvelle version » se met à jour aussi sans rien faire (toutes les 5 minutes)
+setInterval(() => { if (typeof S !== 'undefined' && S.info) loadInfo().catch(() => {}); }, 5 * 60e3);
 async function loadInfo() {
   S.info = await api('/api/info');
   // titre : « SWISSLOG Web 2.90 by ON6DP » ; au milieu, le carnet ouvert (« Logbook OP0P ») pour être sûr d'être dans le bon log
@@ -7253,6 +7253,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.05'),
+    el('ul', {}, ['Pastille « 🔔 Nouvelle version » : vérification sur GitHub toutes les 10 minutes (au lieu de 3 heures), page mise à jour toutes les 5 minutes'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.04'),
     el('ul', {}, ['Carnet trié par date : à date égale, les QSO sont rangés par heure (avant, par n° : un QSO retapé ou déplacé apparaissait au-dessus de QSO plus récents du même jour)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.03'),
