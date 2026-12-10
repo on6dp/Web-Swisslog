@@ -7253,6 +7253,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.04'),
+    el('ul', {}, ['Carnet trié par date : à date égale, les QSO sont rangés par heure (avant, par n° : un QSO retapé ou déplacé apparaissait au-dessus de QSO plus récents du même jour)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.03'),
     el('ul', {}, ['Fenêtres d’ajout et d’édition de QSO : l’heure peut se taper 1238 (ou 123845) et devient 12:38 (12:38:45) à l’écran ; la date 10122026 devient 10/12/2026 ; une heure ou une date impossible est refusée avec un message (enregistrée toujours en hh:mm:ss)', 'Saisie en temps réel (Fonctions › Options) : Date et Début en jaune, remplis automatiquement et non modifiables ; option décochée : champs normaux (blancs), date et heure libres, l’heure de début est alors obligatoire', 'Petite fenêtre Statistique / Valeur : 1re colonne de largeur fixe, la colonne Valeur reste alignée quels que soient les noms des statistiques (nom trop long coupé, en entier au survol)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.02'),

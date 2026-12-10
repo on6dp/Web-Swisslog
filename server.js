@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '3.03'; // à augmenter à chaque mise à jour publiée
+const VERSION = '3.04'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-07'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1560,6 +1560,8 @@ function listQso(u) {
   const dir = dirs[0];
   const { w, args } = buildWhere(paramsObj(u));
   const total = db.prepare(`SELECT COUNT(*) n FROM qso ${w}`).get(args).n;
+  // tri par date : à date égale, par heure (un QSO fait plus tôt dans la journée est plus bas en tri décroissant), puis par n°
+  if (sorts[sorts.length - 1] === 'qso_date' && !sorts.includes('time_on')) { sorts.push('time_on'); dirs[sorts.length - 1] = dirs[sorts.indexOf('qso_date')] || dir; }
   const order = [...sorts.map((f, i) => `${f} ${dirs[i] || dir}`), ...(sorts.includes('id') ? [] : [`id ${dir}`])].join(', ');
   const rows = db.prepare(`SELECT * FROM qso ${w} ORDER BY ${order} LIMIT ${limit} OFFSET ${offset}`).all(args);
   return { total, rows };
