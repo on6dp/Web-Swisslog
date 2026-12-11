@@ -7375,6 +7375,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.43'),
+    el('ul', {}, ['PC Windows, Synchronisation LOTW : TQSL utilise maintenant les certificats et lieux de station de votre compte Windows (C:\\Users\\…\\AppData\\Roaming\\TrustedQSL) — avant, le service SWISSLOG Web (compte Système) ne les voyait pas : « L’emplacement de la station sélectionné est introuvable »', 'Messages de TQSL avec les accents corrects sous Windows'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.42'),
     el('ul', {}, ['QO-100, fréquence IF → fréquence montante : la ligne 2m utilise l’IF 144,540 MHz (144500–145000 kHz, décalage 2255500 kHz) au lieu de 145,540'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.41'),
