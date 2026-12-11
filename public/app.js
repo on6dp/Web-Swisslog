@@ -323,7 +323,8 @@ const MENUS = () => ({
     ['HRDLOG', null, { sub: [['Télécharger le log', () => winUploadLog('hrdlog')]] }], SEP,
     ['QRZ', null, { sub: [['Télécharger le log', () => winUploadLog('qrz')]] }], SEP,
     ['Export de log vers WSJT-X/JTDX', () => winWsjtExport()], SEP,
-    ['Compléter les QSO QO-100 (QRG ≥ 2 400 000 : SAT / QO-100)', () => fixQo100()], SEP,
+    ['Compléter les QSO QO-100 (QRG ≥ 2 400 000 : SAT / QO-100)', () => fixQo100()],
+    ['QO-100 : fréquence IF du transverter → fréquence montante…', () => winQoIf()], SEP,
     ['Définit les groupes de QSOs', () => winGroups('define')], SEP,
     ["Mise à jour des QSO's basés sur la statistique du call", () => winMemberUpdate()],
     ['Table Information', null, { sub: [['Création / Supprime', () => winInfCreate()], ['Export / Import / Edition', () => winInfEdit()], ['Attribue les tables d\'information', () => winInfAssign()]] }],
@@ -648,6 +649,27 @@ function colDnD(root, tag, onMove) {
   root.addEventListener('dragend', () => { src = null; clear(); });
 }
 
+// Outils › QO-100 : fréquence IF du transverter (432 540 kHz) → fréquence montante (2 400 040 kHz), pour les QSO qui arrivent et ceux du carnet
+async function winQoIf() {
+  const id = 'qoif'; if (wins.has(id)) closeWin(id);
+  let r; try { r = await api('/api/qo100if'); } catch (e) { return alertWin(e.message); }
+  const c = r.conf, on = el('input', { type: 'checkbox', checked: !!c.on }), num = (v, l) => el('input', { type: 'number', step: '1', value: v, style: 'width:110px', 'aria-label': l });
+  const fr = num(c.from, TR_('IF de (kHz)')), to = num(c.to, TR_('IF jusqu’à (kHz)')), off = num(c.off, TR_('Décalage (kHz)')), ex = el('span', { class: 'hint' }), info = el('div', {}), msg = el('div', { class: 'hint' });
+  const exam = () => { const a = +fr.value, d = +off.value; ex.textContent = a && d ? `${TR_('ex.')} 432540 → ${432540 + d} kHz` : ''; }; [fr, off].forEach((i) => i.addEventListener('input', exam)); exam();
+  const body = () => ({ on: on.checked, from: +fr.value, to: +to.value, off: +off.value });
+  const show = (x) => { info.replaceChildren(el('p', {}, el('b', {}, `${x.n} ${TR_('QSO du carnet ouvert ont une fréquence IF dans cette plage.')}`)),
+    ...(x.dups.length ? [el('p', { class: 'hint' }, `${x.dups.length} ${TR_('autre(s) existe(nt) déjà en QO-100 (même indicatif, même date, à 2 minutes près) : ils ne sont pas corrigés, supprimez ces doublons (filtre ▾ de la colonne Frequ) :')} ` + x.dups.map((d) => `${d.call} ${fmtDate(d.date)} ${String(d.time || '').slice(0, 5)}`).join(', '))] : [])); fixB.disabled = !x.n; };
+  const fixB = el('button', { onclick: () => confirmWin(TR_('Corriger la fréquence de ces QSO (bande 13cm, SAT / QO-100) ? Ils seront marqués à renvoyer à LoTW et eQSL.'), TR_('Oui, corriger'), async () => {
+    try { const x = await jpost('/api/qo100if', body()); show(x); load(); infoWin(`${x.fixed} ${TR_('QSO corrigés : fréquence montante QO-100, bande 13cm. Envoyez-les à LoTW (Synchronisation LOTW).')}`); } catch (e) { msg.textContent = TR_('Erreur') + ' : ' + TR_(e.message); } }) }, '🔧 ' + TR_('Corriger les QSO du carnet'));
+  makeWin(id, TR_('QO-100 : fréquence IF du transverter → fréquence montante…'), el('div', { class: 'cbedit', style: 'display:flex;flex-direction:column;gap:10px' },
+    el('p', { class: 'hint' }, TR_('Pour un transverter : le programme (JTDX-ON, WSJT-X, MSHV…) envoie la fréquence IF du poste (432,540 MHz) ; elle devient la fréquence montante QO-100 (2400,040 MHz), bande 13cm, SAT / QO-100.')),
+    el('label', { class: 'chk' }, on, ' ', el('b', {}, TR_('Corriger automatiquement les QSO qui arrivent (UDP, Ultimate Remote, API)'))),
+    el('div', { class: 'olr' }, el('b', {}, TR_('Fréquence IF de') + ' :'), fr, el('b', {}, TR_('à')), to, 'kHz'),
+    el('div', { class: 'olr' }, el('b', {}, TR_('Décalage') + ' :'), off, 'kHz ', ex),
+    el('p', { class: 'hint' }, TR_('Réglage de ce serveur, pour tous les carnets : faites-le là où le programme enregistre ses QSO (log en ligne ou PC).')), info, msg,
+    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: async () => { try { show(await jpost('/api/qo100if', body(), 'PUT')); msg.textContent = '✔ ' + TR_('Enregistré'); } catch (e) { msg.textContent = TR_('Erreur') + ' : ' + TR_(e.message); } } }, '💾 ' + TR_('Enregistrer')), fixB, el('button', { onclick: () => closeWin(id) }, 'Ferme'))), { w: 620, x: 360, y: 90 });
+  show(r);
+}
 // Outils › QSO via QO-100 : SAT_MODE = SAT et SAT_NAME = QO-100 pour toute QRG ≥ 2 400 000 kHz
 async function fixQo100() {
   try {
@@ -7351,6 +7373,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.40'),
+    el('ul', {}, ['Outils › QO-100 : fréquence IF du transverter → fréquence montante… : la fréquence IF envoyée par JTDX-ON / WSJT-X / MSHV (432,540 MHz) devient la fréquence montante QO-100 (2400,040 MHz), bande 13cm, SAT / QO-100 — automatiquement pour les QSO qui arrivent, et en un clic pour ceux déjà dans le carnet (marqués à renvoyer à LoTW / eQSL ; les doublons déjà en QO-100 sont signalés)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.39'),
     el('ul', {}, ['Carnet de trafic : les colonnes Heure et Frequ ont maintenant leur bouton de filtre ▾ (liste des heures ou des fréquences, début tapé, ou plage : 17:00..18:30, 432000..433000)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.38'),
