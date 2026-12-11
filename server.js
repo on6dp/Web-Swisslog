@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '3.29'; // à augmenter à chaque mise à jour publiée
+const VERSION = '3.30'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-10'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1219,7 +1219,7 @@ function logRealtime(q, src, o = {}) {
     if (o.mark || o.from) { let x = {}; try { x = q.extra ? (typeof q.extra === 'string' ? JSON.parse(q.extra) : q.extra) || {} : {}; } catch (_) { x = {}; }
       if (o.mark) x.app_swl_src = o.mark; if (o.from) x.app_swl_from = o.from; else if (o.mark) delete x.app_swl_from; q.extra = JSON.stringify(x); } // app_swl_from : clé (PC) qui a envoyé ce QSO
     const r = ins.run(bindRow(q)), id = Number(r.lastInsertRowid);
-    if (!o.quiet) sse('udplog', { id, call: q.call, src }); if (!o.noUpload && D === db) { onlineUpload(id); cbFillLater(id); } else if (!o.noUpload && o.carnet) setImmediate(() => onlineUpload(id, undefined, 0, o.carnet)); // après la fin de la transaction de l'appelant
+    if (!o.quiet) sse('udplog', { id, call: q.call, src }); if (src !== 'mirror' && !o.mark) mirrorKick('qso'); if (!o.noUpload && D === db) { onlineUpload(id); cbFillLater(id); } else if (!o.noUpload && o.carnet) setImmediate(() => onlineUpload(id, undefined, 0, o.carnet)); // après la fin de la transaction de l'appelant
     return { id };
   } catch (e) { console.error('enregistrement temps réel :', e.message); return { error: e.message }; }
 }
@@ -1541,7 +1541,23 @@ async function mirrorPair(c, P) {
   finally { try { D.close(); } catch (_) {} }
   return st;
 }
-function mirrorSchedule() { clearInterval(mirrorTimer); const c = mirrorConf(); if (c.active && c.url && c.key) { mirrorTimer = setInterval(() => mirrorRun('auto'), Math.max(1, +c.minutes || 1) * 60000); mirrorTimer.unref?.(); setTimeout(() => mirrorRun('start'), 5000).unref?.(); } }
+function mirrorSchedule() { clearInterval(mirrorTimer); const c = mirrorConf(); if (c.active && c.url && c.key) { mirrorTimer = setInterval(() => mirrorRun('auto'), Math.max(1, +c.minutes || 1) * 60000); mirrorTimer.unref?.(); setTimeout(() => mirrorRun('start'), 5000).unref?.(); } mirrorWatch(); }
+// synchronisation en direct : un QSO arrivé dans le log en ligne (JTDX-ON, autre PC…) est relevé dans les secondes qui suivent, un QSO fait ici est envoyé aussitôt
+var mirrorKickT = null, mirrorWatchGen = 0;
+function mirrorKick(why) { const c = mirrorConf(); if (!c.active || !c.url || !c.key) return; clearTimeout(mirrorKickT); mirrorKickT = setTimeout(() => { if (mirrorBusy) return mirrorKick(why); mirrorRun(why).catch(() => {}); }, 1500); mirrorKickT.unref?.(); }
+function mirrorWatch() {
+  const gen = ++mirrorWatchGen, c = mirrorConf(); if (!c.active || !c.url || !c.key) return;
+  const wait = (ms) => new Promise((z) => { const t = setTimeout(z, ms); t.unref?.(); });
+  for (const P of (c.pairs || []).filter((x) => NAME_RE.test(x.local || '') && NAME_RE.test(x.remote || ''))) (async () => {
+    let sig = '';
+    while (gen === mirrorWatchGen) {
+      try { const j = await mirrorFetch(mirrorConf(), `/api/ext/wait?sig=${encodeURIComponent(sig)}`, { headers: { 'X-SWL-Carnet': P.remote } });
+        if (!j.sig) { await wait(600000); continue; } // log en ligne trop ancien : la synchronisation reste celle des X minutes
+        if (sig && j.sig !== sig) mirrorKick('direct'); sig = j.sig; }
+      catch (e) { await wait(/HTTP 404/.test(e.message) ? 600000 : 30000); }
+    }
+  })();
+}
 if (!TENANT) mirrorSchedule();
 
 // ---------------------------------------------------------------- HTTP
@@ -2032,7 +2048,7 @@ const server = http.createServer(async (req, res) => {
       const openX = () => { if (Xown) return true; XD = db; XI = insertStmt; XN = dbName; if (!want || want === dbName) return true;
         if (!fs.existsSync(dbFile(want))) { if (req.headers['x-swl-create'] !== '1') { send(res, 404, { error: `carnet ${want} introuvable` }); return false; } newCarnet(want); }
         XD = new DatabaseSync(dbFile(want)); XD.exec('PRAGMA busy_timeout = 10000'); XD.exec(SCHEMA); try { ensureUids(XD); } catch (_) {} XI = XD.prepare(`INSERT INTO qso (${cols}) VALUES (${FIELDS.map((f) => ':' + f).join(',')})`); XN = want; Xown = true; return true; };
-      if ((p === '/api/ext/ping' || (p === '/api/ext/qso' && req.method === 'GET') || (p === '/api/ext/changes' && req.method === 'GET') || p === '/api/ext/statreps') && !openX()) return;
+      if ((p === '/api/ext/ping' || (p === '/api/ext/qso' && req.method === 'GET') || (p === '/api/ext/changes' && req.method === 'GET') || p === '/api/ext/statreps' || p === '/api/ext/wait') && !openX()) return;
       const XCall = () => { if (!Xown) return stationCall(); try { const r = XD.prepare("SELECT v FROM meta WHERE k='station_call'").get(); return (r && r.v) || stationCall(); } catch (_) { return stationCall(); } };
       try {
       // tables de référence pour un autre SWISSLOG Web (Fichier › Synchroniser avec un SWISSLOG Web en ligne) : liste, puis fichier (copie cohérente des bases SQLite)
@@ -2043,6 +2059,13 @@ const server = http.createServer(async (req, res) => {
         if (/\.db$/.test(n)) { tmp = path.join(DATA, '.envoi-' + Date.now().toString(36) + '.db'); const { DatabaseSync } = require('node:sqlite'); const d = new DatabaseSync(f, { readOnly: true }); try { d.exec(`VACUUM INTO '${tmp.replace(/'/g, "''")}'`); } finally { d.close(); } src = tmp; }
         res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': fs.statSync(src).size });
         const rs = fs.createReadStream(src); rs.pipe(res); rs.on('close', () => { if (tmp) fs.rm(tmp, { force: true }, () => {}); }); return;
+      }
+      // synchronisation en direct : un PC attend ici (45 s au plus) qu'un QSO soit ajouté, modifié ou effacé dans ce carnet, puis lance tout de suite un passage
+      if (p === '/api/ext/wait' && req.method === 'GET') {
+        const sig = () => { const r = XD.prepare('SELECT IFNULL(MAX(id), 0) a, (SELECT IFNULL(MAX(seq), 0) FROM qso_chg) b, COUNT(*) c FROM qso').get(); return `${r.a}.${r.b}.${r.c}`; };
+        const want = String(u.searchParams.get('sig') || ''), t0 = Date.now(); let s = sig();
+        while (want && s === want && Date.now() - t0 < 45000 && !req.destroyed && !res.destroyed) { await new Promise((z) => setTimeout(z, 1500)); try { s = sig(); } catch (_) { break; } }
+        return send(res, 200, { sig: s, changed: !!want && s !== want });
       }
       if (p === '/api/ext/ping' && req.method === 'GET') return send(res, 200, { ok: true, call: XCall(), calls: (({ meta, top }) => [...new Set([Xown ? meta : stationCall(), top].filter(Boolean))])(carnetCalls(XD)), carnet: XN, open: dbName, carnets: true, version: VERSION, instance: INSTANCE_ID, reseq: (() => { try { const r = XD.prepare("SELECT v FROM meta WHERE k='reseq_at'").get(); return r ? r.v : null; } catch (_) { return null; } })() });
       // corps : texte ADIF (1 à 1000 enregistrements terminés par <EOR>, en-tête facultatif) ou JSON { "adif": "…" } ; doublon = même indicatif, date et bande à 2 min près
@@ -2365,7 +2388,7 @@ const server = http.createServer(async (req, res) => {
       if (!q.call || !q.qso_date) return send(res, 400, { error: 'Indicatif et date obligatoires' });
       q.call = q.call.toUpperCase();
       const r = insertStmt.run(bindRow(q)); onlineUpload(Number(r.lastInsertRowid));
-      return send(res, 200, { id: Number(r.lastInsertRowid) });
+      mirrorKick('qso'); return send(res, 200, { id: Number(r.lastInsertRowid) });
     }
     // Fonctions › Supprime › Déplacer les QSO sélectionnés vers un autre carnet (ex. QSO d'ON6DP arrivés dans OP0P) : copiés dans le carnet choisi
     // (sauf s'ils y sont déjà : même indicatif, date et bande à 2 minutes près), puis retirés de celui-ci
@@ -2390,7 +2413,7 @@ const server = http.createServer(async (req, res) => {
           T.exec('COMMIT'); db.exec('COMMIT');
         } catch (e) { try { T.exec('ROLLBACK'); } catch (_) {} try { db.exec('ROLLBACK'); } catch (_) {} throw e; }
       } finally { T.close(); }
-      return send(res, 200, { moved, dups, to: b.to });
+      mirrorKick('qso'); return send(res, 200, { moved, dups, to: b.to });
     }
     let m = p.match(/^\/api\/qso\/(\d+)$/);
     if (m && req.method === 'GET') return send(res, 200, db.prepare('SELECT * FROM qso WHERE id=?').get(+m[1]) || {});
@@ -2400,9 +2423,9 @@ const server = http.createServer(async (req, res) => {
       if (!set.length) return send(res, 400, { error: 'rien à modifier' });
       const o = { id: +m[1] }; for (const f of set) o[f] = q[f] === '' ? null : q[f];
       db.prepare(`UPDATE qso SET ${set.map((f) => `${f}=:${f}`).join(',')} WHERE id=:id`).run(o);
-      return send(res, 200, { ok: true });
+      mirrorKick('qso'); return send(res, 200, { ok: true });
     }
-    if (m && req.method === 'DELETE') { db.prepare('DELETE FROM qso WHERE id=?').run(+m[1]); return send(res, 200, { ok: true }); }
+    if (m && req.method === 'DELETE') { db.prepare('DELETE FROM qso WHERE id=?').run(+m[1]); mirrorKick('qso'); return send(res, 200, { ok: true }); }
 
     if (p === '/api/lookup' && req.method === 'GET') {
       const call = (u.searchParams.get('call') || '').toUpperCase();

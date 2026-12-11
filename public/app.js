@@ -7340,6 +7340,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.30'),
+    el('ul', {}, ['Synchronisation en direct entre le log en ligne et les PC : un QSO envoyé au log en ligne (JTDX-ON, autre PC…) arrive sur les PC en 2 à 3 secondes au lieu d’attendre le passage suivant (toutes les X minutes) ; un QSO fait, modifié, déplacé ou effacé sur un PC part aussitôt vers le log en ligne ; les passages toutes les X minutes restent en secours', 'Il faut le log en ligne et les PC en 3.30'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.29'),
     el('ul', {}, ['Outils › Séquencer à nouveau les QSOs : le message « La table du Carnet de trafic a été triée avec succès » ne s’ouvre plus qu’une fois (il pouvait s’afficher 5 fois sur un gros log)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.28'),
