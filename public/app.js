@@ -2994,7 +2994,12 @@ function printQso(q, id) {
 function closeWin(id, force) { const w = wins.get(id); if (!w) return; if (!force && w.beforeClose && w.beforeClose()) return; w.onclose && w.onclose(); w.remove(); wins.delete(id); saveDesk(); if (WINONLY && id === soloId) window.close(); }
 // Ferme : la fenêtre active ; sans fenêtre ouverte, c'est l'affichage du carnet qui se ferme (comme Swisslog)
 const closeActive = () => { const w = $('.win.front') || [...wins.values()].pop(); if (w) return closeWin(w.dataset.id); if (AUTONOME) return window.close(); closeCarnet(); };
-function closeCarnet() { if (document.body.classList.contains('detached')) return; document.body.classList.add('carnet-off'); $('#st-right').textContent = ''; $('#tb-info').textContent = ''; }
+// Ferme (barre d'outils, Fichier › Ferme, ✕ du carnet) sans fenêtre ouverte : ferme le carnet et propose la liste des carnets à ouvrir (comme Swisslog)
+async function closeCarnet() {
+  if (document.body.classList.contains('detached')) return; document.body.classList.add('carnet-off'); $('#st-right').textContent = ''; $('#tb-info').textContent = '';
+  if (S.info && S.info.winpc && S.info.db) { try { await fetch('/api/dbs/close', { method: 'POST' }); } catch (_) {} } // version PC : le carnet est vraiment fermé (les QSO reçus vont en attente)
+  if (!wins.has('dbs')) winDbs();
+}
 function openCarnet() { if (!document.body.classList.contains('carnet-off')) return false; document.body.classList.remove('carnet-off'); load(); return true; }
 const closeAll = () => [...wins.keys()].forEach(closeWin);
 const cascade = () => { let i = 0; for (const w of wins.values()) { w.classList.remove('mini'); w.style.left = 30 + i * 28 + 'px'; w.style.top = 10 + i * 28 + 'px'; front(w); fitWin(w); i++; } saveDesk(); };
@@ -4337,7 +4342,7 @@ async function winDbs(createMode) {
         try { await jpost('/api/dbs/station', { name: d.name, call: c.trim().toUpperCase() }); if (d.name === r.current) { try { S.info = { ...S.info, ...(await api('/api/info')) }; } catch (_) {} } winDbs(createMode); } catch (e) { msg.textContent = TR_('Erreur') + ' : ' + TR_(e.message); } } }, '✎')),
       el('td', {}, fmtSize(d.size)), el('td', {}, new Date(d.mtime).toLocaleString('fr-BE')),
       el('td', {}, d.name === r.current ? '' : el('button', { class: 'primary', onclick: async () => {
-        try { await jpost('/api/dbs/open', { name: d.name }); closeWin('dbs'); S.page = 0; S.filters = {}; await load(); } catch (e) { msg.textContent = 'Erreur : ' + e.message; } } }, 'Ouvre'),
+        try { await jpost('/api/dbs/open', { name: d.name }); closeWin('dbs'); document.body.classList.remove('carnet-off'); S.page = 0; S.filters = {}; await load(); } catch (e) { msg.textContent = 'Erreur : ' + e.message; } } }, 'Ouvre'),
       d.name === r.current ? '' : el('button', { title: TR_('Supprimer ce carnet (le fichier est mis de côté dans data/sauvegardes/carnets-supprimes)'), onclick: () => warnYesNo(`${TR_('Supprimer le carnet')} « ${d.name} »${d.qsos != null ? ` (${d.qsos.toLocaleString('fr-BE')} QSO)` : ''} ? ${TR_('Le fichier est mis de côté dans data/sauvegardes/carnets-supprimes : il reste récupérable.')}`, async () => { try { await jpost('/api/dbs/delete', { name: d.name }); winDbs(createMode); } catch (e) { msg.textContent = 'Erreur : ' + e.message; } }) }, '🗑')))));
   const create = async () => {
     try { await jpost('/api/dbs/create', { name: name.value.trim() }); closeWin('dbs'); S.page = 0; S.filters = {}; await load(); alertWin(`Nouveau carnet « ${name.value.trim()} » créé et ouvert.`); }
@@ -7375,6 +7380,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.44'),
+    el('ul', {}, ['Ferme (barre d’outils ou Fichier › Ferme) sans fenêtre ouverte : le carnet est fermé et la fenêtre « Ouvre la base de données » s’affiche pour choisir le carnet à ouvrir — avant, rien ne se passait'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.43'),
     el('ul', {}, ['PC Windows, Synchronisation LOTW : TQSL utilise maintenant les certificats et lieux de station de votre compte Windows (C:\\Users\\…\\AppData\\Roaming\\TrustedQSL) — avant, le service SWISSLOG Web (compte Système) ne les voyait pas : « L’emplacement de la station sélectionné est introuvable »', 'Messages de TQSL avec les accents corrects sous Windows'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.42'),
