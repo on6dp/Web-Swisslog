@@ -2138,6 +2138,10 @@ Object.assign(I18N_WIN, {
 "Mot de passe du certificat TQSL :":["TQSL certificate password:","Passwort des TQSL-Zertifikats:","Contraseña del certificado TQSL:","Password del certificato TQSL:","Palavra-passe do certificado TQSL:","Wachtwoord van het TQSL-certificaat:"],
 "seulement si votre certificat LoTW est protégé par un mot de passe":["only if your LoTW certificate is password-protected","nur wenn Ihr LoTW-Zertifikat passwortgeschützt ist","solo si su certificado LoTW está protegido con contraseña","solo se il vostro certificato LoTW è protetto da password","só se o seu certificado LoTW estiver protegido por palavra-passe","alleen als uw LoTW-certificaat met een wachtwoord beveiligd is"],
 });
+Object.assign(I18N_WIN, {
+"Renvoyer aussi les QSO déjà marqués « LOTW envoyé »":["Also resend the QSOs already marked “LOTW sent”","Auch die bereits als „LOTW gesendet“ markierten QSOs erneut senden","Reenviar también los QSO ya marcados «LOTW enviado»","Reinviare anche i QSO già marcati «LOTW inviato»","Reenviar também os QSO já marcados «LOTW enviado»","Ook de QSO's die al als „LOTW verzonden” gemarkeerd zijn opnieuw verzenden"],
+"Pour des QSO marqués « LOTW envoyé » qui ne sont pas chez LoTW : ils sont renvoyés (LoTW ignore ceux qu’il a déjà)":["For QSOs marked “LOTW sent” that are not at LoTW: they are sent again (LoTW ignores those it already has)","Für als „LOTW gesendet“ markierte QSOs, die nicht bei LoTW sind: sie werden erneut gesendet (LoTW ignoriert vorhandene)","Para QSO marcados «LOTW enviado» que no están en LoTW: se reenvían (LoTW ignora los que ya tiene)","Per QSO marcati «LOTW inviato» che non sono su LoTW: vengono reinviati (LoTW ignora quelli che ha già)","Para QSO marcados «LOTW enviado» que não estão no LoTW: são reenviados (o LoTW ignora os que já tem)","Voor QSO's gemarkeerd „LOTW verzonden” die niet bij LoTW staan: ze worden opnieuw verzonden (LoTW negeert wat het al heeft)"],
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire

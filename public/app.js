@@ -1071,6 +1071,7 @@ async function winQslSync(kind) {
   const stepList = el('div', { class: 'qsteps' }), logBox = el('pre', { class: 'qslog' }), bar = el('div', { class: 'qsbar' }, el('div')), panel = el('div', { class: 'qspanel' });
   const drawSteps = (cur) => stepList.replaceChildren(el('div', { class: 'qsth' }, 'Etape'), ...STEPS.map(([k, t]) => el('div', { class: 'qst' + (k === sel ? ' on' : '') + (k === cur ? ' run' : ''), onclick: () => { sel = k; drawSteps(cur); drawPanel(); } }, el('span', { class: 'qsm' }, k === cur ? '▶' : k === sel ? '▸' : '▫'), t)));
   // options (étape Exporter pour LoTW, réception pour eQSL)
+  const resend = el('input', { type: 'checkbox' }); // jamais retenu : à cocher pour un renvoi exceptionnel
   const from = el('input', { type: 'date', value: O.from || '', 'aria-label': 'Date début' }), to = el('input', { type: 'date', value: O.to || '', 'aria-label': 'jusqu’au' }), loc = el('input', { type: 'checkbox', checked: !!O.localtime });
   const stations = String(C.stations || '').split(/[\n,;]+/).map((s) => s.trim()).filter(Boolean), noneSaved = !stations.some((s) => (O.stations || []).includes(s)), stCb = stations.map((s) => [s, el('input', { type: 'checkbox', checked: noneSaved || (O.stations || []).includes(s) })]); // aucun lieu choisi auparavant : tous cochés
   const bands = BANDS.map((b) => b[0]), bCb = bands.map((b) => [b, el('input', { type: 'checkbox', checked: !(O.bandsOff || []).includes(b) })]); // bandes décochées retenues (une bande nouvelle ou jamais décochée — 13cm… — reste cochée)
@@ -1078,10 +1079,10 @@ async function winQslSync(kind) {
   // eQSL : avec « depuis la dernière synchronisation », les dates sont grisées mais restent modifiables ; choisir une date décoche cette case
   if (!L) { const dis = () => { from.classList.toggle('dim', since.checked); to.classList.toggle('dim', since.checked); }; since.addEventListener('change', dis);
     for (const d of [from, to]) d.addEventListener('input', () => { if (d.value) { since.checked = false; dis(); } }); dis(); }
-  const opts = () => { const o = L ? { from: from.value, to: to.value, localtime: loc.checked, stations: stCb.filter(([, c]) => c.checked).map(([s]) => ({ name: s, call: s.split('_')[0] })), bands: bCb.filter(([, c]) => c.checked).map(([b]) => b) }
+  const opts = () => { const o = L ? { from: from.value, to: to.value, localtime: loc.checked, resend: resend.checked, stations: stCb.filter(([, c]) => c.checked).map(([s]) => ({ name: s, call: s.split('_')[0] })), bands: bCb.filter(([, c]) => c.checked).map(([b]) => b) }
     : { confirmed: conf.checked, sinceLast: since.checked, from: from.value, to: to.value }; store.set('qsyncOpts_' + kind, { ...o, bands: undefined, bandsOff: L ? bCb.filter(([, c]) => !c.checked).map(([b]) => b) : undefined, stations: (o.stations || []).map((s) => s.name) }); if (L && o.bands && o.bands.length === bands.length) delete o.bands; return o; };
   const drawPanel = () => {
-    if (L && ['export', 'sign', 'upload', 'status'].includes(sel)) panel.replaceChildren(el('div', { class: 'qsopt' }, el('label', { class: 'chk' }, loc, ' Le carnet de trafic contient l’heure locale'),
+    if (L && ['export', 'sign', 'upload', 'status'].includes(sel)) panel.replaceChildren(el('div', { class: 'qsopt' }, el('label', { class: 'chk' }, loc, ' Le carnet de trafic contient l’heure locale'), el('label', { class: 'chk', title: TR_('Pour des QSO marqués « LOTW envoyé » qui ne sont pas chez LoTW : ils sont renvoyés (LoTW ignore ceux qu’il a déjà)') }, resend, ' ' + TR_('Renvoyer aussi les QSO déjà marqués « LOTW envoyé »')),
         el('div', { class: 'olr' }, el('b', {}, 'Date début :'), from), el('div', { class: 'olr' }, el('b', {}, 'jusqu’au :'), to)),
       el('div', { class: 'qscols' }, el('div', {}, el('div', { class: 'qsth' }, 'Station LOTW :'), el('div', { class: 'qplist' }, ...(stCb.length ? stCb.map(([s, c]) => el('label', { class: 'chk' }, c, ' ' + s)) : [el('i', {}, 'Ajoutez vos lieux de station dans l’onglet Configuration')]))),
         el('div', {}, el('div', { class: 'qsth' }, 'Bande :'), el('div', { class: 'qplist' }, ...bCb.map(([b, c]) => el('label', { class: 'chk' }, c, ' ' + b))))));
@@ -7350,6 +7351,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.38'),
+    el('ul', {}, ['Opérations LOTW › Traitement : case « Renvoyer aussi les QSO déjà marqués « LOTW envoyé » » — pour des QSO marqués envoyés (par exemple avec « Marquer envoyé ») qui ne sont pas chez LoTW ; LoTW ignore ceux qu’il a déjà'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.37'),
     el('ul', {}, ['Opérations LOTW › Traitement : toutes les bandes sont cochées d’office (13cm / QO-100 compris) ; seules les bandes que vous décochez restent décochées — avant, une bande absente d’un ancien choix (13cm) était décochée et ses QSO n’étaient pas exportés (« aucun QSO à envoyer »)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.36'),
