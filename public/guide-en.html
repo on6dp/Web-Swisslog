@@ -360,6 +360,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li><b>Live synchronisation</b>: a QSO received by the online log (JTDX-ON, another PC) is on the PCs within 2–3 seconds; a QSO made or changed on a PC goes to the online log at once. The pass every X minutes stays as a backup.</li>
 <li>Logbook change: the <b>LOTW / eQSL operations</b>, <b>Upload to…</b> and <b>Online logbooks configuration</b> windows left open are rebuilt with the accounts of the new logbook.</li>
 <li><b>LoTW</b>: the online log has no TQSL; send from SWISSLOG Web on the PC (Tools › LOTW synchronisation): the QSOs marked “LOTW sent” come back to the online log through the synchronisation. Each logbook keeps its LoTW account. Steps run one by one reuse the last export.</li>
+<li><b>LoTW in the online log</b>: on the VPS, <code>sudo apt install -y trustedqsl</code>, then copy the PC folder <code>%APPDATA%\TrustedQSL</code> (certificates, keys, station locations) to <code>/opt/on6dp-log/data/tqsl</code> and run <code>sudo chown -R on6dplog: /opt/on6dp-log/data/tqsl</code>; untick “Sign and send with TQSL of my PC”. LOTW synchronisation then signs and sends directly.</li>
 </ul>
 <h3>Saved passwords (👁)</h3>
 <p>A saved password or key is never sent to the browser. The <b>👁</b> button on an empty “(saved)” field asks for your <b>SWISSLOG Web login password</b>, then shows the saved value. 5 errors: 15 minutes wait.</p>

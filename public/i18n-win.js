@@ -2134,6 +2134,10 @@ Object.assign(I18N_WIN, {
 Object.assign(I18N_WIN, {
 "Diplôme":["Award","Diplom","Diploma","Diploma","Diploma","Diploma"],
 });
+Object.assign(I18N_WIN, {
+"Mot de passe du certificat TQSL :":["TQSL certificate password:","Passwort des TQSL-Zertifikats:","Contraseña del certificado TQSL:","Password del certificato TQSL:","Palavra-passe do certificado TQSL:","Wachtwoord van het TQSL-certificaat:"],
+"seulement si votre certificat LoTW est protégé par un mot de passe":["only if your LoTW certificate is password-protected","nur wenn Ihr LoTW-Zertifikat passwortgeschützt ist","solo si su certificado LoTW está protegido con contraseña","solo se il vostro certificato LoTW è protetto da password","só se o seu certificado LoTW estiver protegido por palavra-passe","alleen als uw LoTW-certificaat met een wachtwoord beveiligd is"],
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire

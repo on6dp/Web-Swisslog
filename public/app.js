@@ -1106,6 +1106,7 @@ async function winQslSync(kind) {
         el('td', {}, el('a', { href: '/api/qslsync/file/' + encodeURIComponent(f.name), download: f.name }, '⬇ Télécharger'), ' ', L && /^lotw-/.test(f.name) ? el('button', { onclick: async () => { const r = await jpost('/api/qslsync/file/' + encodeURIComponent(f.name), {}); alertWin(`${r.n} QSO marqué(s) « LOTW envoyé ».`); load(); } }, 'Marquer envoyé') : '')))))); };
   // Configuration
   const cu = el('input', { value: L ? C.user || '' : C.user || '', 'aria-label': 'Utilisateur', autocomplete: 'off', name: 'qs-user-' + kind }), cp = el('input', { type: 'password', autocomplete: 'new-password', placeholder: C.has_password ? '●●●●●● (enregistré)' : '', 'aria-label': 'Mot de passe' });
+  const ctp = el('input', { type: 'password', autocomplete: 'new-password', placeholder: C.has_tqslPass ? '●●●●●● (enregistré)' : '', 'aria-label': 'Mot de passe du certificat TQSL' });
   const ct = el('input', { value: C.tqsl || '/usr/bin/tqsl', 'aria-label': 'TQSL' }), cst = el('textarea', { rows: 4, 'aria-label': 'Lieux de station LoTW' }, C.stations || ''), cn = el('input', { value: C.nick || '', 'aria-label': 'QTH Nickname' });
   const cmsg = el('span', { class: 'gmsg' });
   // LoTW automatique : signature / envoi par TQSL du PC (programme de synchronisation) et confirmations toutes les X heures
@@ -1122,9 +1123,9 @@ async function winQslSync(kind) {
   pcState();
   const confP = el('div', { class: 'qsopt' }, el('div', { class: 'olf', style: 'align-items:flex-start;margin:0' },
     el('div', { class: 'olr' }, el('b', {}, L ? 'Utilisateur LoTW (indicatif) :' : 'Utilisateur eQSL :'), cu), el('div', { class: 'olr' }, el('b', {}, 'Mot de passe :'), cp),
-    ...(L ? [el('div', { class: 'olr' }, el('b', {}, 'TQSL sur le serveur :'), ct), el('div', { class: 'olr', style: 'align-items:flex-start' }, el('b', {}, 'Lieux de station LoTW :'), cst),
+    ...(L ? [el('div', { class: 'olr' }, el('b', {}, S.info && S.info.winpc ? 'TQSL :' : 'TQSL sur le serveur :'), ct), el('div', { class: 'olr' }, el('b', {}, TR_('Mot de passe du certificat TQSL :')), ctp, el('span', { class: 'hint' }, TR_('seulement si votre certificat LoTW est protégé par un mot de passe'))), el('div', { class: 'olr', style: 'align-items:flex-start' }, el('b', {}, 'Lieux de station LoTW :'), cst),
       el('p', { class: 'hint' }, 'Un lieu par ligne, tel que dans TQSL (ex. ON6DP_HOMEQTH, OP0P_HOMEQTH). L’indicatif avant « _ » choisit les QSO de ce lieu.'), ...autoP] : [el('div', { class: 'olr' }, el('b', {}, 'QTH Nickname :'), cn)]),
-    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: async () => { const b = L ? { lotw: { user: cu.value, password: cp.value, tqsl: ct.value, stations: cst.value, pcSign: aPc.checked, from: aFrom.value, autoGet: aGet.checked, autoHours: +aH.value || 6, last: aLast.value } } : { eqsl: { user: cu.value, password: cp.value, nick: cn.value } };
+    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: async () => { const b = L ? { lotw: { user: cu.value, password: cp.value, tqsl: ct.value, tqslPass: ctp.value, stations: cst.value, pcSign: aPc.checked, from: aFrom.value, autoGet: aGet.checked, autoHours: +aH.value || 6, last: aLast.value } } : { eqsl: { user: cu.value, password: cp.value, nick: cn.value } };
       try { await jpost('/api/onlinelogs', b, 'PUT'); cmsg.textContent = L && aPc.checked && !aFrom.value ? 'Enregistré. Choisissez aussi « Envoyer les QSO à partir du » : sans date, rien n’est envoyé.' : 'Enregistré. Rouvrez la fenêtre pour voir les nouveaux lieux.'; cp.value = ''; } catch (e) { cmsg.textContent = 'Erreur : ' + e.message; } } }, '✔ Enregistrer'), cmsg)));
   const tbl = (heads, tb) => el('div', { class: 'qptw' }, el('table', { class: 'mini-table' }, el('thead', {}, el('tr', {}, ...heads.map((h) => el('th', {}, h)))), tb));
   const T = [['Traitement', el('div', { class: 'qsmain' }, stepList, el('div', { class: 'qsright' }, panel, bar, logBox))], ['Configuration', confP], ['Fichiers', filesBox],
@@ -7346,6 +7347,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.33'),
+    el('ul', {}, ['Log en ligne : TQSL peut être installé sur le VPS (sudo apt install -y trustedqsl) avec le dossier TrustedQSL du PC copié dans les données du log (data/tqsl : certificats, clés, lieux de station) ; « Synchronisation LOTW » signe et envoie alors directement depuis le log en ligne', 'Opérations LOTW › Configuration : champ « Mot de passe du certificat TQSL » (si le certificat est protégé)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.32'),
     el('ul', {}, ['LoTW signé par TQSL du PC (« Synchroniser avec Swisslog (PC) ») : chaque carnet utilise ses propres réglages LoTW (OP0P et ON6DP) et son propre état d’envoi', 'Version PC : TQSL est cherché aussi dans C:\\Program Files\\TrustedQSL et dans l’installation par utilisateur ; s’il est introuvable, un message clair le dit (plus de renvoi vers le programme du PC)', 'Opérations LOTW, étapes lancées une à une (« Exécuter l’étape ») : Signer, Téléchargement vers LOTW et Statut d’actualisation reprennent le dernier export (avant : « rien à signer / rien à envoyer »)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.31'),
