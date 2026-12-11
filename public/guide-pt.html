@@ -362,6 +362,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li><b>LoTW</b>: o log online não tem TQSL; envie a partir do SWISSLOG Web no PC (Ferramentas › Sincronização LOTW): os QSO marcados «LOTW enviado» voltam ao log online pela sincronização. Cada diário guarda a sua conta LoTW. Os passos lançados um a um reutilizam a última exportação.</li>
 <li><b>LoTW no log online</b>: no VPS, <code>sudo apt install -y trustedqsl</code>, depois copie a pasta do PC <code>%APPDATA%\TrustedQSL</code> (certificados, chaves, locais) para <code>/opt/on6dp-log/data/tqsl</code> e execute <code>sudo chown -R on6dplog: /opt/on6dp-log/data/tqsl</code>; desmarque «Assinar e enviar com TQSL do meu PC». A sincronização LOTW assina e envia então diretamente.</li>
 <li>LoTW no VPS: instale também o ecrã virtual <code>sudo apt install -y xvfb</code> (o TQSL precisa dele, mesmo sem janela).</li>
+<li>Operações LOTW: os locais guardados na Configuração vêm marcados no separador Tratamento.</li>
 </ul>
 <h3>Senhas guardadas (👁)</h3>
 <p>Uma senha ou chave guardada nunca é enviada ao navegador. O botão <b>👁</b> num campo vazio «(guardada)» pede a sua <b>senha de acesso ao SWISSLOG Web</b> e depois mostra o valor guardado. 5 erros: 15 minutos de espera.</p>

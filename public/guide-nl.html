@@ -362,6 +362,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li><b>LoTW</b>: het online log heeft geen TQSL; verstuur vanuit SWISSLOG Web op de pc (Extra › LOTW-synchronisatie): de QSO's gemarkeerd „LOTW verzonden” komen via de synchronisatie terug in het online log. Elk logboek houdt zijn LoTW-account. Stappen die apart worden gestart gebruiken de laatste export.</li>
 <li><b>LoTW in het online log</b>: op de VPS <code>sudo apt install -y trustedqsl</code>, kopieer dan de pc-map <code>%APPDATA%\TrustedQSL</code> (certificaten, sleutels, locaties) naar <code>/opt/on6dp-log/data/tqsl</code> en voer <code>sudo chown -R on6dplog: /opt/on6dp-log/data/tqsl</code> uit; vink „Ondertekenen en verzenden met TQSL van mijn pc” uit. De LOTW-synchronisatie ondertekent en verzendt dan rechtstreeks.</li>
 <li>LoTW op de VPS: installeer ook het virtuele scherm <code>sudo apt install -y xvfb</code> (TQSL heeft het nodig, ook zonder venster).</li>
+<li>LOTW-bewerkingen: de in de Configuratie opgeslagen locaties zijn standaard aangevinkt in het tabblad Verwerking.</li>
 </ul>
 <h3>Opgeslagen wachtwoorden (👁)</h3>
 <p>Een opgeslagen wachtwoord of sleutel wordt nooit naar de browser gestuurd. De knop <b>👁</b> op een leeg veld „(opgeslagen)” vraagt uw <b>SWISSLOG Web-aanmeldwachtwoord</b> en toont daarna de opgeslagen waarde. 5 fouten: 15 minuten wachten.</p>

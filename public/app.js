@@ -1072,7 +1072,7 @@ async function winQslSync(kind) {
   const drawSteps = (cur) => stepList.replaceChildren(el('div', { class: 'qsth' }, 'Etape'), ...STEPS.map(([k, t]) => el('div', { class: 'qst' + (k === sel ? ' on' : '') + (k === cur ? ' run' : ''), onclick: () => { sel = k; drawSteps(cur); drawPanel(); } }, el('span', { class: 'qsm' }, k === cur ? '▶' : k === sel ? '▸' : '▫'), t)));
   // options (étape Exporter pour LoTW, réception pour eQSL)
   const from = el('input', { type: 'date', value: O.from || '', 'aria-label': 'Date début' }), to = el('input', { type: 'date', value: O.to || '', 'aria-label': 'jusqu’au' }), loc = el('input', { type: 'checkbox', checked: !!O.localtime });
-  const stations = String(C.stations || '').split(/[\n,;]+/).map((s) => s.trim()).filter(Boolean), stCb = stations.map((s) => [s, el('input', { type: 'checkbox', checked: (O.stations || []).includes(s) })]);
+  const stations = String(C.stations || '').split(/[\n,;]+/).map((s) => s.trim()).filter(Boolean), noneSaved = !stations.some((s) => (O.stations || []).includes(s)), stCb = stations.map((s) => [s, el('input', { type: 'checkbox', checked: noneSaved || (O.stations || []).includes(s) })]); // aucun lieu choisi auparavant : tous cochés
   const bands = BANDS.map((b) => b[0]), bCb = bands.map((b) => [b, el('input', { type: 'checkbox', checked: (O.bands || []).includes(b) })]);
   const conf = el('input', { type: 'checkbox', checked: !!O.confirmed }), since = el('input', { type: 'checkbox', checked: O.sinceLast !== false });
   // eQSL : avec « depuis la dernière synchronisation », les dates sont grisées mais restent modifiables ; choisir une date décoche cette case
@@ -1126,7 +1126,10 @@ async function winQslSync(kind) {
     ...(L ? [el('div', { class: 'olr' }, el('b', {}, S.info && S.info.winpc ? 'TQSL :' : 'TQSL sur le serveur :'), ct), el('div', { class: 'olr' }, el('b', {}, TR_('Mot de passe du certificat TQSL :')), ctp, el('span', { class: 'hint' }, TR_('seulement si votre certificat LoTW est protégé par un mot de passe'))), el('div', { class: 'olr', style: 'align-items:flex-start' }, el('b', {}, 'Lieux de station LoTW :'), cst),
       el('p', { class: 'hint' }, 'Un lieu par ligne, tel que dans TQSL (ex. ON6DP_HOMEQTH, OP0P_HOMEQTH). L’indicatif avant « _ » choisit les QSO de ce lieu.'), ...autoP] : [el('div', { class: 'olr' }, el('b', {}, 'QTH Nickname :'), cn)]),
     el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: async () => { const b = L ? { lotw: { user: cu.value, password: cp.value, tqsl: ct.value, tqslPass: ctp.value, stations: cst.value, pcSign: aPc.checked, from: aFrom.value, autoGet: aGet.checked, autoHours: +aH.value || 6, last: aLast.value } } : { eqsl: { user: cu.value, password: cp.value, nick: cn.value } };
-      try { await jpost('/api/onlinelogs', b, 'PUT'); cmsg.textContent = L && aPc.checked && !aFrom.value ? 'Enregistré. Choisissez aussi « Envoyer les QSO à partir du » : sans date, rien n’est envoyé.' : 'Enregistré. Rouvrez la fenêtre pour voir les nouveaux lieux.'; cp.value = ''; } catch (e) { cmsg.textContent = 'Erreur : ' + e.message; } } }, '✔ Enregistrer'), cmsg)));
+      try { await jpost('/api/onlinelogs', b, 'PUT'); cp.value = '';
+        if (L && aPc.checked && !aFrom.value) cmsg.textContent = 'Enregistré. Choisissez aussi « Envoyer les QSO à partir du » : sans date, rien n’est envoyé.';
+        else if (L && cst.value.trim() !== String(C.stations || '').trim()) { closeWin(id); await winQslSync(kind); } // nouveaux lieux de station : fenêtre refaite tout de suite (onglet Traitement)
+        else cmsg.textContent = 'Enregistré.'; } catch (e) { cmsg.textContent = 'Erreur : ' + e.message; } } }, '✔ Enregistrer'), cmsg)));
   const tbl = (heads, tb) => el('div', { class: 'qptw' }, el('table', { class: 'mini-table' }, el('thead', {}, el('tr', {}, ...heads.map((h) => el('th', {}, h)))), tb));
   const T = [['Traitement', el('div', { class: 'qsmain' }, stepList, el('div', { class: 'qsright' }, panel, bar, logBox))], ['Configuration', confP], ['Fichiers', filesBox],
     ['Liste d’erreur', tbl(['Indicatif', 'Date', 'Heure', 'Bande', 'Mode', 'Erreur'], errT)], ['Liste des QSL', tbl(['Indicatif', 'Date', 'Bande', 'Mode', 'Date QSL', 'État'], qslT)]];
@@ -7347,6 +7350,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.35'),
+    el('ul', {}, ['Opérations LOTW : après « Enregistrer » avec de nouveaux lieux de station, la fenêtre se refait toute seule et les lieux sont cochés ; si aucun lieu n’est coché, l’export prend les lieux de la Configuration (au lieu de « lieu de station par défaut »)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.34'),
     el('ul', {}, ['LoTW sur le VPS : TQSL est lancé dans un écran virtuel (xvfb-run) — corrige « Unable to initialize GTK+, is DISPLAY set properly? » ; à installer une fois : sudo apt install -y xvfb', 'Avertissement quand aucun lieu de station LoTW n’est indiqué'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.33'),
