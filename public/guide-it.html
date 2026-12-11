@@ -101,6 +101,8 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li><b>Pulsanti A… Z / 0… 9</b> (barra in basso): mostrano solo i QSO la cui colonna di ordinamento inizia con quel carattere (es. <b>J</b>: solo i nominativi con J). Il pulsante scelto è <b>rosso</b>; un 2º clic mostra di nuovo tutto. Per le colonne numeriche (n. record, data, frequenza), il pulsante salta al primo QSO. 1, 10, 100… va all'n-esimo QSO.</li>
 <li><b>Pagine</b>: accanto a «Pagina x / y»: <b>⏮</b> prima, <b>◄</b> precedente, numero di pagina da digitare poi <span class="k">Invio</span>, <b>►</b> successiva, <b>⏭</b> ultima; tasti <span class="k">Pag↑</span> / <span class="k">Pag↓</span>.</li>
 <li><b>Dimensione</b>: il registro si sposta con la sua barra del titolo e si ridimensiona dai bordi (Finestra › Registro: schermo intero / metà sinistra / due terzi).</li>
+<li><b>Filtri Ora e Freq</b>: pulsante ▾ della colonna <b>Ora</b> (una riga per ora, o intervallo digitato <code>17:00..18:30</code>) e della colonna <b>Freq</b> (frequenze in kHz, inizio digitato, modello con * o intervallo <code>432000..433000</code>).</li>
+<li><b>Chiudi</b> (barra degli strumenti o File › Chiudi) senza finestre aperte: chiude il registro e mostra l’elenco dei registri da aprire. <b>Funzioni › Elimina › Spostare i QSO selezionati in un altro registro…</b>: per QSO arrivati nel registro sbagliato (es. ON6DP invece di OP0P).</li>
 </ul>
 
 <h2 id="fichier">5. File: registri, importazione, backup</h2>
@@ -142,6 +144,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li><b>Mappa di banda</b>: gli spot sulla scala delle frequenze; pulsanti di banda, zoom, durata; <b>CAT</b> sintonizza il TRX sul nominativo cliccato.</li>
 <li><b>Mappa di banda WSJTX / JTDX / MSHV</b>: le decodifiche ricevute via UDP.</li>
 <li><b>Mappa del mondo</b> e <b>Indicatore di direzione (azimut)</b>.</li>
+<li><b>Filtri della finestra DX-Cluster</b>: pulsanti di modo (FT8, FT4, FT2, SSB, CW, RTTY, JTTY) e di banda per tenere solo gli spot voluti. Scheda Server: <b>↻ dxcluster.info</b> aggiorna l’elenco dei server. Su un CC Cluster (es. op0p.no-ip.org 8000), gli spot SSB, CW, FT8, FT4, FT2, RTTY e JTTY sono richiesti alla connessione.</li>
 </ul>
 
 <h2 id="digital">9. WSJT-X, JTDX, MSHV, JS8Call, N1MM</h2>
@@ -153,6 +156,9 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 </ul>
 <p class="note">Sul VPS aprite le porte usate, es. <code>sudo ufw allow 2237/udp</code> e <code>sudo ufw allow 12060/udp</code>.</p>
 <p>HamScope, MixW, TrueTTY, FLDIGI, MultiPSK: le loro opzioni (percorso del programma…) sono conservate; questi programmi Windows non possono essere avviati dal server.</p>
+
+<h3>QO-100 con transverter (frequenza IF)</h3>
+<p><b>Strumenti › QO-100: frequenza IF del transverter → frequenza di salita…</b>: il programma (JTDX-ON, WSJT-X, MSHV…) invia la frequenza IF dell’apparato; diventa la frequenza di salita QO-100, banda <b>13cm</b>, SAT / QO-100. Una riga per banda IF, ognuna con casella, intervallo e offset: <b>2m</b> 144,540 → 2400,040 MHz, <b>70cm</b> 432,540 → 2400,040 MHz, <b>23cm</b> 1296,540 → 2400,040 MHz (fonia: …570 a …980). I QSO in arrivo sono corretti automaticamente; <b>🔧 Correggi i QSO del registro</b> corregge quelli già registrati (segnati da rinviare a LoTW / eQSL; i doppioni già su QO-100 sono segnalati). Non spuntate una banda dove fate anche traffico normale in quell’intervallo. Impostazione di ogni installazione: fatela dove il programma registra i suoi QSO.</p>
 
 <h2 id="materiel">10. Ricetrasmettitore, WinKeyer, rotore</h2>
 <p>Questi apparati si collegano via USB al <b>PC dove è aperto il browser</b> (Chrome o Edge); il browser chiede la porta seriale la prima volta.</p>
@@ -191,6 +197,8 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <p><b>QRZ</b>: una chiave API del logbook per nominativo (qrz.com › My Logbook › Settings; l’invio richiede un abbonamento QRZ). <b>🧪 Prova le chiavi QRZ</b> mostra a quale logbook appartiene ogni chiave e quanti QSO contiene. <b>HamQTH</b>: «Reinvia anche i QSO già inviati» senza intervallo di date invia tutto il log in un solo file, che <b>sostituisce</b> il log su HamQTH. Ovunque, un QSO già presente sul sito conta come «già presente», non come errore. In <b>Strumenti › … › Carica il log</b> partono solo i QSO non ancora inviati, salvo se «Reinvia anche i QSO già inviati» è spuntato.</p>
 <h3>LoTW ed eQSL</h3>
 <p>Riaprendo la finestra durante una sincronizzazione si vede il suo registro e <b>Arresto</b> la interrompe. Il registro si aggiorna da solo dopo ogni sincronizzazione (anche automatica). eQSL: «Avvia sync» esegue il passo scelto e i successivi; scegliere una data «QSO dal» toglie la spunta «dall'ultima sincronizzazione». LoTW: se LoTW risponde «Page Request Limit», sta ancora elaborando una richiesta precedente: attendete 10-15 minuti e impostate «Conferme dal» a una data recente.</p>
+
+<p><b>Un account per registro</b>: utente, password e posizioni di stazione LoTW / eQSL appartengono al registro aperto (ON6DP, OP0P…); la finestra si ricostruisce quando si cambia registro. <b>Posizioni di stazione</b>: una per riga, come in TQSL (es. ON6DP_HomeQTH); il nominativo prima di «_» sceglie i QSO di quella posizione. TQSL distingue maiuscole e minuscole: il programma corregge il nome secondo il file <code>station_data</code> di TQSL. <b>Scheda Elaborazione</b>, passo «Esportare i QSO»: data inizio / fino al, posizioni e bande (tutte spuntate); <b>«Rinviare anche i QSO già segnati «LOTW inviato»»</b> rinvia QSO segnati inviati che non sono su LoTW (es. dopo «Segna inviato» nella scheda File, che segna senza firmare né inviare); LoTW ignora quelli che ha già. <b>TQSL sul server</b> (VPS): installate TQSL e xvfb (<code>sudo apt install -y trustedqsl xvfb</code>), copiate la cartella TrustedQSL del PC (certificati, chiavi, station_data) in <code>/opt/on6dp-log/data/tqsl</code> (diritti solo per il servizio); firma e invio si fanno allora online. Su un PC Windows, TQSL usa la cartella TrustedQSL del vostro account Windows. Un QSO eliminato dal registro non viene eliminato da LoTW né da eQSL.</p>
 
 <h2 id="assistance">13. Assistente</h2>
 <h3>Stampa le cartoline QSL (assistente «Aiuto stampa QSL»)</h3>

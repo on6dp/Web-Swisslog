@@ -101,6 +101,8 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li><b>Knoppen A… Z / 0… 9</b> (onderste balk): tonen alleen de QSO's waarvan de sorteerkolom met dat teken begint (bv. <b>J</b>: alleen roepnamen met J). De gekozen knop is <b>rood</b>; een 2e klik toont weer alles. Bij numerieke kolommen (recordnr., datum, frequentie) springt de knop naar het eerste QSO. 1, 10, 100… gaat naar het n-de QSO.</li>
 <li><b>Pagina's</b>: naast „Pagina x / y”: <b>⏮</b> eerste, <b>◄</b> vorige, paginanummer intikken en <span class="k">Enter</span>, <b>►</b> volgende, <b>⏭</b> laatste; toetsen <span class="k">Page Up</span> / <span class="k">Page Down</span>.</li>
 <li><b>Grootte</b>: het logboek verschuift u via de titelbalk en vergroot of verkleint u via de randen (Venster › Logboek: volledig scherm / linkerhelft / twee derde).</li>
+<li><b>Filters Tijd en Freq</b>: knop ▾ van de kolom <b>Tijd</b> (één regel per uur, of getypt bereik <code>17:00..18:30</code>) en van de kolom <b>Freq</b> (frequenties in kHz, getypt begin, patroon met * of bereik <code>432000..433000</code>).</li>
+<li><b>Sluiten</b> (werkbalk of Bestand › Sluiten) zonder open venster: sluit het logboek en toont de lijst van te openen logboeken. <b>Functies › Verwijderen › Geselecteerde QSO's naar een ander logboek verplaatsen…</b>: voor QSO's in het verkeerde logboek (bv. ON6DP in plaats van OP0P).</li>
 </ul>
 
 <h2 id="fichier">5. Bestand: logboeken, import, back-up</h2>
@@ -142,6 +144,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li><b>Bandkaart</b>: de spots op de frequentieschaal; bandknoppen, zoom, duur; <b>CAT</b> zet de TRX op de aangeklikte roepnaam.</li>
 <li><b>Bandkaart WSJTX / JTDX / MSHV</b>: de via UDP ontvangen decoderingen.</li>
 <li><b>Wereldkaart</b> en <b>Richtingaanwijzer (azimut)</b>.</li>
+<li><b>Filters van het DX-Cluster-venster</b>: modusknoppen (FT8, FT4, FT2, SSB, CW, RTTY, JTTY) en bandknoppen houden alleen de gewenste spots. Tabblad Servers: <b>↻ dxcluster.info</b> werkt de serverlijst bij. Op een CC Cluster (bv. op0p.no-ip.org 8000) worden SSB-, CW-, FT8-, FT4-, FT2-, RTTY- en JTTY-spots bij het verbinden aangevraagd.</li>
 </ul>
 
 <h2 id="digital">9. WSJT-X, JTDX, MSHV, JS8Call, N1MM</h2>
@@ -153,6 +156,9 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 </ul>
 <p class="note">Open op de VPS de gebruikte poorten, bv. <code>sudo ufw allow 2237/udp</code> en <code>sudo ufw allow 12060/udp</code>.</p>
 <p>HamScope, MixW, TrueTTY, FLDIGI, MultiPSK: hun opties (programmalocatie…) blijven bewaard; deze Windows-programma's kunnen niet vanaf de server gestart worden.</p>
+
+<h3>QO-100 met transverter (MF-frequentie)</h3>
+<p><b>Extra › QO-100: MF-frequentie van de transverter → uplinkfrequentie…</b>: het programma (JTDX-ON, WSJT-X, MSHV…) stuurt de MF-frequentie van de set; die wordt de QO-100-uplinkfrequentie, band <b>13cm</b>, SAT / QO-100. Eén regel per MF-band, elk met vakje, bereik en verschuiving: <b>2m</b> 144,540 → 2400,040 MHz, <b>70cm</b> 432,540 → 2400,040 MHz, <b>23cm</b> 1296,540 → 2400,040 MHz (fonie: …570 tot …980). Binnenkomende QSO's worden automatisch gecorrigeerd; <b>🔧 QSO's van het logboek corrigeren</b> corrigeert de reeds gelogde (gemarkeerd om opnieuw naar LoTW / eQSL te sturen; dubbels die al op QO-100 staan worden gemeld). Vink geen band aan waarop u in dat bereik ook gewoon verkeer maakt. Instelling van elke installatie: doe het waar het programma zijn QSO's logt.</p>
 
 <h2 id="materiel">10. Transceiver, WinKeyer, rotor</h2>
 <p>Deze toestellen worden via USB aangesloten op de <b>pc waar de browser open is</b> (Chrome of Edge); de browser vraagt de eerste keer naar de seriële poort.</p>
@@ -191,6 +197,8 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <p><b>QRZ</b>: één logbook-API-sleutel per roepnaam (qrz.com › My Logbook › Settings; uploaden vraagt een QRZ-abonnement). <b>🧪 QRZ-sleutels testen</b> toont bij welk logbook elke sleutel hoort en hoeveel QSO’s erin staan. <b>HamQTH</b>: „Ook reeds verstuurde QSO’s opnieuw versturen” zonder datumbereik stuurt het hele log als één bestand, dat het log op HamQTH <b>vervangt</b>. Overal telt een QSO dat al op de site staat als „al aanwezig”, niet als fout. In <b>Extra › … › Log uploaden</b> gaan alleen nog niet verstuurde QSO’s, tenzij „Ook reeds verstuurde QSO’s opnieuw versturen” is aangevinkt.</p>
 <h3>LoTW en eQSL</h3>
 <p>Wordt het venster tijdens een synchronisatie opnieuw geopend, dan verschijnt het logboek ervan en onderbreekt <b>Stop</b> ze. Het logboek ververst vanzelf na elke synchronisatie (ook automatisch). eQSL: „Sync starten” doet de gekozen stap en de volgende; een datum „QSO's sinds” kiezen vinkt „sinds de laatste synchronisatie” uit. LoTW: antwoordt LoTW „Page Request Limit”, dan verwerkt het nog een eerdere aanvraag: wacht 10 tot 15 minuten en zet „Bevestigingen sinds” op een recente datum.</p>
+
+<p><b>Eén account per logboek</b>: LoTW-/eQSL-gebruiker, wachtwoord en stationslocaties horen bij het geopende logboek (ON6DP, OP0P…); het venster wordt opnieuw opgebouwd bij het wisselen van logboek. <b>Stationslocaties</b>: één per regel, zoals in TQSL (bv. ON6DP_HomeQTH); de roepnaam vóór „_” kiest de QSO's van die locatie. TQSL is hoofdlettergevoelig: het programma corrigeert de naam volgens het TQSL-bestand <code>station_data</code>. <b>Tabblad Verwerking</b>, stap „QSO's exporteren”: begin-/einddatum, locaties en banden (allemaal aangevinkt); <b>„Ook QSO's opnieuw sturen die al als „LOTW verzonden” gemarkeerd zijn”</b> stuurt als verzonden gemarkeerde QSO's opnieuw die niet bij LoTW staan (bv. na „Markeer verzonden” in het tabblad Bestanden, dat markeert zonder te ondertekenen of te verzenden); LoTW negeert wat het al heeft. <b>TQSL op de server</b> (VPS): installeer TQSL en xvfb (<code>sudo apt install -y trustedqsl xvfb</code>), kopieer de TrustedQSL-map van de pc (certificaten, sleutels, station_data) naar <code>/opt/on6dp-log/data/tqsl</code> (rechten alleen voor de service); ondertekenen en verzenden gebeuren dan online. Op een Windows-pc gebruikt TQSL de TrustedQSL-map van uw Windows-account. Een uit het logboek verwijderd QSO wordt niet verwijderd bij LoTW of eQSL.</p>
 
 <h2 id="assistance">13. Assistent</h2>
 <h3>QSL-kaarten afdrukken (assistent „Hulp bij QSL-afdruk”)</h3>

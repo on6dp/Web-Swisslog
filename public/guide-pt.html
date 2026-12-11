@@ -101,6 +101,8 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li><b>Botões A… Z / 0… 9</b> (barra inferior): mostram apenas os QSO cuja coluna de ordenação começa por esse carácter (ex. <b>J</b>: apenas indicativos com J). O botão escolhido fica <b>vermelho</b>; um 2.º clique volta a mostrar tudo. Para colunas numéricas (n.º de registo, data, frequência), o botão salta para o primeiro QSO. 1, 10, 100… vai para o n-ésimo QSO.</li>
 <li><b>Páginas</b>: ao lado de «Página x / y»: <b>⏮</b> primeira, <b>◄</b> anterior, número de página a escrever e <span class="k">Enter</span>, <b>►</b> seguinte, <b>⏭</b> última; teclas <span class="k">PgUp</span> / <span class="k">PgDn</span>.</li>
 <li><b>Tamanho</b>: o livro move-se pela barra de título e redimensiona-se pelos bordos (Janela › Livro: ecrã inteiro / metade esquerda / dois terços).</li>
+<li><b>Filtros Hora e Freq</b>: botão ▾ da coluna <b>Hora</b> (uma linha por hora, ou intervalo digitado <code>17:00..18:30</code>) e da coluna <b>Freq</b> (frequências em kHz, início digitado, padrão com * ou intervalo <code>432000..433000</code>).</li>
+<li><b>Fechar</b> (barra de ferramentas ou Ficheiro › Fechar) sem janela aberta: fecha o diário e mostra a lista de diários a abrir. <b>Funções › Apagar › Mover os QSO selecionados para outro diário…</b>: para QSO chegados ao diário errado (ex. ON6DP em vez de OP0P).</li>
 </ul>
 
 <h2 id="fichier">5. Ficheiro: livros, importação, cópia</h2>
@@ -142,6 +144,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li><b>Mapa de banda</b>: os spots na escala de frequências; botões de banda, zoom, duração; <b>CAT</b> sintoniza o equipamento no indicativo clicado.</li>
 <li><b>Mapa de banda WSJTX / JTDX / MSHV</b>: as descodificações recebidas por UDP.</li>
 <li><b>Mapa do mundo</b> e <b>Indicador de direção (azimute)</b>.</li>
+<li><b>Filtros da janela DX-Cluster</b>: botões de modo (FT8, FT4, FT2, SSB, CW, RTTY, JTTY) e de banda para manter só os spots desejados. Separador Servidores: <b>↻ dxcluster.info</b> atualiza a lista de servidores. Num CC Cluster (ex. op0p.no-ip.org 8000), os spots SSB, CW, FT8, FT4, FT2, RTTY e JTTY são pedidos na ligação.</li>
 </ul>
 
 <h2 id="digital">9. WSJT-X, JTDX, MSHV, JS8Call, N1MM</h2>
@@ -153,6 +156,9 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 </ul>
 <p class="note">No VPS, abra as portas usadas, ex. <code>sudo ufw allow 2237/udp</code> e <code>sudo ufw allow 12060/udp</code>.</p>
 <p>HamScope, MixW, TrueTTY, FLDIGI, MultiPSK: as suas opções (localização do programa…) são mantidas; estes programas Windows não podem ser iniciados a partir do servidor.</p>
+
+<h3>QO-100 com transversor (frequência FI)</h3>
+<p><b>Ferramentas › QO-100: frequência FI do transversor → frequência de subida…</b>: o programa (JTDX-ON, WSJT-X, MSHV…) envia a frequência FI do rádio; ela torna-se a frequência de subida QO-100, banda <b>13cm</b>, SAT / QO-100. Uma linha por banda FI, cada uma com a sua caixa, intervalo e desvio: <b>2m</b> 144,540 → 2400,040 MHz, <b>70cm</b> 432,540 → 2400,040 MHz, <b>23cm</b> 1296,540 → 2400,040 MHz (fonia: …570 a …980). Os QSO que chegam são corrigidos automaticamente; <b>🔧 Corrigir os QSO do diário</b> corrige os já registados (marcados para reenviar ao LoTW / eQSL; os duplicados já em QO-100 são indicados). Não marque uma banda onde também faz tráfego normal nesse intervalo. Definição de cada instalação: faça-a onde o programa regista os QSO.</p>
 
 <h2 id="materiel">10. Transceptor, WinKeyer, rotor</h2>
 <p>Estes aparelhos ligam-se por USB ao <b>PC onde o navegador está aberto</b> (Chrome ou Edge); o navegador pede a porta série na primeira vez.</p>
@@ -191,6 +197,8 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <p><b>QRZ</b>: uma chave API do logbook por indicativo (qrz.com › My Logbook › Settings; o envio requer uma assinatura QRZ). <b>🧪 Testar as chaves QRZ</b> mostra a que logbook pertence cada chave e quantos QSO contém. <b>HamQTH</b>: «Reenviar também os QSO já enviados» sem intervalo de datas envia todo o log num só ficheiro, que <b>substitui</b> o log no HamQTH. Em todo o lado, um QSO já presente no site conta como «já presente», não como erro. Em <b>Ferramentas › … › Carregar o log</b>, só partem os QSO ainda não enviados, a menos que «Reenviar também os QSO já enviados» esteja marcado.</p>
 <h3>LoTW e eQSL</h3>
 <p>Ao reabrir a janela durante uma sincronização, o seu registo aparece e <b>Parar</b> interrompe-a. O livro atualiza-se sozinho após cada sincronização (também automática). eQSL: «Iniciar sinc» faz o passo escolhido e os seguintes; escolher uma data «QSOs desde» desmarca «desde a última sincronização». LoTW: se o LoTW responder «Page Request Limit», ainda está a tratar um pedido anterior: espere 10 a 15 minutos e ponha uma data recente em «Confirmações desde».</p>
+
+<p><b>Uma conta por diário</b>: utilizador, palavra-passe e locais de estação LoTW / eQSL pertencem ao diário aberto (ON6DP, OP0P…); a janela reconstrói-se ao mudar de diário. <b>Locais de estação</b>: um por linha, como no TQSL (ex. ON6DP_HomeQTH); o indicativo antes de «_» escolhe os QSO desse local. O TQSL distingue maiúsculas e minúsculas: o programa corrige o nome segundo o ficheiro <code>station_data</code> do TQSL. <b>Separador Tratamento</b>, passo «Exportar os QSO»: data início / até, locais e bandas (todas marcadas); <b>«Reenviar também os QSO já marcados «LOTW enviado»»</b> reenvia QSO marcados como enviados que não estão no LoTW (ex. depois de «Marcar enviado» no separador Ficheiros, que marca sem assinar nem enviar); o LoTW ignora os que já tem. <b>TQSL no servidor</b> (VPS): instale o TQSL e o xvfb (<code>sudo apt install -y trustedqsl xvfb</code>), copie a pasta TrustedQSL do PC (certificados, chaves, station_data) para <code>/opt/on6dp-log/data/tqsl</code> (direitos só para o serviço); a assinatura e o envio fazem-se então online. Num PC Windows, o TQSL usa a pasta TrustedQSL da sua conta Windows. Um QSO apagado do diário não é apagado do LoTW nem do eQSL.</p>
 
 <h2 id="assistance">13. Assistente</h2>
 <h3>Imprimir os cartões QSL (assistente «Ajuda à impressão QSL»)</h3>

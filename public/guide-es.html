@@ -101,6 +101,8 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li><b>Botones A… Z / 0… 9</b> (barra inferior): muestran solo los QSO cuya columna de orden empieza por ese carácter (p. ej. <b>J</b>: solo los indicativos con J). El botón elegido está en <b>rojo</b>; un 2.º clic vuelve a mostrar todo. Para columnas numéricas (n.º de registro, fecha, frecuencia), el botón salta al primer QSO. 1, 10, 100… va al QSO n.º n.</li>
 <li><b>Páginas</b>: junto a «Página x / y»: <b>⏮</b> primera, <b>◄</b> anterior, escriba un número de página y <span class="k">Intro</span>, <b>►</b> siguiente, <b>⏭</b> última; teclas <span class="k">RePág</span> / <span class="k">AvPág</span>.</li>
 <li><b>Tamaño</b>: el libro se mueve por su barra de título y se redimensiona por sus bordes (Ventana › Libro: pantalla completa / mitad izquierda / dos tercios).</li>
+<li><b>Filtros Hora y Frec</b>: botón ▾ de la columna <b>Hora</b> (una línea por hora, o rango escrito <code>17:00..18:30</code>) y de la columna <b>Frec</b> (frecuencias en kHz, inicio escrito, patrón con * o rango <code>432000..433000</code>).</li>
+<li><b>Cerrar</b> (barra de herramientas o Archivo › Cerrar) sin ventana abierta: cierra el libro y muestra la lista de libros a abrir. <b>Funciones › Borrar › Mover los QSO seleccionados a otro libro…</b>: para QSO llegados al libro equivocado (p. ej. ON6DP en lugar de OP0P).</li>
 </ul>
 
 <h2 id="fichier">5. Archivo: libros, importación, copia</h2>
@@ -142,6 +144,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li><b>Mapa de banda</b>: los spots en la escala de frecuencias; botones de banda, zoom, duración; <b>CAT</b> sintoniza el equipo en el indicativo pulsado.</li>
 <li><b>Mapa de banda WSJTX / JTDX / MSHV</b>: las decodificaciones recibidas por UDP.</li>
 <li><b>Mapa del mundo</b> e <b>Indicador de dirección (azimut)</b>.</li>
+<li><b>Filtros de la ventana DX-Cluster</b>: botones de modo (FT8, FT4, FT2, SSB, CW, RTTY, JTTY) y de banda para quedarse solo con los spots deseados. Pestaña Servidores: <b>↻ dxcluster.info</b> actualiza la lista de servidores. En un CC Cluster (p. ej. op0p.no-ip.org 8000), los spots SSB, CW, FT8, FT4, FT2, RTTY y JTTY se piden al conectar.</li>
 </ul>
 
 <h2 id="digital">9. WSJT-X, JTDX, MSHV, JS8Call, N1MM</h2>
@@ -153,6 +156,9 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 </ul>
 <p class="note">En el VPS, abra los puertos usados, p. ej. <code>sudo ufw allow 2237/udp</code> y <code>sudo ufw allow 12060/udp</code>.</p>
 <p>HamScope, MixW, TrueTTY, FLDIGI, MultiPSK: sus opciones (ubicación del programa…) se conservan; estos programas de Windows no pueden lanzarse desde el servidor.</p>
+
+<h3>QO-100 con transversor (frecuencia FI)</h3>
+<p><b>Herramientas › QO-100: frecuencia FI del transversor → frecuencia de subida…</b>: el programa (JTDX-ON, WSJT-X, MSHV…) envía la frecuencia FI del equipo; se convierte en la frecuencia de subida QO-100, banda <b>13cm</b>, SAT / QO-100. Una línea por banda FI, cada una con su casilla, rango y desplazamiento: <b>2m</b> 144,540 → 2400,040 MHz, <b>70cm</b> 432,540 → 2400,040 MHz, <b>23cm</b> 1296,540 → 2400,040 MHz (fonía: …570 a …980). Los QSO que llegan se corrigen automáticamente; <b>🔧 Corregir los QSO del libro</b> corrige los ya registrados (marcados para reenviar a LoTW / eQSL; se indican los duplicados ya en QO-100). No marque una banda en la que también haga tráfico normal en ese rango. Ajuste de cada instalación: hágalo donde el programa registra sus QSO.</p>
 
 <h2 id="materiel">10. Transceptor, WinKeyer, rotor</h2>
 <p>Estos aparatos se conectan por USB al <b>PC donde está abierto el navegador</b> (Chrome o Edge); el navegador pide el puerto serie la primera vez.</p>
@@ -191,6 +197,8 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <p><b>QRZ</b>: una clave API del logbook por indicativo (qrz.com › My Logbook › Settings; el envío requiere una suscripción QRZ). <b>🧪 Probar las claves QRZ</b> muestra a qué logbook pertenece cada clave y cuántos QSO contiene. <b>HamQTH</b>: «Reenviar también los QSO ya enviados» sin rango de fechas envía todo el log en un solo archivo, que <b>sustituye</b> al log de HamQTH. En todas partes, un QSO ya presente en el sitio cuenta como «ya presente», no como error. En <b>Herramientas › … › Subir el log</b>, solo salen los QSO aún no enviados, salvo si «Reenviar también los QSO ya enviados» está marcado.</p>
 <h3>LoTW y eQSL</h3>
 <p>Al reabrir la ventana durante una sincronización se muestra su registro y <b>Parar</b> la interrumpe. El libro se actualiza solo tras cada sincronización (también automática). eQSL: «Iniciar sinc» hace el paso elegido y los siguientes; elegir una fecha «QSOs desde» desmarca «desde la última sincronización». LoTW: si LoTW responde «Page Request Limit», aún procesa una petición anterior: espere 10 a 15 minutos y ponga una fecha reciente en «Confirmaciones desde el».</p>
+
+<p><b>Una cuenta por libro</b>: usuario, contraseña y ubicaciones de estación LoTW / eQSL son propios del libro abierto (ON6DP, OP0P…); la ventana se reconstruye al cambiar de libro. <b>Ubicaciones de estación</b>: una por línea, como en TQSL (p. ej. ON6DP_HomeQTH); el indicativo antes de «_» elige los QSO de esa ubicación. TQSL distingue mayúsculas y minúsculas: el programa corrige el nombre según el archivo <code>station_data</code> de TQSL. <b>Pestaña Tratamiento</b>, paso «Exportar los QSO»: fecha inicio / hasta, ubicaciones y bandas (todas marcadas); <b>«Reenviar también los QSO ya marcados «LOTW enviado»»</b> reenvía QSO marcados como enviados que no están en LoTW (p. ej. tras «Marcar enviado» en la pestaña Archivos, que marca sin firmar ni enviar); LoTW ignora los que ya tiene. <b>TQSL en el servidor</b> (VPS): instale TQSL y xvfb (<code>sudo apt install -y trustedqsl xvfb</code>), copie la carpeta TrustedQSL del PC (certificados, claves, station_data) en <code>/opt/on6dp-log/data/tqsl</code> (derechos solo para el servicio); la firma y el envío se hacen entonces en línea. En un PC Windows, TQSL usa la carpeta TrustedQSL de su cuenta de Windows. Un QSO borrado del libro no se borra de LoTW ni de eQSL.</p>
 
 <h2 id="assistance">13. Asistente</h2>
 <h3>Imprimir tarjetas QSL (asistente «Ayuda impresión QSL»)</h3>

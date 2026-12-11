@@ -7380,6 +7380,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.45'),
+    el('ul', {}, ['Aide › Contenu (guide, 7 langues) : les nouveautés du jour sont décrites dans leurs chapitres — filtres Heure / Frequ et Ferme (chap. 4), filtres du DX-Cluster (chap. 8), QO-100 avec transverter (chap. 9), LoTW par carnet, lieux de station, « Renvoyer… » et TQSL sur le serveur (chap. 12)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.44'),
     el('ul', {}, ['Ferme (barre d’outils ou Fichier › Ferme) sans fenêtre ouverte : le carnet est fermé et la fenêtre « Ouvre la base de données » s’affiche pour choisir le carnet à ouvrir — avant, rien ne se passait'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.43'),

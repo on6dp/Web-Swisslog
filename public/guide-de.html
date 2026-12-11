@@ -101,6 +101,8 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li><b>Schaltflächen A… Z / 0… 9</b> (untere Leiste): zeigen nur die QSOs, deren Sortierspalte mit diesem Zeichen beginnt (z. B. <b>J</b>: nur Rufzeichen mit J). Die gewählte Schaltfläche ist <b>rot</b>; ein 2. Klick zeigt wieder alles. Bei numerischen Spalten (Satz-Nr., Datum, Frequenz) springt die Schaltfläche zum ersten QSO. 1, 10, 100… springt zum n-ten QSO.</li>
 <li><b>Seiten</b>: neben „Seite x / y“: <b>⏮</b> erste, <b>◄</b> vorherige, Seitennummer eingeben und <span class="k">Enter</span>, <b>►</b> nächste, <b>⏭</b> letzte; Tasten <span class="k">Bild↑</span> / <span class="k">Bild↓</span>.</li>
 <li><b>Größe</b>: das Logbuch wird an seiner Titelleiste verschoben und an den Rändern in der Größe geändert (Fenster › Logbuch: Vollbild / linke Hälfte / zwei Drittel).</li>
+<li><b>Filter Zeit und Freq</b>: Taste ▾ der Spalte <b>Zeit</b> (eine Zeile pro Stunde oder eingetippter Bereich <code>17:00..18:30</code>) und der Spalte <b>Freq</b> (Frequenzen in kHz, eingetippter Anfang, Muster mit * oder Bereich <code>432000..433000</code>).</li>
+<li><b>Schließen</b> (Werkzeugleiste oder Datei › Schließen) ohne offenes Fenster: schließt das Logbuch und zeigt die Liste der zu öffnenden Logbücher. <b>Funktionen › Löschen › Ausgewählte QSOs in ein anderes Logbuch verschieben…</b>: für QSOs im falschen Logbuch (z. B. ON6DP statt OP0P).</li>
 </ul>
 
 <h2 id="fichier">5. Datei: Logbücher, Import, Sicherung</h2>
@@ -142,6 +144,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li><b>Bandkarte</b>: die Spots auf der Frequenzskala; Bandtasten, Zoom, Dauer; <b>CAT</b> stellt den TRX auf das angeklickte Rufzeichen.</li>
 <li><b>Bandkarte WSJTX / JTDX / MSHV</b>: die per UDP empfangenen Dekodierungen.</li>
 <li><b>Weltkarte</b> und <b>Richtungsanzeige (Azimut)</b>.</li>
+<li><b>Filter im DX-Cluster-Fenster</b>: Modustasten (FT8, FT4, FT2, SSB, CW, RTTY, JTTY) und Bandtasten behalten nur die gewünschten Spots. Reiter Server: <b>↻ dxcluster.info</b> aktualisiert die Serverliste. Auf einem CC Cluster (z. B. op0p.no-ip.org 8000) werden SSB-, CW-, FT8-, FT4-, FT2-, RTTY- und JTTY-Spots beim Verbinden angefordert.</li>
 </ul>
 
 <h2 id="digital">9. WSJT-X, JTDX, MSHV, JS8Call, N1MM</h2>
@@ -153,6 +156,9 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 </ul>
 <p class="note">Auf dem VPS die benutzten Ports öffnen, z. B. <code>sudo ufw allow 2237/udp</code> und <code>sudo ufw allow 12060/udp</code>.</p>
 <p>HamScope, MixW, TrueTTY, FLDIGI, MultiPSK: ihre Optionen (Programmpfad…) bleiben erhalten; diese Windows-Programme können nicht vom Server gestartet werden.</p>
+
+<h3>QO-100 mit Transverter (ZF-Frequenz)</h3>
+<p><b>Werkzeuge › QO-100: ZF-Frequenz des Transverters → Uplink-Frequenz…</b>: das Programm (JTDX-ON, WSJT-X, MSHV…) sendet die ZF-Frequenz des Geräts; sie wird zur QO-100-Uplink-Frequenz, Band <b>13cm</b>, SAT / QO-100. Eine Zeile pro ZF-Band, jeweils mit Kästchen, Bereich und Versatz: <b>2m</b> 144,540 → 2400,040 MHz, <b>70cm</b> 432,540 → 2400,040 MHz, <b>23cm</b> 1296,540 → 2400,040 MHz (Fonie: …570 bis …980). Eingehende QSOs werden automatisch korrigiert; <b>🔧 QSOs des Logbuchs korrigieren</b> korrigiert die bereits gespeicherten (zum erneuten Senden an LoTW / eQSL markiert; Duplikate, die schon auf QO-100 sind, werden angezeigt). Kein Band ankreuzen, auf dem Sie in diesem Bereich auch normalen Funkverkehr machen. Einstellung jeder Installation: dort vornehmen, wo das Programm seine QSOs speichert.</p>
 
 <h2 id="materiel">10. Transceiver, WinKeyer, Rotor</h2>
 <p>Diese Geräte werden per USB an den <b>PC angeschlossen, auf dem der Browser läuft</b> (Chrome oder Edge); der Browser fragt beim ersten Mal nach der seriellen Schnittstelle.</p>
@@ -191,6 +197,8 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <p><b>QRZ</b>: ein Logbuch-API-Schlüssel pro Rufzeichen (qrz.com › My Logbook › Settings; das Hochladen erfordert ein QRZ-Abo). <b>🧪 QRZ-Schlüssel testen</b> zeigt, zu welchem Logbuch jeder Schlüssel gehört und wie viele QSOs es enthält. <b>HamQTH</b>: „Bereits gesendete QSOs erneut senden“ ohne Datumsbereich sendet das ganze Log als eine Datei, die das Log auf HamQTH <b>ersetzt</b>. Überall zählt ein bereits vorhandenes QSO als „bereits vorhanden“, nicht als Fehler. In <b>Werkzeuge › … › Log hochladen</b> gehen nur noch nicht gesendete QSOs, außer „Bereits gesendete QSOs erneut senden“ ist angehakt.</p>
 <h3>LoTW und eQSL</h3>
 <p>Wird das Fenster während einer Synchronisation wieder geöffnet, erscheint ihr Protokoll und <b>Stopp</b> bricht sie ab. Das Logbuch aktualisiert sich nach jeder Synchronisation von selbst (auch automatisch). eQSL: „Sync starten“ führt den gewählten und alle folgenden Schritte aus; ein Datum „QSOs seit“ entfernt das Häkchen „seit der letzten Synchronisation“. LoTW: Antwortet LoTW „Page Request Limit“, bearbeitet es noch eine frühere Anfrage: 10 bis 15 Minuten warten und „Bestätigungen seit“ auf ein neueres Datum setzen.</p>
+
+<p><b>Ein Konto pro Logbuch</b>: LoTW-/eQSL-Benutzer, Passwort und Stationsstandorte gehören zum geöffneten Logbuch (ON6DP, OP0P…); das Fenster wird beim Logbuchwechsel neu aufgebaut. <b>Stationsstandorte</b>: einer pro Zeile, wie in TQSL (z. B. ON6DP_HomeQTH); das Rufzeichen vor „_“ wählt die QSOs dieses Standorts. TQSL unterscheidet Groß- und Kleinschreibung: das Programm korrigiert den Namen anhand der TQSL-Datei <code>station_data</code>. <b>Reiter Verarbeitung</b>, Schritt „QSOs exportieren“: Start-/Enddatum, Standorte und Bänder (alle angekreuzt); <b>„Auch bereits als „LOTW gesendet“ markierte QSOs erneut senden“</b> sendet als gesendet markierte QSOs erneut, die nicht bei LoTW sind (z. B. nach „Als gesendet markieren“ im Reiter Dateien, das ohne Signieren und Senden markiert); LoTW ignoriert vorhandene. <b>TQSL auf dem Server</b> (VPS): TQSL und xvfb installieren (<code>sudo apt install -y trustedqsl xvfb</code>), den TrustedQSL-Ordner des PCs (Zertifikate, Schlüssel, station_data) nach <code>/opt/on6dp-log/data/tqsl</code> kopieren (Rechte nur für den Dienst); Signieren und Senden erfolgen dann online. Auf einem Windows-PC nutzt TQSL den TrustedQSL-Ordner Ihres Windows-Kontos. Ein im Logbuch gelöschtes QSO wird bei LoTW und eQSL nicht gelöscht.</p>
 
 <h2 id="assistance">13. Assistent</h2>
 <h3>QSL-Karten drucken (Assistent „Hilfe QSL-Druck“)</h3>

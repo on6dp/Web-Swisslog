@@ -101,6 +101,8 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li><b>Boutons A… Z / 0… 9</b> (barre du bas) : n'affichent que les QSO dont la colonne de tri commence par ce caractère (ex. <b>J</b> : seulement les indicatifs en J). Le bouton choisi est en <b>rouge</b> ; un 2ᵉ clic réaffiche tout. Pour les colonnes numériques (N° record, date, fréquence), le bouton saute au premier QSO. 1, 10, 100… va au n-ième QSO.</li>
 <li><b>Pages</b> : à côté de « Page x / y » : <b>⏮</b> première, <b>◄</b> précédente, numéro de page à taper puis <span class="k">Entrée</span>, <b>►</b> suivante, <b>⏭</b> dernière ; touches <span class="k">Page préc.</span> / <span class="k">Page suiv.</span> du clavier.</li>
 <li><b>Taille</b> : le carnet se déplace par sa barre de titre et se redimensionne par ses bords (Fenêtre › Carnet : plein écran / moitié gauche / deux tiers).</li>
+<li><b>Filtres Heure et Frequ</b> : bouton ▾ de la colonne <b>Heure</b> (une ligne par heure, ou plage tapée <code>17:00..18:30</code>) et de la colonne <b>Frequ</b> (fréquences en kHz, début tapé, motif avec * ou plage <code>432000..433000</code>).</li>
+<li><b>Ferme</b> (barre d’outils ou Fichier › Ferme) sans fenêtre ouverte : ferme le carnet et affiche la liste des carnets à ouvrir. <b>Fonctions › Supprime › Déplacer les QSOs sélectionnés vers un autre carnet…</b> : pour des QSO arrivés dans le mauvais carnet (ex. ON6DP au lieu d’OP0P).</li>
 </ul>
 
 <h2 id="fichier">5. Fichier : carnets, import, sauvegarde</h2>
@@ -142,6 +144,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li><b>Carte de bande</b> : les spots sur l'échelle des fréquences ; boutons de bande, zoom, durée ; <b>CAT</b> règle le TRX sur l'indicatif cliqué.</li>
 <li><b>Carte de bande WSJTX / JTDX / MSHV</b> : les décodages reçus en UDP.</li>
 <li><b>Carte du Monde</b> et <b>Indicateur de direction (Azimut)</b>.</li>
+<li><b>Filtres de la fenêtre DX-Cluster</b> : boutons de mode (FT8, FT4, FT2, SSB, CW, RTTY, JTTY) et de bande pour ne garder que les spots voulus. Onglet Serveurs : <b>↻ dxcluster.info</b> met à jour la liste des serveurs. Sur un CC Cluster (ex. op0p.no-ip.org 8000), les spots SSB, CW, FT8, FT4, FT2, RTTY et JTTY sont demandés à la connexion.</li>
 </ul>
 
 <h2 id="digital">9. WSJT-X, JTDX, MSHV, JS8Call, N1MM</h2>
@@ -153,6 +156,9 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 </ul>
 <p class="note">Sur le VPS, ouvrez les ports utilisés, par ex. <code>sudo ufw allow 2237/udp</code> et <code>sudo ufw allow 12060/udp</code>.</p>
 <p>HamScope, MixW, TrueTTY, FLDIGI, MultiPSK : leurs options (Empl. du Programme…) sont gardées ; ces programmes Windows ne peuvent pas être lancés depuis le serveur.</p>
+
+<h3>QO-100 avec transverter (fréquence IF)</h3>
+<p><b>Outils › QO-100 : fréquence IF du transverter → fréquence montante…</b> : le programme (JTDX-ON, WSJT-X, MSHV…) envoie la fréquence IF du poste ; elle devient la fréquence montante QO-100, bande <b>13cm</b>, SAT / QO-100. Une ligne par bande IF, chacune avec sa case, sa plage et son décalage : <b>2m</b> 144,540 → 2400,040 MHz, <b>70cm</b> 432,540 → 2400,040 MHz, <b>23cm</b> 1296,540 → 2400,040 MHz (phonie : …570 à …980). Les QSO qui arrivent sont corrigés automatiquement ; <b>🔧 Corriger les QSO du carnet</b> corrige ceux déjà enregistrés (marqués à renvoyer à LoTW / eQSL ; les doublons déjà en QO-100 sont signalés). Ne cochez pas une bande où vous faites aussi du trafic normal dans cette plage. Réglage de chaque installation : faites-le là où le programme enregistre ses QSO.</p>
 
 <h2 id="materiel">10. Transceiver, WinKeyer, rotor</h2>
 <p>Ces appareils se branchent en USB sur le <b>PC où le navigateur est ouvert</b> (Chrome ou Edge) ; le navigateur demande le port série la première fois.</p>
@@ -191,6 +197,8 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <p><b>QRZ</b> : une clé API du logbook par indicatif (qrz.com › My Logbook › Settings ; l’envoi demande un abonnement QRZ). <b>🧪 Tester les clés QRZ</b> montre à quel logbook appartient chaque clé et combien de QSO il contient. <b>HamQTH</b> : « Renvoyer aussi les QSO déjà envoyés » sans fourchette de dates envoie tout le log en un seul fichier, qui <b>remplace</b> le log présent sur HamQTH. Partout, un QSO déjà présent sur le site compte comme « déjà présent », pas comme une erreur. Dans <b>Outils › … › Télécharger le log</b>, seuls les QSO pas encore envoyés partent, sauf si « Renvoyer aussi les QSO déjà envoyés » est coché.</p>
 <h3>LoTW et eQSL</h3>
 <p>En rouvrant la fenêtre pendant une synchronisation, son journal s'affiche et <b>Arrêt</b> l'interrompt. Le carnet se rafraîchit tout seul après chaque synchronisation (aussi en automatique). eQSL : « Démarrer sync » fait l'étape choisie et les suivantes ; choisir une date « QSOs depuis » décoche « depuis la dernière synchronisation ». LoTW : si LoTW répond « Page Request Limit », il traite encore une demande précédente : attendez 10 à 15 minutes et réglez « Confirmations depuis le » sur une date récente.</p>
+
+<p><b>Un compte par carnet</b> : identifiant, mot de passe et lieux de station LoTW / eQSL sont propres au carnet ouvert (ON6DP, OP0P…) ; la fenêtre se reconstruit quand on change de carnet. <b>Lieux de station</b> : un par ligne, tels que dans TQSL (ex. ON6DP_HomeQTH) ; l’indicatif avant « _ » choisit les QSO du lieu. TQSL distingue majuscules et minuscules : le programme corrige le nom d’après le fichier <code>station_data</code> de TQSL. <b>Onglet Traitement</b>, étape « Exporter les QSOs » : Date début / jusqu’au, lieux et bandes (toutes cochées d’office) ; <b>« Renvoyer aussi les QSO déjà marqués « LOTW envoyé » »</b> sert à renvoyer des QSO marqués envoyés qui ne sont pas chez LoTW (par ex. après « Marquer envoyé » dans l’onglet Fichiers, qui marque sans signer ni envoyer) ; LoTW ignore ceux qu’il a déjà. <b>TQSL sur le serveur</b> (VPS) : installez TQSL et xvfb (<code>sudo apt install -y trustedqsl xvfb</code>), copiez le dossier TrustedQSL du PC (certificats, clés, station_data) dans <code>/opt/on6dp-log/data/tqsl</code> (droits réservés au service) ; la signature et l’envoi se font alors en ligne. Sur un PC Windows, TQSL utilise le dossier TrustedQSL de votre compte Windows. Un QSO supprimé du carnet n’est pas supprimé de LoTW ni d’eQSL.</p>
 
 <h2 id="assistance">13. Assistance</h2>
 <h3>Imprime les Cartes QSL (assistant « Aide impression QSL »)</h3>

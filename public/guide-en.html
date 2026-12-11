@@ -101,6 +101,8 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li><b>A… Z / 0… 9 buttons</b> (bottom bar): show only the QSOs whose sort column starts with that character (e.g. <b>J</b>: only callsigns starting with J). The chosen button is <b>red</b>; a 2nd click shows everything again. For numeric columns (record no., date, frequency), the button jumps to the first QSO. 1, 10, 100… goes to the n-th QSO.</li>
 <li><b>Pages</b>: next to “Page x / y”: <b>⏮</b> first, <b>◄</b> previous, type a page number then <span class="k">Enter</span>, <b>►</b> next, <b>⏭</b> last; keyboard keys <span class="k">Page Up</span> / <span class="k">Page Down</span>.</li>
 <li><b>Size</b>: the logbook is moved by its title bar and resized by its edges (Window › Logbook: full screen / left half / two thirds).</li>
+<li><b>Time and Freq filters</b>: ▾ button of the <b>Time</b> column (one line per hour, or typed range <code>17:00..18:30</code>) and of the <b>Freq</b> column (frequencies in kHz, typed start, pattern with * or range <code>432000..433000</code>).</li>
+<li><b>Close</b> (toolbar or File › Close) with no window open: closes the logbook and shows the list of logbooks to open. <b>Functions › Delete › Move the selected QSOs to another logbook…</b>: for QSOs that arrived in the wrong logbook (e.g. ON6DP instead of OP0P).</li>
 </ul>
 
 <h2 id="fichier">5. File: logbooks, import, backup</h2>
@@ -142,6 +144,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li><b>Band map</b>: the spots on the frequency scale; band buttons, zoom, duration; <b>CAT</b> tunes the rig to the clicked callsign.</li>
 <li><b>WSJTX / JTDX / MSHV band map</b>: decodes received over UDP.</li>
 <li><b>World map</b> and <b>Beam heading (azimuth)</b>.</li>
+<li><b>DX-Cluster window filters</b>: mode buttons (FT8, FT4, FT2, SSB, CW, RTTY, JTTY) and band buttons keep only the spots you want. Servers tab: <b>↻ dxcluster.info</b> updates the server list. On a CC Cluster (e.g. op0p.no-ip.org 8000), SSB, CW, FT8, FT4, FT2, RTTY and JTTY spots are requested on connection.</li>
 </ul>
 
 <h2 id="digital">9. WSJT-X, JTDX, MSHV, JS8Call, N1MM</h2>
@@ -153,6 +156,9 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 </ul>
 <p class="note">On the VPS, open the ports used, e.g. <code>sudo ufw allow 2237/udp</code> and <code>sudo ufw allow 12060/udp</code>.</p>
 <p>HamScope, MixW, TrueTTY, FLDIGI, MultiPSK: their options (program location…) are kept; these Windows programs cannot be started from the server.</p>
+
+<h3>QO-100 with a transverter (IF frequency)</h3>
+<p><b>Tools › QO-100: transverter IF frequency → uplink frequency…</b>: the program (JTDX-ON, WSJT-X, MSHV…) sends the rig’s IF frequency; it becomes the QO-100 uplink frequency, <b>13cm</b> band, SAT / QO-100. One line per IF band, each with its own box, range and offset: <b>2m</b> 144.540 → 2400.040 MHz, <b>70cm</b> 432.540 → 2400.040 MHz, <b>23cm</b> 1296.540 → 2400.040 MHz (phone: …570 to …980). Incoming QSOs are corrected automatically; <b>🔧 Correct the logbook QSOs</b> corrects those already logged (marked to be sent again to LoTW / eQSL; duplicates already on QO-100 are listed). Do not tick a band where you also work normal traffic in that range. Setting of each installation: set it where the program logs its QSOs.</p>
 
 <h2 id="materiel">10. Transceiver, WinKeyer, rotator</h2>
 <p>These devices are plugged by USB into the <b>PC where the browser is open</b> (Chrome or Edge); the browser asks for the serial port the first time.</p>
@@ -191,6 +197,8 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <p><b>QRZ</b>: one logbook API key per callsign (qrz.com › My Logbook › Settings; uploading needs a QRZ subscription). <b>🧪 Test the QRZ keys</b> shows which logbook each key belongs to and how many QSOs it holds. <b>HamQTH</b>: “Also resend QSOs already sent” without a date range sends the whole log as one file, which <b>replaces</b> the log on HamQTH. Everywhere, a QSO already on the site counts as “already present”, not as an error. In <b>Tools › … › Upload the log</b>, only QSOs not yet sent go, unless “Also resend QSOs already sent” is ticked.</p>
 <h3>LoTW and eQSL</h3>
 <p>Reopening the window during a synchronisation shows its log and <b>Stop</b> interrupts it. The logbook refreshes itself after every synchronisation (automatic ones too). eQSL: “Start sync” runs the selected step and the following ones; choosing a “QSOs since” date unticks “since the last synchronisation”. LoTW: if LoTW answers “Page Request Limit”, it is still processing an earlier request: wait 10 to 15 minutes and set “Confirmations since” to a recent date.</p>
+
+<p><b>One account per logbook</b>: LoTW / eQSL user, password and station locations belong to the open logbook (ON6DP, OP0P…); the window is rebuilt when you switch logbooks. <b>Station locations</b>: one per line, as in TQSL (e.g. ON6DP_HomeQTH); the call before “_” selects the QSOs of that location. TQSL is case-sensitive: the program corrects the name from TQSL’s <code>station_data</code> file. <b>Processing tab</b>, step “Export QSOs”: start / end date, locations and bands (all ticked by default); <b>“Also resend QSOs already marked “LOTW sent””</b> resends QSOs marked as sent that are not on LoTW (e.g. after “Mark sent” in the Files tab, which marks without signing or uploading); LoTW ignores those it already has. <b>TQSL on the server</b> (VPS): install TQSL and xvfb (<code>sudo apt install -y trustedqsl xvfb</code>), copy the PC’s TrustedQSL folder (certificates, keys, station_data) to <code>/opt/on6dp-log/data/tqsl</code> (rights restricted to the service); signing and upload are then done online. On a Windows PC, TQSL uses the TrustedQSL folder of your Windows account. A QSO deleted from the logbook is not deleted from LoTW or eQSL.</p>
 
 <h2 id="assistance">13. Assistance</h2>
 <h3>Print QSL cards (“QSL print help” wizard)</h3>
