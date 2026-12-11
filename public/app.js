@@ -7346,6 +7346,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.32'),
+    el('ul', {}, ['LoTW signé par TQSL du PC (« Synchroniser avec Swisslog (PC) ») : chaque carnet utilise ses propres réglages LoTW (OP0P et ON6DP) et son propre état d’envoi', 'Version PC : TQSL est cherché aussi dans C:\\Program Files\\TrustedQSL et dans l’installation par utilisateur ; s’il est introuvable, un message clair le dit (plus de renvoi vers le programme du PC)', 'Opérations LOTW, étapes lancées une à une (« Exécuter l’étape ») : Signer, Téléchargement vers LOTW et Statut d’actualisation reprennent le dernier export (avant : « rien à signer / rien à envoyer »)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.31'),
     el('ul', {}, ['Opérations LOTW / eQSL, Télécharger vers…, Configuration de carnets de trafic en ligne : une fenêtre restée ouverte (ou réduite) quand on change de carnet est refaite avec les comptes du nouveau carnet (OP0P au lieu de ON6DP) ; le navigateur ne remplit plus le nom d’utilisateur LoTW / eQSL tout seul'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.30'),

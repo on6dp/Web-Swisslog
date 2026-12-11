@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '3.31'; // à augmenter à chaque mise à jour publiée
+const VERSION = '3.32'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-10'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1740,14 +1740,17 @@ function applyPcStatus(d, list) {
 }
 // LoTW signé par TQSL du PC : QSO remis au programme du PC (en attente de son accusé), dernier résultat, échecs
 const LOTWPC_FILE = path.join(DATA, 'lotw-pc.json');
-const lotwPc = () => { try { return { pending: {}, fails: 0, ...JSON.parse(fs.readFileSync(LOTWPC_FILE, 'utf8')) }; } catch (_) { return { pending: {}, fails: 0 }; } };
-const lotwPcSave = (o) => fs.writeFileSync(LOTWPC_FILE, JSON.stringify(o));
+// un état par carnet (ON6DP et OP0P ont chacun leur compte LoTW) : lotw-pc.json pour le carnet principal, lotw-pc-<CARNET>.json pour les autres
+const lotwPcFile = (n = dbName) => (!n || n === olMain() ? LOTWPC_FILE : path.join(DATA, `lotw-pc-${n}.json`));
+const lotwPc = (n) => { try { return { pending: {}, fails: 0, ...JSON.parse(fs.readFileSync(lotwPcFile(n), 'utf8')) }; } catch (_) { return { pending: {}, fails: 0 }; } };
+const lotwPcSave = (o, n) => fs.writeFileSync(lotwPcFile(n), JSON.stringify(o));
+const syncCarnet = (c) => (c.carnet && NAME_RE.test(c.carnet) ? c.carnet : dbName);
 const agentVersion = () => { try { return (fs.readFileSync(path.join(__dirname, 'pc-sync', 'SWISSLOG-Web-Sync.ps1'), 'utf8').match(/\$AGENT = '(\d+)'/) || [])[1] || '1'; } catch (_) { return '1'; } };
 // QSO à envoyer à LoTW (pas encore « LOTW envoyé », à partir de la date choisie), par lieu de station (indicatif avant « _ »)
 function lotwPcFiles(c) {
-  const L = olog.conf().lotw; if (!L.pcSign) return { files: [] };
+  const n = syncCarnet(c), L = OL(n).conf().lotw; if (!L.pcSign) return { files: [] }; // réglages LoTW du carnet de la clé (OP0P), pas du carnet ouvert
   if (!/^\d{4}-\d{2}-\d{2}$/.test(L.from || '')) return { files: [], msg: 'choisissez « Envoyer les QSO à partir du » dans Outils › Synchronisation LOTW › Configuration' };
-  const st = lotwPc(), now = Date.now();
+  const st = lotwPc(n), now = Date.now();
   for (const [k, v] of Object.entries(st.pending)) if (now - v.t > 2 * 3600e3) delete st.pending[k]; // pas d'accusé depuis 2 h : redonné
   if (st.fails >= 3 && now < (st.nextTry || 0)) return { files: [], msg: `3 échecs de suite (${(st.last || {}).msg || ''}) : nouvel essai après ${new Date(st.nextTry).toLocaleTimeString('fr-BE', { timeZone: 'Europe/Brussels' })}` };
   const busy = new Set(Object.values(st.pending).flatMap((v) => v.ids)), stations = String(L.stations || '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
@@ -1761,10 +1764,10 @@ function lotwPcFiles(c) {
       files.push({ token, station: name, n: rows.length, adif: `SWISSLOG Web ${VERSION} — LoTW\n<ADIF_VER:5>3.1.4 <PROGRAMID:12>SWISSLOG Web <EOH>\n` + rows.map((q) => rowToAdif({ ...q, extra: null })).join('') });
     }
   } finally { if (own) d.close(); }
-  lotwPcSave(st); return { files };
+  lotwPcSave(st, n); return { files };
 }
 function lotwPcAck(c, b) {
-  const st = lotwPc(), p = st.pending[String(b.token || '')]; if (!p) return { ok: false, marked: 0 };
+  const n = syncCarnet(c), st = lotwPc(n), p = st.pending[String(b.token || '')]; if (!p) return { ok: false, marked: 0 };
   delete st.pending[String(b.token)]; const code = +b.code, ok = [0, 8, 9].includes(code), msg = String(b.msg || '').slice(0, 200); let marked = 0;
   if (ok) {
     const { d, own } = syncDb(c), today = new Date().toISOString().slice(0, 10);
@@ -1774,7 +1777,7 @@ function lotwPcAck(c, b) {
     st.fails = 0; st.nextTry = 0; st.sent = (st.sent || 0) + marked;
   } else { st.fails = (st.fails || 0) + 1; if (st.fails >= 3) st.nextTry = Date.now() + 6 * 3600e3; }
   st.last = { t: new Date().toISOString(), station: p.station, n: p.ids.length, code, ok, msg, marked };
-  lotwPcSave(st); if (marked && (c.carnet && NAME_RE.test(c.carnet) ? c.carnet : dbName) === dbName) sse('qslsync', { kind: 'lotwpc', done: true, marked }); return { ok, marked };
+  lotwPcSave(st, n); if (marked && n === dbName) sse('qslsync', { kind: 'lotwpc', done: true, marked }); return { ok, marked };
 }
 let dupPlan = null; // dernière recherche de doublons : modes à reprendre de Swisslog avant suppression
 const auth = new Auth(DATA);
