@@ -363,6 +363,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li><b>LoTW in the online log</b>: on the VPS, <code>sudo apt install -y trustedqsl</code>, then copy the PC folder <code>%APPDATA%\TrustedQSL</code> (certificates, keys, station locations) to <code>/opt/on6dp-log/data/tqsl</code> and run <code>sudo chown -R on6dplog: /opt/on6dp-log/data/tqsl</code>; untick “Sign and send with TQSL of my PC”. LOTW synchronisation then signs and sends directly.</li>
 <li>LoTW on the VPS: also install the virtual screen <code>sudo apt install -y xvfb</code> (TQSL needs it, even without a window).</li>
 <li>LOTW operations: the station locations saved in Configuration are ticked by default in the Processing tab.</li>
+<li>LoTW on the VPS: the log shows the TQSL folder used (<code>data/tqsl</code>) and the station locations found in its <code>station_data</code> file.</li>
 </ul>
 <h3>Saved passwords (👁)</h3>
 <p>A saved password or key is never sent to the browser. The <b>👁</b> button on an empty “(saved)” field asks for your <b>SWISSLOG Web login password</b>, then shows the saved value. 5 errors: 15 minutes wait.</p>

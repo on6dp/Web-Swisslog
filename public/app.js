@@ -7350,6 +7350,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.36'),
+    el('ul', {}, ['LoTW sur le VPS : le journal indique le dossier TQSL utilisé et les lieux de station qu’il contient ; un lieu écrit avec d’autres majuscules / minuscules est corrigé, un lieu absent est signalé clairement'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.35'),
     el('ul', {}, ['Opérations LOTW : après « Enregistrer » avec de nouveaux lieux de station, la fenêtre se refait toute seule et les lieux sont cochés ; si aucun lieu n’est coché, l’export prend les lieux de la Configuration (au lieu de « lieu de station par défaut »)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.34'),
