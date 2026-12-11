@@ -182,7 +182,7 @@ let visible = store.get('cols', DEFAULT_VISIBLE).filter((k) => COLS.some((c) => 
 // v1.83 : colonnes CLUBLOG_TX / CLUBLOG_RX ajoutées une fois, à droite de LOTW_Statut
 if (!store.get('colsClublog', false)) { if (!visible.includes('clublog_sent')) { const i = visible.indexOf('lotw_status'); visible.splice(i >= 0 ? i + 1 : visible.length, 0, 'clublog_sent', 'clublog_rcvd'); store.set('cols', visible); } store.set('colsClublog', true); }
 const shownCols = () => (S.view ? S.view.cols : visible.map((k) => COLS.find((c) => c[0] === k)));
-const FILTERABLE = new Set(['qso_date', 'call', 'band', 'mode', 'cont', 'gridsquare', 'country', 'name', 'qth', 'station_callsign',
+const FILTERABLE = new Set(['qso_date', 'time_on', 'freq', 'call', 'band', 'mode', 'cont', 'gridsquare', 'country', 'name', 'qth', 'station_callsign',
   'qsl_sent', 'qsl_rcvd', 'lotw_sent', 'lotw_rcvd', 'eqsl_sent', 'eqsl_rcvd']);
 const currentFilters = () => ({ ...(S.view && S.view.qf.length ? { qf: JSON.stringify(S.view.qf) } : {}), ...(S.view && S.view.grp !== null && !S.source.grp ? { grp: S.view.grp } : {}), ...S.filters, ...(S.source.from ? { from: S.source.from } : {}), ...(S.source.to ? { to: S.source.to } : {}), ...(S.source.grp ? { grp: S.source.grp } : {}) });
 
@@ -707,7 +707,7 @@ function sortBy(key) {
 // filtre d'une colonne (comme Swisslog) : (Tout), (Personnaliser…) puis la liste des valeurs ; on tape pour chercher
 function filterPopup(key, label, th) {
   document.querySelectorAll('.fpop').forEach((x) => x.remove());
-  const yesno = /^(qsl|lotw|eqsl)_/.test(key), isDate = key === 'qso_date', listable = isDate || ['call', 'band', 'mode', 'cont', 'gridsquare', 'country', 'station_callsign', 'name', 'qth'].includes(key);
+  const yesno = /^(qsl|lotw|eqsl)_/.test(key), isDate = key === 'qso_date', isTime = key === 'time_on', isFreq = key === 'freq', listable = isDate || isTime || isFreq || ['call', 'band', 'mode', 'cont', 'gridsquare', 'country', 'station_callsign', 'name', 'qth'].includes(key);
   const close = () => pop.remove();
   const setF = (v) => { if (v) S.filters[key] = v; else delete S.filters[key]; close(); S.page = 0; load(); };
   if (yesno) {
@@ -718,8 +718,8 @@ function filterPopup(key, label, th) {
     // date tapée : JJ/MM/AAAA, MM/AAAA, AAAA (ou AAAA-MM-JJ)
     const dateKey = (t) => { t = t.trim(); let m; if ((m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(t))) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
       if ((m = /^(\d{1,2})\/(\d{4})$/.exec(t))) return `${m[2]}-${m[1].padStart(2, '0')}`; if (/^\d{4}(-\d{2}(-\d{2})?)?$/.test(t)) return t; return null; };
-    const cur = S.filters[key] || '', show = (v) => (isDate ? fmtFilterDate(v) : String(v).replace(/^=/, ''));
-    const q = el('input', { value: isDate ? (cur && !cur.includes('..') ? fmtFilterDate(cur) : '') : cur.replace(/^=/, ''), placeholder: isDate ? 'JJ/MM/AAAA, MM/AAAA ou AAAA' : 'début, ou motif avec *', 'aria-label': 'Recherche ' + label });
+    const cur = S.filters[key] || '', show = (v) => (isDate ? fmtFilterDate(v) : isTime ? `${v}:00 – ${v}:59` : isFreq ? fmtFreq(+String(v).replace(/^=/, '')) : String(v).replace(/^=/, ''));
+    const q = el('input', { value: isDate ? (cur && !cur.includes('..') ? fmtFilterDate(cur) : '') : cur.replace(/^=/, ''), placeholder: isDate ? 'JJ/MM/AAAA, MM/AAAA ou AAAA' : isTime ? TR_('HH:MM, ou de..à (17:00..18:30)') : isFreq ? TR_('kHz : début, motif avec *, ou de..à (432000..433000)') : 'début, ou motif avec *', 'aria-label': 'Recherche ' + label });
     const list = el('div', { class: 'fplist', role: 'listbox', 'aria-label': 'Valeurs ' + label });
     const d1 = el('input', { type: 'date', 'aria-label': 'Du' }), d2 = el('input', { type: 'date', 'aria-label': 'Au' });
     if (isDate && cur.includes('..')) { const [a1, a2] = cur.split('..'); d1.value = a1; d2.value = a2; }
@@ -733,7 +733,7 @@ function filterPopup(key, label, th) {
       let rows = []; if (listable) try { rows = (await api('/api/distinct?' + pr)).rows; } catch (_) {}
       if (my !== seq) return;
       list.replaceChildren(item('(Tout)', () => setF(''), 'fpall'), item('(Personnaliser…)', () => { if (isDate) custom.hidden = !custom.hidden; else apply(); }, 'fpall'),
-        ...rows.map((r) => item(el('span', {}, el('span', {}, show(r.v)), el('span', { class: 'fpn' }, r.n)), () => setF(isDate ? r.v : '=' + r.v), (isDate ? r.v === cur : '=' + r.v === cur) ? 'on' : '')));
+        ...rows.map((r) => item(el('span', {}, el('span', {}, show(r.v)), el('span', { class: 'fpn' }, r.n)), () => setF(isDate || isTime ? r.v : '=' + r.v), (isDate || isTime ? r.v === cur : '=' + r.v === cur) ? 'on' : '')));
     };
     const apply = () => { const t = q.value.trim(); if (!t) return setF(''); if (isDate) { const dk = dateKey(t); if (!dk) { q.classList.add('bad'); return; } return setF(dk); } setF(t); };
     q.addEventListener('input', () => { q.classList.remove('bad'); clearTimeout(tmr); tmr = setTimeout(fill, 200); });
@@ -7351,6 +7351,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.39'),
+    el('ul', {}, ['Carnet de trafic : les colonnes Heure et Frequ ont maintenant leur bouton de filtre ▾ (liste des heures ou des fréquences, début tapé, ou plage : 17:00..18:30, 432000..433000)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.38'),
     el('ul', {}, ['Opérations LOTW › Traitement : case « Renvoyer aussi les QSO déjà marqués « LOTW envoyé » » — pour des QSO marqués envoyés (par exemple avec « Marquer envoyé ») qui ne sont pas chez LoTW ; LoTW ignore ceux qu’il a déjà'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.37'),

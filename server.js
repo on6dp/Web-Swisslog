@@ -41,8 +41,8 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '3.38'; // à augmenter à chaque mise à jour publiée
-const VERSION_DATE = '2026-12-10'; // date de la version (Aide › Information…)
+const VERSION = '3.39'; // à augmenter à chaque mise à jour publiée
+const VERSION_DATE = '2026-12-11'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -1633,6 +1633,15 @@ function buildWhere(p = {}) {
     if (v.startsWith('=')) { where.push(`${f} = :${f}`); args[f] = f === 'call' ? v.slice(1).toUpperCase() : v.slice(1); continue; } // valeur choisie dans la liste du filtre
     where.push(`${f} LIKE :${f}`); args[f] = v.includes('*') ? v.replace(/\*/g, '%') : v + '%';
   }
+  // filtre de la colonne Frequ (kHz) : valeur choisie (=…), début / motif avec *, ou plage 432000..433000
+  if (p.freq) { const v = String(p.freq).replace(/,/g, '.').trim(), m = /^([\d.]*)\.\.([\d.]*)$/.exec(v);
+    if (v.startsWith('=')) { where.push('freq = :fq'); args.fq = +v.slice(1); }
+    else if (m) { if (m[1]) { where.push('freq >= :fq1'); args.fq1 = +m[1]; } if (m[2]) { where.push('freq <= :fq2'); args.fq2 = +m[2]; } }
+    else { where.push('CAST(freq AS TEXT) LIKE :fq'); args.fq = v.replace(/\*/g, '%') + (v.includes('*') ? '' : '%'); } }
+  // filtre de la colonne Heure : début (17, 17:28, 1728…) ou plage 17:00..18:30
+  if (p.time_on) { const dg = (x) => String(x).replace(/\D/g, '').slice(0, 6), v = String(p.time_on).trim(), m = /^(.*)\.\.(.*)$/.exec(v);
+    if (m) { if (dg(m[1])) { where.push("REPLACE(time_on, ':', '') >= :tq1"); args.tq1 = dg(m[1]).padEnd(6, '0'); } if (dg(m[2])) { where.push("REPLACE(time_on, ':', '') <= :tq2"); args.tq2 = dg(m[2]).padEnd(6, '9'); } }
+    else if (dg(v)) { where.push("REPLACE(time_on, ':', '') LIKE :tq"); args.tq = dg(v) + '%'; } }
   for (const f of ['qsl_sent', 'qsl_rcvd', 'lotw_sent', 'lotw_rcvd', 'eqsl_sent', 'eqsl_rcvd']) if (p[f]) { where.push(`${f} = :${f}`); args[f] = p[f]; }
   // filtre de la colonne Date : jour (AAAA-MM-JJ), mois (AAAA-MM), année (AAAA) ou période (AAAA-MM-JJ..AAAA-MM-JJ)
   if (p.qso_date) { const d = String(p.qso_date), m = /^(\d{4}-\d{2}-\d{2})?\.\.(\d{4}-\d{2}-\d{2})?$/.exec(d);
@@ -1647,7 +1656,7 @@ function buildWhere(p = {}) {
 }
 const paramsObj = (u) => Object.fromEntries(u.searchParams.entries());
 // valeurs distinctes d'une colonne pour la liste du filtre (comme Swisslog), dans la sélection en cours (sans le filtre de cette colonne)
-const DISTINCT_FIELDS = new Set([...LIKE_FIELDS, 'qso_date']);
+const DISTINCT_FIELDS = new Set([...LIKE_FIELDS, 'qso_date', 'freq', 'time_on']);
 function listQso(u) {
   const p = u.searchParams;
   const limit = Math.min(5000, Math.max(1, parseInt(p.get('limit') || '200', 10)));
@@ -2329,9 +2338,12 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/distinct' && req.method === 'GET') {
       const prm = paramsObj(u), fld = String(prm.field || ''); if (!DISTINCT_FIELDS.has(fld)) return send(res, 400, { error: 'champ inconnu' });
       const q = String(prm.q || '').trim(); delete prm[fld]; delete prm.field; delete prm.q;
-      const { w, args } = buildWhere(prm); const cond = [w ? w.slice(6) : '', `IFNULL(${fld}, '') <> ''`]; if (q) { cond.push(`${fld} LIKE :dq`); args.dq = (fld === 'call' ? q.toUpperCase() : q).replace(/\*/g, '%') + '%'; }
+      const { w, args } = buildWhere(prm); const cond = [w ? w.slice(6) : '', `IFNULL(${fld}, '') <> ''`];
+      // Heure : une ligne par heure (17 → 17:00–17:59) ; Frequ : recherche sur le texte de la valeur en kHz
+      const ex = fld === 'time_on' ? "SUBSTR(REPLACE(time_on, ':', ''), 1, 2)" : fld, lk = fld === 'freq' ? 'CAST(freq AS TEXT)' : fld === 'time_on' ? "REPLACE(time_on, ':', '')" : fld;
+      if (q) { cond.push(`${lk} LIKE :dq`); args.dq = (fld === 'call' ? q.toUpperCase() : fld === 'time_on' ? q.replace(/\D/g, '') : q.replace(/,/g, '.')).replace(/\*/g, '%') + '%'; }
       const lim = Math.min(1000, +(prm.limit || 400));
-      const rows = db.prepare(`SELECT ${fld} v, COUNT(*) n FROM qso WHERE ${cond.filter(Boolean).join(' AND ')} GROUP BY ${fld} ORDER BY ${fld} ${fld === 'qso_date' ? 'DESC' : 'ASC'} LIMIT ${lim}`).all(args);
+      const rows = db.prepare(`SELECT ${ex} v, COUNT(*) n FROM qso WHERE ${cond.filter(Boolean).join(' AND ')} GROUP BY ${ex} ORDER BY ${ex} ${fld === 'qso_date' ? 'DESC' : 'ASC'} LIMIT ${lim}`).all(args);
       return send(res, 200, { rows });
     }
     // Outils › Enregistre les cartes QSL : QSL reçue / envoyée (+ dates), Action QSL, N° de carte et champs du QSO pour un ou plusieurs QSO

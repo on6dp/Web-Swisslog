@@ -2142,6 +2142,10 @@ Object.assign(I18N_WIN, {
 "Renvoyer aussi les QSO déjà marqués « LOTW envoyé »":["Also resend the QSOs already marked “LOTW sent”","Auch die bereits als „LOTW gesendet“ markierten QSOs erneut senden","Reenviar también los QSO ya marcados «LOTW enviado»","Reinviare anche i QSO già marcati «LOTW inviato»","Reenviar também os QSO já marcados «LOTW enviado»","Ook de QSO's die al als „LOTW verzonden” gemarkeerd zijn opnieuw verzenden"],
 "Pour des QSO marqués « LOTW envoyé » qui ne sont pas chez LoTW : ils sont renvoyés (LoTW ignore ceux qu’il a déjà)":["For QSOs marked “LOTW sent” that are not at LoTW: they are sent again (LoTW ignores those it already has)","Für als „LOTW gesendet“ markierte QSOs, die nicht bei LoTW sind: sie werden erneut gesendet (LoTW ignoriert vorhandene)","Para QSO marcados «LOTW enviado» que no están en LoTW: se reenvían (LoTW ignora los que ya tiene)","Per QSO marcati «LOTW inviato» che non sono su LoTW: vengono reinviati (LoTW ignora quelli che ha già)","Para QSO marcados «LOTW enviado» que não estão no LoTW: são reenviados (o LoTW ignora os que já tem)","Voor QSO's gemarkeerd „LOTW verzonden” die niet bij LoTW staan: ze worden opnieuw verzonden (LoTW negeert wat het al heeft)"],
 });
+Object.assign(I18N_WIN, {
+"HH:MM, ou de..à (17:00..18:30)":["HH:MM, or from..to (17:00..18:30)","HH:MM, oder von..bis (17:00..18:30)","HH:MM, o de..a (17:00..18:30)","HH:MM, o da..a (17:00..18:30)","HH:MM, ou de..a (17:00..18:30)","HH:MM, of van..tot (17:00..18:30)"],
+"kHz : début, motif avec *, ou de..à (432000..433000)":["kHz: start, pattern with *, or from..to (432000..433000)","kHz: Anfang, Muster mit *, oder von..bis (432000..433000)","kHz: inicio, patrón con *, o de..a (432000..433000)","kHz: inizio, modello con *, o da..a (432000..433000)","kHz: início, padrão com *, ou de..a (432000..433000)","kHz: begin, patroon met *, of van..tot (432000..433000)"],
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire
