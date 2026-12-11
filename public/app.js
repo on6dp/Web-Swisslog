@@ -1056,8 +1056,14 @@ function qslRec(on) {
 }
 // ---------------------------------------------------------------- Outils › Synchronisation LOTW / Synchronisation eQSL (« Opérations LOTW » de Swisslog)
 // Onglets Traitement (étapes), Configuration, Fichiers, Liste d'erreur, Liste des QSL ; le travail se fait sur le serveur, le journal s'affiche ici
+// fenêtre liée aux réglages du carnet ouvert (LoTW, eQSL, carnets en ligne…) : rouverte après un changement de carnet, elle est refaite avec les réglages du nouveau carnet
+function carnetBoundWin(id) {
+  const cur = (S.info && S.info.db) || '';
+  if (wins.has(id)) { const w = wins.get(id); if ((w.carnet || '') === cur) { makeWin(id); return true; } closeWin(id); }
+  let n = 0; const mark = () => { const w = wins.get(id); if (w) w.carnet = cur; else if (n++ < 100) setTimeout(mark, 100); }; setTimeout(mark, 50); return false;
+}
 async function winQslSync(kind) {
-  const id = 'qsync' + kind; if (wins.has(id)) return makeWin(id);
+  const id = 'qsync' + kind; if (carnetBoundWin(id)) return;
   const L = kind === 'lotw', cfg = await api('/api/onlinelogs'), C = L ? cfg.lotw : cfg.eqsl, O = store.get('qsyncOpts_' + kind, {});
   const STEPS = L ? [['get', 'Obtenir les QSOs LOTW'], ['import', 'Importer les QSOs LOTW'], ['export', 'Exporter les QSOs'], ['sign', 'Signer les QSOs'], ['upload', 'Téléchargement vers LOTW'], ['status', 'Statut d’actualisation']]
     : [['get', 'Obtenir les QSLs eQSL'], ['wait', 'Attendez la fin du téléchargement'], ['upload', 'Téléchargement vers eQSL'], ['import', 'Importer les QSLs eQSL'], ['end', 'Terminé']];
@@ -1099,7 +1105,7 @@ async function winQslSync(kind) {
       el('table', { class: 'mini-table' }, el('thead', {}, el('tr', {}, ...['Fichier', 'Taille', 'Date', ''].map((h) => el('th', {}, h)))), el('tbody', {}, ...l.map((f) => el('tr', {}, el('td', {}, f.name), el('td', {}, (f.size / 1024).toFixed(1) + ' ko'), el('td', {}, new Date(f.date).toLocaleString('fr-BE')),
         el('td', {}, el('a', { href: '/api/qslsync/file/' + encodeURIComponent(f.name), download: f.name }, '⬇ Télécharger'), ' ', L && /^lotw-/.test(f.name) ? el('button', { onclick: async () => { const r = await jpost('/api/qslsync/file/' + encodeURIComponent(f.name), {}); alertWin(`${r.n} QSO marqué(s) « LOTW envoyé ».`); load(); } }, 'Marquer envoyé') : '')))))); };
   // Configuration
-  const cu = el('input', { value: L ? C.user || '' : C.user || '', 'aria-label': 'Utilisateur' }), cp = el('input', { type: 'password', autocomplete: 'new-password', placeholder: C.has_password ? '●●●●●● (enregistré)' : '', 'aria-label': 'Mot de passe' });
+  const cu = el('input', { value: L ? C.user || '' : C.user || '', 'aria-label': 'Utilisateur', autocomplete: 'off', name: 'qs-user-' + kind }), cp = el('input', { type: 'password', autocomplete: 'new-password', placeholder: C.has_password ? '●●●●●● (enregistré)' : '', 'aria-label': 'Mot de passe' });
   const ct = el('input', { value: C.tqsl || '/usr/bin/tqsl', 'aria-label': 'TQSL' }), cst = el('textarea', { rows: 4, 'aria-label': 'Lieux de station LoTW' }, C.stations || ''), cn = el('input', { value: C.nick || '', 'aria-label': 'QTH Nickname' });
   const cmsg = el('span', { class: 'gmsg' });
   // LoTW automatique : signature / envoi par TQSL du PC (programme de synchronisation) et confirmations toutes les X heures
@@ -1138,7 +1144,7 @@ async function winQslSync(kind) {
 // ---------------------------------------------------------------- Outils › Club Log / HAMLOG / HAMQTH / HRDLOG / QRZ › Télécharger le log (« Télécharger vers … »)
 // onglets Détails (indicatif, fourchette de dates, temporisation) et Traitement (progression + journal) ; seuls les QSO pas encore envoyés partent
 async function winUploadLog(svc) {
-  const id = 'upl' + svc; if (wins.has(id)) return makeWin(id);
+  const id = 'upl' + svc; if (carnetBoundWin(id)) return;
   const NAME = { clublog: 'Club Log', hamlog: 'HAMLOG.EU', hamlogon: 'HAMLOG.ONLINE', hamqth: 'HAMQTH', hrdlog: 'HRDLOG', qrz: 'QRZ' }[svc], c = await api('/api/onlinelogs'), cs = c[svc] || {};
   const hs = svc === 'hamlogon' ? await api('/api/hamlogon/status').catch(() => ({})) : {};
   const calls = [...new Set([...(hs.calls || []), ...(cs.rows || []).map((r) => r.call), ...(svc === 'hamqth' && cs.call ? [cs.call] : []), ...(svc === 'hrdlog' && cs.user ? [cs.user] : []), ...(CONFIG.myCalls || []), S.info.myCall].filter(Boolean))];
@@ -2429,7 +2435,7 @@ let OLOG = null; const ologInfo = async () => (OLOG = await api('/api/onlinelogs
 setInterval(() => { if (OLOG && OLOG.hrdlog && OLOG.hrdlog.onair && typeof TRX !== 'undefined' && TRX.ok && TRX.freq) jpost('/api/onlinelogs/onair', { freq: TRX.freq * 1000, mode: TRX.mode, radio: trxConf().name }).catch(() => {}); }, 60000);
 setTimeout(ologInfo, 2000);
 async function winOnlineLogs() {
-  const id = 'onlinelogs'; if (wins.has(id)) return makeWin(id);
+  const id = 'onlinelogs'; if (carnetBoundWin(id)) return;
   const c = await api('/api/onlinelogs'), out = {}; for (const k of Object.keys(c)) if (k[0] !== '_') out[k] = {};
   const ck = (k, f, l) => { const i = el('input', { type: 'checkbox', checked: !!c[k][f] }); out[k][f] = () => i.checked; return el('label', { class: 'chk' }, i, ' ' + l); };
   const tx = (k, f, l, w) => { const i = el('input', { value: c[k][f] ?? '', 'aria-label': l, style: `width:${w || 220}px` }); out[k][f] = () => i.value; return el('div', { class: 'olr' }, el('b', {}, l), i); };
@@ -7340,6 +7346,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.31'),
+    el('ul', {}, ['Opérations LOTW / eQSL, Télécharger vers…, Configuration de carnets de trafic en ligne : une fenêtre restée ouverte (ou réduite) quand on change de carnet est refaite avec les comptes du nouveau carnet (OP0P au lieu de ON6DP) ; le navigateur ne remplit plus le nom d’utilisateur LoTW / eQSL tout seul'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.30'),
     el('ul', {}, ['Synchronisation en direct entre le log en ligne et les PC : un QSO envoyé au log en ligne (JTDX-ON, autre PC…) arrive sur les PC en 2 à 3 secondes au lieu d’attendre le passage suivant (toutes les X minutes) ; un QSO fait, modifié, déplacé ou effacé sur un PC part aussitôt vers le log en ligne ; les passages toutes les X minutes restent en secours', 'Il faut le log en ligne et les PC en 3.30'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.29'),
