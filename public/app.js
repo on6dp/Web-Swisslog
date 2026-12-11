@@ -1073,13 +1073,13 @@ async function winQslSync(kind) {
   // options (étape Exporter pour LoTW, réception pour eQSL)
   const from = el('input', { type: 'date', value: O.from || '', 'aria-label': 'Date début' }), to = el('input', { type: 'date', value: O.to || '', 'aria-label': 'jusqu’au' }), loc = el('input', { type: 'checkbox', checked: !!O.localtime });
   const stations = String(C.stations || '').split(/[\n,;]+/).map((s) => s.trim()).filter(Boolean), noneSaved = !stations.some((s) => (O.stations || []).includes(s)), stCb = stations.map((s) => [s, el('input', { type: 'checkbox', checked: noneSaved || (O.stations || []).includes(s) })]); // aucun lieu choisi auparavant : tous cochés
-  const bands = BANDS.map((b) => b[0]), bCb = bands.map((b) => [b, el('input', { type: 'checkbox', checked: (O.bands || []).includes(b) })]);
+  const bands = BANDS.map((b) => b[0]), bCb = bands.map((b) => [b, el('input', { type: 'checkbox', checked: !(O.bandsOff || []).includes(b) })]); // bandes décochées retenues (une bande nouvelle ou jamais décochée — 13cm… — reste cochée)
   const conf = el('input', { type: 'checkbox', checked: !!O.confirmed }), since = el('input', { type: 'checkbox', checked: O.sinceLast !== false });
   // eQSL : avec « depuis la dernière synchronisation », les dates sont grisées mais restent modifiables ; choisir une date décoche cette case
   if (!L) { const dis = () => { from.classList.toggle('dim', since.checked); to.classList.toggle('dim', since.checked); }; since.addEventListener('change', dis);
     for (const d of [from, to]) d.addEventListener('input', () => { if (d.value) { since.checked = false; dis(); } }); dis(); }
   const opts = () => { const o = L ? { from: from.value, to: to.value, localtime: loc.checked, stations: stCb.filter(([, c]) => c.checked).map(([s]) => ({ name: s, call: s.split('_')[0] })), bands: bCb.filter(([, c]) => c.checked).map(([b]) => b) }
-    : { confirmed: conf.checked, sinceLast: since.checked, from: from.value, to: to.value }; store.set('qsyncOpts_' + kind, { ...o, stations: (o.stations || []).map((s) => s.name) }); return o; };
+    : { confirmed: conf.checked, sinceLast: since.checked, from: from.value, to: to.value }; store.set('qsyncOpts_' + kind, { ...o, bands: undefined, bandsOff: L ? bCb.filter(([, c]) => !c.checked).map(([b]) => b) : undefined, stations: (o.stations || []).map((s) => s.name) }); if (L && o.bands && o.bands.length === bands.length) delete o.bands; return o; };
   const drawPanel = () => {
     if (L && ['export', 'sign', 'upload', 'status'].includes(sel)) panel.replaceChildren(el('div', { class: 'qsopt' }, el('label', { class: 'chk' }, loc, ' Le carnet de trafic contient l’heure locale'),
         el('div', { class: 'olr' }, el('b', {}, 'Date début :'), from), el('div', { class: 'olr' }, el('b', {}, 'jusqu’au :'), to)),
@@ -7350,6 +7350,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.37'),
+    el('ul', {}, ['Opérations LOTW › Traitement : toutes les bandes sont cochées d’office (13cm / QO-100 compris) ; seules les bandes que vous décochez restent décochées — avant, une bande absente d’un ancien choix (13cm) était décochée et ses QSO n’étaient pas exportés (« aucun QSO à envoyer »)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.36'),
     el('ul', {}, ['LoTW sur le VPS : le journal indique le dossier TQSL utilisé et les lieux de station qu’il contient ; un lieu écrit avec d’autres majuscules / minuscules est corrigé, un lieu absent est signalé clairement'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.35'),
