@@ -7375,8 +7375,10 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.42'),
+    el('ul', {}, ['QO-100, fréquence IF → fréquence montante : la ligne 2m utilise l’IF 144,540 MHz (144500–145000 kHz, décalage 2255500 kHz) au lieu de 145,540'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.41'),
-    el('ul', {}, ['Outils › QO-100 : fréquence IF du transverter → fréquence montante… : une ligne par bande IF — 2m (145,540 → 2400,040 MHz), 70cm (432,540 → 2400,040) et 23cm (1296,540 → 2400,040), chacune avec sa case, sa plage et son décalage'].map((t) => el('li', {}, t))),
+    el('ul', {}, ['Outils › QO-100 : fréquence IF du transverter → fréquence montante… : une ligne par bande IF — 2m (144,540 → 2400,040 MHz), 70cm (432,540 → 2400,040) et 23cm (1296,540 → 2400,040), chacune avec sa case, sa plage et son décalage'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.40'),
     el('ul', {}, ['Outils › QO-100 : fréquence IF du transverter → fréquence montante… : la fréquence IF envoyée par JTDX-ON / WSJT-X / MSHV (432,540 MHz) devient la fréquence montante QO-100 (2400,040 MHz), bande 13cm, SAT / QO-100 — automatiquement pour les QSO qui arrivent, et en un clic pour ceux déjà dans le carnet (marqués à renvoyer à LoTW / eQSL ; les doublons déjà en QO-100 sont signalés)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.39'),

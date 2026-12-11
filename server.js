@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '3.41'; // à augmenter à chaque mise à jour publiée
+const VERSION = '3.42'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-11'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1207,12 +1207,13 @@ function applyChange(D, rec) {
 const sameMode = (a, b) => { a = String(a || '').toUpperCase().trim(); b = String(b || '').toUpperCase().trim(); return !a || !b || a === 'MFSK' || b === 'MFSK' || a === b; };
 // QO-100 avec transverter : fréquence IF notée par le programme (432 540 kHz) → fréquence montante (2 400 040 kHz) ; réglage de ce serveur (Outils › QO-100 : fréquence IF…)
 const QOIF_FILE = path.join(DATA, 'qo100if.json');
-// une ligne par bande IF : [nom, active, IF de, IF à (kHz), décalage (kHz)] — 145 540 → 2 400 040, 432 540 → 2 400 040, 1 296 540 → 2 400 040
-const QOIF_DEF = [{ name: '2m', on: false, from: 145500, to: 146000, off: 2254500 }, { name: '70cm', on: false, from: 432500, to: 433000, off: 1967500 }, { name: '23cm', on: false, from: 1296500, to: 1297000, off: 1103500 }];
+// une ligne par bande IF : [nom, active, IF de, IF à (kHz), décalage (kHz)] — 144 540 → 2 400 040, 432 540 → 2 400 040, 1 296 540 → 2 400 040
+const QOIF_DEF = [{ name: '2m', on: false, from: 144500, to: 145000, off: 2255500 }, { name: '70cm', on: false, from: 432500, to: 433000, off: 1967500 }, { name: '23cm', on: false, from: 1296500, to: 1297000, off: 1103500 }];
 let qoIfCache = null;
 function qoIfConf() { if (qoIfCache) return qoIfCache; let c = {}; try { c = JSON.parse(fs.readFileSync(QOIF_FILE, 'utf8')) || {}; } catch (_) {}
   let rules = Array.isArray(c.rules) ? c.rules : null;
   if (!rules) { rules = QOIF_DEF.map((r) => ({ ...r })); if (c.from) rules[1] = { name: '70cm', on: !!c.on, from: +c.from, to: +c.to, off: +c.off }; } // ancien réglage (3.40) : une seule plage, en 70cm
+  for (const r of rules) if (r.name === '2m' && r.from === 145500 && r.to === 146000 && r.off === 2254500) Object.assign(r, { from: 144500, to: 145000, off: 2255500 }); // 3.41 : IF 2m 145,540 au lieu de 144,540
   return (qoIfCache = { rules }); }
 const qoIfRule = (f) => qoIfConf().rules.find((r) => r.on && f >= r.from && f <= r.to);
 function qoIfFix(q) { const f = +q.freq, r = f && qoIfRule(f); if (!r) return false;
