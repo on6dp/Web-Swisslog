@@ -7347,6 +7347,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.34'),
+    el('ul', {}, ['LoTW sur le VPS : TQSL est lancé dans un écran virtuel (xvfb-run) — corrige « Unable to initialize GTK+, is DISPLAY set properly? » ; à installer une fois : sudo apt install -y xvfb', 'Avertissement quand aucun lieu de station LoTW n’est indiqué'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.33'),
     el('ul', {}, ['Log en ligne : TQSL peut être installé sur le VPS (sudo apt install -y trustedqsl) avec le dossier TrustedQSL du PC copié dans les données du log (data/tqsl : certificats, clés, lieux de station) ; « Synchronisation LOTW » signe et envoie alors directement depuis le log en ligne', 'Opérations LOTW › Configuration : champ « Mot de passe du certificat TQSL » (si le certificat est protégé)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.32'),

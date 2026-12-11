@@ -361,6 +361,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li>Cambio de libro: las ventanas <b>Operaciones LOTW / eQSL</b>, <b>Subir a…</b> y <b>Configuración de libros en línea</b> que quedaron abiertas se rehacen con las cuentas del nuevo libro.</li>
 <li><b>LoTW</b>: el log en línea no tiene TQSL; envíe desde SWISSLOG Web en el PC (Herramientas › Sincronización LOTW): los QSO marcados «LOTW enviado» vuelven al log en línea por la sincronización. Cada libro guarda su cuenta LoTW. Los pasos lanzados uno a uno reutilizan la última exportación.</li>
 <li><b>LoTW en el log en línea</b>: en el VPS, <code>sudo apt install -y trustedqsl</code>, luego copie la carpeta del PC <code>%APPDATA%\TrustedQSL</code> (certificados, claves, ubicaciones) a <code>/opt/on6dp-log/data/tqsl</code> y ejecute <code>sudo chown -R on6dplog: /opt/on6dp-log/data/tqsl</code>; desmarque «Firmar y enviar con TQSL de mi PC». La sincronización LOTW firma y envía entonces directamente.</li>
+<li>LoTW en el VPS: instale también la pantalla virtual <code>sudo apt install -y xvfb</code> (TQSL la necesita, incluso sin ventana).</li>
 </ul>
 <h3>Contraseñas guardadas (👁)</h3>
 <p>Una contraseña o clave guardada nunca se envía al navegador. El botón <b>👁</b> en un campo vacío «(guardada)» pide su <b>contraseña de acceso a SWISSLOG Web</b> y luego muestra el valor guardado. 5 errores: 15 minutos de espera.</p>
