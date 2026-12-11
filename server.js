@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '3.40'; // à augmenter à chaque mise à jour publiée
+const VERSION = '3.41'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-11'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1206,11 +1206,17 @@ function applyChange(D, rec) {
 }
 const sameMode = (a, b) => { a = String(a || '').toUpperCase().trim(); b = String(b || '').toUpperCase().trim(); return !a || !b || a === 'MFSK' || b === 'MFSK' || a === b; };
 // QO-100 avec transverter : fréquence IF notée par le programme (432 540 kHz) → fréquence montante (2 400 040 kHz) ; réglage de ce serveur (Outils › QO-100 : fréquence IF…)
-const QOIF_FILE = path.join(DATA, 'qo100if.json'), QOIF_DEF = { on: false, from: 432500, to: 433000, off: 1967500 };
+const QOIF_FILE = path.join(DATA, 'qo100if.json');
+// une ligne par bande IF : [nom, active, IF de, IF à (kHz), décalage (kHz)] — 145 540 → 2 400 040, 432 540 → 2 400 040, 1 296 540 → 2 400 040
+const QOIF_DEF = [{ name: '2m', on: false, from: 145500, to: 146000, off: 2254500 }, { name: '70cm', on: false, from: 432500, to: 433000, off: 1967500 }, { name: '23cm', on: false, from: 1296500, to: 1297000, off: 1103500 }];
 let qoIfCache = null;
-function qoIfConf() { if (qoIfCache) return qoIfCache; let c = {}; try { c = JSON.parse(fs.readFileSync(QOIF_FILE, 'utf8')) || {}; } catch (_) {} return (qoIfCache = { ...QOIF_DEF, ...c }); }
-function qoIfFix(q) { const c = qoIfConf(), f = +q.freq; if (!c.on || !f || f < c.from || f > c.to) return false;
-  q.freq = Math.round(f + c.off); q.band = bandOf(q.freq) || '13cm'; q.prop_mode = 'SAT'; q.sat_name ||= 'QO-100'; return true; }
+function qoIfConf() { if (qoIfCache) return qoIfCache; let c = {}; try { c = JSON.parse(fs.readFileSync(QOIF_FILE, 'utf8')) || {}; } catch (_) {}
+  let rules = Array.isArray(c.rules) ? c.rules : null;
+  if (!rules) { rules = QOIF_DEF.map((r) => ({ ...r })); if (c.from) rules[1] = { name: '70cm', on: !!c.on, from: +c.from, to: +c.to, off: +c.off }; } // ancien réglage (3.40) : une seule plage, en 70cm
+  return (qoIfCache = { rules }); }
+const qoIfRule = (f) => qoIfConf().rules.find((r) => r.on && f >= r.from && f <= r.to);
+function qoIfFix(q) { const f = +q.freq, r = f && qoIfRule(f); if (!r) return false;
+  q.freq = Math.round(f + r.off); q.band = bandOf(q.freq) || '13cm'; q.prop_mode = 'SAT'; q.sat_name ||= 'QO-100'; return true; }
 function logRealtime(q, src, o = {}) {
   try {
     if (!q || !q.call || !q.qso_date) return { error: 'CALL ou QSO_DATE manquant' }; q.call = String(q.call).toUpperCase(); if (q.freq) q.freq = Math.round(+q.freq * 1e4) / 1e4; if (src !== 'mirror') qoIfFix(q); enrich(q);
@@ -3091,16 +3097,17 @@ const server = http.createServer(async (req, res) => {
     // ---------- Outils › QO-100 : fréquence IF → fréquence montante (réglage + correction des QSO du carnet ouvert)
     if (p === '/api/qo100if' && (req.method === 'GET' || req.method === 'PUT' || req.method === 'POST')) {
       let c = qoIfConf();
-      if (req.method !== 'GET') { const b = JSON.parse((await readBody(req)).toString('utf8') || '{}'), num = (v, d) => (Number.isFinite(+v) && +v > 0 ? +v : d);
-        const n = { on: !!b.on, from: num(b.from, c.from), to: num(b.to, c.to), off: num(b.off, c.off) }; if (n.from >= n.to) return send(res, 400, { error: 'plage IF invalide' });
-        c = n; fs.writeFileSync(QOIF_FILE, JSON.stringify(c)); qoIfCache = null; }
-      const rows = db.prepare('SELECT id, call, qso_date, time_on, freq FROM qso WHERE freq >= :a AND freq <= :b ORDER BY qso_date, time_on').all({ a: c.from, b: c.to });
+      if (req.method !== 'GET') { const b = JSON.parse((await readBody(req)).toString('utf8') || '{}'), num = (v) => (Number.isFinite(+v) && +v > 0 ? +v : 0);
+        const rules = (Array.isArray(b.rules) ? b.rules : []).slice(0, 10).map((r, i) => ({ name: String(r.name || (QOIF_DEF[i] || {}).name || '').slice(0, 20), on: !!r.on, from: num(r.from), to: num(r.to), off: num(r.off) }));
+        if (rules.some((r) => r.on && (!r.from || !r.off || r.from >= r.to))) return send(res, 400, { error: 'plage IF invalide' });
+        c = { rules }; fs.writeFileSync(QOIF_FILE, JSON.stringify(c)); qoIfCache = null; }
+      const act = c.rules.filter((r) => r.on), rows = act.length ? db.prepare(`SELECT id, call, qso_date, time_on, freq FROM qso WHERE ${act.map((r, i) => `(freq >= ${+r.from} AND freq <= ${+r.to})`).join(' OR ')} ORDER BY qso_date, time_on`).all() : [];
       // QSO déjà présent en QO-100 (même indicatif, date, à 2 minutes près) : laissé tel quel (doublon à supprimer)
       const sec = (t) => { t = String(t || '').replace(/:/g, '').padEnd(6, '0'); return +t.slice(0, 2) * 3600 + +t.slice(2, 4) * 60 + +t.slice(4, 6); }, tw = db.prepare('SELECT time_on FROM qso WHERE call = ? AND qso_date = ? AND freq >= 2400000');
       const dups = [], todo = [];
       for (const r of rows) (tw.all(r.call, r.qso_date).some((x) => Math.abs(sec(x.time_on) - sec(r.time_on)) <= 120) ? dups : todo).push(r);
       if (req.method === 'POST') { const up = db.prepare("UPDATE qso SET freq = :f, band = :b, prop_mode = 'SAT', sat_name = COALESCE(NULLIF(sat_name, ''), 'QO-100'), lotw_sent = 'N', eqsl_sent = 'N' WHERE id = :id");
-        db.exec('BEGIN'); try { for (const r of todo) { const f = Math.round(r.freq + c.off); up.run({ f, b: bandOf(f) || '13cm', id: r.id }); } db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
+        db.exec('BEGIN'); try { for (const r of todo) { const f = Math.round(r.freq + act.find((x) => r.freq >= x.from && r.freq <= x.to).off); up.run({ f, b: bandOf(f) || '13cm', id: r.id }); } db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
         if (todo.length) mirrorKick('qso'); }
       return send(res, 200, { conf: c, n: req.method === 'POST' ? 0 : todo.length, fixed: req.method === 'POST' ? todo.length : 0, dups: dups.map((r) => ({ id: r.id, call: r.call, date: r.qso_date, time: r.time_on, freq: r.freq })) });
     }

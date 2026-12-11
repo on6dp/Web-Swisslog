@@ -913,3 +913,6 @@ table.inflk tbody tr{cursor:pointer}table.inflk tbody tr.sel td{background:#1d4e
 .qhead .callin,.qsobody input.callin{font-weight:800!important;letter-spacing:.02em}
 .refit .refst{color:#64748b;font-style:normal;font-size:11px}
 .refpop .refit{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qoif { border-collapse: collapse; }
+.qoif th, .qoif td { padding: 3px 6px; text-align: left; white-space: nowrap; }
+.qoif th { font-weight: bold; }
