@@ -28,6 +28,7 @@ Fichiers : `public/guide.html` (français) et `public/guide-xx.html`. Dans l’a
 - **Statistiques et diplômes** de Swisslog (Swlstat), table des pays (Swlctry), tables croisées, listes de membres / références mises à jour chaque nuit.
 - **DX-Cluster**, cartes de bande, carte du monde, azimut.
 - **WSJT-X, JTDX, MSHV, JS8Call, N1MM** : QSO reçus en direct par UDP.
+- **Contests façon N1MM** (menu Contest) : un log séparé par contest, saisie rapide (doublons, nouveaux multis, n° de série), score en direct, export Cabrillo / EDI, copie vers le carnet ; bibliothèque de contests (CQ WW, WPX, ARRL DX, IARU HF, WAE, IOTA, EU HF, UBA DX, ON Contest, Spring Contest, WAG, HA DX, SP DX, PACC, IARU R1 VHF/UHF, WW Digi…) avec résumé du règlement et lien officiel, et import des fichiers .udc de N1MM.
 - **Transceiver par CAT** (Web Serial, Chrome / Edge) : fréquence, mode, S-mètre, 2 VFO, split ; WinKeyer ; rotor.
 - **Carnets en ligne** : LoTW (avec signature TQSL automatique par le PC), eQSL, Club Log (API à token), QRZ, HamQTH, HRDLOG, HAMLOG.EU, HAMLOG.ONLINE — **comptes propres à chaque carnet** (ex. ON6DP et OP0P : LoTW, eQSL… séparés ; un carnet sans réglages n’envoie rien).
 - **Programmes externes (API)** : plusieurs clés nommées (JTDX-ON, PC…), chacune pouvant être liée à un carnet.

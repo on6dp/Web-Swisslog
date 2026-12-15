@@ -41,8 +41,8 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '3.45'; // à augmenter à chaque mise à jour publiée
-const VERSION_DATE = '2026-12-11'; // date de la version (Aide › Information…)
+const VERSION = '3.46'; // à augmenter à chaque mise à jour publiée
+const VERSION_DATE = '2026-12-16'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -1206,6 +1206,39 @@ function applyChange(D, rec) {
 }
 const sameMode = (a, b) => { a = String(a || '').toUpperCase().trim(); b = String(b || '').toUpperCase().trim(); return !a || !b || a === 'MFSK' || b === 'MFSK' || a === b; };
 // QO-100 avec transverter : fréquence IF notée par le programme (432 540 kHz) → fréquence montante (2 400 040 kHz) ; réglage de ce serveur (Outils › QO-100 : fréquence IF…)
+// ---------------------------------------------------------------- CONTESTS (comme N1MM : un log séparé par contest, base contests.db de cette installation)
+const contestLib = require('./lib/contests'), CONTEST_DEFS = require('./lib/contest-defs');
+const UDC_DIR = path.join(DATA, 'contests-udc');
+let cdb = null;
+function cdbOpen() {
+  if (cdb) return cdb;
+  cdb = new DatabaseSync(path.join(DATA, 'contests.db'));
+  cdb.exec(`CREATE TABLE IF NOT EXISTS clog (id INTEGER PRIMARY KEY AUTOINCREMENT, contest TEXT NOT NULL, name TEXT, created TEXT, cfg TEXT);
+    CREATE TABLE IF NOT EXISTS cqso (id INTEGER PRIMARY KEY AUTOINCREMENT, log INTEGER NOT NULL, ts TEXT NOT NULL, call TEXT NOT NULL, band TEXT, mode TEXT, freq REAL, sn INTEGER, snt TEXT, rcv TEXT, op TEXT, copied INTEGER DEFAULT 0);
+    CREATE INDEX IF NOT EXISTS i_cqso_log ON cqso(log, ts);`);
+  return cdb;
+}
+function contestDefs() {
+  const out = [...CONTEST_DEFS];
+  try { for (const f of fs.readdirSync(UDC_DIR)) if (f.endsWith('.json')) { try { out.push(JSON.parse(fs.readFileSync(path.join(UDC_DIR, f), 'utf8'))); } catch (_) {} } } catch (_) {}
+  return out;
+}
+const contestDef = (id) => contestDefs().find((d) => d.id === id);
+const cLookup = (call) => lookupCty(call);
+function clogGet(id) { const r = cdbOpen().prepare('SELECT * FROM clog WHERE id = ?').get(+id); if (!r) return null; let cfg = {}; try { cfg = JSON.parse(r.cfg || '{}'); } catch (_) {} return { ...r, cfg }; }
+function cqsoRows(log) { return cdbOpen().prepare('SELECT * FROM cqso WHERE log = ? ORDER BY ts, id').all(+log).map((q) => { let snt = {}, rcv = {}; try { snt = JSON.parse(q.snt || '{}'); rcv = JSON.parse(q.rcv || '{}'); } catch (_) {} return { ...q, snt, rcv }; }); }
+// QSO de contest → carnet de trafic ouvert (CONTEST_ID, SRX/STX, échange, locator, zone, IOTA)
+function cqsoToCarnet(L, def, q) {
+  const r = q.rcv || {}, sn = q.snt || {}, ts = String(q.ts), x = { contest_id: def.cab || def.id };
+  if (r.nr) x.srx = String(r.nr); if (q.sn) x.stx = String(q.sn);
+  const rs = Object.entries(r).filter(([k]) => !['rst', 'nr'].includes(k)).map(([, v]) => v).filter(Boolean).join(' '); if (rs) x.srx_string = rs;
+  const ss = Object.entries({ ...(L.cfg.sent || {}), ...sn }).filter(([k]) => !['rst', 'nr', 'loc', 'grid', 'zone'].includes(k) && (def.sent || []).flat().length).map(([, v]) => v).filter(Boolean).join(' '); if (ss) x.stx_string = ss;
+  if (r.state) x.state = String(r.state).toUpperCase();
+  const row = { qso_date: ts.slice(0, 10), time_on: ts.slice(11, 19), call: q.call, band: q.band, freq: q.freq || null, mode: q.mode, rst_sent: sn.rst || contestLib.RST(q.mode), rst_rcvd: r.rst || contestLib.RST(q.mode),
+    gridsquare: (r.loc || r.grid || '') ? String(r.loc || r.grid).toUpperCase() : null, iota: r.iota ? String(r.iota).toUpperCase() : null, station_callsign: String(L.cfg.mycall || '').toUpperCase() || null, my_grid: L.cfg.loc || null, extra: JSON.stringify(x) };
+  if (r.zone && /^\d+$/.test(r.zone)) { if (def.zone === 'itu') row.ituz = +r.zone; else if (def.zone === 'cq') row.cqz = +r.zone; }
+  return row;
+}
 const QOIF_FILE = path.join(DATA, 'qo100if.json');
 // une ligne par bande IF : [nom, active, IF de, IF à (kHz), décalage (kHz)] — 144 540 → 2 400 040, 432 540 → 2 400 040, 1 296 540 → 2 400 040
 const QOIF_DEF = [{ name: '2m', on: false, from: 144500, to: 145000, off: 2255500 }, { name: '70cm', on: false, from: 432500, to: 433000, off: 1967500 }, { name: '23cm', on: false, from: 1296500, to: 1297000, off: 1103500 }];
@@ -3096,6 +3129,69 @@ const server = http.createServer(async (req, res) => {
     }
     // ---------- Outils › QSO QO-100 : QRG ≥ 2 400 000 kHz → SAT_MODE = SAT, SAT_NAME = QO-100
     // ---------- Outils › QO-100 : fréquence IF → fréquence montante (réglage + correction des QSO du carnet ouvert)
+    // ---------- Contests (fenêtres Contest › …)
+    if (p.startsWith('/api/contest/')) {
+      const D = cdbOpen(), J = async () => JSON.parse((await readBody(req)).toString('utf8') || '{}');
+      if (p === '/api/contest/defs' && req.method === 'GET') return send(res, 200, { defs: contestDefs(), my: { call: stationCall(), loc: stationGrid() } });
+      if (p === '/api/contest/sent' && req.method === 'GET') { const def = contestDef(u.searchParams.get('def')); if (!def) return send(res, 400, { error: 'contest inconnu' });
+        const cfg = { mycall: String(u.searchParams.get('call') || stationCall() || '').toUpperCase(), loc: u.searchParams.get('loc') || stationGrid() || '' }, c = contestLib.ctx(def, cfg, { call: cfg.mycall, rcv: {} }, cLookup);
+        return send(res, 200, { fields: contestLib.fieldsFor(def.sent, { ...c, him: c.me }), defaults: { ...contestLib.sentDefaults(def, cfg, cLookup), ...(def.sentDef || {}) }, me: c.me }); }
+      if (p === '/api/contest/udc' && req.method === 'POST') {
+        const b = await J(); let def; try { def = contestLib.parseUdc(b.text); } catch (e) { return send(res, 400, { error: e.message }); }
+        fs.mkdirSync(UDC_DIR, { recursive: true }); fs.writeFileSync(path.join(UDC_DIR, def.id + '.json'), JSON.stringify(def, null, 1)); return send(res, 200, { def });
+      }
+      let m = p.match(/^\/api\/contest\/udc\/([\w-]+)$/);
+      if (m && req.method === 'DELETE') { try { fs.unlinkSync(path.join(UDC_DIR, m[1] + '.json')); } catch (_) {} return send(res, 200, { ok: true }); }
+      if (p === '/api/contest/logs' && req.method === 'GET') return send(res, 200, { logs: D.prepare('SELECT l.*, (SELECT COUNT(*) FROM cqso q WHERE q.log = l.id) n, (SELECT MAX(ts) FROM cqso q WHERE q.log = l.id) last FROM clog l ORDER BY l.id DESC').all().map((l) => ({ ...l, cfg: JSON.parse(l.cfg || '{}') })) });
+      if (p === '/api/contest/logs' && req.method === 'POST') {
+        const b = await J(), def = contestDef(b.contest); if (!def) return send(res, 400, { error: 'contest inconnu' });
+        const cfg = { ...(b.cfg || {}) }; cfg.mycall = String(cfg.mycall || stationCall() || '').toUpperCase(); cfg.loc ||= stationGrid() || '';
+        cfg.sent = { ...contestLib.sentDefaults(def, cfg, cLookup), ...(def.sentDef || {}), ...(cfg.sent || {}) };
+        const r = D.prepare('INSERT INTO clog (contest, name, created, cfg) VALUES (?, ?, ?, ?)').run(def.id, b.name || `${def.name} ${new Date().getUTCFullYear()}`, new Date().toISOString(), JSON.stringify(cfg));
+        return send(res, 200, { id: Number(r.lastInsertRowid) });
+      }
+      m = p.match(/^\/api\/contest\/logs\/(\d+)(?:\/(\w+))?$/);
+      if (m) {
+        const L = clogGet(m[1]); if (!L) return send(res, 404, { error: 'log de contest introuvable' });
+        const def = contestDef(L.contest); if (!def) return send(res, 400, { error: `définition « ${L.contest} » absente (fichier .udc supprimé ?)` });
+        const act = m[2] || '';
+        if (!act && req.method === 'GET') { const qs = cqsoRows(L.id), sc = contestLib.score(def, L.cfg, qs, cLookup), rr = new Map(sc.rows.map((r) => [r.id, r]));
+          return send(res, 200, { log: L, def, qsos: qs.map((q) => ({ ...q, ...(rr.get(q.id) || {}) })), score: { qso: sc.qso, pts: sc.pts, mults: sc.mults, score: sc.score, bands: sc.bands, byMult: sc.byMult }, next: (qs.reduce((a, q) => Math.max(a, q.sn || 0), 0)) + 1 }); }
+        if (!act && req.method === 'PUT') { const b = await J(); const cfg = { ...L.cfg, ...(b.cfg || {}) }; cfg.mycall = String(cfg.mycall || '').toUpperCase(); D.prepare('UPDATE clog SET cfg = ?, name = COALESCE(?, name) WHERE id = ?').run(JSON.stringify(cfg), b.name || null, L.id); return send(res, 200, { ok: true }); }
+        if (!act && req.method === 'DELETE') { D.prepare('DELETE FROM cqso WHERE log = ?').run(L.id); D.prepare('DELETE FROM clog WHERE id = ?').run(L.id); return send(res, 200, { ok: true }); }
+        if (act === 'check' && req.method === 'POST') { const b = await J(); return send(res, 200, contestLib.check(def, L.cfg, cqsoRows(L.id), { call: b.call, band: b.band, mode: b.mode, rcv: b.rcv || {}, snt: b.snt || {} }, cLookup)); }
+        if (act === 'qso' && req.method === 'POST') {
+          const b = await J(), call = String(b.call || '').toUpperCase().trim(); if (!/^[A-Z0-9/]{3,}$/.test(call)) return send(res, 400, { error: 'indicatif invalide' });
+          const ts = b.ts && /^\d{4}-\d\d-\d\d \d\d:\d\d(:\d\d)?$/.test(b.ts) ? (b.ts.length === 16 ? b.ts + ':00' : b.ts) : new Date().toISOString().slice(0, 19).replace('T', ' ');
+          const sn = +b.sn || (D.prepare('SELECT MAX(sn) m FROM cqso WHERE log = ?').get(L.id).m || 0) + 1;
+          const r = D.prepare('INSERT INTO cqso (log, ts, call, band, mode, freq, sn, snt, rcv, op) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(L.id, ts, call, b.band || bandOf(+b.freq || 0) || '', b.mode || '', +b.freq || null, sn, JSON.stringify(b.snt || {}), JSON.stringify(b.rcv || {}), b.op || null);
+          const id = Number(r.lastInsertRowid); let copied = null;
+          if (L.cfg.autoCopy && dbName) { const q = cqsoRows(L.id).find((x) => x.id === id); const rr = logRealtime(cqsoToCarnet(L, def, q), 'contest'); if (rr.id || rr.dup) { D.prepare('UPDATE cqso SET copied = 1 WHERE id = ?').run(id); copied = rr.id || 'dup'; } }
+          sse('contest', { log: L.id }); return send(res, 200, { id, sn, copied });
+        }
+        if (act === 'cabrillo' && req.method === 'GET') {
+          const qs = cqsoRows(L.id), sc = contestLib.score(def, L.cfg, qs, cLookup), useEdi = u.searchParams.get('edi') === '1';
+          const txt = useEdi ? contestLib.edi(def, L.cfg, qs, sc, cLookup) : contestLib.cabrillo(def, L.cfg, qs, sc, cLookup, VERSION);
+          const fn = `${String(L.cfg.mycall || 'LOG').replace(/\//g, '-')}-${def.id}.${useEdi ? 'edi' : 'log'}`;
+          return send(res, 200, useEdi ? Buffer.from(txt, 'latin1') : txt, 'text/plain; charset=' + (useEdi ? 'iso-8859-1' : 'utf-8'), { 'Content-Disposition': `attachment; filename="${fn}"` });
+        }
+        if (act === 'copy' && req.method === 'POST') {
+          if (!dbName) return send(res, 400, { error: 'aucun carnet de trafic ouvert' });
+          const qs = cqsoRows(L.id).filter((q) => !q.copied); let n = 0, d = 0;
+          for (const q of qs) { const r = logRealtime(cqsoToCarnet(L, def, q), 'contest', { quiet: true }); if (r.id) n++; else if (r.dup) d++; else continue; D.prepare('UPDATE cqso SET copied = 1 WHERE id = ?').run(q.id); }
+          if (n) sse('udplog', { id: 0, call: '', src: 'contest' }); return send(res, 200, { copied: n, dups: d, carnet: dbName });
+        }
+      }
+      m = p.match(/^\/api\/contest\/qso\/(\d+)$/);
+      if (m && (req.method === 'PUT' || req.method === 'DELETE')) {
+        const q = D.prepare('SELECT * FROM cqso WHERE id = ?').get(+m[1]); if (!q) return send(res, 404, { error: 'QSO introuvable' });
+        if (req.method === 'DELETE') D.prepare('DELETE FROM cqso WHERE id = ?').run(q.id);
+        else { const b = await J(); D.prepare('UPDATE cqso SET ts = COALESCE(?, ts), call = COALESCE(?, call), band = COALESCE(?, band), mode = COALESCE(?, mode), freq = COALESCE(?, freq), sn = COALESCE(?, sn), snt = COALESCE(?, snt), rcv = COALESCE(?, rcv) WHERE id = ?')
+          .run(b.ts || null, b.call ? String(b.call).toUpperCase() : null, b.band || null, b.mode || null, b.freq != null ? +b.freq : null, b.sn != null ? +b.sn : null, b.snt ? JSON.stringify(b.snt) : null, b.rcv ? JSON.stringify(b.rcv) : null, q.id); }
+        sse('contest', { log: q.log }); return send(res, 200, { ok: true });
+      }
+      return send(res, 404, { error: 'route contest inconnue' });
+    }
     if (p === '/api/qo100if' && (req.method === 'GET' || req.method === 'PUT' || req.method === 'POST')) {
       let c = qoIfConf();
       if (req.method !== 'GET') { const b = JSON.parse((await readBody(req)).toString('utf8') || '{}'), num = (v) => (Number.isFinite(+v) && +v > 0 ? +v : 0);

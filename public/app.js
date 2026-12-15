@@ -357,6 +357,17 @@ const MENUS = () => ({
       ['Ajouter les entrées QSL Manager', async () => { try { const r = await jpost('/api/cb-qslmgr', {}); jobWin('Ajout des entrées du callbook pour les QSL-Managers', r.id); } catch (e) { alertWin(e.message); } }]] }],
     ['Résoudre les conflits de champ de statistique', () => winStatConflicts()],
   ],
+  'Contest': [
+    ['Nouveau log de contest…', () => winContestNew()],
+    ['Ouvrir un log de contest…', () => winContestLogs()], SEP,
+    ['Fenêtre de saisie du contest', ctNeed((i) => winContestEntry(i))],
+    ['Score du contest', ctNeed((i) => winContestScore(i))],
+    ['Configuration du log de contest…', ctNeed((i) => winContestCfg(i))],
+    ['Règlement du contest', ctNeed((i) => ctRules(i))], SEP,
+    ['Générer le fichier Cabrillo / EDI', ctNeed(async (i) => { try { const R = await api('/api/contest/logs/' + i); ctCabrillo(i, R.def); } catch (e) { alertWin(e.message); } })],
+    ['Copier les QSO du contest dans le carnet de trafic', ctNeed((i) => ctCopy(i))], SEP,
+    ['Importer un contest N1MM (.udc)…', () => winContestNew()],
+  ],
   'Fenêtre': [
     ['Cascade', () => cascade()],
     ['Mosaïque', () => tile()],
@@ -648,6 +659,206 @@ function colDnD(root, tag, onMove) {
   root.addEventListener('drop', (e) => { const th = target(e); clear(); if (!th || src === null) return; e.preventDefault(); const r = th.getBoundingClientRect(); const s = src; src = null; if (s !== th.dataset.dk) onMove(s, th.dataset.dk, e.clientX > r.left + r.width / 2); });
   root.addEventListener('dragend', () => { src = null; clear(); });
 }
+
+// ---------------------------------------------------------------- CONTEST (façon N1MM) : un log séparé par contest, saisie rapide, doublons, multis, score, Cabrillo / EDI
+const CT = { defs: null, my: null, cur: store.get('contestLog', null) };
+const CT_LABEL = { rst: 'RST', nr: 'N°', zone: 'Zone', state: 'État/Prov.', sect: 'Section', dok: 'DOK', loc: 'Locator', grid: 'Locator', year: 'Année', iota: 'IOTA', pwr: 'Puiss.', county: 'Comitat', prov: 'Province', name: 'Nom', ex1: 'Échange', x1: 'Échange', x2: 'Échange 2', x3: 'Échange 3', cmt: 'Commentaire' };
+const CT_CAT = [['all', 'Tous'], ['dx', 'DX HF'], ['on', 'Belgique (UBA)'], ['eu', 'Européens'], ['vhf', 'VHF / UHF'], ['dig', 'Numériques'], ['udc', 'Importés (.udc)'], ['gen', 'Génériques']];
+const ctLab = (k) => TR_(CT_LABEL[k] || k);
+async function ctDefs(force) { if (!CT.defs || force) { const r = await api('/api/contest/defs'); CT.defs = r.defs; CT.my = r.my; } return CT.defs; }
+const ctSetCur = (id) => { CT.cur = id; store.set('contestLog', id); };
+const ctRst = (mode) => (/^CW$|^RTTY$/i.test(mode) ? '599' : /^(SSB|FM|AM|USB|LSB)$/i.test(mode) ? '59' : '-10');
+// clic sur un menu Contest sans log ouvert : propose d'en créer ou d'en ouvrir un
+function ctNeed(fn) { return () => { if (!CT.cur) { winContestLogs(); return; } fn(CT.cur); }; }
+
+// Contest › Nouveau log de contest… : liste des contests (filtres), résumé du règlement + lien officiel, catégories et échange envoyé
+async function winContestNew() {
+  const id = 'ctnew'; if (wins.has(id)) return makeWin(id);
+  let defs; try { defs = await ctDefs(true); } catch (e) { return alertWin(e.message); }
+  let cat = 'all', sel = null;
+  const q = el('input', { type: 'search', placeholder: TR_('Rechercher un contest…'), 'aria-label': TR_('Rechercher un contest…') }), list = el('div', { class: 'ct-list', role: 'listbox' }), det = el('div', { class: 'ct-det' });
+  const chips = el('div', { class: 'ct-chips' }, ...CT_CAT.map(([k, t]) => el('button', { class: k === cat ? 'on' : '', onclick: (e) => { cat = k; [...chips.children].forEach((b) => b.classList.remove('on')); e.target.classList.add('on'); draw(); } }, TR_(t))));
+  const draw = () => { const f = q.value.trim().toLowerCase(); list.replaceChildren(...defs.filter((d) => (cat === 'all' || d.cat === cat) && (!f || (d.name + ' ' + d.id + ' ' + (d.sponsor || '')).toLowerCase().includes(f)))
+    .map((d) => el('div', { class: 'ct-it' + (sel && sel.id === d.id ? ' on' : ''), role: 'option', tabindex: 0, onclick: () => pick(d), onkeydown: (e) => { if (e.key === 'Enter') pick(d); } }, el('b', {}, d.name), el('span', { class: 'hint' }, ` ${d.id}`)))); };
+  q.addEventListener('input', draw);
+  // formulaire : indicatif, locator, catégories Cabrillo, échange envoyé
+  const inp = (v, w) => el('input', { value: v || '', style: `width:${w || 120}px` }), sl = (opts, v) => el('select', {}, ...opts.map((o) => el('option', { value: o, selected: o === v }, o)));
+  const f = { mycall: inp(CT.my && CT.my.call, 130), loc: inp(CT.my && CT.my.loc, 90), op: sl(['SINGLE-OP', 'MULTI-OP', 'CHECKLOG'], 'SINGLE-OP'), assisted: sl(['NON-ASSISTED', 'ASSISTED'], 'NON-ASSISTED'), band: sl(['ALL', '160M', '80M', '40M', '20M', '15M', '10M', '6M', '2M', '432', '1.2G'], 'ALL'),
+    power: sl(['HIGH', 'LOW', 'QRP'], 'LOW'), tx: sl(['ONE', 'TWO', 'LIMITED', 'UNLIMITED', 'SWL'], 'ONE'), overlay: sl(['', 'CLASSIC', 'ROOKIE', 'TB-WIRES', 'YOUTH', 'NOVICE-TECH', 'OVER-50'], ''), email: inp(store.get('ctEmail', ''), 200), name: inp(store.get('ctName', ''), 200), club: inp(store.get('ctClub', ''), 200),
+    autoCopy: el('input', { type: 'checkbox', checked: store.get('ctAutoCopy', false) }) };
+  const sentBox = el('div', { class: 'ct-sent' }), sentIn = {};
+  const loadSent = async () => { if (!sel) return; sentBox.replaceChildren(); try { const r = await api(`/api/contest/sent?def=${encodeURIComponent(sel.id)}&call=${encodeURIComponent(f.mycall.value)}&loc=${encodeURIComponent(f.loc.value)}`);
+    for (const k of r.fields) { if (k === 'rst' || k === 'nr') { sentBox.append(el('span', { class: 'hint' }, k === 'nr' ? TR_('N° de série automatique') + ' · ' : 'RST · ')); continue; }
+      sentIn[k] = el('input', { value: r.defaults[k] ?? '', style: 'width:90px', 'aria-label': ctLab(k) }); sentBox.append(el('label', { class: 'ct-f' }, el('b', {}, ctLab(k) + ' :'), ' ', sentIn[k])); }
+    if (!sentBox.childNodes.length) sentBox.textContent = '—'; } catch (e) { sentBox.textContent = e.message; } };
+  f.mycall.addEventListener('change', loadSent); f.loc.addEventListener('change', loadSent);
+  const pick = (d) => { sel = d; draw(); for (const k in sentIn) delete sentIn[k];
+    det.replaceChildren(el('h3', {}, d.name), el('div', { class: 'hint' }, [d.sponsor, d.cab && `Cabrillo : ${d.cab}`].filter(Boolean).join(' · ')),
+      d.period ? el('p', {}, el('b', {}, TR_('Période') + ' : '), d.period) : '', el('p', {}, el('b', {}, TR_('Bandes') + ' : '), (d.bands || []).join(', '), ' · ', el('b', {}, TR_('Modes') + ' : '), (d.modes || []).join(', ')),
+      d.summary ? el('p', {}, d.summary) : '', d.url ? el('p', {}, el('a', { href: d.url, target: '_blank', rel: 'noopener' }, '📜 ' + TR_('Règlement officiel (fait foi)') + ' ↗')) : '',
+      d.notes && d.notes.length ? el('p', { class: 'hint' }, TR_('Import .udc : non pris en charge') + ' — ' + d.notes.join(' ; ')) : '',
+      d.udc ? el('button', { onclick: async () => { try { await api('/api/contest/udc/' + encodeURIComponent(d.id), { method: 'DELETE' }); defs = await ctDefs(true); sel = null; det.replaceChildren(); draw(); } catch (e) { alertWin(e.message); } } }, '🗑 ' + TR_('Supprimer ce contest importé')) : '');
+    loadSent(); };
+  const udcIn = el('input', { type: 'file', accept: '.udc,.txt', style: 'display:none', onchange: async () => { const fl = udcIn.files[0]; if (!fl) return; try { const r = await jpost('/api/contest/udc', { text: await fl.text() }); defs = await ctDefs(true); cat = 'udc'; draw(); pick(defs.find((d) => d.id === r.def.id)); infoWin(TR_('Contest importé') + ' : ' + r.def.name); } catch (e) { alertWin(e.message); } udcIn.value = ''; } });
+  const create = async () => {
+    if (!sel) return alertWin(TR_('Choisissez un contest dans la liste.'));
+    const sent = {}; for (const [k, i] of Object.entries(sentIn)) sent[k] = i.value.trim().toUpperCase();
+    const cfg = { mycall: f.mycall.value.trim().toUpperCase(), loc: f.loc.value.trim().toUpperCase(), op: f.op.value, assisted: f.assisted.value, band: f.band.value, power: f.power.value, tx: f.tx.value, overlay: f.overlay.value || undefined, email: f.email.value.trim(), name: f.name.value.trim(), club: f.club.value.trim(), autoCopy: f.autoCopy.checked, sent };
+    store.set('ctEmail', cfg.email); store.set('ctName', cfg.name); store.set('ctClub', cfg.club); store.set('ctAutoCopy', cfg.autoCopy);
+    try { const r = await jpost('/api/contest/logs', { contest: sel.id, cfg }); ctSetCur(r.id); closeWin(id); winContestEntry(r.id); } catch (e) { alertWin(e.message); }
+  };
+  makeWin(id, TR_('Nouveau log de contest'), el('div', { class: 'ct-new' },
+    el('div', { class: 'ct-l' }, q, chips, list, el('div', { class: 'wbtns' }, el('button', { onclick: () => udcIn.click() }, '📥 ' + TR_('Importer un contest N1MM (.udc)…')), udcIn)),
+    el('div', { class: 'ct-r' }, det, el('hr'),
+      el('div', { class: 'ct-form' },
+        el('label', {}, el('b', {}, TR_('Indicatif') + ' :'), f.mycall), el('label', {}, el('b', {}, 'Locator :'), f.loc),
+        el('label', {}, el('b', {}, TR_('Opérateur') + ' :'), f.op), el('label', {}, el('b', {}, TR_('Assistance') + ' :'), f.assisted), el('label', {}, el('b', {}, TR_('Bande') + ' :'), f.band),
+        el('label', {}, el('b', {}, TR_('Puissance') + ' :'), f.power), el('label', {}, el('b', {}, TR_('Émetteurs') + ' :'), f.tx), el('label', {}, el('b', {}, 'Overlay :'), f.overlay),
+        el('label', {}, el('b', {}, 'E-mail :'), f.email), el('label', {}, el('b', {}, TR_('Nom') + ' :'), f.name), el('label', {}, el('b', {}, 'Club :'), f.club)),
+      el('div', {}, el('b', {}, TR_('Échange envoyé') + ' : '), sentBox),
+      el('label', { class: 'chk' }, f.autoCopy, ' ', TR_('Copier aussi chaque QSO dans le carnet de trafic ouvert')),
+      el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: create }, '✔ ' + TR_('Créer le log et commencer')), el('button', { onclick: () => closeWin(id) }, 'Ferme')))), { w: 1000, h: 640, x: 140, y: 30 });
+  draw(); q.focus();
+}
+
+// Contest › Ouvrir un log de contest… : les logs de cette installation
+async function winContestLogs() {
+  const id = 'ctlogs'; if (wins.has(id)) closeWin(id);
+  let r; try { r = await api('/api/contest/logs'); } catch (e) { return alertWin(e.message); }
+  const body = el('div', {}, r.logs.length ? el('table', { class: 'ct-tab' }, el('tr', {}, ...['', TR_('Log'), TR_('Indicatif'), 'QSO', TR_('Dernier QSO'), ''].map((t) => el('th', {}, t))),
+    ...r.logs.map((l) => el('tr', { class: l.id === CT.cur ? 'on' : '' }, el('td', {}, l.id === CT.cur ? '▶' : ''), el('td', {}, el('b', {}, l.name), el('div', { class: 'hint' }, l.contest)), el('td', {}, l.cfg.mycall || ''), el('td', {}, String(l.n)), el('td', {}, l.last ? l.last.slice(0, 16) : '—'),
+      el('td', {}, el('button', { class: 'ok', onclick: () => { ctSetCur(l.id); closeWin(id); winContestEntry(l.id); } }, TR_('Ouvrir')), ' ',
+        el('button', { onclick: () => confirmWin(`${TR_('Supprimer le log de contest')} « ${l.name} » (${l.n} QSO) ?`, TR_('Supprimer'), async () => { try { await api('/api/contest/logs/' + l.id, { method: 'DELETE' }); if (CT.cur === l.id) ctSetCur(null); winContestLogs(); } catch (e) { alertWin(e.message); } }) }, '🗑'))))) : el('p', {}, TR_('Aucun log de contest pour le moment.')),
+  el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: () => { closeWin(id); winContestNew(); } }, '➕ ' + TR_('Nouveau log de contest')), el('button', { onclick: () => closeWin(id) }, 'Ferme')));
+  makeWin(id, TR_('Logs de contest'), body, { w: 720, x: 200, y: 80 });
+}
+
+// Contest › Fenêtre de saisie : indicatif, échange reçu, doublon / nouveau multi en direct, Entrée = enregistrer, Échap = effacer
+async function winContestEntry(logId) {
+  logId = logId || CT.cur; if (!logId) return winContestLogs();
+  const id = 'ctentry'; if (wins.has(id)) closeWin(id);
+  let R; try { R = await api('/api/contest/logs/' + logId); } catch (e) { ctSetCur(null); return alertWin(e.message); }
+  ctSetCur(logId); const def = R.def, L = R.log;
+  const band = el('select', { 'aria-label': TR_('Bande') }, ...def.bands.map((b) => el('option', { value: b }, b))), mode = el('select', { 'aria-label': 'Mode' }, ...def.modes.map((m) => el('option', { value: m }, m)));
+  const freq = el('input', { type: 'number', step: '0.1', placeholder: 'kHz', style: 'width:100px', 'aria-label': TR_('Fréquence (kHz)') });
+  const utc = el('input', { type: 'checkbox', checked: true }), when = el('input', { type: 'datetime-local', step: 60, disabled: true, 'aria-label': TR_('Date et heure UTC') });
+  utc.onchange = () => { when.disabled = utc.checked; if (!utc.checked && !when.value) when.value = new Date().toISOString().slice(0, 16); };
+  const last = store.get('ctBM' + logId, null); if (last) { if (def.bands.includes(last.b)) band.value = last.b; if (def.modes.includes(last.m)) mode.value = last.m; if (last.f) freq.value = last.f; }
+  const call = el('input', { class: 'ct-call', autocomplete: 'off', spellcheck: false, 'aria-label': TR_('Indicatif') }), rbox = el('div', { class: 'ct-rcv' }), rin = {};
+  const st = el('div', { class: 'ct-st', role: 'status' }), sn = el('div', { class: 'ct-sn' }), tbl = el('tbody'), score = el('div', { class: 'ct-score' });
+  let fields = ['rst', ...(def.rcvd && typeof def.rcvd[0] === 'string' ? def.rcvd.filter((k) => k !== 'rst') : ['nr'])], next = R.next, chkT = 0, lastChk = null;
+  const drawFields = (fl, keep) => { const old = {}; for (const [k, i] of Object.entries(rin)) old[k] = i.value; for (const k in rin) delete rin[k];
+    rbox.replaceChildren(...fl.map((k) => { rin[k] = el('input', { class: 'ct-in ct-' + k, value: keep ? old[k] ?? '' : '', autocomplete: 'off', 'aria-label': ctLab(k), style: `width:${k === 'rst' ? 60 : k === 'nr' ? 70 : k === 'loc' ? 90 : 80}px` });
+      if (k === 'rst' && !rin[k].value) rin[k].value = ctRst(mode.value);
+      rin[k].addEventListener('keydown', keys); rin[k].addEventListener('input', () => { clearTimeout(chkT); chkT = setTimeout(chk, 300); }); return el('label', { class: 'ct-f' }, el('b', {}, ctLab(k)), rin[k]); })); fields = fl; };
+  const showSn = () => { sn.replaceChildren(el('b', {}, TR_('N° envoyé') + ' : '), String(next).padStart(3, '0'), el('span', { class: 'hint' }, ` · ${L.cfg.mycall} · ${Object.entries(L.cfg.sent || {}).filter(([k, v]) => v && !['zone', 'loc', 'grid'].includes(k) || (k === 'zone' && def.sent && JSON.stringify(def.sent).includes('zone'))).map(([k, v]) => `${ctLab(k)} ${v}`).join(' · ')}`)); };
+  const rcvVals = () => { const o = {}; for (const [k, i] of Object.entries(rin)) { const v = i.value.trim().toUpperCase(); if (v) o[k] = v; } return o; };
+  async function chk() {
+    const c = call.value.trim().toUpperCase(); if (c.length < 3) { st.replaceChildren(); st.className = 'ct-st'; return; }
+    try { const r = await jpost(`/api/contest/logs/${logId}/check`, { call: c, band: band.value, mode: mode.value, rcv: rcvVals() }); lastChk = r;
+      if (r.rcvd && r.rcvd.join() !== fields.join()) drawFields(r.rcvd, true);
+      // échange déjà reçu de cette station (autre bande) : prérempli comme N1MM
+      if (r.last) for (const [k, v] of Object.entries(r.last)) if (rin[k] && !rin[k].value && !['nr', 'rst'].includes(k)) rin[k].value = v;
+      st.className = 'ct-st' + (r.dupe ? ' dupe' : r.newMults.length ? ' mult' : '');
+      st.replaceChildren(r.dupe ? el('b', {}, `⚠ ${TR_('DOUBLON')} — ${r.dupe.band} ${r.dupe.mode} ${String(r.dupe.ts).slice(11, 16)}`) : el('b', {}, r.newMults.length ? `★ ${TR_('Nouveau multi')} : ${r.newMults.join(', ')}` : `${r.pts} pt${r.pts > 1 ? 's' : ''}`),
+        el('span', {}, ` · ${r.him.country || '?'} · ${r.him.cont || ''} · CQ ${r.him.cqz || '?'} · ITU ${r.him.ituz || '?'}${r.km != null ? ` · ${Math.round(r.km)} km` : ''}${r.worked.length ? ` · ${TR_('déjà contacté')} : ${r.worked.map((w) => w.band + ' ' + w.mode).join(', ')}` : ''}`));
+    } catch (e) { st.textContent = e.message; }
+  }
+  async function logIt() {
+    const c = call.value.trim().toUpperCase(); if (!c) return;
+    if (lastChk && lastChk.dupe && !(await new Promise((ok) => confirmWin(`${c} : ${TR_('doublon. Enregistrer quand même ?')}`, TR_('Enregistrer'), () => ok(true), () => ok(false))))) return call.focus();
+    const tc = TRX && TRX.ok ? trxCur() : null, f = +freq.value || (tc && tc.freq) || null;
+    const body = { call: c, band: band.value, mode: mode.value, freq: f, rcv: rcvVals(), snt: { rst: ctRst(mode.value) }, ts: utc.checked ? null : String(when.value).replace('T', ' ') };
+    try { const r = await jpost(`/api/contest/logs/${logId}/qso`, body); next = r.sn + 1; store.set('ctBM' + logId, { b: band.value, m: mode.value, f: freq.value });
+      clear(); refresh(); } catch (e) { alertWin(e.message); }
+  }
+  function clear() { call.value = ''; for (const [k, i] of Object.entries(rin)) i.value = k === 'rst' ? ctRst(mode.value) : ''; st.replaceChildren(); st.className = 'ct-st'; lastChk = null; showSn(); call.focus(); }
+  // clavier façon N1MM : Entrée = enregistrer, Échap = effacer, Espace = champ suivant
+  function keys(e) {
+    if (e.key === 'Enter') { e.preventDefault(); logIt(); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); clear(); }
+    else if (e.key === ' ') { e.preventDefault(); const all = [call, ...Object.values(rin)], i = all.indexOf(e.target); const n = all[(i + 1) % all.length]; n.focus(); n.select(); }
+  }
+  call.addEventListener('keydown', keys); call.addEventListener('input', () => { call.value = call.value.toUpperCase(); clearTimeout(chkT); chkT = setTimeout(chk, 250); });
+  band.onchange = mode.onchange = () => { if (rin.rst) rin.rst.value = ctRst(mode.value); chk(); };
+  async function refresh() {
+    try { R = await api('/api/contest/logs/' + logId); next = R.next; showSn();
+      tbl.replaceChildren(...R.qsos.slice(-14).reverse().map((q) => el('tr', { class: q.dupe ? 'dupe' : '', ondblclick: () => ctEditQso(logId, q, def, refresh) },
+        el('td', {}, String(q.ts).slice(11, 16)), el('td', {}, q.band), el('td', {}, q.mode), el('td', {}, el('b', {}, q.call)), el('td', {}, String(q.sn || '').padStart(3, '0')),
+        el('td', {}, Object.entries(q.rcv || {}).map(([k, v]) => v).join(' ')), el('td', {}, q.dupe ? 'D' : String(q.pts ?? '')), el('td', { class: 'hint' }, (q.mults || []).join(', ')),
+        el('td', {}, el('button', { title: TR_('Supprimer'), 'aria-label': TR_('Supprimer'), onclick: () => confirmWin(`${TR_('Supprimer le QSO avec')} ${q.call} ?`, TR_('Supprimer'), async () => { await api('/api/contest/qso/' + q.id, { method: 'DELETE' }); refresh(); }) }, '✖')))));
+      const s = R.score; score.replaceChildren(el('b', {}, `${TR_('Score')} : ${s.score.toLocaleString()}`), ` · ${s.qso} QSO · ${s.pts} pts · ${s.mults} ${TR_('multis')}`);
+    } catch (e) { score.textContent = e.message; }
+  }
+  drawFields(fields); showSn();
+  const w = makeWin(id, `${TR_('Contest')} — ${L.name} — ${L.cfg.mycall}`, el('div', { class: 'ct-entry' },
+    el('div', { class: 'ct-top' }, el('label', {}, el('b', {}, TR_('Bande') + ' '), band), el('label', {}, el('b', {}, 'Mode '), mode), el('label', {}, el('b', {}, 'kHz '), freq),
+      el('label', { class: 'chk' }, utc, ' ', TR_('Heure UTC actuelle')), when, el('span', { style: 'flex:1' }), score),
+    el('div', { class: 'ct-row' }, el('label', { class: 'ct-f' }, el('b', {}, TR_('Indicatif')), call), rbox), sn, st,
+    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: logIt }, '✔ ' + TR_('Enregistrer (Entrée)')), el('button', { onclick: clear }, TR_('Effacer (Échap)')),
+      el('button', { onclick: () => winContestScore(logId) }, '📊 ' + TR_('Score')), el('button', { onclick: () => ctCabrillo(logId, def) }, '📄 ' + (def.edi ? 'EDI / Cabrillo' : 'Cabrillo')),
+      el('button', { onclick: () => ctCopy(logId) }, '➜ ' + TR_('Copier au carnet')), el('button', { onclick: () => winContestCfg(logId) }, '⚙')),
+    el('table', { class: 'ct-tab' }, el('thead', {}, el('tr', {}, ...[TR_('UTC'), TR_('Bande'), 'Mode', TR_('Indicatif'), TR_('Env.'), TR_('Reçu'), 'Pts', TR_('Multis'), ''].map((t) => el('th', {}, t)))), tbl),
+    el('div', { class: 'hint' }, TR_('Entrée : enregistrer · Échap : effacer · Espace : champ suivant · double-clic sur un QSO : modifier'))), { w: 900, x: 120, y: 40 });
+  w.win.ctRefresh = refresh;
+  refresh(); call.focus();
+  // fréquence / mode suivis sur le transceiver (CAT), comme N1MM
+  const follow = setInterval(() => { if (!wins.has(id)) return clearInterval(follow); if (typeof TRX === 'undefined' || !TRX.ok) return; const c = trxCur(); if (!c.freq) return;
+    freq.value = Math.round(c.freq * 10) / 10; const b = bandOf(c.freq); if (b && def.bands.includes(b)) band.value = b;
+    const m = trxLogMode(c.mode); if (m && def.modes.includes(m)) mode.value = m; }, 1000);
+}
+// double-clic sur un QSO de contest : correction
+function ctEditQso(logId, q, def, done) {
+  const id = 'ctqso' + q.id; if (wins.has(id)) closeWin(id);
+  const i = (v, w) => el('input', { value: v ?? '', style: `width:${w || 90}px` }), c = i(q.call, 120), ts = i(String(q.ts).slice(0, 16), 140), b = i(q.band, 70), m = i(q.mode, 70), f = i(q.freq, 90), n = i(q.sn, 60), rf = {};
+  const keys = [...new Set([...Object.keys(q.rcv || {}), 'rst'])];
+  makeWin(id, `${TR_('Modifier le QSO')} ${q.call}`, el('div', { class: 'ct-form' }, el('label', {}, el('b', {}, TR_('Indicatif') + ' :'), c), el('label', {}, el('b', {}, 'UTC :'), ts), el('label', {}, el('b', {}, TR_('Bande') + ' :'), b), el('label', {}, el('b', {}, 'Mode :'), m), el('label', {}, el('b', {}, 'kHz :'), f), el('label', {}, el('b', {}, TR_('N° envoyé') + ' :'), n),
+    ...keys.map((k) => el('label', {}, el('b', {}, ctLab(k) + ' :'), (rf[k] = i((q.rcv || {})[k])))),
+    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: async () => { const rcv = {}; for (const [k, x] of Object.entries(rf)) if (x.value.trim()) rcv[k] = x.value.trim().toUpperCase();
+      try { await jpost('/api/contest/qso/' + q.id, { call: c.value.trim(), ts: ts.value.trim().replace('T', ' ').padEnd(19, ':00').slice(0, 19), band: b.value.trim(), mode: m.value.trim().toUpperCase(), freq: +f.value || null, sn: +n.value || null, rcv }, 'PUT'); closeWin(id); done && done(); } catch (e) { alertWin(e.message); } } }, '✔ ' + TR_('Enregistrer')), el('button', { onclick: () => closeWin(id) }, 'Ferme'))), { w: 420, x: 300, y: 120 });
+}
+// Contest › Score : par bande, multis par type
+async function winContestScore(logId) {
+  logId = logId || CT.cur; if (!logId) return winContestLogs();
+  const id = 'ctscore'; let R; try { R = await api('/api/contest/logs/' + logId); } catch (e) { return alertWin(e.message); }
+  const s = R.score, body = el('div', {}, el('h3', {}, R.log.name), el('table', { class: 'ct-tab' }, el('tr', {}, ...[TR_('Bande'), 'QSO', 'Pts', TR_('Multis')].map((t) => el('th', {}, t))),
+    ...Object.entries(s.bands).map(([b, v]) => el('tr', {}, el('td', {}, b), el('td', {}, String(v.qso)), el('td', {}, String(v.pts)), el('td', {}, String(v.mult)))),
+    el('tr', { class: 'tot' }, el('td', {}, el('b', {}, TR_('Total'))), el('td', {}, el('b', {}, String(s.qso))), el('td', {}, el('b', {}, String(s.pts))), el('td', {}, el('b', {}, String(s.mults))))),
+    s.byMult.length ? el('p', {}, s.byMult.map((m) => `${m.name} : ${m.n}`).join(' · ')) : '', el('p', { class: 'ct-big' }, `${TR_('Score')} : ${s.score.toLocaleString()}`),
+    el('p', { class: 'hint' }, TR_('Score indicatif, calculé selon la fiche du contest : l’organisateur fait foi après contrôle des logs.')));
+  if (wins.has(id)) closeWin(id);
+  const w = makeWin(id, TR_('Score du contest'), body, { w: 420, x: 640, y: 60 }); w.win.ctLog = logId;
+}
+// Cabrillo (ou EDI pour les contests VHF IARU R1) : téléchargement
+function ctCabrillo(logId, def) {
+  const go = (edi) => { const a = el('a', { href: `/api/contest/logs/${logId}/cabrillo${edi ? '?edi=1' : ''}`, download: '' }); document.body.append(a); a.click(); a.remove(); };
+  if (!def || !def.edi) return go(false);
+  const id = 'ctcab'; makeWin(id, TR_('Fichier du log'), el('div', {}, el('p', {}, TR_('Les contests VHF/UHF de l’IARU Région 1 demandent le format EDI.')),
+    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: () => { closeWin(id); go(true); } }, 'EDI (REG1TEST)'), el('button', { onclick: () => { closeWin(id); go(false); } }, 'Cabrillo'), el('button', { onclick: () => closeWin(id) }, 'Ferme'))), { w: 420, x: 380, y: 140 });
+}
+async function ctCopy(logId) {
+  logId = logId || CT.cur; if (!logId) return winContestLogs();
+  confirmWin(TR_('Copier les QSO de ce contest (pas encore copiés) dans le carnet de trafic ouvert ?'), TR_('Copier'), async () => {
+    try { const r = await jpost(`/api/contest/logs/${logId}/copy`, {}); infoWin(`${r.copied} ${TR_('QSO copiés dans le carnet')} ${r.carnet}${r.dups ? ` · ${r.dups} ${TR_('déjà présents')}` : ''}`); load(); } catch (e) { alertWin(e.message); } });
+}
+// Contest › Configuration du log : catégories Cabrillo, échange envoyé, copie automatique
+async function winContestCfg(logId) {
+  logId = logId || CT.cur; if (!logId) return winContestLogs();
+  const id = 'ctcfg'; if (wins.has(id)) closeWin(id);
+  let R; try { R = await api('/api/contest/logs/' + logId); } catch (e) { return alertWin(e.message); }
+  const c = R.log.cfg, fl = {}, keys = ['mycall', 'loc', 'op', 'assisted', 'band', 'power', 'tx', 'overlay', 'time', 'email', 'name', 'club', 'location', 'operators', 'soapbox', 'watts', 'antenna'];
+  const LBL = { mycall: 'Indicatif', loc: 'Locator', op: 'Opérateur', assisted: 'Assistance', band: 'Bande', power: 'Puissance', tx: 'Émetteurs', overlay: 'Overlay', time: 'Catégorie de temps', email: 'E-mail', name: 'Nom', club: 'Club', location: 'Location', operators: 'Opérateurs', soapbox: 'Commentaire', watts: 'Puissance (W)', antenna: 'Antenne' };
+  const sent = {}; for (const [k, v] of Object.entries(c.sent || {})) sent[k] = el('input', { value: v ?? '', style: 'width:90px' });
+  const addr = el('textarea', { rows: 3, style: 'width:100%' }, c.address || ''), ac = el('input', { type: 'checkbox', checked: !!c.autoCopy });
+  makeWin(id, `${TR_('Configuration du log')} — ${R.log.name}`, el('div', { class: 'ct-form' }, ...keys.map((k) => el('label', {}, el('b', {}, TR_(LBL[k]) + ' :'), (fl[k] = el('input', { value: c[k] ?? '', style: 'width:180px' })))),
+    el('label', { style: 'grid-column:1/-1' }, el('b', {}, TR_('Adresse') + ' :'), addr), el('div', { style: 'grid-column:1/-1' }, el('b', {}, TR_('Échange envoyé') + ' : '), ...Object.entries(sent).map(([k, i]) => el('label', { class: 'ct-f' }, ctLab(k) + ' ', i))),
+    el('label', { class: 'chk', style: 'grid-column:1/-1' }, ac, ' ', TR_('Copier aussi chaque QSO dans le carnet de trafic ouvert')),
+    el('div', { class: 'wbtns', style: 'grid-column:1/-1' }, el('button', { class: 'ok', onclick: async () => { const cfg = {}; for (const [k, i] of Object.entries(fl)) cfg[k] = i.value.trim(); cfg.address = addr.value; cfg.autoCopy = ac.checked; cfg.sent = {}; for (const [k, i] of Object.entries(sent)) cfg.sent[k] = i.value.trim().toUpperCase();
+      try { await jpost('/api/contest/logs/' + logId, { cfg }, 'PUT'); closeWin(id); if (wins.has('ctentry')) winContestEntry(logId); } catch (e) { alertWin(e.message); } } }, '✔ ' + TR_('Enregistrer')), el('button', { onclick: () => closeWin(id) }, 'Ferme'))), { w: 640, x: 260, y: 60 });
+}
+async function ctRules(logId) { logId = logId || CT.cur; if (!logId) return winContestNew(); try { const R = await api('/api/contest/logs/' + logId); if (R.def.url) window.open(R.def.url, '_blank', 'noopener'); else alertWin(TR_('Pas de lien vers le règlement pour ce contest.')); } catch (e) { alertWin(e.message); } }
+// un QSO ajouté ailleurs (autre onglet / appareil) : fenêtres contest rafraîchies
+setTimeout(() => clusterSubs.add((ev, d) => { if (ev !== 'contest') return; const w = wins.get('ctentry'); if (w && w.ctRefresh && d.log === CT.cur) { clearTimeout(w.ctT); w.ctT = setTimeout(w.ctRefresh, 300); } if (wins.has('ctscore')) { clearTimeout(CT.sT); CT.sT = setTimeout(() => winContestScore(d.log), 500); } }), 0);
 
 // Outils › QO-100 : fréquence IF du transverter (432 540 kHz) → fréquence montante (2 400 040 kHz), pour les QSO qui arrivent et ceux du carnet
 async function winQoIf() {
@@ -2439,7 +2650,7 @@ let clusterES = null; const clusterSubs = new Set();
 function clusterStream() {
   if (clusterES) return clusterES;
   clusterES = new EventSource('/api/cluster/stream');
-  for (const ev of ['spot', 'line', 'state', 'wsjtx', 'wsjtxst', 'wsjtxclr', 'udplog', 'olog', 'qslsync', 'refdata', 'carnet', 'pending']) clusterES.addEventListener(ev, (e) => { const d = JSON.parse(e.data); for (const f of clusterSubs) f(ev, d); });
+  for (const ev of ['spot', 'line', 'state', 'wsjtx', 'wsjtxst', 'wsjtxclr', 'udplog', 'olog', 'qslsync', 'refdata', 'carnet', 'pending', 'contest']) clusterES.addEventListener(ev, (e) => { const d = JSON.parse(e.data); for (const f of clusterSubs) f(ev, d); });
   return clusterES;
 }
 // enregistrement en temps réel (WSJT-X, JTDX, MSHV, JS8Call, DM780 / N1MM) : le carnet se recharge quand un QSO arrive
@@ -7380,6 +7591,12 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.46'),
+    el('ul', {}, ['Nouveau menu Contest, comme N1MM : un log séparé par contest (Contest › Nouveau log de contest…), avec indicatif, locator, catégories Cabrillo et échange envoyé',
+      'Bibliothèque de contests avec résumé du règlement et lien vers le règlement officiel : CQ WW (SSB, CW, RTTY), CQ WPX, CQ 160, ARRL DX, ARRL 10 m, IARU HF, WAE, RSGB IOTA, EU HF Championship, UBA DX (SSB, CW), ON Contest (80/40 m, 2 m, 6 m), UBA Spring Contest, WAG, DARC 10 m, DARC XMAS, HA DX, SP DX, PACC, IARU R1 50 / 144 MHz / UHF, Marconi, WW Digi, ARRL RTTY Roundup, et deux contests génériques',
+      'Import des fichiers .udc de N1MM (User Defined Contests) pour les autres contests',
+      'Fenêtre de saisie rapide : n° de série automatique, échange selon l’indicatif (ex. section UBA pour les ON), alerte DOUBLON, « Nouveau multi », pays / zones / distance, fréquence et mode suivis sur le transceiver ; Entrée = enregistrer, Échap = effacer, Espace = champ suivant',
+      'Score en direct par bande (points, multis), export Cabrillo (et EDI pour les contests VHF de l’IARU Région 1), copie des QSO vers le carnet de trafic (automatique en option)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.45'),
     el('ul', {}, ['Aide › Contenu (guide, 7 langues) : les nouveautés du jour sont décrites dans leurs chapitres — filtres Heure / Frequ et Ferme (chap. 4), filtres du DX-Cluster (chap. 8), QO-100 avec transverter (chap. 9), LoTW par carnet, lieux de station, « Renvoyer… » et TQSL sur le serveur (chap. 12)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.44'),
