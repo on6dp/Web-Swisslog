@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '3.48'; // à augmenter à chaque mise à jour publiée
+const VERSION = '3.49'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-17'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -937,6 +937,31 @@ function awinfoUpdate(tables) {
     } finally { fs.rm(tmp, { force: true }, () => {}); }
   });
 }
+// numéros de membre (C_SPn) et références (P_DIPL_n) d'un indicatif, d'après les tables d'information des statistiques de membres (INF_AGCW, INF_EPC…)
+let memDefsCache = { t: 0, defs: [] };
+function memberDefsCached() { if (Date.now() - memDefsCache.t > 60000) { let defs = []; try { defs = memberDefsAll().filter((d) => d.present); } catch (_) {} memDefsCache = { t: Date.now(), defs }; } return memDefsCache.defs; }
+function memberValues(call) {
+  const C = String(call || '').toUpperCase().trim(), out = {}; if (C.length < 3) return out;
+  const parts = C.split('/'), base = parts.length === 1 ? C : parts.reduce((a, b) => (b.length > a.length ? b : a), '');
+  let s; try { s = sdbOpen(); } catch (_) { return out; }
+  for (const d of memberDefsCached()) {
+    try { const r = s.prepare(`SELECT ${d.key ? `"${d.key.replace(/"/g, '')}"` : "'Y'"} AS v FROM "${d.table.replace(/"/g, '')}" WHERE UPPER(TRIM("${d.call.replace(/"/g, '')}")) IN (?, ?) LIMIT 1`).get(C, base);
+      if (r) out[d.field.startsWith('C_SP') ? 'app_swisslog_c_sp' + d.field.slice(4) : 'app_swisslog_p_dipl_' + d.field.slice(7)] = String(r.v ?? 'Y').trim() || 'Y'; } catch (_) {}
+  }
+  return out;
+}
+// nouveau QSO / QSO sauvé : numéros de membre ajoutés au QSO (champs vides) et à la fiche Callbook de la station (C_SPn)
+function memberFill(q) {
+  if (!q || !q.call) return q;
+  const m = memberValues(q.call); if (!Object.keys(m).length) return q;
+  let x = {}; try { x = typeof q.extra === 'string' ? JSON.parse(q.extra || '{}') || {} : { ...(q.extra || {}) }; } catch (_) { x = {}; }
+  let ch = false; for (const [k, v] of Object.entries(m)) if (!x[k]) { x[k] = v; ch = true; }
+  if (ch) q.extra = JSON.stringify(x);
+  try { const call = String(q.call).toUpperCase(), row = db.prepare('SELECT extra FROM callbook WHERE call = ?').get(call); let cx = {}; try { cx = JSON.parse((row || {}).extra || '{}') || {}; } catch (_) {}
+    let cc = false; for (const [k, v] of Object.entries(m)) if (k.startsWith('app_swisslog_c_sp')) { const ck = 'c_sp' + k.slice(17); if (!cx[ck]) { cx[ck] = v; cc = true; } }
+    if (cc) db.prepare('INSERT INTO callbook(call, extra) VALUES(?, ?) ON CONFLICT(call) DO UPDATE SET extra=excluded.extra').run(call, JSON.stringify(cx)); } catch (_) {}
+  return q;
+}
 function memberUpdate(names) {
   return qsync.run('member', async (j) => {
     const defs = memberDefsAll().filter((d) => names.includes(d.name) && d.present), s = sdbOpen();
@@ -1253,7 +1278,7 @@ function qoIfFix(q) { const f = +q.freq, r = f && qoIfRule(f); if (!r) return fa
   q.freq = Math.round(f + r.off); q.band = bandOf(q.freq) || '13cm'; q.prop_mode = 'SAT'; q.sat_name ||= 'QO-100'; return true; }
 function logRealtime(q, src, o = {}) {
   try {
-    if (!q || !q.call || !q.qso_date) return { error: 'CALL ou QSO_DATE manquant' }; q.call = String(q.call).toUpperCase(); if (q.freq) q.freq = Math.round(+q.freq * 1e4) / 1e4; if (src !== 'mirror') qoIfFix(q); enrich(q);
+    if (!q || !q.call || !q.qso_date) return { error: 'CALL ou QSO_DATE manquant' }; q.call = String(q.call).toUpperCase(); if (q.freq) q.freq = Math.round(+q.freq * 1e4) / 1e4; if (src !== 'mirror') { qoIfFix(q); memberFill(q); } enrich(q);
     const s = (t) => { t = String(t || '').replace(/:/g, '').padEnd(6, '0'); return +t.slice(0, 2) * 3600 + +t.slice(2, 4) * 60 + +t.slice(4, 6); };
     if (!o.d && !dbName) { fs.appendFileSync(PENDING, rowToAdif(q) + '\n'); sse('pending', { n: pendingCount(), call: q.call }); return { pending: true }; } // aucun carnet ouvert : mis en attente
     const D = o.d || db, ins = o.ins || insertStmt; // o.d / o.ins : un autre carnet que celui qui est ouvert (synchronisation)
@@ -2451,6 +2476,7 @@ const server = http.createServer(async (req, res) => {
       const q = enrich(JSON.parse((await readBody(req)).toString('utf8')));
       if (!q.call || !q.qso_date) return send(res, 400, { error: 'Indicatif et date obligatoires' });
       q.call = q.call.toUpperCase();
+      memberFill(q);
       const r = insertStmt.run(bindRow(q)); onlineUpload(Number(r.lastInsertRowid));
       mirrorKick('qso'); return send(res, 200, { id: Number(r.lastInsertRowid) });
     }
@@ -2483,6 +2509,8 @@ const server = http.createServer(async (req, res) => {
     if (m && req.method === 'GET') return send(res, 200, db.prepare('SELECT * FROM qso WHERE id=?').get(+m[1]) || {});
     if (m && req.method === 'PUT') {
       const q = JSON.parse((await readBody(req)).toString('utf8'));
+      // Sauve : numéros de membre des clubs ajoutés s'ils manquent (listes de membres chargées)
+      if ('extra' in q || 'call' in q) { const cur = db.prepare('SELECT call, extra FROM qso WHERE id = ?').get(+m[1]); if (cur) { const ex0 = 'extra' in q ? q.extra : cur.extra, t = memberFill({ call: q.call || cur.call, extra: ex0 }); if (t.extra !== ex0) q.extra = t.extra; } }
       const set = FIELDS.filter((f) => f in q);
       if (!set.length) return send(res, 400, { error: 'rien à modifier' });
       const o = { id: +m[1] }; for (const f of set) o[f] = q[f] === '' ? null : q[f];

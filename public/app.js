@@ -3523,6 +3523,7 @@ function qsoForm(mode, data = {}) {
     return el('div', { class: 'refcell' }, i, el('button', { class: 'refbtn', type: 'button', title: TR_('Liste des régions du pays'), 'aria-label': TR_('Liste des régions du pays'), onclick: (e) => { e.stopPropagation(); refPopup(i, TR_('Région'), '', false, rgSrc); } }, '▾')); };
   // S/Région : liste des sous-régions du pays (OH COUNTIES, DOK, US_COUNTIES, WABP…) d'après les statistiques de Swisslog sur P_SUB_REGION
   const subSrc = (text) => api('/api/subregions?' + new URLSearchParams({ dx: (out.dxcc && out.dxcc.value) || '', call: (f.call && f.call.value) || '', date: (f.qso_date && normDate(f.qso_date.value).v.split('/').reverse().join('-')) || '', region: (f['x:state'] && f['x:state'].value) || '', q: text, limit: 400 }));
+  let rgLab = null, subLab = null; // libellés Région / S/Région : « State » / « County » pour les USA, « JCC# » pour le Japon (comme Swisslog) — : « JCC# » pour le Japon, « County » pour les USA (comme Swisslog)
   const subRg = () => { const i = xin('cnty', { 'aria-label': 'Sous-région', title: TR_('Sous-région : tapez (liste dès 2 caractères) ou cliquez sur ▾') }); refPicker(i, TR_('S/Région'), () => (out.dxcc && out.dxcc.value) || '', subSrc);
     return el('div', { class: 'refcell' }, i, el('button', { class: 'refbtn', type: 'button', title: TR_('Liste des sous-régions du pays'), 'aria-label': TR_('Liste des sous-régions du pays'), onclick: (e) => { e.stopPropagation(); refPopup(i, TR_('S/Région'), (out.dxcc && out.dxcc.value) || '', false, subSrc); } }, '▾')); };
   const sel = (k, opts, v, a = {}) => (f[k] = el('select', { 'aria-label': a['aria-label'] || k, ...a }, opts.map((o) => el('option', { value: o, selected: o === v }, o))));
@@ -3565,7 +3566,7 @@ function qsoForm(mode, data = {}) {
     L('Distance:'), el('div', { class: 'pair' }, ro('km', { 'aria-label': 'Distance' }), L('L.P'), ro('kmLp', { 'aria-label': 'Distance long path' })),
     L('Azimut:'), el('div', { class: 'pair' }, ro('az', { 'aria-label': 'Azimut' }), L('L.P'), ro('azLp', { 'aria-label': 'Azimut long path' })),
     L('Dif. Heure:'), ro('utc', { 'aria-label': 'Différence horaire' }), L('DXCC:'), ro('dxcc', { 'aria-label': 'Préfixe DXCC' }),
-    L('Région:'), rgField(), L('S/Région:'), subRg(),
+    (rgLab = L('Région:')), rgField(), (subLab = L('S/Région:')), subRg(),
     L('IOTA:'), inp('iota', { class: 'up', 'aria-label': 'IOTA' }), L('WWFF:'), inp('wwff', { class: 'up', 'aria-label': 'WWFF' }),
     L('ITU:'), el('div', { class: 'pair' }, inp('ituz', { class: 'num', 'aria-label': 'Zone ITU' }), L('WAZ:'), inp('cqz', { class: 'num', 'aria-label': 'Zone WAZ' })),
     L('WAE:'), el('div', { class: 'pair' }, ro('wae', { 'aria-label': 'WAE' }), L('WPX:'), ro('wpx', { 'aria-label': 'WPX' }), L('Incomplet'), inc),
@@ -3793,6 +3794,7 @@ function qsoForm(mode, data = {}) {
         if (force || !f.cqz.value) f.cqz.value = e.cqz;
         if (force || !f.ituz.value) f.ituz.value = e.ituz;
         out.utc.value = (e.utc - 1).toFixed(1); out.dxcc.value = e.pfx; out.wae.value = e.pfx;
+        { const us = /^(K|KL|KH6)$/i.test(e.pfx || ''); if (rgLab) rgLab.textContent = us ? 'State:' : 'Région:'; if (subLab) subLab.textContent = /^JA$/i.test(e.pfx || '') ? 'JCC#:' : us ? 'County:' : /^(F|TK)$/i.test(e.pfx || '') ? 'Dept:' : 'S/Région:'; }
       }
       rgItems = r.regions || [];
       if (mode === 'add' && r.region && !f['x:state'].value) f['x:state'].value = r.region;
@@ -7604,6 +7606,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.49'),
+    el('ul', {}, ['Numéros de membre des clubs (AGCW, CWOPS, EPC, FT8DMC…) et références des diplômes trouvés dans les listes de membres : enregistrés automatiquement dans chaque nouveau QSO (fenêtre Ajout, JTDX-ON / WSJT-X / API) et à chaque Sauve, ainsi que dans la fiche Callbook de la station — les statistiques de membres comptent le QSO tout de suite', 'Ajout / Edition de QSO : pour une station américaine (USA, Alaska, Hawaï), « Région » devient « State » et « S/Région » devient « County » ; pour une station japonaise, « S/Région » devient « JCC# » ; pour une station française (F, TK), « Dept »'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.48'),
     el('ul', {}, ['Ajout / Edition de QSO, onglet Station › Adresse : nom, rue, code, ville, région et pays sont repris de la fiche CallBook (QRZ…) — automatiquement si l’adresse est vide, et par « Copie » / « Copie tout » de l’onglet Callbook ; enregistrés avec le QSO (Sauve)', '🎨 Couleurs d’une fenêtre : la fenêtre des couleurs s’ouvre à côté de la fenêtre visée et reste au-dessus, même de l’Edition de QSO « Toujours en premier plan »', 'Ajout / Edition de QSO : si la ville ou le locator ne correspondent plus au QTH de la station (« Nom QTH »), la question « nouveau QTH ? » est posée à la sauvegarde avec un nouveau nom proposé ; sans nom tapé, le QTH connu qui correspond (ville et locator) est repris au lieu du premier', 'Ajout / Edition de QSO : le contenu des champs est en gras', 'Locator : quand le CallBook (QRZ…) donne un locator plus précis qui prolonge celui du QSO (ex. KO84 venu de FT8 → KO84UF), le locator entier est repris — par « Copie », par la copie automatique et pour les QSO reçus de JTDX-ON / WSJT-X'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.46'),
