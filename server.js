@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '3.83'; // à augmenter à chaque mise à jour publiée
+const VERSION = '3.84'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-17'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -277,6 +277,7 @@ function openDb(name) {
   try { const n = db.prepare("UPDATE qso SET prop_mode = COALESCE(NULLIF(prop_mode, ''), 'SAT'), sat_name = COALESCE(NULLIF(sat_name, ''), 'QO-100') WHERE freq >= 2400000 AND (IFNULL(prop_mode, '') = '' OR IFNULL(sat_name, '') = '')").run().changes; if (n) console.log(`QO-100 : ${n} QSO complétés (SAT / QO-100)`); } catch (e) { console.log('QO-100 : ' + e.message); }
   insertStmt = db.prepare(`INSERT INTO qso (${cols}) VALUES (${FIELDS.map((f) => ':' + f).join(',')})`);
   try { ensureUids(db); } catch (e) { console.log('identifiants des QSO : ' + e.message); }
+  setTimeout(() => { if (dbName === name) try { dxccUpperFix(db); } catch (_) {} }, 0);
   setTimeout(() => { if (dbName === name) try { convert5118(db); } catch (e) { console.log('Swisslog 5.118 (DEE / LLOTA) : ' + e.message); } }, 0); // après le démarrage (base des statistiques prête)
   fs.writeFileSync(CURRENT, name);
   try { sse('carnet', { name, pending: pendingCount() }); } catch (_) {} // toutes les pages ouvertes (autres onglets, autres appareils) suivent le changement de carnet
@@ -827,14 +828,27 @@ function onlineUpload(id, only, tries = 0, carnet = dbName) {
       const show = r.filter((x) => !later.includes(x)).map((x) => (tries && x.ok ? { ...x, msg: x.msg + ` (${tries + 1}e essai)` } : !x.ok && tries ? { ...x, msg: x.msg + ` — ${tries + 1} essais` } : x));
       if (show.length) sse('olog', { id, call: q.call, carnet, results: show }); }).catch(() => {}); } catch (_) {} }
 // Outils › Club Log › Définir le DXCC à partir de Club Log : DXCC, pays, continent, zone CQ de chaque QSO selon Club Log (API dxcc, clé API requise)
+// DXCC du QSO d'après le log (numéro ADIF s'il est là, sinon la base des pays de Swisslog à la date du QSO) et nom anglais d'un DXCC (« Belgium », pas « BELGIUM »)
+function dxccLocal(q) { if (+q.dxcc) return +q.dxcc; try { const r = swlctry.ok ? swlctry.lookup(q.call, q.qso_date) : null; return (r && +r.code) || 0; } catch (_) { return 0; } }
+function dxccName(code, fb) { try { if (swlctry.ok) { const r = swlctry.db().prepare('SELECT s.STR name FROM DXCC_TAB d JOIN CTRY_STR_TAB s ON s.STRID = d.DXCC_NAME AND s.LANGUAGEID = 2 WHERE d.DXCC_CODE = ? ORDER BY d.DELETED LIMIT 1').get(+code); if (r && r.name) return r.name; } } catch (_) {}
+  return String(fb || '').toLowerCase().replace(/(^|[\s(&/-])([a-z])/g, (m, a, b) => a + b.toUpperCase()); }
+// réparation (3.84) : les pays écrits en MAJUSCULES par « Définir le DXCC à partir de Club Log » reprennent leur nom habituel
+function dxccUpperFix(D) { try { const rows = D.prepare("SELECT id, dxcc, country FROM qso WHERE dxcc > 0 AND country <> '' AND country = UPPER(country) AND country GLOB '*[A-Z][A-Z][A-Z]*' AND json_extract(CASE WHEN json_valid(extra) THEN extra END, '$.app_on6dplog_clublog_dxcc') = 'Y'").all();
+  if (!rows.length) return 0; const up = D.prepare('UPDATE qso SET country = ? WHERE id = ?'); let n = 0; D.exec('BEGIN'); try { for (const r of rows) { const nm = dxccName(r.dxcc, r.country); if (nm && nm !== r.country) { up.run(nm, r.id); n++; } } D.exec('COMMIT'); } catch (e) { D.exec('ROLLBACK'); throw e; }
+  if (n) console.log(`${n} pays remis en minuscules (DXCC Club Log)`); return n; } catch (_) { return 0; } }
 function clublogDxcc(o) {
   return qsync.run('cldxcc', async (j) => {
     const c = olog.conf().clublog; if (!c.apikey && !c.token) throw new Error('Club Log : collez votre Token (cl_…) dans Options › Carnets de trafic en ligne › CLUBLOG (à créer dans Club Log › Settings › API)');
     const w = [], a = {}; if (o.mode === 'never') w.push("IFNULL(json_extract(CASE WHEN json_valid(extra) THEN extra END, '$.app_on6dplog_clublog_dxcc'), '') = ''");
     if (o.mode === 'range') { if (o.from) { w.push('qso_date >= :f'); a.f = o.from; } if (o.to) { w.push('qso_date <= :t'); a.t = o.to; } }
     const rows = db.prepare(`SELECT id, call, qso_date, time_on, dxcc, country, cont, cqz, extra FROM qso ${w.length ? 'WHERE ' + w.join(' AND ') : ''} ORDER BY qso_date, time_on`).all(a);
-    j.say(`${rows.length} QSO à vérifier auprès de Club Log…`); j.fixed = []; let fails = 0;
-    const up = db.prepare('UPDATE qso SET dxcc=?, country=?, cont=?, cqz=?, extra=? WHERE id=?'), mark = db.prepare('UPDATE qso SET extra=? WHERE id=?');
+    j.say(`${rows.length} QSO à vérifier auprès de Club Log…`); j.fixed = []; j.filled = 0; let fails = 0; dxccUpperFix(db);
+    const up = db.prepare('UPDATE qso SET dxcc=?, country=?, cont=?, cqz=?, extra=? WHERE id=?'), mark = db.prepare('UPDATE qso SET extra=? WHERE id=?'), fill = db.prepare('UPDATE qso SET dxcc=?, extra=? WHERE id=?');
+    // vrai changement de DXCC seulement : un QSO sans numéro DXCC mais du bon pays reçoit juste le numéro (son nom de pays ne change pas)
+    const apply = (q, x, code, name, cont, cqz) => { const loc = dxccLocal(q);
+      if (code === loc) { if (!+q.dxcc) { fill.run(code, JSON.stringify(x), q.id); j.filled++; } else mark.run(JSON.stringify(x), q.id); return null; }
+      const nm = dxccName(code, name); up.run(code, nm, cont || q.cont, cqz || q.cqz, JSON.stringify(x), q.id);
+      return `${q.call}  ${q.qso_date}  ${q.country || '?'} (${loc || '-'})  →  ${nm} (${code})`; };
     if (c.token) { // API moderne : 100 indicatifs d'une même date par requête (500 requêtes / jour = 50 000 QSO / jour au plus)
       const api = olog.clublogApi(c), byDate = new Map(); for (const q of rows) { const k = String(q.qso_date || ''); if (!byDate.has(k)) byDate.set(k, []); byDate.get(k).push(q); }
       const chunks = []; for (const [d, l] of byDate) for (let i = 0; i < l.length; i += 100) chunks.push([d, l.slice(i, i + 100)]);
@@ -866,11 +880,10 @@ function clublogDxcc(o) {
         }
         part.forEach((q, k) => { if (!res[k]) return; const r = dxccOf(res[k]); let x = {}; try { x = JSON.parse(q.extra || '{}') || {}; } catch (_) {}
           if (!r.dxcc) { j.errors.push({ call: q.call, date: q.qso_date, msg: r.status || 'indicatif non reconnu par Club Log' }); return; } x.app_on6dplog_clublog_dxcc = 'Y';
-          if (r.dxcc !== +q.dxcc) { up.run(r.dxcc, r.name || q.country, r.cont || q.cont, r.cqz || q.cqz, JSON.stringify(x), q.id); const t = `${q.call}  ${q.qso_date}  ${q.country || '?'} (${q.dxcc || '-'})  →  ${r.name} (${r.dxcc})`; j.fixed.push(t); j.qsl.push({ id: q.id, call: q.call, date: q.qso_date, band: '', mode: '', qsl: '' }); j.say('Corrigé : ' + t); }
-          else mark.run(JSON.stringify(x), q.id); });
+          const t = apply(q, x, +r.dxcc, r.name, r.cont, r.cqz); if (t) { j.fixed.push(t); j.qsl.push({ id: q.id, call: q.call, date: q.qso_date, band: '', mode: '', qsl: '' }); j.say('Corrigé : ' + t); } });
         done += part.length; j.pct = Math.round(done / rows.length * 100); await new Promise((r) => setTimeout(r, 1100));
       }
-      j.say(`Terminé : ${j.fixed.length} QSO corrigé(s).`); return;
+      j.say(`Terminé : ${j.fixed.length} QSO corrigé(s) (vrai changement de pays)${j.filled ? `, ${j.filled} numéro(s) DXCC ajouté(s) sans changer le pays` : ''}.`); return;
     }
     for (let i = 0; i < rows.length && !j.stop; i++) {
       const q = rows[i], dt = `${q.qso_date}T${String(q.time_on || '00:00:00').padEnd(8, ':00').slice(0, 8)}Z`;
@@ -879,13 +892,12 @@ function clublogDxcc(o) {
         if (r.status === 403) throw Object.assign(new Error(clublogErr(403, '')), { fatal: true }); // pas d'autres essais : Club Log bloquerait l'adresse du serveur
         if (!r.ok) throw new Error('HTTP ' + r.status); const d = await r.json(); fails = 0;
         let x = {}; try { x = JSON.parse(q.extra || '{}') || {}; } catch (_) {} x.app_on6dplog_clublog_dxcc = 'Y';
-        if (d && +d.DXCC && +d.DXCC !== +q.dxcc) { up.run(+d.DXCC, d.Name || q.country, d.Continent || q.cont, +d.CQZ || q.cqz, JSON.stringify(x), q.id);
-          const t = `${q.call}  ${q.qso_date}  ${q.country || '?'} (${q.dxcc || '-'})  →  ${d.Name} (${d.DXCC})`; j.fixed.push(t); j.qsl.push({ id: q.id, call: q.call, date: q.qso_date, band: '', mode: '', qsl: '' }); j.say('Corrigé : ' + t); }
-        else mark.run(JSON.stringify(x), q.id);
+        const t = d && +d.DXCC ? apply(q, x, +d.DXCC, d.Name, d.Continent, +d.CQZ) : (mark.run(JSON.stringify(x), q.id), null);
+        if (t) { j.fixed.push(t); j.qsl.push({ id: q.id, call: q.call, date: q.qso_date, band: '', mode: '', qsl: '' }); j.say('Corrigé : ' + t); }
       } catch (e) { if (e.fatal) throw e; j.errors.push({ call: q.call, date: q.qso_date, msg: e.message }); if (++fails >= 5) { j.say('Arrêt : Club Log ne répond pas (' + e.message + ').'); break; } }
       j.pct = Math.round(((i + 1) / rows.length) * 100); await new Promise((ok) => setTimeout(ok, 250));
     }
-    j.say(`Terminé : ${j.fixed.length} QSO corrigé(s).`);
+    j.say(`Terminé : ${j.fixed.length} QSO corrigé(s) (vrai changement de pays)${j.filled ? `, ${j.filled} numéro(s) DXCC ajouté(s) sans changer le pays` : ''}.`);
   });
 }
 // Outils › Club Log › Obtenir les confirmations Club Log : QSO trouvés aussi dans le log du correspondant (GET /logs/{call}/matches, paginé)

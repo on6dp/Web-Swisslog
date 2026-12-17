@@ -7772,6 +7772,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.84'),
+    el('ul', {}, ['Outils › Club Log › Définir le DXCC à partir de Club Log : seuls les QSO dont le pays change VRAIMENT sont « corrigés » — un QSO sans numéro DXCC mais du bon pays reçoit juste le numéro DXCC, sans changer son nom de pays (avant, presque tous les QSO étaient listés et leur pays passait en MAJUSCULES, ex. « Belgium » → « BELGIUM »)', 'Réparation automatique : les pays déjà passés en MAJUSCULES par cette fonction reprennent leur nom habituel (« Belgium », « Ceuta & Melilla »…)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.83'),
     el('ul', {}, ['Options › Carnets de trafic en ligne : bouton « ⬇ Reprendre les réglages du serveur » dans SWISSLOG Web sur le PC — recopie les réglages du même carnet sur le log en ligne (Club Log, eQSL, LoTW, HAMLOG, HAM365 / HRDLOG, QRZ, HamQTH, QO-100 Dx Club…), mots de passe compris, sans les afficher ; les envois automatiques restent décochés sur le PC (le serveur envoie déjà les QSO) et le chemin de TQSL du PC est gardé', 'Sécurité : le log en ligne ne donne ces réglages que pendant 10 minutes après un clic sur « 🔓 Autoriser le PC (10 min) » (même fenêtre, sur le log en ligne)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.82'),
