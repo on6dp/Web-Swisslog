@@ -520,7 +520,7 @@ body.carnet-off #st-right{display:none}
 /* statistiques : mise en page */
 .pgwin{display:flex;flex-direction:column;gap:8px}.pgpane{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pglist{height:160px;flex:none}.pgcol{display:flex;flex-direction:column;gap:6px;padding:6px}
 /* Affiche › Statistique (Ctrl+S) : tableau classique */
-.stshow.classic .stview{display:flex;flex-direction:column;overflow:hidden}.stcl-m{flex:1;min-height:0;overflow:auto}.stcl-t{flex:none;max-height:40%;overflow:auto;border-top:3px solid #1e293b}
+.stshow.classic .stview{display:flex;flex-direction:column;overflow:hidden}.stcl-m{flex:1;min-height:0;overflow:auto}.stcl-t{flex:none;max-height:40%;overflow:auto}.stcl-split{flex:none;height:7px;background:#1e293b;cursor:ns-resize;touch-action:none;border-top:2px solid #475569;border-bottom:2px solid #0f172a}.stcl-split:hover{background:#2563eb}
 .stm.classic{font:14px Consolas,"Courier New",monospace}.stm.classic td.stk.kl,.stm.classic th.stk.kl{min-width:300px;font-weight:700}.stm.classic .stg{background:#e2e8f0;color:#000;text-align:left}
 .stm.classic .stsub.vert{background:#fff;vertical-align:bottom;height:64px;padding:2px 0;width:24px}.stm.classic .stsub.vert span{writing-mode:vertical-rl;transform:rotate(180deg);display:inline-block}
 .stsearch{width:100%;font-weight:700}

@@ -5876,7 +5876,14 @@ async function winStatShow(stat, rep, opt = {}) {
   function draw() {
     if (!data) return;
     if (classic) {
-      body.innerHTML = `<div class="stcl-m">${matrixHtml(data.rows)}</div><div class="stcl-t">${totalsHtml()}</div>`;
+      body.innerHTML = `<div class="stcl-m">${matrixHtml(data.rows)}</div><div class="stcl-split" role="separator" aria-orientation="horizontal" title="${TR_('Glisser pour agrandir ou réduire le tableau des totaux')}"></div><div class="stcl-t">${totalsHtml()}</div>`;
+      // barre entre la liste et les totaux : glisser pour changer la hauteur des deux zones (gardée)
+      { const sp = body.querySelector('.stcl-split'), tt = body.querySelector('.stcl-t'), h0 = store.get('stTotH', 0); if (h0) { tt.style.maxHeight = 'none'; tt.style.height = h0 + 'px'; }
+        sp.addEventListener('pointerdown', (e) => { e.preventDefault(); sp.setPointerCapture(e.pointerId); const y0 = e.clientY, start = tt.getBoundingClientRect().height, max = body.getBoundingClientRect().height - 60;
+          const mv = (ev) => { const h = Math.max(40, Math.min(max, start - (ev.clientY - y0))); tt.style.maxHeight = 'none'; tt.style.height = h + 'px'; };
+          const up = () => { sp.removeEventListener('pointermove', mv); sp.removeEventListener('pointerup', up); store.set('stTotH', Math.round(tt.getBoundingClientRect().height)); };
+          sp.addEventListener('pointermove', mv); sp.addEventListener('pointerup', up); });
+        sp.addEventListener('dblclick', () => { tt.style.height = ''; tt.style.maxHeight = ''; store.set('stTotH', 0); }); }
       const s = body.querySelector('.stsearch'); s.value = clSearch; s.addEventListener('input', () => { clSearch = s.value; const q = s.value.trim().toUpperCase(); const trs = [...body.querySelectorAll('.stcl-m tbody tr')];
         trs.forEach((tr) => tr.classList.remove('hit')); if (!q) return; const tr = trs.find((x) => x.firstChild.textContent.toUpperCase().startsWith(q)) || trs.find((x) => x.firstChild.textContent.toUpperCase().includes(q)); if (tr) { tr.classList.add('hit'); tr.scrollIntoView({ block: 'center' }); } });
       const n = data.rows.filter((r) => r.cells), cf = n.filter((r) => r.cells.some((v) => v & 6));
@@ -7610,6 +7617,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.52'),
+    el('ul', {}, ['Statistiques (vue classique) : la barre entre la liste et le tableau des totaux se glisse pour agrandir ou réduire les deux zones en hauteur (réglage gardé ; double-clic : taille d’origine)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.51'),
     el('ul', {}, ['Au lancement de SWISSLOG Web (démarrage, puis ouverture du programme, au plus une fois par heure) : vérification d’une base des statistiques et d’une table des pays plus récentes — log en ligne : site de Swisslog ; version PC : log en ligne. Seul ce qui a changé est téléchargé, puis les numéros de membre sont mis à jour ; « Tables de référence mises à jour » s’affiche dans la barre d’état'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.50'),

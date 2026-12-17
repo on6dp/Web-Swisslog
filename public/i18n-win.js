@@ -2261,6 +2261,9 @@ Object.assign(I18N_WIN, {
 "Commentaire":["Comment", "Kommentar", "Comentario", "Commento", "Comentário", "Commentaar"],
 "Ouvrir":["Open", "Öffnen", "Abrir", "Apri", "Abrir", "Openen"],
 });
+Object.assign(I18N_WIN, {
+"Glisser pour agrandir ou réduire le tableau des totaux":["Drag to enlarge or reduce the totals table", "Ziehen, um die Summentabelle zu vergrößern oder zu verkleinern", "Arrastrar para agrandar o reducir la tabla de totales", "Trascinare per ingrandire o ridurre la tabella dei totali", "Arrastar para aumentar ou reduzir a tabela dos totais", "Slepen om de totalentabel groter of kleiner te maken"],
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire
