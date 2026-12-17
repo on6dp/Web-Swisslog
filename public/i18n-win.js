@@ -2340,6 +2340,12 @@ Object.assign(I18N_WIN, {
   "Statut LOTW:": ["LOTW status:", "LOTW-Status:", "Estado LOTW:", "Stato LOTW:", "Estado LOTW:", "LOTW-status:"],
   "Statut eQSL:": ["eQSL status:", "eQSL-Status:", "Estado eQSL:", "Stato eQSL:", "Estado eQSL:", "eQSL-status:"],
 });
+Object.assign(I18N_WIN, {
+  "Membre de :": ["Member of:", "Mitglied bei:", "Miembro de:", "Membro di:", "Membro de:", "Lid van:"],
+  "Aucun club": ["No club", "Kein Club", "Ningún club", "Nessun club", "Nenhum clube", "Geen club"],
+  "listes chargées": ["lists loaded", "Listen geladen", "listas cargadas", "liste caricate", "listas carregadas", "lijsten geladen"],
+  "Listes de membres pas encore chargées : Outils › Mettre à jour information de diplômes (internet).": ["Member lists not loaded yet: Tools › Update award information (internet).", "Mitgliederlisten noch nicht geladen: Werkzeuge › Diplominformationen aktualisieren (Internet).", "Listas de miembros aún no cargadas: Herramientas › Actualizar información de diplomas (internet).", "Elenchi soci non ancora caricati: Strumenti › Aggiorna informazioni diplomi (internet).", "Listas de membros ainda não carregadas: Ferramentas › Atualizar informação de diplomas (internet).", "Ledenlijsten nog niet geladen: Extra › Diploma-informatie bijwerken (internet)."],
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire

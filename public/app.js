@@ -3651,6 +3651,7 @@ function qsoForm(mode, data = {}) {
   const qthList = el('datalist', { id: 'qthn-' + mode }); let qths = [], lastPrev = [], qthAuto = false;
   const clock = el('div', { class: 'clock', title: 'Heure GMT (UTC)' }, '--:--:-- GMT');
   const inc = (f['x:app_on6dplog_incomplete'] = el('input', { type: 'checkbox', checked: extra.app_on6dplog_incomplete === 'Y', 'aria-label': 'Incomplet' }));
+  let memBox;
   const qthL = el('div', { class: 'qthgrid2' },
     L('Nom QTH:'), el('span', { class: 'qthnw' }, (f['x:qth_name'] = el('input', { 'aria-label': 'Nom QTH', list: 'qthn-' + mode, value: extra.qth_name || '', placeholder: 'HomeQTH', title: 'Nom du QTH de la station (HomeQTH, portable…) : choisir dans la liste ou taper un nouveau nom' })), qthList), el('span'), clock,
     L('Pays:'), inp('country', { 'aria-label': 'Pays' }), L('Continent:'), sel('cont', ['', 'EU', 'NA', 'SA', 'AF', 'AS', 'OC', 'AN'], data.cont || '', { 'aria-label': 'Continent' }),
@@ -3662,7 +3663,16 @@ function qsoForm(mode, data = {}) {
     L('IOTA:'), inp('iota', { class: 'up', 'aria-label': 'IOTA' }), L('WWFF:'), inp('wwff', { class: 'up', 'aria-label': 'WWFF' }),
     L('ITU:'), el('div', { class: 'pair' }, inp('ituz', { class: 'num', 'aria-label': 'Zone ITU' }), L('WAZ:'), inp('cqz', { class: 'num', 'aria-label': 'Zone WAZ' })),
     L('WAE:'), el('div', { class: 'pair' }, ro('wae', { 'aria-label': 'WAE' }), L('WPX:'), ro('wpx', { 'aria-label': 'WPX' }), L('Incomplet'), inc),
-    L('QSL-Manager:'), inp('qsl_via', { class: 'up', 'aria-label': 'QSL-Manager' }));
+    L('QSL-Manager:'), inp('qsl_via', { class: 'up', 'aria-label': 'QSL-Manager' }), el('span'), el('span'),
+    L('Membre de :'), (memBox = el('div', { class: 'memchips', 'aria-live': 'polite' })));
+  // clubs OM dont l'indicatif est membre (listes de membres des statistiques : AGCW, EPC, FOC, UBA…) avec le n° de membre
+  async function drawMembers() { const c = f.call.value.trim().toUpperCase(); memBox.dataset.call = c;
+    if (c.length < 3) { memBox.replaceChildren(); return; }
+    try { const [m, defs] = await Promise.all([api('/api/members?diag=1&call=' + encodeURIComponent(c)), memberStats()]); if (memBox.dataset.call !== c) return;
+      const nm = new Map(defs.map(([n, k]) => [k, n])), v = Object.entries(m.values || {}).map(([k, x]) => [nm.get(k) || k.toUpperCase(), x]).sort((a, b) => a[0].localeCompare(b[0], 'fr', { numeric: true }));
+      memBox.replaceChildren(...(v.length ? v.map(([n, x]) => el('span', { class: 'memchip', title: `${c} : membre ${n}${x && x !== 'Y' ? ' n° ' + x : ''}` }, el('b', {}, n), x && x !== 'Y' ? ' ' + x : ''))
+        : [el('span', { class: 'hint' }, m.lists ? `${TR_('Aucun club')} (${m.lists} ${TR_('listes chargées')})` : TR_('Listes de membres pas encore chargées : Outils › Mettre à jour information de diplômes (internet).'))]));
+    } catch (_) { memBox.replaceChildren(); } }
   // statistiques de références selon le pays du QSO (comme Swisslog) : liste donnée par la base des statistiques (champs P_DIPL_n), sinon liste fixe
   const statBody = el('tbody'), OLDK = Object.fromEntries(STAT_REFS); let statKeys = [], statDx;
   const drawStats = async (call) => {
@@ -3952,6 +3962,7 @@ function qsoForm(mode, data = {}) {
   };
   out.status = el('span', { class: 'qstatus', 'aria-live': 'polite' });
   f.call.addEventListener('input', () => { clearTimeout(f.call._qi); f.call._qi = setTimeout(() => followCall(f.call.value.trim()), 600); });
+  f.call.addEventListener('input', () => { clearTimeout(f.call._qm); f.call._qm = setTimeout(drawMembers, 700); }); f.call.addEventListener('change', drawMembers); setTimeout(drawMembers, 300);
   f.call.addEventListener('input', () => {
     f.call.value = f.call.value.toUpperCase();
     if (mode === 'add' && !started && f.call.value && AO().realtime) { started = true; f.time_on.value = utcNow().slice(11, 19); f.qso_date.value = fmtDate(utcNow().slice(0, 10)); }
@@ -7747,6 +7758,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.72'),
+    el('ul', {}, ['Ajout / édition d’un QSO › onglet QTH : « Membre de : » sous le QSL-Manager — les clubs OM dont l’indicatif est membre (AGCW, EPC, FOC, UBA… selon les listes de membres chargées) avec le n° de membre ; mis à jour pendant la frappe de l’indicatif'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.71'),
     el('ul', {}, ['Édition d’un QSO › QSL-Info : Carte QSL, LOTW et eQSL réunis dans un cadre présenté comme « Carnets en ligne » — une ligne par confirmation : nom │ Envoyé ☑ date │ Reçu ☑ date (Action QSL, N° de carte, statuts et crédits au-dessus)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.70'),

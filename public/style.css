@@ -990,3 +990,5 @@ table.inflk tbody tr{cursor:pointer}table.inflk tbody tr.sel td{background:#1d4e
 .qslup{gap:8px}
 .qslup .qslupn{min-width:118px;font-weight:800}
 .qslpane .qslr.qslup{grid-template-columns:118px auto minmax(0,1fr) auto minmax(0,1fr)}.qslpane .qslr.qslup[hidden]{display:none}.qslpane .qslr.qslup{margin-top:1px}.qslup .qslupn .eqslbtn{margin-left:4px;padding:3px 4px;font-size:10px}.qslpane .qslcf .qslr:not(.qslup)>input{min-width:0}.qslpane .qslup input.qsld{padding:0 4px}.qslpane .qslfs.qslonl{padding-bottom:2px}
+
+.memchips{grid-column:span 3;display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;min-height:24px;max-height:64px;overflow:auto}.memchip{background:#fff;border:1px solid #94a3b8;border-radius:12px;padding:1px 8px;font-size:12px;white-space:nowrap}.memchip b{font-weight:800}
