@@ -247,7 +247,10 @@ const MENUS = () => ({
     ['Supprime', null, { sub: [['Supprime les QSOs sélectionnés', () => delSel(), { k: 'Suppr' }], ['Supprime tous les QSOs', () => bulkDeleteShown()], SEP, ['Déplacer les QSOs sélectionnés vers un autre carnet…', () => moveSel()], SEP, ['Rechercher / supprimer les QSO en double…', () => winDupes()]] }], SEP,
     ["Place l'indicateur QSL Envoyée", null, { sub: [
       ["Place l'indicateur QSL Envoyée dans les QSOs sélectionnés", () => qslSentWin(false)],
-      ['Place l\'indicateur de QSL envoyée pour tous les QSOs', () => qslSentWin(true)]] }], SEP,
+      ['Place l\'indicateur de QSL envoyée pour tous les QSOs', () => qslSentWin(true)]] }],
+    ["Place l'indicateur « envoyé » des carnets en ligne", null, { sub: [
+      ['Dans les QSOs sélectionnés', () => winMarkUp(false)],
+      ['Dans tous les QSOs affichés', () => winMarkUp(true)]] }], SEP,
     ['Rafraîchit les QSOs depuis les données de la Table des Pays et/ou de QRZ.COM', null, { sub: [
       ['Rafraîchit les QSOs sélectionnés', () => winRefresh(false)],
       ['Rafraîchit tous les QSOs', () => winRefresh(true)]] }], SEP,
@@ -2316,6 +2319,25 @@ async function winAddOptions() {
     el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: ok }, '✔ OK'), el('button', { onclick: () => closeWin(id) }, '✖ Annuler'), el('button', { onclick: () => winHelp() }, '? Aide'))), { w: 720, x: 280, y: 10 });
   wins.get(id).style.height = ''; // hauteur selon le contenu (OK / Annuler toujours visibles)
   tbs[0].click(); fitWin(wins.get(id));
+}
+// Fonctions › Place l'indicateur « envoyé » des carnets en ligne : QSO déjà envoyés autrefois (par Swisslog, un autre programme, un envoi du log complet sur le site…)
+// cochés « envoyé » sans rien renvoyer ; une case déjà cochée garde sa date
+async function winMarkUp(all) {
+  const f = all ? currentFilters() : sel1(); if (!f) return alertWin(TR_('Sélectionnez d’abord des QSO dans le carnet.'));
+  const id = 'markup'; if (wins.has(id)) closeWin(id, true);
+  const SV = [['clublog', 'Club Log'], ['qrz', 'QRZ Logbook'], ['hrdlog', 'HAM365 / HRDLOG'], ['hamlog', 'HAMLOG.EU'], ['hamlogon', 'HAMLOG.ONLINE'], ['hamqth', 'HamQTH'], ['qo100', 'QO-100 Dx Club'], ['eqsl', 'eQSL'], ['lotw', 'LoTW']];
+  const cbs = SV.map(([k, t]) => [k, el('input', { type: 'checkbox', 'aria-label': t })]);
+  const dToday = el('input', { type: 'radio', name: 'mkd', checked: true }), dQso = el('input', { type: 'radio', name: 'mkd' }), upto = el('input', { type: 'date', 'aria-label': TR_('jusqu’au') }), msg = el('span', { class: 'hint' });
+  const { n } = await jpost('/api/bulk', { filters: f, all: all && !hasFilter(f), action: 'count' });
+  const ok = async () => { const services = cbs.filter(([, c]) => c.checked).map(([k]) => k); if (!services.length) { msg.textContent = TR_('Cochez au moins un carnet en ligne.'); return; }
+    try { const r = await jpost('/api/bulk', { filters: f, all: all && !hasFilter(f), action: 'markup', services, date: dQso.checked ? 'qso' : 'today', upto: upto.value || '' }); closeWin(id); load();
+      alertWin(services.map((k) => `${SV.find((x) => x[0] === k)[1]} : ${r.n[k]} ${TR_('QSO cochés « envoyé »')}`).join('\n') + `\n\n(${r.total} ${TR_('QSO vus ; ceux déjà cochés gardent leur date')})`, TR_('Information')); } catch (e) { msg.textContent = TR_('Erreur') + ' : ' + TR_(e.message); } };
+  makeWin(id, TR_("Place l'indicateur « envoyé » des carnets en ligne"), el('div', { class: 'qsw', style: 'gap:8px' },
+    el('p', { class: 'hint', style: 'margin:0' }, `${n} ${TR_('QSO')} ${all ? TR_('affichés') : TR_('sélectionnés')}. ${TR_('Rien n’est envoyé : les QSO déjà envoyés autrefois (par Swisslog, un autre programme, le log complet chargé sur le site) sont seulement cochés « envoyé », avec une date.')}`),
+    el('fieldset', { class: 'qslfs' }, el('legend', {}, TR_('Carnets en ligne')), el('div', { style: 'display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px 12px' }, ...cbs.map(([k, c]) => el('label', { class: 'chk' }, c, ' ' + SV.find((x) => x[0] === k)[1])))),
+    el('fieldset', { class: 'qslfs' }, el('legend', {}, TR_('Date d’envoi')), el('label', { class: 'chk' }, dToday, ' ' + TR_('Date du jour')), el('label', { class: 'chk' }, dQso, ' ' + TR_('Date du QSO'))),
+    el('div', { class: 'qslr' }, el('b', {}, TR_('Seulement les QSO jusqu’au (facultatif) :')), upto), msg,
+    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: ok }, '✔ OK'), el('button', { onclick: () => closeWin(id) }, '✖ ' + TR_('Annuler')))), { w: 560, h: 420 });
 }
 async function qslSentWin(all, fo, after) {
   const f = fo || (all ? currentFilters() : sel1());
@@ -7778,6 +7800,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.88'),
+    el('ul', {}, ['Fonctions › Place l’indicateur « envoyé » des carnets en ligne (QSO sélectionnés / tous les QSO affichés) : coche « envoyé » pour Club Log, QRZ Logbook, HAM365 / HRDLOG, HAMLOG.EU, HAMLOG.ONLINE, HamQTH, QO-100 Dx Club, eQSL et LoTW, SANS rien renvoyer — pour les QSO envoyés autrefois (par Swisslog, un autre programme, le log complet chargé sur le site) ; date du jour ou date du QSO ; option « seulement jusqu’au … » ; les cases déjà cochées gardent leur date'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.87'),
     el('ul', {}, ['Avertissement quand un QSO (JTDX, MSDP, autre programme…) arrive avec un autre indicatif que celui du carnet ouvert — ex. « QSO fait avec l’indicatif OR0L arrivé dans le carnet ON6DP » ; si un carnet de cet indicatif existe, un clic sur Oui l’y déplace (plusieurs QSO à la suite = un seul avertissement) ; /P, /M… ne comptent pas'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.86'),

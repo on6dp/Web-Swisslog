@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '3.87'; // à augmenter à chaque mise à jour publiée
+const VERSION = '3.88'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-17'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -3097,6 +3097,22 @@ const server = http.createServer(async (req, res) => {
         if (ex.length) parts.push('extra=' + ex.reduce((acc, k, i) => `(CASE WHEN :e${i} IS NULL THEN json_remove(${acc}, '$.${k}') ELSE json_set(${acc}, '$.${k}', :e${i}) END)`, "COALESCE(NULLIF(extra,''),'{}')"));
         return send(res, 200, { n: Number(db.prepare(`UPDATE qso SET ${parts.join(',')} ${w}`).run(o).changes) });
       }
+      // Fonctions › Place l'indicateur « envoyé » des carnets en ligne : QSO déjà envoyés autrefois (par Swisslog, à la main…) marqués sans rien renvoyer ;
+      // une case déjà cochée garde sa date ; QO-100 Dx Club seulement pour les QSO QO-100
+      if (b.action === 'markup') {
+        const SV = { clublog: 'clublog', qrz: 'qrzcom', hrdlog: 'hrdlog', hamlog: 'hamlogeu', hamlogon: 'hamlogonline', hamqth: 'hamqth', qo100: 'app_swl_qo100dx' };
+        const svc = (Array.isArray(b.services) ? b.services : []).filter((k) => SV[k] || k === 'eqsl' || k === 'lotw'); if (!svc.length) return send(res, 400, { error: 'aucun carnet en ligne choisi' });
+        const upto = /^\d{4}-\d{2}-\d{2}$/.test(b.upto || '') ? b.upto : null, today = new Date().toISOString().slice(0, 10);
+        const rows = db.prepare(`SELECT id, qso_date, freq, sat_name, eqsl_sent, lotw_sent, extra FROM qso ${w}`).all(args), n = Object.fromEntries(svc.map((k) => [k, 0]));
+        const upX = db.prepare('UPDATE qso SET extra = ? WHERE id = ?'), upE = db.prepare("UPDATE qso SET eqsl_sent = 'Y', extra = ? WHERE id = ?"), upL = db.prepare("UPDATE qso SET lotw_sent = 'Y', extra = ? WHERE id = ?");
+        db.exec('BEGIN'); try { for (const q of rows) { const qd = String(q.qso_date || '').slice(0, 10); if (upto && qd > upto) continue;
+          const d = b.date === 'qso' && /^\d{4}-\d{2}-\d{2}$/.test(qd) ? qd : today; let x = {}; try { x = JSON.parse(q.extra || '{}') || {}; } catch (_) {} let chX = false, e = false, l = false;
+          for (const k of svc) { if (k === 'eqsl') { if (q.eqsl_sent !== 'Y') { e = true; x.eqsl_qslsdate = d.replace(/-/g, ''); n[k]++; } continue; } if (k === 'lotw') { if (q.lotw_sent !== 'Y') { l = true; x.lotw_qslsdate = d.replace(/-/g, ''); n[k]++; } continue; }
+            if (k === 'qo100' && !((+q.freq >= 2400000 && +q.freq <= 2460000) || /^QO-?100$/i.test(q.sat_name || ''))) continue;
+            if (x[SV[k] + '_qso_upload_status'] !== 'Y') { x[SV[k] + '_qso_upload_status'] = 'Y'; x[SV[k] + '_qso_upload_date'] = d; chX = true; n[k]++; } }
+          if (e) upE.run(JSON.stringify(x), q.id); if (l) upL.run(JSON.stringify(x), q.id); if (chX && !e && !l) upX.run(JSON.stringify(x), q.id); }
+          db.exec('COMMIT'); } catch (err) { db.exec('ROLLBACK'); throw err; }
+        return send(res, 200, { n, total: rows.length }); }
       if (b.action === 'distinct-extra') {
         const k = String(b.key || ''); if (!/^[a-z0-9_]{1,60}$/i.test(k)) return send(res, 400, { error: 'clé invalide' });
         return send(res, 200, db.prepare(`SELECT DISTINCT json_extract(extra, '$.${k}') v FROM qso WHERE extra IS NOT NULL AND json_valid(extra) AND json_extract(extra, '$.${k}') IS NOT NULL ORDER BY 1 LIMIT 200`).all().map((r) => r.v));
