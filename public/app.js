@@ -3179,13 +3179,15 @@ function fitWin(w) {
   const dh = $('#desk').clientHeight;
   if (w.offsetTop + w.offsetHeight > dh) w.style.top = Math.max(winTopMin(), dh - w.offsetHeight) + 'px';
 }
+// position d'une petite fenêtre d'outil (couleurs…) à côté de la fenêtre visée, pas par-dessus
+function besideWin(t, W) { const r = t.getBoundingClientRect(), vw = window.innerWidth; let x = r.right + 10; if (x + W > vw) x = r.left - W - 10; if (x < 0) x = Math.max(10, vw - W - 10); return { x, y: Math.max(60, r.top) }; }
 function front(w) { document.querySelectorAll('.win.front').forEach((x) => x.classList.remove('front')); w.classList.add('front');
   // rester sous la barre de menus (z-index 5000) : on renumérote quand le compteur monte trop
   if (zTop > 4500) { zTop = 100; [...wins.values()].sort((x, y) => (+x.style.zIndex || 0) - (+y.style.zIndex || 0)).forEach((x) => { x.style.zIndex = ++zTop; }); }
   w.style.zIndex = ++zTop;
   for (const x of wins.values()) if (x !== w && x.classList.contains('ontop')) x.style.zIndex = ++zTop;
   // questions et messages (Confirme, Avertissement, Message…) toujours au-dessus, même d'une fenêtre « Toujours en premier plan » : sinon Sauve attend une réponse cachée derrière
-  for (const x of wins.values()) if (/^(alert|confirm|warn|info|qthask|cbconfirm|telsrv)/.test(x.dataset.id || '')) x.style.zIndex = ++zTop; }
+  for (const x of wins.values()) if (/^(alert|confirm|warn|info|qthask|cbconfirm|telsrv|wincolor|fontdlg)/.test(x.dataset.id || '')) x.style.zIndex = ++zTop; }
 // Fonctions › Toujours en premier plan (fenêtre d'édition de QSO)
 function toggleOnTop(id) { const w = wins.get(id); if (!w) return; const on = !w.classList.contains('ontop'); w.classList.toggle('ontop', on); if (id === 'edit') store.set('editOnTop', on); front(w); }
 // Fonctions › Imprime le QSO
@@ -3677,7 +3679,7 @@ function qsoForm(mode, data = {}) {
   const cbShow = (d) => { cbClear(); if (!d) return;
     const name = [d.first, d.middle, d.last].filter(Boolean).join(' '); CB.addr.value = [name, d.addr1, d.qth].filter(Boolean).join(', ');
     Object.assign(CB.state, { value: d.state || '' }); CB.zip.value = d.zip || ''; CB.iota.value = d.iota || ''; CB.county.value = d.county || ''; CB.lon.value = d.lon ?? 0; CB.lat.value = d.lat ?? 0;
-    CB.grid.value = d.grid || ''; CB.tz.value = d.utc ?? 0; CB.country.value = d.country || ''; CB.land.value = d.land || ''; CB.born.value = d.born || ''; CB.area.value = d.areacode || ''; CB.lclass.value = d.lclass || '';
+    CB.grid.value = String(d.grid || '').toUpperCase(); CB.tz.value = d.utc ?? 0; CB.country.value = d.country || ''; CB.land.value = d.land || ''; CB.born.value = d.born || ''; CB.area.value = d.areacode || ''; CB.lclass.value = d.lclass || '';
     CB.exp.value = d.expdate || ''; CB.email.value = d.email || ''; CB.url.value = d.url || ''; CB.qsl.value = d.qslmgr || ''; };
   async function cbLookup(force) {
     const c = f.call.value.trim().toUpperCase(); if (c.length < 3) { cbFor = ''; cbData = null; cbShow(null); cbMsg.textContent = ''; return; }
@@ -3688,7 +3690,9 @@ function qsoForm(mode, data = {}) {
   }
   // Copie : remplit seulement les champs vides du QSO ; Copie tout : remplace ; cp = champs choisis dans Options › Callbook (Instruction de copie des champs)
   const cbCopy = (all, cp) => { const d = cbData; if (!d) return; const on = (k) => !cp || cp[k] !== false; const put = (fe, v) => { if (fe && v !== undefined && v !== null && String(v) !== '' && (all || !fe.value)) fe.value = String(v); };
-    if (on('first')) put(f.name, d.nick || d.first); if (on('qth')) put(f.qth, d.qth); if (on('geo')) put(f.gridsquare, d.grid); if (on('iota')) put(f.iota, d.iota); put(f.cqz, d.cqz); put(f.ituz, d.ituz); if (on('state')) put(f['x:state'], d.state); if (on('county')) put(f['x:cnty'], d.county);
+    if (on('first')) put(f.name, d.nick || d.first); if (on('qth')) put(f.qth, d.qth); if (on('geo') && d.grid) { const g = String(d.grid).toUpperCase().trim(), cur = f.gridsquare.value.toUpperCase().trim();
+      // locator : le CallBook le donne souvent plus précis (KO84 → KO84UF) : on prend le locator entier s'il prolonge celui du QSO
+      if (all || !cur || (g.length > cur.length && g.startsWith(cur))) f.gridsquare.value = g; } if (on('iota')) put(f.iota, d.iota); put(f.cqz, d.cqz); put(f.ituz, d.ituz); if (on('state')) put(f['x:state'], d.state); if (on('county')) put(f['x:cnty'], d.county);
     if (on('qslmgr') && d.qslmgr && d.qslmgr.length <= 15 && /^[A-Z0-9/]+$/i.test(d.qslmgr)) put(f.qsl_via, d.qslmgr.toUpperCase());
     if (f.gridsquare.value) lookup(); cbMsg.textContent = all ? 'Toutes les données QRZ copiées dans le QSO' : 'Données QRZ copiées dans les champs vides du QSO'; };
   const bStop = el('button', { class: cbStop ? 'on' : '', onclick: () => { cbStop = !cbStop; store.set('cbStop', cbStop); bStop.classList.toggle('on', cbStop); bStop.textContent = cbStop ? '▶ Reprise' : '⏺ Arrêt'; cbMsg.textContent = cbStop ? 'Recherche automatique arrêtée' : ''; if (!cbStop) cbLookup(true); } }, cbStop ? '▶ Reprise' : '⏺ Arrêt');
@@ -3884,9 +3888,12 @@ function qsoForm(mode, data = {}) {
     if (!list.length) { const n = typed || 'HomeQTH'; await put(n); setName(n); return true; }
     const cur = list.find((y) => y.name.toUpperCase() === typed.toUpperCase());
     if (typed && !cur) { await keep(); await put(typed); setName(typed); return true; } // nouveau nom tapé par l'opérateur
-    const c = cur || list[0], norm = (s) => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
-    const g1 = String(q.gridsquare || '').toUpperCase(), g2 = String(c.grid || '').toUpperCase(), n = Math.min(g1.length, g2.length);
-    const diff = (g1 && g2 && g1.slice(0, n) !== g2.slice(0, n)) || (q.qth && c.qth && norm(q.qth) !== norm(c.qth));
+    const norm = (s) => String(s || '').trim().toLowerCase().replace(/\s+/g, ' '), g1 = String(q.gridsquare || '').toUpperCase();
+    // même QTH : locator compatible (KO84 = KO84UF) et même ville ; sinon c'est peut-être un nouveau QTH → question
+    const differs = (y) => { const g2 = String(y.grid || '').toUpperCase(), n = Math.min(g1.length, g2.length); return (g1 && g2 && g1.slice(0, n) !== g2.slice(0, n)) || (q.qth && y.qth && norm(q.qth) !== norm(y.qth)); };
+    // aucun nom tapé : on reprend le QTH connu qui correspond (ex. Portable1), pas seulement le premier
+    const c = cur || (!typed && list.find((y) => !differs(y) && (y.grid || y.qth))) || list[0];
+    const g2 = String(c.grid || '').toUpperCase(), diff = differs(c);
     if (!diff) { if ((g1.length > g2.length) || (q.qth && !c.qth) || c.virtual) await put(c.name); setName(c.name); return true; }
     const base = (String(q.qth || '').normalize('NFD').replace(/[̀-ͯ]/g, '').match(/[A-Za-z0-9]+/) || [g1 || 'QTH'])[0];
     let k = 1; while (list.some((y) => y.name.toUpperCase() === (base + k).toUpperCase())) k++;
@@ -7123,7 +7130,7 @@ function winColorDlg(target) {
     el('label', { class: 'chk' }, every, ' ' + TR_('Appliquer à toutes les fenêtres ouvertes')),
     el('p', { class: 'hint' }, TR_('L’aperçu est immédiat. La police et la taille des caractères : Options › Police de caractère pour la fenêtre active.')),
     el('div', { class: 'wbtns' }, el('button', { onclick: reset }, '↺ ' + TR_('Couleurs d’origine')), el('span', { style: 'flex:1' }), el('button', { onclick: cancel }, '✖ ' + TR_('Annuler')), el('button', { class: 'ok', onclick: ok }, '✔ OK'))),
-    { w: 470, x: Math.max(20, target.offsetLeft + 40), y: Math.max(60, target.offsetTop + 40) });
+    { w: 470, ...besideWin(target, 470) });
 }
 function applyWinFont(w) {
   const f = (prefs.winFonts || {})[w.dataset.id], b = w.querySelector('.wbody'); if (!b) return;
@@ -7591,6 +7598,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.47'),
+    el('ul', {}, ['🎨 Couleurs d’une fenêtre : la fenêtre des couleurs s’ouvre à côté de la fenêtre visée et reste au-dessus, même de l’Edition de QSO « Toujours en premier plan »', 'Ajout / Edition de QSO : si la ville ou le locator ne correspondent plus au QTH de la station (« Nom QTH »), la question « nouveau QTH ? » est posée à la sauvegarde avec un nouveau nom proposé ; sans nom tapé, le QTH connu qui correspond (ville et locator) est repris au lieu du premier', 'Ajout / Edition de QSO : le contenu des champs est en gras', 'Locator : quand le CallBook (QRZ…) donne un locator plus précis qui prolonge celui du QSO (ex. KO84 venu de FT8 → KO84UF), le locator entier est repris — par « Copie », par la copie automatique et pour les QSO reçus de JTDX-ON / WSJT-X'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.46'),
     el('ul', {}, ['Nouveau menu Contest, comme N1MM : un log séparé par contest (Contest › Nouveau log de contest…), avec indicatif, locator, catégories Cabrillo et échange envoyé',
       'Bibliothèque de contests avec résumé du règlement et lien vers le règlement officiel : CQ WW (SSB, CW, RTTY), CQ WPX, CQ 160, ARRL DX, ARRL 10 m, IARU HF, WAE, RSGB IOTA, EU HF Championship, UBA DX (SSB, CW), ON Contest (80/40 m, 2 m, 6 m), UBA Spring Contest, WAG, DARC 10 m, DARC XMAS, HA DX, SP DX, PACC, IARU R1 50 / 144 MHz / UHF, Marconi, WW Digi, ARRL RTTY Roundup, et deux contests génériques',

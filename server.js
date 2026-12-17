@@ -41,8 +41,8 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '3.46'; // à augmenter à chaque mise à jour publiée
-const VERSION_DATE = '2026-12-16'; // date de la version (Aide › Information…)
+const VERSION = '3.47'; // à augmenter à chaque mise à jour publiée
+const VERSION_DATE = '2026-12-17'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -1271,27 +1271,30 @@ function logRealtime(q, src, o = {}) {
 }
 // QSO venu d'un programme (WSJT-X, JTDX, N1MM, Ultimate Remote, API) : comme la copie automatique de la fenêtre Ajout de QSO, la fiche du CallBook
 // (QRZ.com, QRZCQ ou HamQTH) remplit les champs VIDES choisis dans Options › Callbook (Instruction de copie des champs) : nom, QTH, état, comté, IOTA, QSL-Manager.
-// Le locator transmis n'est pas touché. Un indicatif à la fois (file d'attente), sans bloquer l'enregistrement.
+// Le locator transmis n'est remplacé que par un locator plus précis qui le prolonge (KO84 → KO84UF). Un indicatif à la fois (file d'attente), sans bloquer l'enregistrement.
 const cbQueue = []; let cbBusy = false;
 function cbFillLater(id) { if (!id || !qrz.ok) return; const C = qrz.conf().copy || {}; if (!C.auto) return; cbQueue.push(id); if (cbQueue.length > 500) cbQueue.shift(); if (!cbBusy) cbRun(); }
 async function cbRun() {
   cbBusy = true;
   try {
     while (cbQueue.length) {
-      const id = cbQueue.shift(), q = db.prepare('SELECT id, call, name, qth, iota, qsl_via, extra FROM qso WHERE id = ?').get(id); if (!q) continue;
+      const id = cbQueue.shift(), q = db.prepare('SELECT id, call, name, qth, iota, qsl_via, gridsquare, extra FROM qso WHERE id = ?').get(id); if (!q) continue;
       let c = null; try { c = await qrz.lookup(String(q.call).split('/').sort((a, b) => b.length - a.length)[0]); } catch (e) { console.error('CallBook (QSO ' + id + ') :', e.message); continue; }
       if (!c) continue;
       const C = qrz.conf().copy || {}, emp = (v) => v === null || v === undefined || String(v).trim() === '';
       let x = {}; try { x = q.extra ? JSON.parse(q.extra) : {}; } catch (_) { x = {}; }
-      const before = JSON.stringify([q.name, q.qth, q.iota, q.qsl_via, x]);
+      const before = JSON.stringify([q.name, q.qth, q.iota, q.qsl_via, q.gridsquare, x]);
+      // locator : celui du programme (4 caractères en FT8) est remplacé par celui du CallBook s'il le prolonge (KO84 → KO84UF), ou rempli s'il manque
+      const g = String(c.grid || '').toUpperCase().trim(), cur = String(q.gridsquare || '').toUpperCase().trim();
+      if (C.geo !== false && /^[A-R]{2}\d{2}([A-X]{2}(\d{2})?)?$/.test(g) && (!cur || (g.length > cur.length && g.startsWith(cur)))) q.gridsquare = g;
       if (C.first && emp(q.name) && (c.nick || c.first)) q.name = c.nick || c.first;
       if (C.qth && emp(q.qth) && c.qth) q.qth = c.qth;
       if (C.state && emp(x.state) && c.state) x.state = c.state;
       if (C.county && emp(x.cnty) && c.county) x.cnty = c.county;
       if (C.iota && emp(q.iota) && c.iota) q.iota = c.iota;
       if (C.qslmgr && emp(q.qsl_via) && c.qslmgr && c.qslmgr.length <= 15 && /^[A-Z0-9/]+$/i.test(c.qslmgr)) q.qsl_via = c.qslmgr.toUpperCase();
-      if (JSON.stringify([q.name, q.qth, q.iota, q.qsl_via, x]) === before) continue;
-      db.prepare('UPDATE qso SET name = ?, qth = ?, iota = ?, qsl_via = ?, extra = ? WHERE id = ?').run(q.name ?? null, q.qth ?? null, q.iota ?? null, q.qsl_via ?? null, Object.keys(x).length ? JSON.stringify(x) : null, id);
+      if (JSON.stringify([q.name, q.qth, q.iota, q.qsl_via, q.gridsquare, x]) === before) continue;
+      db.prepare('UPDATE qso SET name = ?, qth = ?, iota = ?, qsl_via = ?, gridsquare = ?, extra = ? WHERE id = ?').run(q.name ?? null, q.qth ?? null, q.iota ?? null, q.qsl_via ?? null, q.gridsquare || null, Object.keys(x).length ? JSON.stringify(x) : null, id);
       sse('udplog', { id, call: q.call, src: 'callbook' });
     }
   } finally { cbBusy = false; }

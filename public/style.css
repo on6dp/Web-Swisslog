@@ -952,3 +952,6 @@ table.inflk tbody tr{cursor:pointer}table.inflk tbody tr.sel td{background:#1d4e
 .ct-tab tr.dupe td { color: #991b1b; text-decoration: line-through; }
 .ct-tab tr.on td, .ct-tab tr.tot td { background: #eff6ff; }
 .ct-tab button { padding: 0 6px; border-radius: 6px; }
+/* Ajout / Edition de QSO : contenu des champs en gras */
+.win[data-id="add"] input:not([type=checkbox]):not([type=radio]), .win[data-id="add"] select, .win[data-id="add"] textarea,
+.win[data-id="edit"] input:not([type=checkbox]):not([type=radio]), .win[data-id="edit"] select, .win[data-id="edit"] textarea { font-weight: 700; }
