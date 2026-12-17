@@ -7758,8 +7758,10 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.73'),
+    el('ul', {}, ['Édition d’un QSO › onglet Station : badges MEMBERSHIP / LoTW / eQSL AG retirés (les clubs sont dans l’onglet QTH « Membre de : »)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.72'),
-    el('ul', {}, ['Édition d’un QSO › onglet Station : badges MEMBERSHIP / LoTW / eQSL AG retirés (les clubs sont dans l’onglet QTH)', 'Ajout / édition d’un QSO › onglet QTH : « Membre de : » sous le QSL-Manager — les clubs OM dont l’indicatif est membre (AGCW, EPC, FOC, UBA… selon les listes de membres chargées) avec le n° de membre ; mis à jour pendant la frappe de l’indicatif'].map((t) => el('li', {}, t))),
+    el('ul', {}, ['Ajout / édition d’un QSO › onglet QTH : « Membre de : » sous le QSL-Manager — les clubs OM dont l’indicatif est membre (AGCW, EPC, FOC, UBA… selon les listes de membres chargées) avec le n° de membre ; mis à jour pendant la frappe de l’indicatif'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.71'),
     el('ul', {}, ['Édition d’un QSO › QSL-Info : Carte QSL, LOTW et eQSL réunis dans un cadre présenté comme « Carnets en ligne » — une ligne par confirmation : nom │ Envoyé ☑ date │ Reçu ☑ date (Action QSL, N° de carte, statuts et crédits au-dessus)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.70'),
