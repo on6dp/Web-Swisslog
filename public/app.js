@@ -7650,6 +7650,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.57'),
+    el('ul', {}, ['Onglets de tri du bas du carnet : IOTA, QRZ_TX, HAMLOG.ONLINE_TX, HAMLOG.EU_TX, HAMQTH_TX, HRDLOG_TX, CLUBLOG_TX / RX trient maintenant le carnet ; les QSO sans valeur (pas d’IOTA, pas envoyé…) passent toujours à la fin, pour voir d’abord ceux qui ont la donnée'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.56'),
     el('ul', {}, ['Barre d’état, en bas à droite : avec un filtre ou une requête, « Sélection : N / total » donne le nombre de QSO de la sélection ; les QSO sélectionnés à la souris (Ctrl / Maj + clic) sont comptés à côté'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.55'),

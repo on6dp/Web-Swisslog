@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '3.56'; // à augmenter à chaque mise à jour publiée
+const VERSION = '3.57'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-17'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -54,7 +54,14 @@ const WINPC = process.env.SWL_WINDOWS === '1';
 const PENDING = path.join(DATA, 'qso-en-attente.adi'); // QSO reçus (JTDX, WSJT-X, API…) pendant qu'aucun carnet n'est ouvert
 let db = null, dbName = null, insertStmt = null;
 
-const SORTABLE = new Set(['id', ...FIELDS]);
+// colonnes du carnet gardées dans extra (envois aux carnets en ligne) : triables aussi (onglets du bas)
+const XJ = (k) => `(CASE WHEN json_valid(extra) THEN json_extract(extra, '$.${k}') END)`;
+const SORT_X = { clublog_sent: XJ('clublog_qso_upload_status'), clublog_rcvd: XJ('clublog_qsl_rcvd'), qrzcom_sent: XJ('qrzcom_qso_upload_status'), hamlogon_sent: XJ('hamlogonline_qso_upload_status'),
+  hamlogeu_sent: XJ('hamlogeu_qso_upload_status'), hamqth_sent: XJ('hamqth_qso_upload_status'), hrdlog_sent: XJ('hrdlog_qso_upload_status') };
+const SORTABLE = new Set(['id', ...FIELDS, ...Object.keys(SORT_X)]);
+const sortExpr = (k) => SORT_X[k] || k;
+// tri : les QSO sans valeur (IOTA vide, pas envoyé…) toujours à la fin, pour voir d'abord ceux qui ont la donnée
+const sortTerm = (k, d) => (['id', 'qso_date', 'time_on'].includes(k) ? `${k} ${d}` : `(${sortExpr(k)} IS NULL OR ${sortExpr(k)} = '') ASC, ${sortExpr(k)} ${d}`);
 
 // ---------------------------------------------------------------- bandes
 // bandes par défaut = table BANDS de Swisslog (ON6DP) : [nom, début kHz, fin kHz, Band-ID]
@@ -1791,7 +1798,7 @@ function listQso(u) {
   const total = db.prepare(`SELECT COUNT(*) n FROM qso ${w}`).get(args).n;
   // tri par date : à date égale, par heure (un QSO fait plus tôt dans la journée est plus bas en tri décroissant), puis par n°
   if (sorts[sorts.length - 1] === 'qso_date' && !sorts.includes('time_on')) { sorts.push('time_on'); dirs[sorts.length - 1] = dirs[sorts.indexOf('qso_date')] || dir; }
-  const order = [...sorts.map((f, i) => `${f} ${dirs[i] || dir}`), ...(sorts.includes('id') ? [] : [`id ${dir}`])].join(', ');
+  const order = [...sorts.map((f, i) => sortTerm(f, dirs[i] || dir)), ...(sorts.includes('id') ? [] : [`id ${dir}`])].join(', ');
   const rows = db.prepare(`SELECT * FROM qso ${w} ORDER BY ${order} LIMIT ${limit} OFFSET ${offset}`).all(args);
   return { total, rows };
 }
@@ -2739,17 +2746,18 @@ const server = http.createServer(async (req, res) => {
     // ---------- index de navigation (barre 0... 9... et A..Z)
     if (p === '/api/seek' && req.method === 'GET') {
       const sp = paramsObj(u);
-      const col = SORTABLE.has(sp.sort) ? sp.sort : 'id';
+      const key = SORTABLE.has(sp.sort) ? sp.sort : 'id', col = sortExpr(key), plain = ['id', 'qso_date', 'time_on'].includes(key);
       const asc = sp.dir === 'asc';
       const { w, args } = buildWhere(sp);
       const and = w ? w + ' AND ' : 'WHERE ';
-      const ord = col === 'id' ? `id ${asc ? 'ASC' : 'DESC'}` : `${col} ${asc ? 'ASC' : 'DESC'}, id ${asc ? 'ASC' : 'DESC'}`;
+      const ord = key === 'id' ? `id ${asc ? 'ASC' : 'DESC'}` : `${sortTerm(key, asc ? 'ASC' : 'DESC')}, id ${asc ? 'ASC' : 'DESC'}`;
       const hit = db.prepare(`SELECT id, ${col} v FROM qso ${and} CAST(${col} AS TEXT) LIKE :px ORDER BY ${ord} LIMIT 1`).get({ ...args, px: (sp.prefix || '') + '%' });
       if (!hit) return send(res, 200, { offset: -1 });
       const cmp = asc ? '<' : '>';
-      const before = col === 'id'
+      const before = key === 'id'
         ? db.prepare(`SELECT COUNT(*) n FROM qso ${and} id ${cmp} :hid`).get({ ...args, hid: hit.id }).n
-        : db.prepare(`SELECT COUNT(*) n FROM qso ${and} (${col} ${cmp} :hv OR (${col} = :hv AND id ${cmp} :hid)${asc ? ` OR ${col} IS NULL` : ''})`).get({ ...args, hv: hit.v, hid: hit.id }).n;
+        : plain ? db.prepare(`SELECT COUNT(*) n FROM qso ${and} (${col} ${cmp} :hv OR (${col} = :hv AND id ${cmp} :hid)${asc ? ` OR ${col} IS NULL` : ''})`).get({ ...args, hv: hit.v, hid: hit.id }).n
+        : db.prepare(`SELECT COUNT(*) n FROM qso ${and} NOT (${col} IS NULL OR ${col} = '') AND (${col} ${cmp} :hv OR (${col} = :hv AND id ${cmp} :hid))`).get({ ...args, hv: hit.v, hid: hit.id }).n;
       return send(res, 200, { offset: before });
     }
 
