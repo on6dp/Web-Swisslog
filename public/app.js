@@ -2058,6 +2058,7 @@ function infoWin(text) {
     el('div', { class: 'wbtns', style: 'justify-content:center' }, el('button', { class: 'ok', onclick: () => closeWin(id) }, 'OK'))), { w: 520, x: 340, y: 160 });
 }
 // avertissement Oui / Non comme Swisslog (⚠️)
+const MISMATCH = {};
 function warnYesNo(text, yes) {
   const id = 'warn' + Date.now(); makeWin(id, 'Avertissement', el('div', {}, el('div', { class: 'msg', style: 'white-space:pre-line' }, el('span', { style: 'font-size:28px;float:left;margin:0 12px 6px 0' }, '⚠️'), text),
     el('div', { class: 'wbtns', style: 'justify-content:center' }, el('button', { class: 'primary', onclick: () => { closeWin(id); yes(); } }, 'Oui'), el('button', { onclick: () => closeWin(id) }, 'Non'))), { w: 580, x: 300, y: 140 });
@@ -2736,7 +2737,7 @@ let clusterES = null; const clusterSubs = new Set();
 function clusterStream() {
   if (clusterES) return clusterES;
   clusterES = new EventSource('/api/cluster/stream');
-  for (const ev of ['spot', 'line', 'state', 'wsjtx', 'wsjtxst', 'wsjtxclr', 'udplog', 'olog', 'qslsync', 'refdata', 'carnet', 'pending', 'contest']) clusterES.addEventListener(ev, (e) => { const d = JSON.parse(e.data); for (const f of clusterSubs) f(ev, d); });
+  for (const ev of ['spot', 'line', 'state', 'wsjtx', 'wsjtxst', 'wsjtxclr', 'udplog', 'olog', 'qslsync', 'refdata', 'carnet', 'pending', 'contest', 'callmismatch']) clusterES.addEventListener(ev, (e) => { const d = JSON.parse(e.data); for (const f of clusterSubs) f(ev, d); });
   return clusterES;
 }
 // enregistrement en temps réel (WSJT-X, JTDX, MSHV, JS8Call, DM780 / N1MM) : le carnet se recharge quand un QSO arrive
@@ -2746,6 +2747,11 @@ const udplogSub = (ev, d) => {
   if (ev === 'pending') { const s = document.getElementById('st-right'); if (s) s.textContent = `${d.call} : ${TR_('QSO mis en attente (aucun carnet ouvert)')} — ${d.n}`; if (S.info) S.info.pending = d.n; return; }
   // tables de référence remplacées (base des statistiques, table des pays) : listes de statistiques et versions relues
   if (ev === 'refdata') { memberDefs = null; AWINFO = null; api('/api/statdb/version').then((v) => (STATV = v)).catch(() => {}); const s = document.getElementById('st-right'); if (s) s.textContent = TR_('Tables de référence mises à jour'); return; }
+  // QSO fait avec un autre indicatif que celui du carnet ouvert (JTDX réglé sur OR0L, carnet ON6DP ouvert…) : avertissement, avec « Déplacer » vers le carnet de cet indicatif
+  if (ev === 'callmismatch') { const k = d.carnet + '>' + (d.to || d.station), g = (MISMATCH[k] ||= { ...d, ids: [], calls: [] }); g.ids.push(d.id); g.calls.push(d.call);
+    clearTimeout(g.t); g.t = setTimeout(() => { delete MISMATCH[k]; const n = g.ids.length, txt = `${n > 1 ? `${n} ${TR_('QSO')} (${g.calls.slice(0, 8).join(', ')}${n > 8 ? '…' : ''})` : `${TR_('Le QSO avec')} ${g.calls[0]}`} ${TR_('fait(s) avec l’indicatif')} ${g.station} ${TR_('arrivé(s) dans le carnet')} ${g.carnet} (${g.carnetCall}).`;
+      if (g.to && S.info && S.info.db === g.carnet) warnYesNo(`${txt}\n\n${TR_('Le(s) déplacer vers le carnet')} ${g.to} ?`, async () => { try { await jpost('/api/qso/move', { ids: g.ids, to: g.to }); load(); infoWin(`${n} ${TR_('QSO déplacé(s) vers le carnet')} ${g.to}.`); } catch (e) { alertWin(TR_('Erreur') + ' : ' + TR_(e.message)); } });
+      else alertWin(txt + (g.to ? '' : `\n\n${TR_('Vérifiez l’indicatif réglé dans JTDX / MSDP, ou ouvrez le bon carnet (Fichier › Ouvre la base de données).')}`), TR_('Avertissement')); }, 2500); return; }
   if (ev === 'olog') { const st = document.getElementById('st-right'), ok = d.results.filter((r) => r.ok).map((r) => r.svc);
     if (st && ok.length) st.textContent = `${d.call} envoyé vers ${ok.join(', ')}`;
     if (ok.length) { upRefresh([d.id]); if (!d.carnet || !S.info || d.carnet === S.info.db) { clearTimeout(udplogSub.o); udplogSub.o = setTimeout(() => { load().catch(() => {}); }, 1500); } } // colonnes *_TX du carnet à jour
@@ -7772,6 +7778,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.87'),
+    el('ul', {}, ['Avertissement quand un QSO (JTDX, MSDP, autre programme…) arrive avec un autre indicatif que celui du carnet ouvert — ex. « QSO fait avec l’indicatif OR0L arrivé dans le carnet ON6DP » ; si un carnet de cet indicatif existe, un clic sur Oui l’y déplace (plusieurs QSO à la suite = un seul avertissement) ; /P, /M… ne comptent pas'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.86'),
     el('ul', {}, ['QSO arrivés d’un SWISSLOG Web du PC (portable…) : le serveur les envoie maintenant aussi à Club Log, QRZ, HAMLOG… quand ils arrivent par paquet de plus de 20 (première liaison d’un PC, PC resté hors ligne) — seulement ceux des 3 derniers jours, et pas aux carnets où le PC les a déjà envoyés (pas de doublons)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.85'),

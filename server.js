@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '3.86'; // à augmenter à chaque mise à jour publiée
+const VERSION = '3.87'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-17'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1431,7 +1431,11 @@ function logRealtime(q, src, o = {}) {
     if (o.mark || o.from) { let x = {}; try { x = q.extra ? (typeof q.extra === 'string' ? JSON.parse(q.extra) : q.extra) || {} : {}; } catch (_) { x = {}; }
       if (o.mark) x.app_swl_src = o.mark; if (o.from) x.app_swl_from = o.from; else if (o.mark) delete x.app_swl_from; q.extra = JSON.stringify(x); } // app_swl_from : clé (PC) qui a envoyé ce QSO
     const r = ins.run(bindRow(q)), id = Number(r.lastInsertRowid);
-    if (!o.quiet) sse('udplog', { id, call: q.call, src }); if (src !== 'mirror' && !o.mark) mirrorKick('qso'); if (!o.noUpload && D === db) { onlineUpload(id, undefined, 0, dbName, src === 'mirror'); cbFillLater(id); } else if (!o.noUpload && o.carnet) setImmediate(() => onlineUpload(id, undefined, 0, o.carnet, src === 'mirror')); // après la fin de la transaction de l'appelant
+    if (!o.quiet) sse('udplog', { id, call: q.call, src }); if (src !== 'mirror' && !o.mark) mirrorKick('qso');
+    // avertissement : QSO fait avec un autre indicatif que celui du carnet (ex. QSO d'OR0L arrivé dans le carnet ON6DP) — /P, /M… ignorés
+    if (src !== 'mirror' && !o.mark) { try { const base = (c) => String(c || '').toUpperCase().trim().split('/').reduce((a, b) => (b.length > a.length ? b : a), ''), cn = o.carnet || dbName;
+      const sc = base(q.station_callsign), cb = base(D === db ? stationCall() : carnetCall(cn));
+      if (sc && cb && sc !== cb) sse('callmismatch', { id, call: q.call, station: String(q.station_callsign).toUpperCase(), carnet: cn, carnetCall: cb, to: sc !== cn.toUpperCase() && NAME_RE.test(sc) && fs.existsSync(dbFile(sc)) ? sc : '' }); } catch (_) {} } if (!o.noUpload && D === db) { onlineUpload(id, undefined, 0, dbName, src === 'mirror'); cbFillLater(id); } else if (!o.noUpload && o.carnet) setImmediate(() => onlineUpload(id, undefined, 0, o.carnet, src === 'mirror')); // après la fin de la transaction de l'appelant
     return { id };
   } catch (e) { console.error('enregistrement temps réel :', e.message); return { error: e.message }; }
 }
