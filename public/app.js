@@ -7766,6 +7766,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.81'),
+    el('ul', {}, ['Synchronisation avec Swisslog (PC) : journal.txt et la fenêtre affichent les dates à l’européenne (17/12/2026 20:04:51) et les heures avec « : » (programme PC version 16, mise à jour automatique)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.80'),
     el('ul', {}, ['Synchronisation avec Swisslog (PC) : « ERREUR confirmations -> Swisslog : ParseExact … DateTime » corrigé — une date de confirmation gardée en AAAAMMJJ (cochée à la main dans QSL-Info) bloquait tout le passage ; le programme du PC passe en version 15 et se met à jour tout seul'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.79'),

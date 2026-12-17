@@ -8,13 +8,13 @@
 # Réglages : config.json (même dossier). Journal : journal.txt. État : etat.json (dernier QSO envoyé).
 # Lancement : Synchroniser-maintenant.cmd (une fois) ou Installer-synchro-automatique.cmd (toutes les X minutes).
 param([switch]$Once)
-$AGENT = '15'   # version du programme (comparée à celle du serveur)
+$AGENT = '16'   # version du programme (comparée à celle du serveur)
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $logFile = Join-Path $here 'journal.txt'
 $stateFile = Join-Path $here 'etat.json'
 function Log([string]$m) {
-  $l = (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + '  ' + $m
+  $l = (Get-Date).ToString('dd/MM/yyyy HH:mm:ss') + '  ' + $m   # date à l'européenne (JJ/MM/AAAA)
   try { Add-Content -Path $logFile -Value $l -Encoding UTF8 } catch {}
   Write-Host $l
 }
@@ -236,11 +236,11 @@ function Confirms {
         }
         if (-not $best -or $bd -gt 1800) {
           $miss++
-          $seen = @(foreach ($row in $tbl.Rows) { $tv = $row['L_TIME']; if ($tv -is [datetime]) { $tv = $tv.ToString('HH:mm:ss') }; $lv = $row['L_DATE']; if ($lv -is [datetime]) { $lv = $lv.ToString('yyyy-MM-dd HH:mm') }
+          $seen = @(foreach ($row in $tbl.Rows) { $tv = $row['L_TIME']; if ($tv -is [datetime]) { $tv = $tv.ToString('HH:mm:ss') }; $lv = $row['L_DATE']; if ($lv -is [datetime]) { $lv = $lv.ToString('dd/MM/yyyy') }
             ('[' + [string]$lv + ' ' + [string]$tv + ' bande ' + [string]$bands[[string]$row['L_BANDID']] + ' (id ' + [string]$row['L_BANDID'] + ')]') })
           $why = $(if ($tbl.Rows.Count -eq 0) { 'aucun QSO avec cet indicatif à cette date sur le PC' } else { [string]$tbl.Rows.Count + ' QSO sur le PC : ' + ($seen -join ' ') })
           $missing.Add(@{ id = $q.id; kind = $q.kind; why = $why })
-          if ($diag -lt 5) { $diag++; Log ("  introuvable : " + $q.call + ' ' + $q.date + ' ' + $q.time + ' ' + $q.band + ' -> ' + $why) }
+          if ($diag -lt 5) { $diag++; Log ("  introuvable : " + $q.call + ' ' + $d.ToString('dd/MM/yyyy') + ' ' + ([string]$q.time -replace '^(\d\d)(\d\d)(\d\d)$', '$1:$2:$3') + ' ' + $q.band + ' -> ' + $why) }
           continue
         }
         # statut « Confirmed » (comme Swisslog après une confirmation LoTW / eQSL), s'il y a une colonne de statut en texte
