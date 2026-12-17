@@ -20,7 +20,7 @@ const statMatrix = require('./lib/statmatrix');
 const { Cluster } = require('./lib/cluster');
 const { Wsjtx } = require('./lib/wsjtx');
 const { UdpLog } = require('./lib/udplog');
-const { OnlineLogs, clublogErr, qo100Record, QO_SQL } = require('./lib/onlinelogs');
+const { OnlineLogs, clublogErr, qo100Record, QO_SQL, hleHead } = require('./lib/onlinelogs');
 const { dxccOf } = require('./lib/clublog-api');
 const { SwUpdates } = require('./lib/swupdates');
 const { QslSync } = require('./lib/qslsync');
@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '3.65'; // à augmenter à chaque mise à jour publiée
+const VERSION = '3.66'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-17'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1213,6 +1213,26 @@ function bulkUpload(svc, o) {
       }
       j.say(`Terminé : ${ok} QSO marqués « envoyés à HAMLOG.ONLINE »${bad ? `, ${bad} refusé(s) :` : '.'} (HAMLOG.ONLINE reconnaît les doublons : renvoyer ne crée pas de second QSO.)`);
       for (const e of j.errors.slice(0, 50)) j.say(`  ✖ ${e.call || '?'} — ${e.date || ''} ${String(e.time || '').slice(0, 5)} ${e.band || ''} ${e.mode || ''} : ${e.msg}`);
+      return;
+    }
+    if (svc === 'hamlog') { // HAMLOG.EU : un compte par indicatif ; fichiers ADIF de 5 000 QSO au plus (le site accepte 20 000 QSO / 10 Mo par fichier)
+      const s = olog.conf().hamlog, groups = new Map(), tm = Math.max(30, +o.timeout || 30); let ok = 0, done = 0;
+      for (const q of rows) { const st = String(o.call || q.station_callsign || stationCall()).toUpperCase(); if (!groups.has(st)) groups.set(st, []); groups.get(st).push(q); }
+      for (const [st, list] of groups) { if (j.stop) break;
+        const row = (s.rows || []).find((x) => x.call === st);
+        if (!row || !row.key) { j.say(`✖ ${st} : aucun mot de passe HAMLOG.EU pour cet indicatif (Options › Carnets de trafic en ligne › HAMLOG.EU) — ${list.length} QSO non envoyés.`); continue; }
+        const parts = []; let cur = [], size = 0;
+        for (const q of list) { const a = rowToAdif(q), n = Buffer.byteLength(a); if (cur.length && (cur.length >= 5000 || size + n > 8 * 1048576)) { parts.push(cur); cur = []; size = 0; } cur.push([q, a]); size += n; }
+        if (cur.length) parts.push(cur);
+        j.say(`HAMLOG.EU : ${list.length} QSO de ${st} en ${parts.length} fichier(s)…`);
+        for (let f = 0; f < parts.length && !j.stop; f++) { const part = parts[f];
+          const r = await olog.hleUpload(row, hleHead() + part.map((x) => x[1]).join(''), tm);
+          if (!r.ok) { j.errors.push({ call: st, msg: r.msg }); j.say(`✖ ${st} fichier ${f + 1} : ${r.msg}`); if (/connexion|mot de passe/i.test(r.msg)) break; continue; }
+          db.exec('BEGIN'); try { for (const [q] of part) markUploaded(q.id, [{ svc: 'HAMLOG', ok: true }]); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
+          ok += part.length; done += part.length; j.pct = Math.round(done / rows.length * 100);
+          j.say(`HAMLOG.EU (${st}) fichier ${f + 1} / ${parts.length} : ${part.length} QSO envoyés (${part[0][0].qso_date} → ${part[part.length - 1][0].qso_date})${r.msg ? ' — réponse : ' + r.msg : ''}`); }
+      }
+      j.say(`Terminé : ${ok} QSO marqués « envoyés à HAMLOG.EU ». Les QSO refusés par HAMLOG.EU sont dans sa page ERROR LOG.`);
       return;
     }
     if (svc === 'qo100') { // QO-100 Dx Club : UN QSO PAR REQUÊTE (l'API n'enregistre que le premier enregistrement d'un envoi groupé), ~4 par seconde
@@ -3573,6 +3593,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/hamlogon/test' && req.method === 'POST') { try { return send(res, 200, { lines: await olog.hloTest() }); } catch (e) { return send(res, 200, { lines: ['✖ ' + e.message] }); } }
     if (p === '/api/hamlogon/unlink' && req.method === 'POST') return send(res, 200, { msg: await olog.hloUnlink() });
     if (p === '/api/qrz/test' && req.method === 'POST') return send(res, 200, { lines: await olog.qrzTest() });
+    if (p === '/api/hamlog/test' && req.method === 'POST') return send(res, 200, { lines: await olog.hleTest() });
     if (p === '/api/secret/reveal' && req.method === 'POST') { // seulement sans page de connexion (installation locale) ; sinon traité plus haut, avec le mot de passe
       if (TENANT || auth.enabled) return send(res, 403, { error: 'Mot de passe de connexion à SWISSLOG Web requis', need: 'password' });
       const [code, body] = revealSecret(JSON.parse((await readBody(req, 4000)).toString('utf8') || '{}'), DATA, null); return send(res, code, body); }
