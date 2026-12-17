@@ -7765,6 +7765,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.78'),
+    el('ul', {}, ['QSL-Info : « HAM365 / HRDLOG » (et les autres noms) tiennent sur une seule ligne'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.77'),
     el('ul', {}, ['Onglet Station : la fiche QRZ.com est cherchée d’office à l’ouverture de l’onglet et remplit chaque champ VIDE de la station (Nom / Prénom, Rue, Code, Ville, Région, Pays, Nom, QSL-Manager, Home-DXCC), même si d’autres champs étaient déjà remplis ; « Récupère adresse » remplace toujours toute l’adresse'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.76'),
