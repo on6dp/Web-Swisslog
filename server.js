@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '3.85'; // à augmenter à chaque mise à jour publiée
+const VERSION = '3.86'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-17'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -819,12 +819,12 @@ function withCarnet(n, fn) { if (!n || n === dbName) return fn(db); const d = ne
 // et l'avertissement n'apparaît qu'après le dernier essai manqué
 const OL_RETRY = [2, 10, 30];
 // carnet : celui où le QSO a été enregistré (ses propres comptes), même s'il n'est pas — ou plus — le carnet ouvert
-function onlineUpload(id, only, tries = 0, carnet = dbName) {
+function onlineUpload(id, only, tries = 0, carnet = dbName, skipDone = false) { // skipDone : QSO venu d'un SWISSLOG Web du PC — pas renvoyé là où le PC l'a déjà envoyé
   try { if (carnet !== dbName && !fs.existsSync(dbFile(carnet))) return; const q = withCarnet(carnet, (D) => D.prepare('SELECT * FROM qso WHERE id=?').get(id)); if (!q) return;
     if (!String(q.station_callsign || '').trim()) q.station_callsign = carnetCall(carnet); // indicatif de CE carnet (OP0P), pas celui du carnet ouvert
-    OL(carnet).upload(q, rowToAdif(q), only).then((r) => { try { withCarnet(carnet, (D) => markUploaded(id, r, D)); } catch (_) {}
+    OL(carnet).upload(q, rowToAdif(q), only, skipDone).then((r) => { try { withCarnet(carnet, (D) => markUploaded(id, r, D)); } catch (_) {}
       const later = r.filter((x) => !x.ok && x.transient && x.key && tries < OL_RETRY.length);
-      for (const x of later) setTimeout(() => onlineUpload(id, x.key, tries + 1, carnet), OL_RETRY[tries] * 60000).unref?.();
+      for (const x of later) setTimeout(() => onlineUpload(id, x.key, tries + 1, carnet, skipDone), OL_RETRY[tries] * 60000).unref?.();
       const show = r.filter((x) => !later.includes(x)).map((x) => (tries && x.ok ? { ...x, msg: x.msg + ` (${tries + 1}e essai)` } : !x.ok && tries ? { ...x, msg: x.msg + ` — ${tries + 1} essais` } : x));
       if (show.length) sse('olog', { id, call: q.call, carnet, results: show }); }).catch(() => {}); } catch (_) {} }
 // Outils › Club Log › Définir le DXCC à partir de Club Log : DXCC, pays, continent, zone CQ de chaque QSO selon Club Log (API dxcc, clé API requise)
@@ -1431,7 +1431,7 @@ function logRealtime(q, src, o = {}) {
     if (o.mark || o.from) { let x = {}; try { x = q.extra ? (typeof q.extra === 'string' ? JSON.parse(q.extra) : q.extra) || {} : {}; } catch (_) { x = {}; }
       if (o.mark) x.app_swl_src = o.mark; if (o.from) x.app_swl_from = o.from; else if (o.mark) delete x.app_swl_from; q.extra = JSON.stringify(x); } // app_swl_from : clé (PC) qui a envoyé ce QSO
     const r = ins.run(bindRow(q)), id = Number(r.lastInsertRowid);
-    if (!o.quiet) sse('udplog', { id, call: q.call, src }); if (src !== 'mirror' && !o.mark) mirrorKick('qso'); if (!o.noUpload && D === db) { onlineUpload(id); cbFillLater(id); } else if (!o.noUpload && o.carnet) setImmediate(() => onlineUpload(id, undefined, 0, o.carnet)); // après la fin de la transaction de l'appelant
+    if (!o.quiet) sse('udplog', { id, call: q.call, src }); if (src !== 'mirror' && !o.mark) mirrorKick('qso'); if (!o.noUpload && D === db) { onlineUpload(id, undefined, 0, dbName, src === 'mirror'); cbFillLater(id); } else if (!o.noUpload && o.carnet) setImmediate(() => onlineUpload(id, undefined, 0, o.carnet, src === 'mirror')); // après la fin de la transaction de l'appelant
     return { id };
   } catch (e) { console.error('enregistrement temps réel :', e.message); return { error: e.message }; }
 }
@@ -2362,7 +2362,7 @@ const server = http.createServer(async (req, res) => {
         // envoi d'un autre SWISSLOG Web (Fichier › Synchroniser avec un SWISSLOG Web) : marqué, pour ne pas lui être renvoyé ; envoyé ensuite aux carnets en ligne d'ici
         // carnet qui n'est pas ouvert ici : enregistré sans envoi automatique (LoTW, eQSL…), ces réglages étant ceux du carnet ouvert
         const mir = req.headers['x-swl-mirror'] === '1', bulk = mir || Xown; if (bulk) XD.exec('BEGIN');
-        try { recs.forEach((r, i) => { const occ = mir ? takeOcc(r) : 0; const q = adifToRow(r); if (Xown && !r.station_callsign && !r.operator) q.station_callsign = String(XCall()).toUpperCase(); const x = logRealtime(q, mir ? 'mirror' : 'api', { ...(mir ? { mark: 'mirror', from: (kNow && kNow.id) || '', quiet: recs.length > 20, occ } : {}), ...(mir && recs.length > 20 ? { noUpload: true } : {}), ...(Xown ? { d: XD, ins: XI, quiet: true, carnet: XN } : {}) }), e = { record: i + 1, call: q && q.call ? String(q.call).toUpperCase() : '' };
+        try { recs.forEach((r, i) => { const occ = mir ? takeOcc(r) : 0; const q = adifToRow(r); if (Xown && !r.station_callsign && !r.operator) q.station_callsign = String(XCall()).toUpperCase(); const x = logRealtime(q, mir ? 'mirror' : 'api', { ...(mir ? { mark: 'mirror', from: (kNow && kNow.id) || '', quiet: recs.length > 20, occ } : {}), ...(mir && recs.length > 20 && !(String(q.qso_date || '').slice(0, 10) >= new Date(Date.now() - 3 * 86400000).toISOString().slice(0, 10)) ? { noUpload: true } : {}), ...(Xown ? { d: XD, ins: XI, quiet: true, carnet: XN } : {}) }), e = { record: i + 1, call: q && q.call ? String(q.call).toUpperCase() : '' };
           if (x && x.id) { out.added++; e.status = 'added'; e.id = x.id; } else if (x && x.pending) { out.pending = (out.pending || 0) + 1; e.status = 'pending'; } else if (x && x.dup) { out.duplicates++; e.status = 'duplicate'; } else { out.rejected++; e.status = 'rejected'; e.error = (x && x.error) || 'illisible'; }
           out.results.push(e); }); } finally { if (bulk) XD.exec('COMMIT'); }
         out.carnet = XN;

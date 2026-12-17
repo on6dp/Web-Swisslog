@@ -7772,6 +7772,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.86'),
+    el('ul', {}, ['QSO arrivés d’un SWISSLOG Web du PC (portable…) : le serveur les envoie maintenant aussi à Club Log, QRZ, HAMLOG… quand ils arrivent par paquet de plus de 20 (première liaison d’un PC, PC resté hors ligne) — seulement ceux des 3 derniers jours, et pas aux carnets où le PC les a déjà envoyés (pas de doublons)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.85'),
     el('ul', {}, ['DXCC à partir de Club Log : un QSO dont le nom de pays est déjà le bon (même écrit autrement : « Asiatic Russia » / « Russia AS », « Fed. Rep. of Germany » / « Federal Republic of Germany ») n’est plus listé comme corrigé — il reçoit juste son numéro DXCC, ou le bon numéro s’il en avait un faux (ex. Serbia 501 → 296)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.84'),
