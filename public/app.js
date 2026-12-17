@@ -3903,7 +3903,7 @@ function qsoForm(mode, data = {}) {
   const tbC = el('button', { class: 'tab', onclick: () => { tbC.classList.add('on'); tbA.classList.remove('on'); stC.hidden = false; stA.hidden = true; } }, 'Commentaires'), tbA = el('button', { class: 'tab on', onclick: () => { tbA.classList.add('on'); tbC.classList.remove('on'); stA.hidden = false; stC.hidden = true; } }, 'Adresse');
   const stationPane = el('div', { class: 'qthpane stpane' }, el('div', { class: 'stleft' },
     el('div', { class: 'cbrow' }, LL('Indicatif :', SF.call), LL('QSL-Manager:', SF.mgr)), LL('Nom', SF.operator), el('div', { class: 'cbrow' }, LL('Home-QTH', SF.homeqth), LL('Home-DXCC', SF.homedxcc)),
-    el('div', { class: 'tabs' }, tbC, tbA), stC, stA, badges),
+    el('div', { class: 'tabs' }, tbC, tbA), stC, stA, mode === 'edit' ? null : badges), // édition : badges retirés (clubs affichés dans l'onglet QTH « Membre de : »)
     el('div', { class: 'statbox' }, el('div', { class: 'statscroll' }, el('table', { class: 'mini-table stat' }, el('thead', {}, el('tr', {}, el('th', {}, 'Statistique'), el('th', {}, 'Valeur'))), spBody)), memHint));
   const panes = { 'QTH': qthPane, 'Station': stationPane, 'Préc.QSOs': prevBox, 'QSL-Info': qslPane, 'Commentaires': comPane, 'Mon QTH': myPane, 'Callbook': cbPane, "Nouv.QSOs": newBox };
   const pane = el('div', { class: 'tabpane' });
@@ -7759,7 +7759,7 @@ async function winSwNews() {
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
     el('h3', {}, 'Version 3.72'),
-    el('ul', {}, ['Ajout / édition d’un QSO › onglet QTH : « Membre de : » sous le QSL-Manager — les clubs OM dont l’indicatif est membre (AGCW, EPC, FOC, UBA… selon les listes de membres chargées) avec le n° de membre ; mis à jour pendant la frappe de l’indicatif'].map((t) => el('li', {}, t))),
+    el('ul', {}, ['Édition d’un QSO › onglet Station : badges MEMBERSHIP / LoTW / eQSL AG retirés (les clubs sont dans l’onglet QTH)', 'Ajout / édition d’un QSO › onglet QTH : « Membre de : » sous le QSL-Manager — les clubs OM dont l’indicatif est membre (AGCW, EPC, FOC, UBA… selon les listes de membres chargées) avec le n° de membre ; mis à jour pendant la frappe de l’indicatif'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.71'),
     el('ul', {}, ['Édition d’un QSO › QSL-Info : Carte QSL, LOTW et eQSL réunis dans un cadre présenté comme « Carnets en ligne » — une ligne par confirmation : nom │ Envoyé ☑ date │ Reçu ☑ date (Action QSL, N° de carte, statuts et crédits au-dessus)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.70'),
