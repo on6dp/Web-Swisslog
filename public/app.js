@@ -7705,6 +7705,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.62'),
+    el('ul', {}, ['QO-100 Dx Club : les QSO partent un par un (l’API du club n’enregistrait que le premier QSO de chaque paquet de 50 envoyé par la 3.59 à 3.61). Renvoyez vos QSO QO-100 : Outils › QO-100 Dx Club › Télécharger le log, en cochant « Renvoyer aussi les QSO déjà envoyés »'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.61'),
     el('ul', {}, ['QO-100 Dx Club : les QSO envoyés contiennent aussi la zone CQ, la zone ITU, le DXCC, le pays et le continent (la colonne CQ du Logbook du club était vide)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.60'),

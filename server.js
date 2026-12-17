@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '3.61'; // à augmenter à chaque mise à jour publiée
+const VERSION = '3.62'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-17'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1199,16 +1199,15 @@ function bulkUpload(svc, o) {
       for (const e of j.errors.slice(0, 50)) j.say(`  ✖ ${e.call || '?'} — ${e.date || ''} ${String(e.time || '').slice(0, 5)} ${e.band || ''} ${e.mode || ''} : ${e.msg}`);
       return;
     }
-    if (svc === 'qo100') { // QO-100 Dx Club : paquets de 50 QSO convertis ; paquet refusé → QSO par QSO, pour ne marquer que les QSO acceptés et nommer les autres
+    if (svc === 'qo100') { // QO-100 Dx Club : UN QSO PAR REQUÊTE (l'API n'enregistre que le premier enregistrement d'un envoi groupé), ~4 par seconde
       const s = { ...olog.conf().qo100, timeout: Math.max(20, +o.timeout || 20) }, def = { myGrid: stationGrid(), call: o.call || stationCall() }; let ok = 0, bad = 0;
       if (!s.apikey) throw new Error('QO-100 Dx Club : collez votre clé API dans Options › Carnets de trafic en ligne › QO-100 DX CLUB (à créer sur qo100dx.club › votre profil)');
-      const mark = (q) => markUploaded(q.id, [{ svc: 'QO-100 Dx Club', ok: true }]), fail = (q, m) => { bad++; j.errors.push({ call: q.call, date: q.qso_date, time: q.time_on, band: q.band, mode: q.mode, msg: m }); };
-      for (let i = 0; i < rows.length && !j.stop; i += 50) {
-        const part = rows.slice(i, i + 50);
-        try { await olog.qo100Send(s, part.map((q) => qo100Record(q, def))); part.forEach(mark); ok += part.length; }
-        catch (e) { if (e.status !== 400) throw e;
-          for (const q of part) { if (j.stop) break; try { await olog.qo100Send(s, [qo100Record(q, def)]); mark(q); ok++; } catch (e2) { if (e2.status !== 400) throw e2; fail(q, e2.message.replace(/^QO-100 Dx Club : /, '')); } } }
-        j.pct = Math.round(Math.min(rows.length, i + 50) / rows.length * 100); j.say(`QO-100 Dx Club : ${Math.min(rows.length, i + 50)} / ${rows.length} — ${ok} acceptés, ${bad} refusés`);
+      for (let i = 0; i < rows.length && !j.stop; i++) { const q = rows[i];
+        try { await olog.qo100Send(s, [qo100Record(q, def)]); markUploaded(q.id, [{ svc: 'QO-100 Dx Club', ok: true }]); ok++; }
+        catch (e) { if (e.status !== 400) { if (e.status === 429 && !j.stop) { j.say('QO-100 Dx Club occupé (HTTP 429), attente 30 s…'); await new Promise((r) => setTimeout(r, 30000)); i--; continue; } throw e; }
+          bad++; j.errors.push({ call: q.call, date: q.qso_date, time: q.time_on, band: q.band, mode: q.mode, msg: e.message.replace(/^QO-100 Dx Club : /, '') }); }
+        j.pct = Math.round(((i + 1) / rows.length) * 100); if ((i + 1) % 25 === 0 || i + 1 === rows.length) j.say(`QO-100 Dx Club : ${i + 1} / ${rows.length} — ${ok} acceptés, ${bad} refusés`);
+        await new Promise((r) => setTimeout(r, 250));
       }
       j.say(`Terminé : ${ok} QSO marqués « envoyés à QO-100 Dx Club »${bad ? `, ${bad} refusé(s) :` : '.'}`);
       for (const e of j.errors.slice(0, 50)) j.say(`  ✖ ${e.call || '?'} — ${e.date || ''} ${String(e.time || '').slice(0, 5)} ${e.mode || ''} : ${e.msg}`);
