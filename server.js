@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '3.82'; // à augmenter à chaque mise à jour publiée
+const VERSION = '3.83'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-17'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -789,6 +789,10 @@ const OLS = new Map();
 function carnetCall(n) { if (n === dbName) return stationCall(); try { const d = new DatabaseSync(dbFile(n), { readOnly: true }); try { const r = d.prepare("SELECT v FROM meta WHERE k='station_call'").get(); return (r && r.v) || MY_CALL; } finally { d.close(); } } catch (_) { return MY_CALL; } }
 function OL(n = dbName) { const f = olFile(n); let o = OLS.get(f); if (!o) { o = new OnlineLogs(f); o.product = `SWISSLOG-Web/${VERSION}`; OLS.set(f, o); } o.carnet = n; o.myCall = carnetCall(n); o.myGrid = stationGrid(); return o; }
 // « olog » = les réglages du carnet ouvert (les fenêtres et outils travaillent sur le carnet ouvert)
+// réglages repris d'ailleurs (autre carnet, serveur en ligne) : envois automatiques décochés, dates de dernier passage effacées
+function olQuiet(c) { for (const k of Object.keys(c || {})) if (c[k] && typeof c[k] === 'object') { if ('auto' in c[k]) c[k].auto = false; if ('autoGet' in c[k]) c[k].autoGet = false; if ('pcSign' in c[k]) c[k].pcSign = false; for (const f of ['last', 'lastsync', 'lastAuto', 'from']) delete c[k][f]; } return c; }
+// partage des réglages avec un SWISSLOG Web du PC : autorisé seulement 10 minutes après un clic sur le log en ligne (olshare.json)
+const OLSHARE = () => path.join(DATA, 'olshare.json'), olShareUntil = () => { const j = readJson(OLSHARE()) || {}; return +j.until || 0; };
 const olog = new Proxy({}, { get: (_, k) => { const o = OL(); const v = o[k]; return typeof v === 'function' ? v.bind(o) : v; }, set: (_, k, v) => { OL()[k] = v; return true; } });
 // Outils › Synchronisation LOTW / eQSL
 const qsync = new QslSync({ db: () => db, dataDir: DATA, conf: () => olog.conf(), saveConf: (c) => olog.writeRaw(c), parseAdif, rowToAdif, bandOf: (khz) => bandOf(khz), sse: (e, d) => sse(e, d) });
@@ -2313,6 +2317,11 @@ const server = http.createServer(async (req, res) => {
         const xc = XCall(); return send(res, 200, { n: rows.length, upto, max, carnet: XN, version: VERSION, adif: rows.map((q) => { const a = rowToAdif({ ...q, station_callsign: String(q.station_callsign || xc).toUpperCase().trim() }); return mirQ ? withOcc(a, occOf(XD, q)) : a; }).join('') });
       }
       // modifications : QSO modifiés depuis le n° d'ordre « after » (GET) ; modifications envoyées par un PC (POST), appliquées si plus récentes
+      if (p === '/api/ext/onlinelogs' && req.method === 'GET') { // réglages des carnets en ligne d'un carnet, pour un SWISSLOG Web du PC — seulement dans les 10 minutes autorisées
+        if (Date.now() > olShareUntil()) return send(res, 403, { error: 'non autorisé : Options › Carnets de trafic en ligne › « Autoriser le PC (10 min) » sur le log en ligne' });
+        const n = want || dbName; if (!n || !fs.existsSync(dbFile(n))) return send(res, 404, { error: `carnet ${n} introuvable` });
+        const f = olFile(n); if (!fs.existsSync(f)) return send(res, 404, { error: `le carnet ${n} n’a pas de réglages de carnets en ligne sur le log en ligne` });
+        return send(res, 200, { conf: readJson(f) || {}, carnet: n }); }
       if (p === '/api/ext/statreps' && req.method === 'GET') { if (!openX()) return; let v = null; try { const r = XD.prepare("SELECT v FROM meta WHERE k='cfg_statreps'").get(); v = r ? JSON.parse(r.v) : null; } catch (_) {} return send(res, 200, { statreps: v }); }
       if (p === '/api/ext/changes' && req.method === 'GET') {
         const after = parseInt(u.searchParams.get('after'), 10), lim = Math.max(1, Math.min(1000, parseInt(u.searchParams.get('limit'), 10) || 500)), max = XD.prepare('SELECT IFNULL(MAX(seq), 0) m FROM qso_chg').get().m;
@@ -3640,11 +3649,27 @@ const server = http.createServer(async (req, res) => {
     if (m && req.method === 'GET') { const f = path.join(qsync.dir(), m[1]); if (!fs.existsSync(f)) return send(res, 404, { error: 'fichier introuvable' }); return send(res, 200, fs.readFileSync(f), 'application/octet-stream', { 'Content-Disposition': `attachment; filename="${m[1]}"` }); }
     if (m && req.method === 'POST') { try { return send(res, 200, { n: qsync.markFile(m[1]) }); } catch (e) { return send(res, 400, { error: e.message }); } }
     if (p === '/api/onlinelogs' && req.method === 'GET') { const others = listDbs().filter((x) => x.qsos !== null && x.name !== dbName).map((x) => ({ name: x.name, set: fs.existsSync(olFile(x.name)) }));
-      return send(res, 200, { ...olog.info(), _carnet: dbName, _call: stationCall(), _main: olMain(), _set: fs.existsSync(olFile(dbName)), _others: others }); }
+      const mc = mirrorConf(), pr = (mc.pairs || []).find((x) => x.local === dbName);
+      return send(res, 200, { ...olog.info(), _carnet: dbName, _call: stationCall(), _main: olMain(), _set: fs.existsSync(olFile(dbName)), _others: others,
+        _mirror: mc.url && mc.key && pr ? { host: String(mc.url).replace(/^https?:\/\//, '').replace(/\/.*$/, ''), remote: pr.remote || dbName } : null, _share: Math.max(0, olShareUntil() - Date.now()) }); }
+    // log en ligne : autoriser pendant 10 minutes un SWISSLOG Web du PC (relié par sa clé) à reprendre les réglages des carnets en ligne
+    if (p === '/api/onlinelogs/share' && req.method === 'POST') { const b = JSON.parse((await readBody(req, 200)).toString('utf8') || '{}'), until = b.off ? 0 : Date.now() + 10 * 60000;
+      fs.writeFileSync(OLSHARE(), JSON.stringify({ until }), { mode: 0o600 }); return send(res, 200, { share: Math.max(0, until - Date.now()) }); }
+    // PC : reprendre les réglages du même carnet sur le log en ligne (mots de passe compris, de serveur à serveur ; jamais montrés au navigateur)
+    if (p === '/api/onlinelogs/fromserver' && req.method === 'POST') {
+      if (!dbName) return send(res, 409, { error: 'Ouvrez d’abord un carnet' });
+      const mc = mirrorConf(), pr = (mc.pairs || []).find((x) => x.local === dbName);
+      if (!mc.url || !mc.key || !pr) return send(res, 400, { error: `le carnet ${dbName} n’est pas relié au log en ligne (Fichier › Synchroniser avec le log en ligne)` });
+      try { const j = await mirrorFetch(mc, '/api/ext/onlinelogs', { headers: { 'X-SWL-Carnet': pr.remote || dbName } });
+        if (j.error || !j.conf || typeof j.conf !== 'object') return send(res, 400, { error: j.error || 'réponse inattendue du log en ligne' });
+        const c = olQuiet(j.conf), cur = readJson(olFile(dbName)) || {};
+        if (cur.lotw && cur.lotw.tqsl) { c.lotw = c.lotw || {}; c.lotw.tqsl = cur.lotw.tqsl; } else if (c.lotw && !/^[A-Z]:\\/i.test(String(c.lotw.tqsl || ''))) delete c.lotw.tqsl; // chemin de TQSL : celui du PC
+        olMain(); OL().writeRaw(c); return send(res, 200, { ok: true, from: pr.remote || dbName, n: Object.keys(c).length }); }
+      catch (e) { return send(res, 400, { error: /HTTP 403/.test(e.message) ? 'le log en ligne refuse : cliquez d’abord sur « 🔓 Autoriser le PC (10 min) » dans Options › Carnets de trafic en ligne, sur le log en ligne' : e.message }); } }
     // reprendre les réglages d'un autre carnet (mots de passe compris, côté serveur) — envois automatiques décochés : à recocher après avoir adapté indicatif, pseudo, clé…
     if (p === '/api/onlinelogs/copy' && req.method === 'POST') { const b = JSON.parse((await readBody(req, 2000)).toString('utf8') || '{}');
       if (!NAME_RE.test(b.from || '') || b.from === dbName || !fs.existsSync(olFile(b.from))) return send(res, 404, { error: 'Ce carnet n’a pas de réglages à reprendre' });
-      const c = readJson(olFile(b.from)) || {}; for (const k of Object.keys(c)) if (c[k] && typeof c[k] === 'object') { if ('auto' in c[k]) c[k].auto = false; if ('autoGet' in c[k]) c[k].autoGet = false; if ('pcSign' in c[k]) c[k].pcSign = false; for (const f of ['last', 'lastsync', 'lastAuto', 'from']) delete c[k][f]; }
+      const c = olQuiet(readJson(olFile(b.from)) || {});
       OL().writeRaw(c); return send(res, 200, { ok: true }); }
     if (p === '/api/onlinelogs' && req.method === 'PUT') { olMain(); olog.save(JSON.parse((await readBody(req)).toString('utf8'))); return send(res, 200, olog.info()); }
     if (p === '/api/onlinelogs/onair' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')); try { return send(res, 200, await olog.onAir(b)); } catch (e) { return send(res, 200, { error: e.message }); } }
