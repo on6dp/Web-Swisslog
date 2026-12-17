@@ -7643,6 +7643,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.55'),
+    el('ul', {}, ['Bandeau DX NEWS : les dates sont en bleu clair et en gras, plus lisibles'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.54'),
     el('ul', {}, ['Bandeau DX NEWS : défile maintenant aussi quand les animations de Windows sont désactivées (Paramètres › Accessibilité › Effets visuels)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.53'),

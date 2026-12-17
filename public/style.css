@@ -967,7 +967,7 @@ table.inflk tbody tr{cursor:pointer}table.inflk tbody tr.sel td{background:#1d4e
 .dxn-it:hover .dxn-call{text-decoration:underline}
 .dxn-call{color:#facc15;font-weight:800}
 .dxn-cty{color:#fff;font-weight:700}
-.dxn-dt{color:#94a3b8}
+.dxn-dt{color:#7dd3fc;font-weight:700}
 .dxn-dot{width:8px;height:8px;border-radius:50%;background:#64748b;display:inline-block;margin-right:3px}
 .dxn-dot.on{background:#22c55e;box-shadow:0 0 6px #22c55e}
 .dxn-sep{color:#38bdf8;margin:0 14px;font-size:10px}
