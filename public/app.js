@@ -3676,6 +3676,9 @@ function qsoForm(mode, data = {}) {
   let cbData = null, cbFor = '', cbStop = store.get('cbStop', false);
   const cbMsg = el('span', { class: 'cbmsg' }, cbStop ? 'Recherche automatique arrêtée' : '');
   const cbClear = () => { for (const e of Object.values(CB)) e.value = ''; CB.lon.value = CB.lat.value = CB.tz.value = '0'; };
+  // onglet Station › Adresse : nom, rue, code, ville, région, pays repris de la fiche CallBook (champs vides, ou tous avec « Copie tout »)
+  const cbAddr = (d, all) => { if (!d) return; const put = (fe, v) => { if (fe && v && (all || !fe.value.trim())) { fe.value = String(v); cbDirty = true; } };
+    put(SF.name, [d.first, d.middle, d.last].filter(Boolean).join(' ')); put(SF.street, d.addr1); put(SF.zip, d.zip); put(SF.city, d.qth); put(SF.region, d.state); put(SF.country, d.country); };
   const cbShow = (d) => { cbClear(); if (!d) return;
     const name = [d.first, d.middle, d.last].filter(Boolean).join(' '); CB.addr.value = [name, d.addr1, d.qth].filter(Boolean).join(', ');
     Object.assign(CB.state, { value: d.state || '' }); CB.zip.value = d.zip || ''; CB.iota.value = d.iota || ''; CB.county.value = d.county || ''; CB.lon.value = d.lon ?? 0; CB.lat.value = d.lat ?? 0;
@@ -3685,7 +3688,7 @@ function qsoForm(mode, data = {}) {
     const c = f.call.value.trim().toUpperCase(); if (c.length < 3) { cbFor = ''; cbData = null; cbShow(null); cbMsg.textContent = ''; return; }
     if ((cbStop && !force) || (c === cbFor && !force)) return;
     cbFor = c; cbMsg.textContent = 'Recherche dans QRZ…';
-    try { const r = await api('/api/callbook/lookup?call=' + encodeURIComponent(c)); if (cbFor !== c) return; cbData = r.found ? r : null; cbShow(cbData); cbMsg.textContent = r.found ? 'Indicatif trouvé dans QRZ' : 'Indicatif: N’existe pas'; }
+    try { const r = await api('/api/callbook/lookup?call=' + encodeURIComponent(c)); if (cbFor !== c) return; cbData = r.found ? r : null; cbShow(cbData); if (cbData && cbCall && ['name', 'street', 'zip', 'city', 'region', 'country'].every((k) => !SF[k].value.trim())) cbAddr(cbData, false); cbMsg.textContent = r.found ? 'Indicatif trouvé dans QRZ' : 'Indicatif: N’existe pas'; }
     catch (e) { if (cbFor === c) { cbData = null; cbShow(null); cbMsg.textContent = /configur|identifiant|username|password/i.test(e.message) ? 'QRZ.com non configuré : Options › Callbook / Paramètres QRZ.com' : e.message; cbFor = ''; } }
   }
   // Copie : remplit seulement les champs vides du QSO ; Copie tout : remplace ; cp = champs choisis dans Options › Callbook (Instruction de copie des champs)
@@ -3694,6 +3697,7 @@ function qsoForm(mode, data = {}) {
       // locator : le CallBook le donne souvent plus précis (KO84 → KO84UF) : on prend le locator entier s'il prolonge celui du QSO
       if (all || !cur || (g.length > cur.length && g.startsWith(cur))) f.gridsquare.value = g; } if (on('iota')) put(f.iota, d.iota); put(f.cqz, d.cqz); put(f.ituz, d.ituz); if (on('state')) put(f['x:state'], d.state); if (on('county')) put(f['x:cnty'], d.county);
     if (on('qslmgr') && d.qslmgr && d.qslmgr.length <= 15 && /^[A-Z0-9/]+$/i.test(d.qslmgr)) put(f.qsl_via, d.qslmgr.toUpperCase());
+    cbAddr(d, all);
     if (f.gridsquare.value) lookup(); cbMsg.textContent = all ? 'Toutes les données QRZ copiées dans le QSO' : 'Données QRZ copiées dans les champs vides du QSO'; };
   const bStop = el('button', { class: cbStop ? 'on' : '', onclick: () => { cbStop = !cbStop; store.set('cbStop', cbStop); bStop.classList.toggle('on', cbStop); bStop.textContent = cbStop ? '▶ Reprise' : '⏺ Arrêt'; cbMsg.textContent = cbStop ? 'Recherche automatique arrêtée' : ''; if (!cbStop) cbLookup(true); } }, cbStop ? '▶ Reprise' : '⏺ Arrêt');
   const LC = (t, e, cls) => el('label', { class: 'agl ' + (cls || '') }, el('span', {}, t), e);
@@ -3736,6 +3740,8 @@ function qsoForm(mode, data = {}) {
     const r = cbRow || {}; SF.call.value = cbCall; SF.mgr.value = f.qsl_via.value || cbX.qslvia || ''; SF.operator.value = r.operator || r.name || f.name.value || ''; SF.homeqth.value = cbX.homeqth || ''; SF.homedxcc.value = cbX.homedxcc || '';
     SF.comment.value = cbX.comment || ''; for (const k of ['name', 'street', 'zip', 'city', 'region', 'country']) SF[k].value = r[k] || '';
     for (const [k, i] of spIn) i.value = cbX[k] || ''; cbDirty = false; drawBadges();
+    // fiche sans adresse : reprise de la fiche CallBook déjà chargée (QRZ…)
+    if (cbData && String(cbData.call || '').toUpperCase() === String(cbCall || '').toUpperCase() && ['name', 'street', 'zip', 'city', 'region', 'country'].every((k) => !SF[k].value.trim())) cbAddr(cbData, false);
   }
   async function loadStation(call) {
     cbCall = call; cbRow = null; cbX = {}; lists = {};
@@ -7598,8 +7604,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
-    el('h3', {}, 'Version 3.47'),
-    el('ul', {}, ['🎨 Couleurs d’une fenêtre : la fenêtre des couleurs s’ouvre à côté de la fenêtre visée et reste au-dessus, même de l’Edition de QSO « Toujours en premier plan »', 'Ajout / Edition de QSO : si la ville ou le locator ne correspondent plus au QTH de la station (« Nom QTH »), la question « nouveau QTH ? » est posée à la sauvegarde avec un nouveau nom proposé ; sans nom tapé, le QTH connu qui correspond (ville et locator) est repris au lieu du premier', 'Ajout / Edition de QSO : le contenu des champs est en gras', 'Locator : quand le CallBook (QRZ…) donne un locator plus précis qui prolonge celui du QSO (ex. KO84 venu de FT8 → KO84UF), le locator entier est repris — par « Copie », par la copie automatique et pour les QSO reçus de JTDX-ON / WSJT-X'].map((t) => el('li', {}, t))),
+    el('h3', {}, 'Version 3.48'),
+    el('ul', {}, ['Ajout / Edition de QSO, onglet Station › Adresse : nom, rue, code, ville, région et pays sont repris de la fiche CallBook (QRZ…) — automatiquement si l’adresse est vide, et par « Copie » / « Copie tout » de l’onglet Callbook ; enregistrés avec le QSO (Sauve)', '🎨 Couleurs d’une fenêtre : la fenêtre des couleurs s’ouvre à côté de la fenêtre visée et reste au-dessus, même de l’Edition de QSO « Toujours en premier plan »', 'Ajout / Edition de QSO : si la ville ou le locator ne correspondent plus au QTH de la station (« Nom QTH »), la question « nouveau QTH ? » est posée à la sauvegarde avec un nouveau nom proposé ; sans nom tapé, le QTH connu qui correspond (ville et locator) est repris au lieu du premier', 'Ajout / Edition de QSO : le contenu des champs est en gras', 'Locator : quand le CallBook (QRZ…) donne un locator plus précis qui prolonge celui du QSO (ex. KO84 venu de FT8 → KO84UF), le locator entier est repris — par « Copie », par la copie automatique et pour les QSO reçus de JTDX-ON / WSJT-X'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.46'),
     el('ul', {}, ['Nouveau menu Contest, comme N1MM : un log séparé par contest (Contest › Nouveau log de contest…), avec indicatif, locator, catégories Cabrillo et échange envoyé',
       'Bibliothèque de contests avec résumé du règlement et lien vers le règlement officiel : CQ WW (SSB, CW, RTTY), CQ WPX, CQ 160, ARRL DX, ARRL 10 m, IARU HF, WAE, RSGB IOTA, EU HF Championship, UBA DX (SSB, CW), ON Contest (80/40 m, 2 m, 6 m), UBA Spring Contest, WAG, DARC 10 m, DARC XMAS, HA DX, SP DX, PACC, IARU R1 50 / 144 MHz / UHF, Marconi, WW Digi, ARRL RTTY Roundup, et deux contests génériques',
