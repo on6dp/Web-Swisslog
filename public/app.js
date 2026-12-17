@@ -2278,6 +2278,9 @@ async function winAddOptions() {
     s.addEventListener('change', () => { o.rules[st] = o.rules[st].slice(); o.rules[st][i] = s.value; }); return s; };
   const RULES = [['first', 'Premier QSO'], ['band', '1er QSO dans la Bande'], ['modeband', '1er QSO dans le Mode sur la Bande'], ['other', 'Autres QSO’s']];
   const p2 = () => el('div', { class: 'aopane' }, cb('qslPerQth', 'Applique les règles QSL pour chacun des QTHs'), cb('qslMember', 'Appliquer les actions QSL à partir du panneau "Membership" (membre/utilisateur)'),
+    el('div', { class: 'aorow' }, el('b', {}, 'Action QSL par défaut pour ce carnet :'), (() => { const s = el('select', { 'aria-label': 'Action QSL par défaut pour ce carnet' }, el('option', { value: '' }, '(aucune)'), ...acts.map((v) => el('option', { value: v, selected: o.qslDefault === v }, v)));
+      s.addEventListener('change', () => { o.qslDefault = s.value; }); return s; })()),
+    el('p', { class: 'hint', style: 'margin:0' }, 'Posée sur chaque nouveau QSO de ce carnet qui n’a pas d’action QSL (y compris les QSO venus de JTDX, MSDP…), quand aucune règle ci-dessous ne s’applique. Chaque carnet a la sienne.'),
     el('table', { class: 'aotab' }, el('tr', {}, el('th', {}, 'Statut par Indicatif'), el('th', {}, 'Action sans QSL-Mgr.'), el('th', {}, 'Action avec QSL-Mgr.')),
       ...RULES.map(([k, t]) => el('tr', {}, el('td', {}, t), el('td', {}, actSel(k, 0)), el('td', {}, actSel(k, 1))))));
   // Action QSL
@@ -2744,11 +2747,12 @@ const udplogSub = (ev, d) => {
   if (ev === 'refdata') { memberDefs = null; AWINFO = null; api('/api/statdb/version').then((v) => (STATV = v)).catch(() => {}); const s = document.getElementById('st-right'); if (s) s.textContent = TR_('Tables de référence mises à jour'); return; }
   if (ev === 'olog') { const st = document.getElementById('st-right'), ok = d.results.filter((r) => r.ok).map((r) => r.svc);
     if (st && ok.length) st.textContent = `${d.call} envoyé vers ${ok.join(', ')}`;
+    if (ok.length) { upRefresh([d.id]); if (!d.carnet || !S.info || d.carnet === S.info.db) { clearTimeout(udplogSub.o); udplogSub.o = setTimeout(() => { load().catch(() => {}); }, 1500); } } // colonnes *_TX du carnet à jour
     for (const r of d.results) if (!r.ok && !r.silent) alertWin(`${r.svc} : le QSO avec ${d.call}${d.carnet && S.info && d.carnet !== S.info.db ? ` (${TR_('carnet')} ${d.carnet})` : ''} n\u2019a pas été envoyé.\n${r.msg}`, 'Avertissement');
     return; }
   // LoTW / eQSL (fenêtre, automatique, ou envoi par TQSL du PC) : le carnet se rafraîchit tout seul
   if (ev === 'qslsync' && d.done && d.kind === 'pcstatus' && wins.has && wins.has('pcsync')) { clearTimeout(udplogSub.w); udplogSub.w = setTimeout(() => { try { winPcSync(); } catch (_) {} }, 1500); }
-  if (ev === 'qslsync' && d.done) { clearTimeout(udplogSub.q); udplogSub.q = setTimeout(async () => { try { await load(); } catch (_) {} const s = document.getElementById('st-right'); const nm = { eqsl: 'eQSL', lotw: 'LoTW', clmatch: 'Club Log (confirmations)', cldxcc: 'Club Log (DXCC)', up_clublog: 'Club Log', up_qo100: 'QO-100 Dx Club', pcstatus: 'des statuts avec Swisslog (PC)' }[d.kind]; if (s && (nm || d.kind === 'lotwpc')) s.textContent = d.kind === 'lotwpc' ? `LoTW : ${d.marked || 0} QSO marqués « LOTW envoyé »` : d.kind === 'pcstatus' ? `${t('Statuts repris de Swisslog (PC)')} : ${d.marked || 0} ${t('QSO mis à jour')} — ${t('carnet rafraîchi')}` : `Synchronisation ${nm} terminée : carnet mis à jour`; }, 600); return; }
+  if (ev === 'qslsync' && d.done) { clearTimeout(udplogSub.q); udplogSub.q = setTimeout(async () => { try { await load(); } catch (_) {} upRefresh(); const s = document.getElementById('st-right'); const nm = { eqsl: 'eQSL', lotw: 'LoTW', clmatch: 'Club Log (confirmations)', cldxcc: 'Club Log (DXCC)', up_clublog: 'Club Log', up_qo100: 'QO-100 Dx Club', pcstatus: 'des statuts avec Swisslog (PC)' }[d.kind]; if (s && (nm || d.kind === 'lotwpc')) s.textContent = d.kind === 'lotwpc' ? `LoTW : ${d.marked || 0} QSO marqués « LOTW envoyé »` : d.kind === 'pcstatus' ? `${t('Statuts repris de Swisslog (PC)')} : ${d.marked || 0} ${t('QSO mis à jour')} — ${t('carnet rafraîchi')}` : `Synchronisation ${nm} terminée : carnet mis à jour`; }, 600); return; }
   if (ev !== 'udplog') return; clearTimeout(udplogSub.t); udplogSub.t = setTimeout(() => load(), 400); const s = document.getElementById('st-right'); if (s) s.textContent = d.src === 'callbook' ? `${d.call} : QTH / nom complétés par le CallBook` : `QSO enregistré en temps réel : ${d.call}`; };
 setTimeout(() => { clusterSubs.add(udplogSub); clusterStream(); }, 1500);
 // ---------------------------------------------------------------- Options › Carnets de trafic en ligne (CLUBLOG, eQSL, HAMLOG, HAMQTH, HRDLOG, QRZ, UDP)
@@ -3738,6 +3742,25 @@ function qsoForm(mode, data = {}) {
     el('div', { class: 'qslr' }, L('Statut:'), f.eqsl_status, el('datalist', { id: 'eqslst-' + mode }, ...['Confirmed', 'Uploaded', 'Rejected', 'Pending'].map((v) => el('option', { value: v }))),
       el('a', { class: 'eqslbtn', href: 'https://www.eqsl.cc/qslcard/Index.cfm', target: '_blank', rel: 'noopener', title: 'Ouvrir eQSL.cc' }, 'eQSL')),
     el('div', { class: 'qslr' }, L('Envoyée'), flagDate('eqsl_sent', 'eqsl_qslsdate', 'eQSL envoyée'), L('Reçue'), flagDate('eqsl_rcvd', 'eqsl_qslrdate', 'eQSL reçue')));
+  // carnets en ligne : case « Envoyé » + date (Club Log, HAMLOG.EU, HAMLOG.ONLINE ; QO-100 Dx Club seulement pour un QSO sur 2 400–2 460 MHz)
+  const upSync = [];
+  const flagUp = (base, label) => { const sk = base + '_qso_upload_status', dk = base + '_qso_upload_date', had = extra[sk] != null && extra[sk] !== '';
+    f['x:' + sk] = el('input', { type: 'hidden', value: extra[sk] || '' }); f['x:' + dk] = el('input', { type: 'hidden', value: extra[dk] || '' });
+    const on = /^(Y|1)$/i.test(String(extra[sk] || '')), cb = el('input', { type: 'checkbox', checked: on, 'aria-label': label + ' envoyé' }), di = el('input', { type: 'date', class: 'qsld', value: iso8(String(extra[dk] || '').replace(/-/g, '')), 'aria-label': 'Date ' + label });
+    const put = () => { f['x:' + sk].value = cb.checked ? 'Y' : had ? 'N' : ''; f['x:' + dk].value = cb.checked ? di.value : ''; };
+    let touched = false;
+    cb.addEventListener('change', () => { touched = true; if (cb.checked && !di.value) di.value = utcNow().slice(0, 10); if (!cb.checked) di.value = ''; put(); });
+    di.addEventListener('change', () => { touched = true; if (di.value && !cb.checked) cb.checked = true; put(); });
+    // envoi fait pendant que la fenêtre est ouverte : la case et la date suivent (sauf si vous les avez changées à la main)
+    upSync.push((x) => { if (touched || !/^(Y|1)$/i.test(String(x[sk] || ''))) return; cb.checked = true; di.value = iso8(String(x[dk] || '').replace(/-/g, '')) || di.value; f['x:' + sk].value = 'Y'; f['x:' + dk].value = di.value; });
+    qslResets.push(() => { cb.checked = false; di.value = ''; put(); });
+    return el('div', { class: 'qslr qslup' }, el('b', { class: 'qslupn' }, label), L('Envoyé'), el('span', { class: 'qslfd' }, cb, di)); };
+  const qoRow = flagUp('app_swl_qo100dx', 'QO-100 Dx Club');
+  const qsl4 = el('fieldset', { class: 'qslfs' }, el('legend', {}, 'Carnets en ligne'),
+    flagUp('clublog', 'Club Log'), flagUp('hamlogeu', 'HAMLOG.EU'), flagUp('hamlogonline', 'HAMLOG.ONLINE'), qoRow);
+  if (mode === 'edit' && data.id) UP_HOOKS.set(data.id, { alive: () => qoRow.isConnected, sync: (x) => upSync.forEach((fn) => fn(x || {})) });
+  const qoShow = () => { const k = parseFloat(String(f.freq.value).replace(/\s/g, '').replace(',', '.')) || 0; qoRow.hidden = !(k >= 2400000 && k <= 2460000) && !/^QO-?100$/i.test(f.sat_name.value || ''); };
+  qoShow(); f.freq.addEventListener('input', qoShow); f.freq.addEventListener('change', () => setTimeout(qoShow)); f.sat_name.addEventListener('change', qoShow);
   const qslInfoBox = el('div', { class: 'qslinfo' }), qslInfoT = el('div', { class: 'qslit' }, 'Information QSL');
   const mgrIn = el('input', { 'aria-label': 'QSL-Manager (onglet QSL-Info)' }), mgrSt = el('span', { class: 'hint' });
   mgrIn.addEventListener('input', () => { f.qsl_via.value = mgrIn.value; });
@@ -3754,7 +3777,7 @@ function qsoForm(mode, data = {}) {
         const how = [x.r && 'carte QSL', x.l && 'LoTW', x.e && 'eQSL'].filter(Boolean).join(' + ');
         return el('td', { class: 'qi-' + (rc ? 'c' : x.s ? 's' : 'w'), title: `${b} ${m} : ${x.s ? 'QSL envoyée' : 'QSL non envoyée'}, ${how ? 'reçue par ' + how : 'pas confirmé'}` }, t); })))));
   };
-  const qslPane = el('div', { class: 'qslpane' }, el('div', { class: 'qslleft' }, qsl1, qsl2, qsl3),
+  const qslPane = el('div', { class: 'qslpane' }, el('div', { class: 'qslleft' }, qsl1, qsl2, qsl3, qsl4),
     el('div', { class: 'qslright' }, qslInfoT, qslInfoBox, el('div', { class: 'qslr qslmgr' }, L('QSL-Manager'), mgrIn, el('button', { title: 'Rechercher le QSL-Manager', 'aria-label': 'Rechercher le QSL-Manager', onclick: mgrFind }, '🔍'), mgrSt)));
   const comPane = el('div', {}, el('label', { class: 'lblblock' }, 'Commentaires', (f.comment = el('textarea', { rows: 6, 'aria-label': 'Commentaires' }, data.comment || ''))));
   const myPane = el('div', {}, myStation);
@@ -4030,7 +4053,7 @@ function qsoForm(mode, data = {}) {
     const x = q.extra ? JSON.parse(q.extra) : {}; if (x.app_swisslog_qsl_action) return;
     const o = AO(), qn = (x.qth_name || '').toUpperCase(), prev = o.qslPerQth && qn ? lastPrev.filter((p) => !p.qth_name || p.qth_name.toUpperCase() === qn) : lastPrev;
     const st = !prev.length ? 'first' : !prev.some((p) => p.band === q.band) ? 'band' : !prev.some((p) => p.band === q.band && p.mode === q.mode) ? 'modeband' : 'other';
-    const v = (o.rules[st] || [])[q.qsl_via ? 1 : 0]; if (v) { x.app_swisslog_qsl_action = v; q.extra = JSON.stringify(x); }
+    const v = (o.rules[st] || [])[q.qsl_via ? 1 : 0] || o.qslDefault; if (v) { x.app_swisslog_qsl_action = v; q.extra = JSON.stringify(x); }
   }
   // indicatif douteux : plus de 2 chiffres, ou suffixe de plus de 4 lettres
   async function callCheck(q) {
@@ -4084,6 +4107,10 @@ function winAdd(pre) {
   fillPre(win);
   Q.f.call.focus();
 }
+// fenêtres d'édition ouvertes : id du QSO → mise à jour de leurs cases « Envoyé » après un envoi aux carnets en ligne
+const UP_HOOKS = new Map();
+function upRefresh(ids) { for (const [id, h] of UP_HOOKS) { if (!h.alive()) { UP_HOOKS.delete(id); continue; } if (ids && !ids.includes(id)) continue;
+  api('/api/qso/' + id).then((q) => { let x = q.extra; if (typeof x === 'string') { try { x = JSON.parse(x); } catch (_) { x = {}; } } h.sync(x || {}); }).catch(() => {}); } }
 async function winEdit(id) {
   const q = await api('/api/qso/' + id);
   if (!q.id) return alertWin('QSO introuvable.');
@@ -7705,6 +7732,10 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.68'),
+    el('ul', {}, ['Options › Ajout de QSO’s › Règles QSL : « Action QSL par défaut pour ce carnet » (ex. LOTW+eQSL pour OR0L seulement) — posée sur chaque nouveau QSO du carnet sans action QSL, y compris ceux venus de JTDX, MSDP ou d’un autre programme ; les règles par statut restent prioritaires'].map((t) => el('li', {}, t))),
+    el('h3', {}, 'Version 3.67'),
+    el('ul', {}, ['Edition de QSO › QSL-Info : nouveau cadre « Carnets en ligne » avec, comme pour la carte QSL, LOTW et eQSL, la case « Envoyé » et sa date pour Club Log, HAMLOG.EU et HAMLOG.ONLINE, et pour QO-100 Dx Club (affiché seulement pour un QSO sur 2 400–2 460 MHz ou via QO-100)', 'HAMLOG.EU : le journal d’envoi ne garde que la réponse utile du site (« The upload of logfile successful »)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.66'),
     el('ul', {}, ['HAMLOG.EU : envoi automatique de chaque QSO et envoi du log (Outils › HAMLOG.EU › Télécharger le log) enfin pris en charge. Un compte par indicatif (ligne Callsign / Mot de passe dans Options › Carnets de trafic en ligne › HAMLOG.EU) ; bouton « Tester la connexion ». HAMLOG.EU n’ayant pas d’interface pour les programmes, SWISSLOG Web passe par la page « UPLOAD MY LOG » du site, en mode ajouter / compléter (jamais « effacer le log d’abord ») ; le log part en fichiers de 5 000 QSO au plus'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.65'),

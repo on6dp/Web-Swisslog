@@ -985,3 +985,7 @@ table.inflk tbody tr{cursor:pointer}table.inflk tbody tr.sel td{background:#1d4e
 .cfw .hint { margin: 0; }
 
 .mini-table.prevtab tr.clk{cursor:pointer}.mini-table.prevtab tr.clk:hover td{background:#dbeafe}.mini-table.prevtab td.n{text-align:right;white-space:nowrap}
+
+/* QSL-Info : carnets en ligne */
+.qslup{gap:8px}
+.qslup .qslupn{min-width:118px;font-weight:800}

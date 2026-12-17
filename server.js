@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '3.66'; // à augmenter à chaque mise à jour publiée
+const VERSION = '3.68'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-17'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1009,6 +1009,10 @@ function memberValues(call) {
   return out;
 }
 // nouveau QSO / QSO sauvé : numéros de membre ajoutés au QSO (champs vides) et à la fiche Callbook de la station (C_SPn)
+// Options › Ajout de QSO › Règles QSL › « Action QSL par défaut » de CE carnet : posée sur tout QSO qui n'a pas d'action QSL (saisie, JTDX/MSDP, API…)
+function qslDefaultFill(q) { let o = {}; try { o = JSON.parse(getMeta('cfg_addopts') || '{}') || {}; } catch (_) {} const v = String(o.qslDefault || '').trim(); if (!v || !q) return q;
+  let x = {}; try { x = typeof q.extra === 'string' ? JSON.parse(q.extra || '{}') || {} : { ...(q.extra || {}) }; } catch (_) { x = {}; }
+  if (!String(x.app_swisslog_qsl_action || '').trim()) { x.app_swisslog_qsl_action = v; q.extra = typeof q.extra === 'string' || q.extra == null ? JSON.stringify(x) : x; } return q; }
 function memberFill(q) {
   if (!q || !q.call) return q;
   const m = memberValues(q.call); if (!Object.keys(m).length) return q;
@@ -1384,7 +1388,7 @@ function qoIfFix(q) { const f = +q.freq, r = f && qoIfRule(f); if (!r) return fa
   q.freq = Math.round(f + r.off); q.band = bandOf(q.freq) || '13cm'; q.prop_mode = 'SAT'; q.sat_name ||= 'QO-100'; return true; }
 function logRealtime(q, src, o = {}) {
   try {
-    if (!q || !q.call || !q.qso_date) return { error: 'CALL ou QSO_DATE manquant' }; q.call = String(q.call).toUpperCase(); if (q.freq) q.freq = Math.round(+q.freq * 1e4) / 1e4; if (src !== 'mirror') { qoIfFix(q); memberFill(q); } enrich(q);
+    if (!q || !q.call || !q.qso_date) return { error: 'CALL ou QSO_DATE manquant' }; q.call = String(q.call).toUpperCase(); if (q.freq) q.freq = Math.round(+q.freq * 1e4) / 1e4; if (src !== 'mirror') { qoIfFix(q); memberFill(q); qslDefaultFill(q); } enrich(q);
     const s = (t) => { t = String(t || '').replace(/:/g, '').padEnd(6, '0'); return +t.slice(0, 2) * 3600 + +t.slice(2, 4) * 60 + +t.slice(4, 6); };
     if (!o.d && !dbName) { fs.appendFileSync(PENDING, rowToAdif(q) + '\n'); sse('pending', { n: pendingCount(), call: q.call }); return { pending: true }; } // aucun carnet ouvert : mis en attente
     const D = o.d || db, ins = o.ins || insertStmt; // o.d / o.ins : un autre carnet que celui qui est ouvert (synchronisation)
@@ -2608,7 +2612,7 @@ const server = http.createServer(async (req, res) => {
       const q = enrich(JSON.parse((await readBody(req)).toString('utf8')));
       if (!q.call || !q.qso_date) return send(res, 400, { error: 'Indicatif et date obligatoires' });
       q.call = q.call.toUpperCase();
-      memberFill(q);
+      memberFill(q); qslDefaultFill(q);
       const r = insertStmt.run(bindRow(q)); onlineUpload(Number(r.lastInsertRowid));
       mirrorKick('qso'); return send(res, 200, { id: Number(r.lastInsertRowid) });
     }
