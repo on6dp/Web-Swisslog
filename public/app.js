@@ -3733,24 +3733,25 @@ function qsoForm(mode, data = {}) {
     return el('span', { class: 'qslfd' }, cb, di);
   };
   const xq = (k, attrs = {}) => (f['x:' + k] = el('input', { value: extra[k] || '', ...attrs }));
-  const qsl1 = el('fieldset', { class: 'qslfs' }, el('legend', {}, 'Carte QSL'),
-    el('div', { class: 'qslr' }, L('Action QSL:'), xq('app_swisslog_qsl_action', { list: 'qslact-' + mode, 'aria-label': 'Action QSL' }), el('datalist', { id: 'qslact-' + mode }, ...qslActions().map((v) => el('option', { value: v }))),
-      L('No de carte'), xq('qsl_card_no', { 'aria-label': 'No de carte', class: 'qslno' })),
-    el('div', { class: 'qslr' }, L('Envoyée'), flagDate('qsl_sent', 'qslsdate', 'QSL envoyée'), L('Reçue'), flagDate('qsl_rcvd', 'qslrdate', 'QSL reçue')));
+  // Carte QSL / LOTW / eQSL : champs (Action QSL, N° de carte, statuts, crédits) puis une ligne par confirmation, comme « Carnets en ligne » :
+  // nom │ Envoyé ☑ date │ Reçu ☑ date
   f.lotw_status = el('input', { value: data.lotw_status || '', list: 'lotwst-' + mode, 'aria-label': 'Statut LOTW' });
-  const qsl2 = el('fieldset', { class: 'qslfs' }, el('legend', {}, 'LOTW'),
-    el('div', { class: 'qslr' }, L('Statut:'), f.lotw_status, el('datalist', { id: 'lotwst-' + mode }, ...['Accepted', 'Rejected', 'Modified', 'Duplicate', 'Pending'].map((v) => el('option', { value: v }))),
-      L('Crédits:'), xq('lotw_credits', { 'aria-label': 'Crédits LOTW' })),
-    el('div', { class: 'qslr' }, L('Envoyée'), flagDate('lotw_sent', 'lotw_qslsdate', 'LOTW envoyé'), L('Reçue'), flagDate('lotw_rcvd', 'lotw_qslrdate', 'LOTW reçu')));
   f.eqsl_status = el('input', { value: data.eqsl_status || '', list: 'eqslst-' + mode, 'aria-label': 'Statut eQSL' });
   for (const k of ['lotw_status', 'eqsl_status']) { let tch = false; f[k].addEventListener('input', () => { tch = true; }); upSync.push((x, q) => { if (!tch && q && q[k]) f[k].value = q[k]; }); }
-  const qsl3 = el('fieldset', { class: 'qslfs qsleq' }, el('legend', {}, 'eQSL'),
-    el('div', { class: 'qslr' }, L('Statut:'), f.eqsl_status, el('datalist', { id: 'eqslst-' + mode }, ...['Confirmed', 'Uploaded', 'Rejected', 'Pending'].map((v) => el('option', { value: v }))),
-      el('a', { class: 'eqslbtn', href: 'https://www.eqsl.cc/qslcard/Index.cfm', target: '_blank', rel: 'noopener', title: 'Ouvrir eQSL.cc' }, 'eQSL')),
-    el('div', { class: 'qslr' }, L('Envoyée'), flagDate('eqsl_sent', 'eqsl_qslsdate', 'eQSL envoyée'), L('Reçue'), flagDate('eqsl_rcvd', 'eqsl_qslrdate', 'eQSL reçue')));
-  // sigle eQSL : affiché seulement quand le QSO est confirmé par eQSL (case « Reçue » cochée)
-  { const bt = qsl3.querySelector('.eqslbtn'), rc = qsl3.querySelector('input[aria-label="eQSL reçue"]'); bt.title = 'QSO confirmé par eQSL — ouvrir eQSL.cc';
-    const sh = () => { bt.hidden = !rc.checked; }; sh(); rc.addEventListener('change', sh); rc.addEventListener('qslsync', sh); qslResets.push(() => setTimeout(sh)); }
+  const eqBtn = el('a', { class: 'eqslbtn', href: 'https://www.eqsl.cc/qslcard/Index.cfm', target: '_blank', rel: 'noopener', title: 'QSO confirmé par eQSL — ouvrir eQSL.cc' }, 'eQSL');
+  const cRow = (name, ks, kr, sd, rd, ls, lr) => el('div', { class: 'qslr qslup' }, name, L('Envoyé'), flagDate(ks, sd, ls), L('Reçu'), flagDate(kr, rd, lr));
+  const qsl1 = el('fieldset', { class: 'qslfs qslcf' }, el('legend', {}, 'Carte QSL · LOTW · eQSL'),
+    el('div', { class: 'qslr' }, L('Action QSL:'), xq('app_swisslog_qsl_action', { list: 'qslact-' + mode, 'aria-label': 'Action QSL' }), el('datalist', { id: 'qslact-' + mode }, ...qslActions().map((v) => el('option', { value: v }))),
+      L('No de carte'), xq('qsl_card_no', { 'aria-label': 'No de carte', class: 'qslno' })),
+    el('div', { class: 'qslr' }, L('Statut LOTW:'), f.lotw_status, el('datalist', { id: 'lotwst-' + mode }, ...['Accepted', 'Rejected', 'Modified', 'Duplicate', 'Pending'].map((v) => el('option', { value: v }))),
+      L('Crédits:'), xq('lotw_credits', { 'aria-label': 'Crédits LOTW' })),
+    el('div', { class: 'qslr' }, L('Statut eQSL:'), f.eqsl_status, el('datalist', { id: 'eqslst-' + mode }, ...['Confirmed', 'Uploaded', 'Rejected', 'Pending'].map((v) => el('option', { value: v }))), el('span'), el('span')),
+    cRow(el('b', { class: 'qslupn' }, 'Carte QSL'), 'qsl_sent', 'qsl_rcvd', 'qslsdate', 'qslrdate', 'QSL envoyée', 'QSL reçue'),
+    cRow(el('b', { class: 'qslupn' }, 'LOTW'), 'lotw_sent', 'lotw_rcvd', 'lotw_qslsdate', 'lotw_qslrdate', 'LOTW envoyé', 'LOTW reçu'),
+    cRow(el('b', { class: 'qslupn' }, 'eQSL ', eqBtn), 'eqsl_sent', 'eqsl_rcvd', 'eqsl_qslsdate', 'eqsl_qslrdate', 'eQSL envoyée', 'eQSL reçue'));
+  // sigle eQSL : affiché seulement quand le QSO est confirmé par eQSL (case « Reçu » cochée)
+  { const rc = qsl1.querySelector('input[type=checkbox][aria-label="eQSL reçue"]');
+    const sh = () => { eqBtn.hidden = !rc.checked; }; sh(); rc.addEventListener('change', sh); rc.addEventListener('qslsync', sh); qslResets.push(() => setTimeout(sh)); }
   // carnets en ligne : case « Envoyé » + date (Club Log, HAMLOG.EU, HAMLOG.ONLINE ; QO-100 Dx Club seulement pour un QSO sur 2 400–2 460 MHz)
   // une ligne : nom du carnet | Envoyé ☑ date | Reçu ☑ date ; « reçu » = QSO confirmé par le correspondant sur ce carnet (Club Log : CLUBLOG_RX ; QRZ : QRZCOM_QSO_DOWNLOAD_*)
   const RCV = { clublog: ['clublog_qsl_rcvd', 'clublog_qslrdate'], qrzcom: ['qrzcom_qso_download_status', 'qrzcom_qso_download_date'] };
@@ -3791,7 +3792,7 @@ function qsoForm(mode, data = {}) {
         const how = [x.r && 'carte QSL', x.l && 'LoTW', x.e && 'eQSL'].filter(Boolean).join(' + ');
         return el('td', { class: 'qi-' + (rc ? 'c' : x.s ? 's' : 'w'), title: `${b} ${m} : ${x.s ? 'QSL envoyée' : 'QSL non envoyée'}, ${how ? 'reçue par ' + how : 'pas confirmé'}` }, t); })))));
   };
-  const qslPane = el('div', { class: 'qslpane' }, el('div', { class: 'qslleft' }, qsl1, qsl2, qsl3, qsl4),
+  const qslPane = el('div', { class: 'qslpane' }, el('div', { class: 'qslleft' }, qsl1, qsl4),
     el('div', { class: 'qslright' }, qslInfoT, qslInfoBox, el('div', { class: 'qslr qslmgr' }, L('QSL-Manager'), mgrIn, el('button', { title: 'Rechercher le QSL-Manager', 'aria-label': 'Rechercher le QSL-Manager', onclick: mgrFind }, '🔍'), mgrSt)));
   const comPane = el('div', {}, el('label', { class: 'lblblock' }, 'Commentaires', (f.comment = el('textarea', { rows: 6, 'aria-label': 'Commentaires' }, data.comment || ''))));
   const myPane = el('div', {}, myStation);
@@ -7746,6 +7747,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.71'),
+    el('ul', {}, ['Édition d’un QSO › QSL-Info : Carte QSL, LOTW et eQSL réunis dans un cadre présenté comme « Carnets en ligne » — une ligne par confirmation : nom │ Envoyé ☑ date │ Reçu ☑ date (Action QSL, N° de carte, statuts et crédits au-dessus)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.70'),
     el('ul', {}, ['Édition d’un QSO › QSL-Info : Carte QSL, LOTW et eQSL se mettent aussi à jour toutes seules (cases Envoyée / Reçue, dates, statuts) quand le QSO est envoyé ou confirmé pendant que la fenêtre est ouverte — comme les carnets en ligne'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.69'),

@@ -2335,6 +2335,11 @@ Object.assign(I18N_WIN, {
 Object.assign(I18N_WIN, {
   "Reçu": ["Received", "Erhalten", "Recibido", "Ricevuto", "Recebido", "Ontvangen"],
 });
+Object.assign(I18N_WIN, {
+  "Carte QSL · LOTW · eQSL": ["QSL card · LOTW · eQSL", "QSL-Karte · LOTW · eQSL", "Tarjeta QSL · LOTW · eQSL", "Cartolina QSL · LOTW · eQSL", "Cartão QSL · LOTW · eQSL", "QSL-kaart · LOTW · eQSL"],
+  "Statut LOTW:": ["LOTW status:", "LOTW-Status:", "Estado LOTW:", "Stato LOTW:", "Estado LOTW:", "LOTW-status:"],
+  "Statut eQSL:": ["eQSL status:", "eQSL-Status:", "Estado eQSL:", "Stato eQSL:", "Estado eQSL:", "eQSL-status:"],
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire
