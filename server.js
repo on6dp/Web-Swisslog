@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '3.78'; // à augmenter à chaque mise à jour publiée
+const VERSION = '3.79'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-17'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -2873,7 +2873,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { call: stationCall(), grid: stationGrid() });
     }
     // Quitter (version PC) : le carnet est fermé ; au retour, l'utilisateur rouvre celui qu'il veut
-    if (p === '/api/dbs/close' && req.method === 'POST') { if (WINPC) closeDb(); return send(res, 200, { ok: true, closed: WINPC }); }
+    if (p === '/api/dbs/close' && req.method === 'POST') { closeDb(); return send(res, 200, { ok: true, closed: true }); } // Ferme : le carnet est vraiment fermé (PC et serveur) ; les QSO reçus vont en attente
     // QSO reçus pendant qu'aucun carnet n'était ouvert : nombre, mise dans le carnet ouvert, ou mise de côté
     // version PC : mise à jour automatique — l'installateur est téléchargé ici puis lancé en silence (par une tâche planifiée Windows, indépendante
     // du service) : il arrête SWISSLOG Web, remplace les fichiers, le redémarre ; le carnet ouvert est rouvert, la page se recharge toute seule

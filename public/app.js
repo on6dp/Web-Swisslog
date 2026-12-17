@@ -3300,7 +3300,8 @@ const closeActive = () => { const w = $('.win.front') || [...wins.values()].pop(
 // Ferme (barre d'outils, Fichier › Ferme, ✕ du carnet) sans fenêtre ouverte : ferme le carnet et propose la liste des carnets à ouvrir (comme Swisslog)
 async function closeCarnet() {
   if (document.body.classList.contains('detached')) return; document.body.classList.add('carnet-off'); $('#st-right').textContent = ''; $('#tb-info').textContent = '';
-  if (S.info && S.info.winpc && S.info.db) { try { await fetch('/api/dbs/close', { method: 'POST' }); } catch (_) {} } // version PC : le carnet est vraiment fermé (les QSO reçus vont en attente)
+  // le carnet est vraiment fermé (version PC et serveur) : plus de « Logbook … » en haut, « (ouvert) » disparaît ; les QSO reçus (JTDX, MSDP…) vont en attente
+  if (S.info && S.info.db) { try { await fetch('/api/dbs/close', { method: 'POST' }); } catch (_) {} carnetBusy = Date.now(); try { await load(); } catch (_) {} }
   if (!wins.has('dbs')) winDbs();
 }
 function openCarnet() { if (!document.body.classList.contains('carnet-off')) return false; document.body.classList.remove('carnet-off'); load(); return true; }
@@ -3614,7 +3615,7 @@ function qsoForm(mode, data = {}) {
   // S/Région : liste des sous-régions du pays (OH COUNTIES, DOK, US_COUNTIES, WABP…) d'après les statistiques de Swisslog sur P_SUB_REGION
   const subSrc = (text) => api('/api/subregions?' + new URLSearchParams({ dx: (out.dxcc && out.dxcc.value) || '', call: (f.call && f.call.value) || '', date: (f.qso_date && normDate(f.qso_date.value).v.split('/').reverse().join('-')) || '', region: (f['x:state'] && f['x:state'].value) || '', q: text, limit: 400 }));
   // libellés Région / S/Région selon le pays (préfixe DXCC), comme Swisslog
-  const RG_LABELS = { K: ['State', 'County'], KL: ['State', 'County'], KH6: ['State', 'County'], JA: [null, 'JCC#'], F: [null, 'Dept'], TK: [null, 'Dept'], EA: ['Province'], EA6: ['Province'], EA8: ['Province'], EA9: ['Province'], VE: ['Province'], DL: [null, 'DOK'] };
+  const RG_LABELS = { K: ['State', 'County'], KL: ['State', 'County'], KH6: ['State', 'County'], JA: [null, 'JCC#'], F: [null, 'Dept'], TK: [null, 'Dept'], EA: ['Province'], EA6: ['Province'], EA8: ['Province'], EA9: ['Province'], VE: ['Province'], DL: [null, 'DOK'], ON: [null, 'Province'] };
   let rgLab = null, subLab = null; // libellés Région / S/Région : « State » / « County » pour les USA, « JCC# » pour le Japon (comme Swisslog) — : « JCC# » pour le Japon, « County » pour les USA (comme Swisslog)
   const subRg = () => { const i = xin('cnty', { 'aria-label': 'Sous-région', title: TR_('Sous-région : tapez (liste dès 2 caractères) ou cliquez sur ▾') }); refPicker(i, TR_('S/Région'), () => (out.dxcc && out.dxcc.value) || '', subSrc);
     return el('div', { class: 'refcell' }, i, el('button', { class: 'refbtn', type: 'button', title: TR_('Liste des sous-régions du pays'), 'aria-label': TR_('Liste des sous-régions du pays'), onclick: (e) => { e.stopPropagation(); refPopup(i, TR_('S/Région'), (out.dxcc && out.dxcc.value) || '', false, subSrc); } }, '▾')); };
@@ -7765,6 +7766,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.79'),
+    el('ul', {}, ['Onglet QTH : pour les stations belges (ON), « S/Région » s’appelle « Province »', 'Fichier › Ferme / bouton ✕ Ferme : le carnet est maintenant vraiment fermé aussi sur le serveur (plus seulement sur PC) — « Logbook … » disparaît du haut de l’écran et la liste n’indique plus « (ouvert) » ; les QSO reçus de JTDX, MSDP… pendant ce temps sont mis en attente et proposés au carnet que vous rouvrez'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.78'),
     el('ul', {}, ['QSL-Info : « HAM365 / HRDLOG » (et les autres noms) tiennent sur une seule ligne'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.77'),
