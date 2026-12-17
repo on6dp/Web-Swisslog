@@ -134,7 +134,7 @@ const xf = (q, k) => { if (q._x === undefined) { try { q._x = JSON.parse(q.extra
 const XFLAG = { clublog_sent: ['clublog_qso_upload_status', 'clublog_qso_upload_date', 'Club Log envoyé'], clublog_rcvd: ['clublog_qsl_rcvd', 'clublog_qslrdate', 'Club Log reçu'],
   qrzcom_sent: ['qrzcom_qso_upload_status', 'qrzcom_qso_upload_date', 'QRZ Logbook envoyé'], hamlogon_sent: ['hamlogonline_qso_upload_status', 'hamlogonline_qso_upload_date', 'HAMLOG.ONLINE envoyé'],
   hamlogeu_sent: ['hamlogeu_qso_upload_status', 'hamlogeu_qso_upload_date', 'HAMLOG.EU envoyé'], hamqth_sent: ['hamqth_qso_upload_status', 'hamqth_qso_upload_date', 'HamQTH envoyé'],
-  hrdlog_sent: ['hrdlog_qso_upload_status', 'hrdlog_qso_upload_date', 'HRDLOG envoyé'] };
+  hrdlog_sent: ['hrdlog_qso_upload_status', 'hrdlog_qso_upload_date', 'HRDLOG envoyé'], qo100dx_sent: ['app_swl_qo100dx_qso_upload_status', 'app_swl_qo100dx_qso_upload_date', 'QO-100 Dx Club envoyé'] };
 // infobulle d'une case « envoyé » : date d'envoi
 const xsentTip = (q, k) => { const d = xf(q, XFLAG[k][1]); return d ? `${XFLAG[k][2]} le ${String(d).replace(/^(\d{4})-?(\d{2})-?(\d{2}).*/, '$3/$2/$1')}` : ''; };
 const COLS = [
@@ -177,6 +177,7 @@ const COLS = [
   ['hamlogeu_sent', 'HAMLOG.EU_TX', (q) => yn(xf(q, 'hamlogeu_qso_upload_status')), 'c'],
   ['hamqth_sent', 'HAMQTH_TX', (q) => yn(xf(q, 'hamqth_qso_upload_status')), 'c'],
   ['hrdlog_sent', 'HRDLOG_TX', (q) => yn(xf(q, 'hrdlog_qso_upload_status')), 'c'],
+  ['qo100dx_sent', 'QO100DX_TX', (q) => yn(xf(q, 'app_swl_qo100dx_qso_upload_status')), 'c'],
 ];
 const DEFAULT_VISIBLE = COLS.slice(0, 24).map((c) => c[0]);
 let visible = store.get('cols', DEFAULT_VISIBLE).filter((k) => COLS.some((c) => c[0] === k));
@@ -185,6 +186,15 @@ if (!store.get('colsClublog', false)) { if (!visible.includes('clublog_sent')) {
 const shownCols = () => (S.view ? S.view.cols : visible.map((k) => COLS.find((c) => c[0] === k)));
 const FILTERABLE = new Set(['qso_date', 'time_on', 'freq', 'call', 'band', 'mode', 'cont', 'gridsquare', 'country', 'name', 'qth', 'station_callsign',
   'qsl_sent', 'qsl_rcvd', 'lotw_sent', 'lotw_rcvd', 'eqsl_sent', 'eqsl_rcvd']);
+// toutes les colonnes du carnet ont leur filtre (▾) ; les colonnes d'une vue personnalisée (v:…) gardent les critères de la vue
+const canFilter = (k) => FILTERABLE.has(k) || (!String(k).startsWith('v:') && COLS.some((c) => c[0] === k));
+// Autofiltre personnalisé (comme Swisslog) : « ~{"c":[[op,valeur],[op,valeur]],"j":"and"|"or"} »
+const CF_OPS = [['eq', 'égal'], ['ne', 'différent de'], ['gt', 'est supérieur à'], ['ge', 'est supérieur ou égal à'], ['lt', 'est inférieur à'], ['le', 'est inférieur ou égal à'],
+  ['bw', 'commence par'], ['nbw', 'ne commence pas par'], ['ew', 'se termine par'], ['new', 'ne se termine pas par'], ['ct', 'contient'], ['nct', 'ne contient pas']];
+const CF_SYM = { eq: '=', ne: '≠', gt: '>', ge: '≥', lt: '<', le: '≤' };
+const cfMake = (c, j) => '~' + JSON.stringify({ c, j: j === 'or' ? 'or' : 'and' });
+const cfParse = (v) => { if (typeof v !== 'string' || !v.startsWith('~{')) return null; try { return JSON.parse(v.slice(1)); } catch (_) { return null; } };
+const cfText = (v) => { const o = cfParse(v); if (!o) return null; return (o.c || []).map(([op, x]) => `${CF_SYM[op] ? CF_SYM[op] + ' ' : TR_((CF_OPS.find((y) => y[0] === op) || [op, op])[1]) + ' '}${x === '' ? '(vide)' : x}`).join(o.j === 'or' ? ' ' + TR_('ou') + ' ' : ' ' + TR_('et') + ' '); };
 const currentFilters = () => ({ ...(S.view && S.view.qf.length ? { qf: JSON.stringify(S.view.qf) } : {}), ...(S.view && S.view.grp !== null && !S.source.grp ? { grp: S.view.grp } : {}), ...S.filters, ...(S.source.from ? { from: S.source.from } : {}), ...(S.source.to ? { to: S.source.to } : {}), ...(S.source.grp ? { grp: S.source.grp } : {}) });
 
 // ---------------------------------------------------------------- menus (mêmes libellés et même ordre que Swisslog 5)
@@ -326,7 +336,8 @@ const MENUS = () => ({
     ['QRZ', null, { sub: [['Télécharger le log', () => winUploadLog('qrz')]] }], SEP,
     ['Export de log vers WSJT-X/JTDX', () => winWsjtExport()], SEP,
     ['Compléter les QSO QO-100 (QRG ≥ 2 400 000 : SAT / QO-100)', () => fixQo100()],
-    ['QO-100 : fréquence IF du transverter → fréquence montante…', () => winQoIf()], SEP,
+    ['QO-100 : fréquence IF du transverter → fréquence montante…', () => winQoIf()],
+    ['QO-100 Dx Club', null, { sub: [['Télécharger le log', () => winUploadLog('qo100')], ['Exporter un fichier ADIF pour QO-100 Dx Club…', () => winQo100Export()]] }], SEP,
     ['Définit les groupes de QSOs', () => winGroups('define')], SEP,
     ["Mise à jour des QSO's basés sur la statistique du call", () => winMemberUpdate()],
     ['Table Information', null, { sub: [['Création / Supprime', () => winInfCreate()], ['Export / Import / Edition', () => winInfEdit()], ['Attribue les tables d\'information', () => winInfAssign()]] }],
@@ -928,7 +939,7 @@ function buildHead() {
     const filt = S.filters[key];
     const th = el('th', { draggable: 'true', 'data-dk': key, 'data-dt': 'log', class: filt ? 'filtered' : '', title: 'Clic : trier · glisser sur un autre titre : déplacer la colonne · glisser vers la barre de groupe : grouper' },
       el('span', { class: 'lab', onclick: () => sortBy(key) }, label + ((String(key).startsWith('v:') ? SORT_FIELD((shownCols().find((x) => x[0] === key) || [])[4]?.field) : key) === S.sort ? (S.dir === 'asc' ? ' ▲' : ' ▼') : '')),
-      FILTERABLE.has(key) ? el('button', { class: 'dd', 'aria-label': 'Filtre ' + label, onclick: (e) => { e.stopPropagation(); filterPopup(key, label, th); } }, '▾') : el('span', { class: 'dd off' }, '▾'));
+      canFilter(key) ? el('button', { class: 'dd', 'aria-label': 'Filtre ' + label, onclick: (e) => { e.stopPropagation(); filterPopup(key, label, th); } }, '▾') : el('span', { class: 'dd off' }, '▾'));
     th.append(el('span', { class: 'colrsz', title: 'Glisser pour élargir / rétrécir la colonne · double-clic : largeur automatique', onmousedown: (e) => colResize(e, key, th), ondblclick: (e) => { e.stopPropagation(); setColW(key, null); }, onclick: (e) => e.stopPropagation() }));
     tr.append(th);
   }
@@ -968,7 +979,7 @@ function sortBy(key) {
 // filtre d'une colonne (comme Swisslog) : (Tout), (Personnaliser…) puis la liste des valeurs ; on tape pour chercher
 function filterPopup(key, label, th) {
   document.querySelectorAll('.fpop').forEach((x) => x.remove());
-  const yesno = /^(qsl|lotw|eqsl)_/.test(key), isDate = key === 'qso_date', isTime = key === 'time_on', isFreq = key === 'freq', listable = isDate || isTime || isFreq || ['call', 'band', 'mode', 'cont', 'gridsquare', 'country', 'station_callsign', 'name', 'qth'].includes(key);
+  const yesno = /^(qsl|lotw|eqsl)_(sent|rcvd)$/.test(key), isDate = key === 'qso_date', isTime = key === 'time_on', isFreq = key === 'freq', simple = isDate || isTime || isFreq || IDX_FILTER.has(key), listable = key !== 'id';
   const close = () => pop.remove();
   const setF = (v) => { if (v) S.filters[key] = v; else delete S.filters[key]; close(); S.page = 0; load(); };
   if (yesno) {
@@ -979,7 +990,7 @@ function filterPopup(key, label, th) {
     // date tapée : JJ/MM/AAAA, MM/AAAA, AAAA (ou AAAA-MM-JJ)
     const dateKey = (t) => { t = t.trim(); let m; if ((m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(t))) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
       if ((m = /^(\d{1,2})\/(\d{4})$/.exec(t))) return `${m[2]}-${m[1].padStart(2, '0')}`; if (/^\d{4}(-\d{2}(-\d{2})?)?$/.test(t)) return t; return null; };
-    const cur = S.filters[key] || '', show = (v) => (isDate ? fmtFilterDate(v) : isTime ? `${v}:00 – ${v}:59` : isFreq ? fmtFreq(+String(v).replace(/^=/, '')) : String(v).replace(/^=/, ''));
+    const cur0 = S.filters[key] || '', cur = cfParse(cur0) ? '' : cur0, pick = (v) => (simple ? (isDate || isTime ? v : '=' + v) : cfMake([['eq', String(v)]])), show = (v) => (isDate ? fmtFilterDate(v) : isTime ? `${v}:00 – ${v}:59` : isFreq ? fmtFreq(+String(v).replace(/^=/, '')) : String(v).replace(/^=/, ''));
     const q = el('input', { value: isDate ? (cur && !cur.includes('..') ? fmtFilterDate(cur) : '') : cur.replace(/^=/, ''), placeholder: isDate ? 'JJ/MM/AAAA, MM/AAAA ou AAAA' : isTime ? TR_('HH:MM, ou de..à (17:00..18:30)') : isFreq ? TR_('kHz : début, motif avec *, ou de..à (432000..433000)') : 'début, ou motif avec *', 'aria-label': 'Recherche ' + label });
     const list = el('div', { class: 'fplist', role: 'listbox', 'aria-label': 'Valeurs ' + label });
     const d1 = el('input', { type: 'date', 'aria-label': 'Du' }), d2 = el('input', { type: 'date', 'aria-label': 'Au' });
@@ -993,10 +1004,10 @@ function filterPopup(key, label, th) {
       if (t) { if (isDate) { const dk = dateKey(t); if (dk) pr.set('q', dk); else if (/^\d{4}/.test(t)) pr.set('q', t); } else pr.set('q', t); }
       let rows = []; if (listable) try { rows = (await api('/api/distinct?' + pr)).rows; } catch (_) {}
       if (my !== seq) return;
-      list.replaceChildren(item('(Tout)', () => setF(''), 'fpall'), item('(Personnaliser…)', () => { if (isDate) custom.hidden = !custom.hidden; else apply(); }, 'fpall'),
-        ...rows.map((r) => item(el('span', {}, el('span', {}, show(r.v)), el('span', { class: 'fpn' }, r.n)), () => setF(isDate || isTime ? r.v : '=' + r.v), (isDate || isTime ? r.v === cur : '=' + r.v === cur) ? 'on' : '')));
+      list.replaceChildren(item('(Tout)', () => setF(''), 'fpall'), item('(Personnaliser…)', () => { close(); winCustomFilter(key, label); }, 'fpall'),
+        ...rows.map((r) => item(el('span', {}, el('span', {}, show(r.v)), el('span', { class: 'fpn' }, r.n)), () => setF(pick(r.v)), pick(r.v) === cur0 ? 'on' : '')));
     };
-    const apply = () => { const t = q.value.trim(); if (!t) return setF(''); if (isDate) { const dk = dateKey(t); if (!dk) { q.classList.add('bad'); return; } return setF(dk); } setF(t); };
+    const apply = () => { const t = q.value.trim(); if (!t) return setF(''); if (isDate) { const dk = dateKey(t); if (!dk) { q.classList.add('bad'); return; } return setF(dk); } setF(simple ? t : cfMake([[/[*?]/.test(t) ? 'eq' : 'bw', t]])); };
     q.addEventListener('input', () => { q.classList.remove('bad'); clearTimeout(tmr); tmr = setTimeout(fill, 200); });
     q.addEventListener('keydown', (e) => { if (e.key === 'Enter') apply(); if (e.key === 'Escape') close(); if (e.key === 'ArrowDown') { e.preventDefault(); list.querySelector('.fpi')?.focus(); } });
     var pop = el('div', { class: 'fpop fpop2', onclick: (e) => e.stopPropagation() }, el('div', { class: 'fpt' }, 'Filtre : ' + label), q, custom, list,
@@ -1007,6 +1018,28 @@ function filterPopup(key, label, th) {
   pop.style.left = Math.min(r.left, innerWidth - 300) + 'px'; pop.style.top = r.bottom + 2 + 'px';
   document.body.append(pop);
   setTimeout(() => document.addEventListener('click', close, { once: true }), 0);
+}
+// « (Personnaliser…) » : fenêtre « Autofiltre personnalisé » comme Swisslog — deux conditions reliées par Et / Ou ; ? = un caractère, * = une suite de caractères
+async function winCustomFilter(key, label) {
+  const id = 'cfilt'; if (wins.has(id)) closeWin(id);
+  const isDate = key === 'qso_date', o = cfParse(S.filters[key]) || { c: [['eq', '']], j: 'and' };
+  const toIn = (v) => (isDate && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v.split('-').reverse().join('/') : v), fromIn = (v) => { v = v.trim(); const m = isDate && /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(v); return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : v; };
+  const dl = el('datalist', { id: 'cfdl' });
+  const row = (c, blank) => { const sel = el('select', { 'aria-label': 'Condition' }, ...(blank ? [el('option', { value: '' }, '')] : []), ...CF_OPS.map(([v, l]) => el('option', { value: v, selected: c && c[0] === v }, l)));
+    if (blank && !c) sel.value = ''; const inp = el('input', { value: c ? toIn(c[1]) : '', list: 'cfdl', 'aria-label': 'Valeur', placeholder: isDate ? 'JJ/MM/AAAA' : '' }); return { sel, inp, el: el('div', { class: 'cfrow' }, sel, inp) }; };
+  const r1 = row(o.c[0]), r2 = row(o.c[1], true), and = el('input', { type: 'radio', name: 'cfj', checked: o.j !== 'or' }), or = el('input', { type: 'radio', name: 'cfj', checked: o.j === 'or' });
+  const ok = () => { const c = [[r1.sel.value, fromIn(r1.inp.value)]]; if (r2.sel.value) c.push([r2.sel.value, fromIn(r2.inp.value)]);
+    if (c.length === 1 && c[0][0] === 'eq' && c[0][1] === '' && !r1.inp.value) delete S.filters[key]; else S.filters[key] = cfMake(c, or.checked ? 'or' : 'and');
+    closeWin(id); S.page = 0; S.selId = null; load(); };
+  [r1.inp, r2.inp].forEach((i) => i.addEventListener('keydown', (e) => { if (e.key === 'Enter') ok(); }));
+  makeWin(id, 'Autofiltre personnalisé', el('div', { class: 'cfw' }, el('b', {}, 'Affiche les lignes où :'), el('fieldset', {}, el('legend', {}, label), r1.el,
+      el('div', { class: 'cfj' }, el('label', { class: 'chk' }, and, ' Et'), el('label', { class: 'chk' }, or, ' Ou')), r2.el),
+    el('div', { class: 'hint' }, 'Utilisez ? pour représenter n’importe quel caractère unique'), el('div', { class: 'hint' }, 'Utilisez * pour représenter n’importe quelle série de caractères'), dl,
+    el('div', { class: 'wbtns', style: 'justify-content:center' }, el('button', { class: 'ok', onclick: ok }, '✔ OK'), el('button', { onclick: () => closeWin(id) }, '✖ Annuler'))), { w: 520, x: 340, y: 140 });
+  setTimeout(() => r1.inp.focus(), 0);
+  // valeurs de la colonne proposées en tapant (dans la sélection en cours, sans le filtre de cette colonne)
+  if (key !== 'id') try { const pr = new URLSearchParams({ field: key, limit: 300 }); for (const [k, v] of Object.entries(currentFilters())) if (v !== undefined && v !== null && v !== '' && k !== key) pr.set(k, v);
+    dl.replaceChildren(...(await api('/api/distinct?' + pr)).rows.map((r) => el('option', { value: toIn(String(r.v)) }))); } catch (_) {}
 }
 const fmtFilterDate = (v) => { v = String(v || ''); if (v.includes('..')) { const [a1, a2] = v.split('..'); return `${a1 ? fmtFilterDate(a1) : '…'} → ${a2 ? fmtFilterDate(a2) : '…'}`; }
   const p = v.split('-'); return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : p.length === 2 ? `${p[1]}/${p[0]}` : v; };
@@ -1146,7 +1179,7 @@ function renderPager() {
   const r2 = $('#nav2'); r2.replaceChildren(
     el('button', { class: S.sort === 'manual' ? 'on' : '', title: 'Ordre de saisie', onclick: () => { S.sort = 'id'; S.dir = 'asc'; store.set('sort', 'id'); store.set('dir', 'asc'); S.page = 0; load(); } }, 'Manuel'),
     ...shownCols().filter(([k]) => k !== 'qso_date' && k !== 'time_on' || false).map(([k, l]) => el('button', { class: S.sort === k ? 'on' : '', title: TR_('Trier le carnet sur cette colonne (2e clic : ordre inverse)'), onclick: async () => { sortBy(k); setTimeout(() => { const th = document.querySelector(`#grid th[data-dk="${k}"]`); if (th) th.scrollIntoView({ block: 'nearest', inline: 'center' }); }, 400); } }, l)),
-    ...Object.keys(S.filters).map((k) => el('button', { class: 'fchip', title: 'Retirer ce filtre', onclick: () => { delete S.filters[k]; load(); } }, `✕ ${COLS.find((c) => c[0] === k)?.[1] || k} = ${k === 'qso_date' ? fmtFilterDate(S.filters[k]) : String(S.filters[k]).replace(/^=/, '')}`)));
+    ...Object.keys(S.filters).map((k) => el('button', { class: 'fchip', title: 'Retirer ce filtre', onclick: () => { delete S.filters[k]; load(); } }, cfText(S.filters[k]) ? `✕ ${COLS.find((c) => c[0] === k)?.[1] || k} ${cfText(S.filters[k])}` : `✕ ${COLS.find((c) => c[0] === k)?.[1] || k} = ${k === 'qso_date' ? fmtFilterDate(S.filters[k]) : String(S.filters[k]).replace(/^=/, '')}`)));
 }
 async function seek(prefix) {
   const p = new URLSearchParams({ sort: S.sort, dir: S.dir, prefix });
@@ -1423,7 +1456,7 @@ async function winQslSync(kind) {
 // onglets Détails (indicatif, fourchette de dates, temporisation) et Traitement (progression + journal) ; seuls les QSO pas encore envoyés partent
 async function winUploadLog(svc) {
   const id = 'upl' + svc; if (carnetBoundWin(id)) return;
-  const NAME = { clublog: 'Club Log', hamlog: 'HAMLOG.EU', hamlogon: 'HAMLOG.ONLINE', hamqth: 'HAMQTH', hrdlog: 'HRDLOG', qrz: 'QRZ' }[svc], c = await api('/api/onlinelogs'), cs = c[svc] || {};
+  const NAME = { clublog: 'Club Log', hamlog: 'HAMLOG.EU', hamlogon: 'HAMLOG.ONLINE', hamqth: 'HAMQTH', hrdlog: 'HRDLOG', qrz: 'QRZ', qo100: 'QO-100 Dx Club' }[svc], c = await api('/api/onlinelogs'), cs = c[svc] || {};
   const hs = svc === 'hamlogon' ? await api('/api/hamlogon/status').catch(() => ({})) : {};
   const calls = [...new Set([...(hs.calls || []), ...(cs.rows || []).map((r) => r.call), ...(svc === 'hamqth' && cs.call ? [cs.call] : []), ...(svc === 'hrdlog' && cs.user ? [cs.user] : []), ...(CONFIG.myCalls || []), S.info.myCall].filter(Boolean))];
   const O = store.get('upl_' + svc, {}), call = el('select', { 'aria-label': 'Indicatif à télécharger' }, el('option', { value: '' }, ''), ...calls.map((x) => el('option', { selected: O.call === x }, x)));
@@ -1435,7 +1468,7 @@ async function winUploadLog(svc) {
     el('fieldset', { class: 'uplf' }, el('label', { class: 'chk' }, rng, ' Sélectionnez une fourchette de dates :'), el('div', { class: 'olr' }, el('b', {}, 'QSOs depuis :'), from), el('div', { class: 'olr' }, el('b', {}, 'QSO jusqu\u2019au :'), to)),
     el('fieldset', { class: 'uplf' }, el('legend', {}, 'Réponse du Serveur'), el('div', { class: 'olr' }, el('b', {}, 'Temporisation (secondes) :'), tmo)),
     el('label', { class: 'chk' }, all, ` Renvoyer aussi les QSO déjà envoyés à ${NAME} (tout le log, ou la fourchette de dates)`),
-    el('p', { class: 'hint' }, `Sinon, seuls les QSO pas encore envoyés à ${NAME} partent.` + (svc === 'clublog' ? ' Club Log ignore les doublons, mais accepte au plus 10 000 QSO par jour : pour un très grand log, envoyez plutôt un fichier ADIF sur clublog.org (Upload).' : svc === 'hamqth' ? ' HamQTH : « Renvoyer aussi… » sans fourchette de dates envoie tout le log en un seul fichier, qui REMPLACE le log présent sur HamQTH.' : svc === 'hamlogon' ? ' HAMLOG.ONLINE reconnaît les doublons (même indicatif, date, minute, bande et mode) : renvoyer ne crée pas de second QSO. Plus de 500 QSO partent en fichiers ADIF (40 Mo au plus chacun) importés en arrière-plan. Indicatif vide = celui de chaque QSO.' + (hs.linked ? '' : ' ⚠ SWISSLOG Web n’est pas encore associé à HAMLOG.ONLINE : Options › Carnets de trafic en ligne › HAMLOG.ONLINE › 🔗 Associer.') : '') + ' Identifiants : Options › Carnets de trafic en ligne.'));
+    el('p', { class: 'hint' }, `Sinon, seuls les QSO pas encore envoyés à ${NAME} partent.` + (svc === 'clublog' ? ' Club Log ignore les doublons, mais accepte au plus 10 000 QSO par jour : pour un très grand log, envoyez plutôt un fichier ADIF sur clublog.org (Upload).' : svc === 'hamqth' ? ' HamQTH : « Renvoyer aussi… » sans fourchette de dates envoie tout le log en un seul fichier, qui REMPLACE le log présent sur HamQTH.' : svc === 'qo100' ? ' Seuls les QSO via QO-100 partent, convertis comme le club le demande (13CM / 3CM, fréquences montante et descendante, SAT / QO-100 / SX, FT4 = MFSK, locators) : plus besoin de l’ADIF tool de SQ8W.' : svc === 'hamlogon' ? ' HAMLOG.ONLINE reconnaît les doublons (même indicatif, date, minute, bande et mode) : renvoyer ne crée pas de second QSO. Plus de 500 QSO partent en fichiers ADIF (40 Mo au plus chacun) importés en arrière-plan. Indicatif vide = celui de chaque QSO.' + (hs.linked ? '' : ' ⚠ SWISSLOG Web n’est pas encore associé à HAMLOG.ONLINE : Options › Carnets de trafic en ligne › HAMLOG.ONLINE › 🔗 Associer.') : '') + ' Identifiants : Options › Carnets de trafic en ligne.'));
   const trt = el('div', { class: 'uplt' }, el('div', { class: 'uplbar' }, bar, pct), log);
   const box = el('div', { class: 'qsbox' }, det), tabs = [['Détails', det], ['Traitement', trt]].map(([t, e], i) => el('button', { class: 'tab' + (i ? '' : ' on'), onclick: () => tab(i) }, t));
   const tab = (i) => { tabs.forEach((b, k) => b.classList.toggle('on', i === k)); box.replaceChildren(i ? trt : det); };
@@ -1446,6 +1479,17 @@ async function winUploadLog(svc) {
       timer = setInterval(async () => { const j = await api('/api/qslsync/job/' + r.id).catch(() => null); if (!j) return; log.textContent = j.log.join('\n'); log.scrollTop = 1e9; bar.firstChild.style.width = j.pct + '%'; pct.textContent = j.pct + '%';
         if (j.done) { clearInterval(timer); go.disabled = false; load(); } }, 1000); } catch (e) { alertWin(e.message); } } }, '✔ TÉLÉCHARGER');
   makeWin(id, 'Télécharger vers ' + NAME, el('div', { class: 'qsw' }, el('div', { class: 'tabs' }, ...tabs), box, el('div', { class: 'wbtns', style: 'justify-content:center' }, go)), { w: 600, h: 520, x: 300, y: 40 });
+}
+// Outils › QO-100 Dx Club › Exporter un fichier ADIF : fichier .adi déjà converti, à charger soi-même sur qo100dx.club (Upload Log)
+function winQo100Export() {
+  const id = 'qo100exp'; if (carnetBoundWin(id)) return;
+  const nw = el('input', { type: 'checkbox' }), from = el('input', { type: 'date', 'aria-label': 'QSOs depuis' }), to = el('input', { type: 'date', 'aria-label': 'QSO jusqu’au' });
+  makeWin(id, 'Exporter un fichier ADIF pour QO-100 Dx Club', el('div', { class: 'qsw', style: 'gap:10px' },
+    el('p', { class: 'hint', style: 'margin:0' }, 'Le fichier ne contient que les QSO via QO-100, déjà convertis au format du club (13CM / 3CM, fréquences montante et descendante, SAT / QO-100 / SX, FT4 = MFSK, locators, texte sans accents). Chargez-le sur qo100dx.club › Upload Log. Plus simple : Outils › QO-100 Dx Club › Télécharger le log l’envoie directement avec votre clé API.'),
+    el('label', { class: 'chk' }, nw, ' Seulement les QSO pas encore envoyés à QO-100 Dx Club'),
+    el('div', { class: 'olr' }, el('b', {}, 'QSOs depuis :'), from, el('b', {}, 'QSO jusqu’au :'), to),
+    el('div', { class: 'wbtns', style: 'justify-content:center' }, el('button', { class: 'ok', onclick: () => { const p = new URLSearchParams(); if (nw.checked) p.set('new', '1'); if (from.value) p.set('from', from.value); if (to.value) p.set('to', to.value);
+      el('a', { href: '/api/qo100dx/adif?' + p, download: '' }).click(); } }, '💾 Exporter'), el('button', { onclick: () => closeWin(id) }, 'Fermer'))), { w: 560, x: 320, y: 120 });
 }
 // Outils › Club Log › Définir le DXCC à partir de Club Log : avertissement (Oui / Non) puis « Définition du DXCC à partir de Club Log »
 function clublogDxccAsk() {
@@ -2704,7 +2748,7 @@ const udplogSub = (ev, d) => {
     return; }
   // LoTW / eQSL (fenêtre, automatique, ou envoi par TQSL du PC) : le carnet se rafraîchit tout seul
   if (ev === 'qslsync' && d.done && d.kind === 'pcstatus' && wins.has && wins.has('pcsync')) { clearTimeout(udplogSub.w); udplogSub.w = setTimeout(() => { try { winPcSync(); } catch (_) {} }, 1500); }
-  if (ev === 'qslsync' && d.done) { clearTimeout(udplogSub.q); udplogSub.q = setTimeout(async () => { try { await load(); } catch (_) {} const s = document.getElementById('st-right'); const nm = { eqsl: 'eQSL', lotw: 'LoTW', clmatch: 'Club Log (confirmations)', cldxcc: 'Club Log (DXCC)', up_clublog: 'Club Log', pcstatus: 'des statuts avec Swisslog (PC)' }[d.kind]; if (s && (nm || d.kind === 'lotwpc')) s.textContent = d.kind === 'lotwpc' ? `LoTW : ${d.marked || 0} QSO marqués « LOTW envoyé »` : d.kind === 'pcstatus' ? `${t('Statuts repris de Swisslog (PC)')} : ${d.marked || 0} ${t('QSO mis à jour')} — ${t('carnet rafraîchi')}` : `Synchronisation ${nm} terminée : carnet mis à jour`; }, 600); return; }
+  if (ev === 'qslsync' && d.done) { clearTimeout(udplogSub.q); udplogSub.q = setTimeout(async () => { try { await load(); } catch (_) {} const s = document.getElementById('st-right'); const nm = { eqsl: 'eQSL', lotw: 'LoTW', clmatch: 'Club Log (confirmations)', cldxcc: 'Club Log (DXCC)', up_clublog: 'Club Log', up_qo100: 'QO-100 Dx Club', pcstatus: 'des statuts avec Swisslog (PC)' }[d.kind]; if (s && (nm || d.kind === 'lotwpc')) s.textContent = d.kind === 'lotwpc' ? `LoTW : ${d.marked || 0} QSO marqués « LOTW envoyé »` : d.kind === 'pcstatus' ? `${t('Statuts repris de Swisslog (PC)')} : ${d.marked || 0} ${t('QSO mis à jour')} — ${t('carnet rafraîchi')}` : `Synchronisation ${nm} terminée : carnet mis à jour`; }, 600); return; }
   if (ev !== 'udplog') return; clearTimeout(udplogSub.t); udplogSub.t = setTimeout(() => load(), 400); const s = document.getElementById('st-right'); if (s) s.textContent = d.src === 'callbook' ? `${d.call} : QTH / nom complétés par le CallBook` : `QSO enregistré en temps réel : ${d.call}`; };
 setTimeout(() => { clusterSubs.add(udplogSub); clusterStream(); }, 1500);
 // ---------------------------------------------------------------- Options › Carnets de trafic en ligne (CLUBLOG, eQSL, HAMLOG, HAMQTH, HRDLOG, QRZ, UDP)
@@ -2786,10 +2830,13 @@ async function winOnlineLogs() {
     ['HRDLOG', el('div', { class: 'olp' }, auto('hrdlog'), silent('hrdlog'), ck('hrdlog', 'onair', 'Statut sur l’air : envoyer périodiquement la fréquence, le mode, l’indicatif, le transceiver et l’antenne utilisés'),
       el('div', { class: 'olf' }, tx('hrdlog', 'user', 'Nom d’utilisateur :'), sec('hrdlog', 'code', 'Code d’Upload :'), tmo('hrdlog')))],
     ['QRZ', el('div', { class: 'olp' }, auto('qrz'), silent('qrz'), el('div', { class: 'olr', style: 'justify-content:flex-end' }, tmo('qrz')), table('qrz', 'API Key'), el('div', { class: 'olr', style: 'justify-content:center' }, el('button', { title: 'Enregistrez d’abord (OK) si vous venez de coller une clé', onclick: async (ev) => { ev.target.disabled = true; try { const r = await jpost('/api/qrz/test', {}); infoWin(r.lines.join('\n')); } catch (e) { alertWin(e.message); } ev.target.disabled = false; } }, '🧪 Tester les clés QRZ')), el('p', { class: 'hint' }, 'La clé API du logbook QRZ se trouve sur qrz.com › My Logbook › Settings (une clé par indicatif). L’envoi au logbook QRZ demande un abonnement QRZ. 🗑 efface la clé d’une ligne ; effacer l’indicatif supprime toute la ligne.'))],
+    ['QO-100 DX CLUB', el('div', { class: 'olp' }, auto('qo100'), silent('qo100'), el('div', { class: 'olf' }, sec('qo100', 'apikey', 'Clé API QO-100 Dx Club :'), tmo('qo100')),
+      el('div', { class: 'olr', style: 'justify-content:center' }, el('button', { title: 'Enregistrez d’abord (OK) si vous venez de coller la clé', onclick: async (ev) => { ev.target.disabled = true; try { const r = await jpost('/api/qo100dx/test', {}); infoWin(r.lines.join('\n')); } catch (e) { alertWin(e.message); } ev.target.disabled = false; } }, '🧪 Tester la clé')),
+      el('p', { class: 'hint' }, 'Clé API : sur qo100dx.club › votre profil (Profile) › API key. Seuls les QSO via QO-100 sont envoyés (SAT / QO-100, ou fréquence 2 400–2 450 MHz), convertis au format du club : bande 13CM et 3CM en réception, fréquences montante et descendante, SAT_NAME QO-100, SAT_MODE SX, FT4 en MFSK/FT4, votre locator. Si la clé est refusée, l’envoi automatique se décoche tout seul. Envoi des QSO déjà faits : Outils › QO-100 Dx Club › Télécharger le log.'))],
     ['UDP', el('div', { class: 'olp' }, auto('udp'), ck('udp', 'n1mm', 'Format N1MM XML'), ck('udp', 'adif', 'Format ADIF'), el('div', { class: 'olf' }, tx('udp', 'ip', 'Adresse IP :', 160), tx('udp', 'port', 'Port :', 80)),
       el('p', { class: 'hint' }, 'Les paquets partent du serveur du log (le VPS) : 127.0.0.1 est le VPS lui-même.'))],
   ];
-  const keys = ['clublog', 'eqsl', 'hamlog', 'hamlogon', 'hamqth', 'hrdlog', 'qrz', 'udp'], box = el('div', { class: 'olbox' }, P[0][1]);
+  const keys = ['clublog', 'eqsl', 'hamlog', 'hamlogon', 'hamqth', 'hrdlog', 'qrz', 'qo100', 'udp'], box = el('div', { class: 'olbox' }, P[0][1]);
   const tabs = P.map(([t], i) => el('button', { class: 'tab' + (i ? '' : ' on'), onclick: () => { tabs.forEach((b, j) => b.classList.toggle('on', i === j)); box.replaceChildren(P[i][1]); } }, t));
   const msg = el('span', { class: 'gmsg' });
   // un jeu de comptes PAR CARNET : on règle ceux du carnet ouvert ; un carnet sans réglages n'envoie rien (jamais OP0P avec les comptes d'ON6DP)
@@ -7653,6 +7700,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.59'),
+    el('ul', {}, ['QO-100 Dx Club : envoi direct de vos QSO QO-100 à qo100dx.club avec votre clé API (Options › Carnets de trafic en ligne › QO-100 DX CLUB) — automatiquement à chaque QSO et/ou en lot (Outils › QO-100 Dx Club › Télécharger le log). Les QSO sont convertis comme le club le demande (13CM / 3CM, fréquences montante et descendante, SAT / QO-100 / SX, FT4 = MFSK/FT4, locators, texte sans accents) : plus besoin de l’ADIF tool de SQ8W. Les QSO refusés sont listés avec la raison donnée par le club', 'Outils › QO-100 Dx Club › Exporter un fichier ADIF : le même fichier converti, à charger soi-même sur qo100dx.club', 'Nouvelle colonne QO100DX_TX (envoyé à QO-100 Dx Club), à afficher par le choix des colonnes', 'Filtres de colonne : toutes les colonnes du carnet ont maintenant leur ▾ avec la liste des valeurs (IOTA, RST, ITU, WAZ, QSL via, commentaire, *_TX…)', '« (Personnaliser…) » ouvre l’Autofiltre personnalisé comme dans Swisslog : deux conditions (égal, différent, supérieur, inférieur, commence par, se termine par, contient…) reliées par Et / Ou, avec ? et * comme jokers ; ex. Frequ ≥ 2400000 et ≤ 2400500'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.58'),
     el('ul', {}, ['Barre de lettres A…Z / 0…9 : quand le carnet est trié sur une colonne qui n’est pas du texte (IOTA, ITU, WAZ, QSL, LOTW, *_TX, RST…), la lettre filtre maintenant l’indicatif en gardant le tri (ex. tri IOTA puis V = les indicatifs en V, triés par IOTA). Avant, elle cherchait la lettre dans la colonne IOTA / ITU…', 'Onglets de tri du bas : la grille défile jusqu’à la colonne triée, pour qu’on voie le tri'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.57'),

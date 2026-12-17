@@ -20,7 +20,7 @@ const statMatrix = require('./lib/statmatrix');
 const { Cluster } = require('./lib/cluster');
 const { Wsjtx } = require('./lib/wsjtx');
 const { UdpLog } = require('./lib/udplog');
-const { OnlineLogs, clublogErr } = require('./lib/onlinelogs');
+const { OnlineLogs, clublogErr, qo100Record, QO_SQL } = require('./lib/onlinelogs');
 const { dxccOf } = require('./lib/clublog-api');
 const { SwUpdates } = require('./lib/swupdates');
 const { QslSync } = require('./lib/qslsync');
@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '3.58'; // à augmenter à chaque mise à jour publiée
+const VERSION = '3.59'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-17'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -57,7 +57,7 @@ let db = null, dbName = null, insertStmt = null;
 // colonnes du carnet gardées dans extra (envois aux carnets en ligne) : triables aussi (onglets du bas)
 const XJ = (k) => `(CASE WHEN json_valid(extra) THEN json_extract(extra, '$.${k}') END)`;
 const SORT_X = { clublog_sent: XJ('clublog_qso_upload_status'), clublog_rcvd: XJ('clublog_qsl_rcvd'), qrzcom_sent: XJ('qrzcom_qso_upload_status'), hamlogon_sent: XJ('hamlogonline_qso_upload_status'),
-  hamlogeu_sent: XJ('hamlogeu_qso_upload_status'), hamqth_sent: XJ('hamqth_qso_upload_status'), hrdlog_sent: XJ('hrdlog_qso_upload_status') };
+  hamlogeu_sent: XJ('hamlogeu_qso_upload_status'), hamqth_sent: XJ('hamqth_qso_upload_status'), hrdlog_sent: XJ('hrdlog_qso_upload_status'), qo100dx_sent: XJ('app_swl_qo100dx_qso_upload_status') };
 const SORTABLE = new Set(['id', ...FIELDS, ...Object.keys(SORT_X)]);
 const sortExpr = (k) => SORT_X[k] || k;
 // tri : les QSO sans valeur (IOTA vide, pas envoyé…) toujours à la fin, pour voir d'abord ceux qui ont la donnée
@@ -773,7 +773,7 @@ const olFileIn = (dir, n, main) => path.join(dir, !n || !main || n === main ? 'o
 const olFile = (n) => olFileIn(DATA, n, olMain());
 const OLS = new Map();
 function carnetCall(n) { if (n === dbName) return stationCall(); try { const d = new DatabaseSync(dbFile(n), { readOnly: true }); try { const r = d.prepare("SELECT v FROM meta WHERE k='station_call'").get(); return (r && r.v) || MY_CALL; } finally { d.close(); } } catch (_) { return MY_CALL; } }
-function OL(n = dbName) { const f = olFile(n); let o = OLS.get(f); if (!o) { o = new OnlineLogs(f); o.product = `SWISSLOG-Web/${VERSION}`; OLS.set(f, o); } o.carnet = n; o.myCall = carnetCall(n); return o; }
+function OL(n = dbName) { const f = olFile(n); let o = OLS.get(f); if (!o) { o = new OnlineLogs(f); o.product = `SWISSLOG-Web/${VERSION}`; OLS.set(f, o); } o.carnet = n; o.myCall = carnetCall(n); o.myGrid = stationGrid(); return o; }
 // « olog » = les réglages du carnet ouvert (les fenêtres et outils travaillent sur le carnet ouvert)
 const olog = new Proxy({}, { get: (_, k) => { const o = OL(); const v = o[k]; return typeof v === 'function' ? v.bind(o) : v; }, set: (_, k, v) => { OL()[k] = v; return true; } });
 // Outils › Synchronisation LOTW / eQSL
@@ -786,7 +786,7 @@ setInterval(() => { try { const c = olog.conf(), L = c.lotw; if (!L.autoGet || !
   const w = setInterval(() => { if (!j.done) return; clearInterval(w); if (j.errors.some((e) => !e.call)) { const c2 = olog.conf(); c2.lotw.lastAuto = new Date(Date.now() - Math.max(1, +c2.lotw.autoHours || 6) * 3600e3 + 30 * 60e3).toISOString(); olog.writeRaw(c2); } }, 30000); w.unref();
   } catch (_) {} }, 10 * 60e3).unref();
 // Carnets de trafic en ligne : chaque nouveau QSO est envoyé (Club Log, eQSL, HamQTH, HRDLOG, QRZ, UDP) ; résultat aux navigateurs
-const UPKEY = { 'Club Log': 'clublog', HamQTH: 'hamqth', HRDLOG: 'hrdlog', 'QRZ Logbook': 'qrzcom', HAMLOG: 'hamlogeu', 'HAMLOG.ONLINE': 'hamlogonline' };
+const UPKEY = { 'Club Log': 'clublog', HamQTH: 'hamqth', HRDLOG: 'hrdlog', 'QRZ Logbook': 'qrzcom', HAMLOG: 'hamlogeu', 'HAMLOG.ONLINE': 'hamlogonline', 'QO-100 Dx Club': 'app_swl_qo100dx' };
 // QSO envoyé à un carnet en ligne : <service>_qso_upload_status = Y et date (champs ADIF, comme Swisslog)
 function markUploaded(id, results, D = db) {
   const ok = results.filter((r) => r.ok && UPKEY[r.svc]); if (!ok.length) return;
@@ -1130,11 +1130,12 @@ function spainSync(kind) {
 }
 // Outils › Club Log / HAMLOG / HAMQTH / HRDLOG / QRZ › Télécharger le log : QSO pas encore envoyés (fourchette de dates, indicatif)
 function bulkUpload(svc, o) {
-  const key = { clublog: 'clublog', hamlog: 'hamlogeu', hamlogon: 'hamlogonline', hamqth: 'hamqth', hrdlog: 'hrdlog', qrz: 'qrzcom' }[svc]; if (!key) throw new Error('service inconnu');
+  const key = { clublog: 'clublog', hamlog: 'hamlogeu', hamlogon: 'hamlogonline', hamqth: 'hamqth', hrdlog: 'hrdlog', qrz: 'qrzcom', qo100: 'app_swl_qo100dx' }[svc]; if (!key) throw new Error('service inconnu');
   return qsync.run('up_' + svc, async (j) => {
     const w = o.all ? ['1'] : [`IFNULL(json_extract(CASE WHEN json_valid(extra) THEN extra END, '$.${key}_qso_upload_status'), '') <> 'Y'`], a = {};
     if (o.range && o.from) { w.push('qso_date >= :f'); a.f = o.from; } if (o.range && o.to) { w.push('qso_date <= :t'); a.t = o.to; }
     if (o.call) { w.push("UPPER(IFNULL(station_callsign, '')) IN (:c, '')"); a.c = String(o.call).toUpperCase(); }
+    if (svc === 'qo100') w.push(QO_SQL); // QO-100 Dx Club : seulement les QSO via QO-100
     const rows = db.prepare(`SELECT * FROM qso WHERE ${w.join(' AND ')} ORDER BY qso_date, time_on`).all(a);
     j.say(`${rows.length} QSO à envoyer${o.call ? ' pour ' + o.call : ''}${o.all ? ' (tous, même ceux déjà envoyés)' : ''}.`); if (!rows.length) return;
     if (svc === 'clublog') j.say(olog.conf().clublog.token ? 'Club Log : envoi avec le Token (nouvelle API).' : 'Club Log : pas de Token enregistré — ancienne méthode (e-mail, mot de passe, clé API).');
@@ -1196,6 +1197,22 @@ function bulkUpload(svc, o) {
       }
       j.say(`Terminé : ${ok} QSO marqués « envoyés à HAMLOG.ONLINE »${bad ? `, ${bad} refusé(s) :` : '.'} (HAMLOG.ONLINE reconnaît les doublons : renvoyer ne crée pas de second QSO.)`);
       for (const e of j.errors.slice(0, 50)) j.say(`  ✖ ${e.call || '?'} — ${e.date || ''} ${String(e.time || '').slice(0, 5)} ${e.band || ''} ${e.mode || ''} : ${e.msg}`);
+      return;
+    }
+    if (svc === 'qo100') { // QO-100 Dx Club : paquets de 50 QSO convertis ; paquet refusé → QSO par QSO, pour ne marquer que les QSO acceptés et nommer les autres
+      const s = { ...olog.conf().qo100, timeout: Math.max(20, +o.timeout || 20) }, def = { myGrid: stationGrid(), call: o.call || stationCall() }; let ok = 0, bad = 0;
+      if (!s.apikey) throw new Error('QO-100 Dx Club : collez votre clé API dans Options › Carnets de trafic en ligne › QO-100 DX CLUB (à créer sur qo100dx.club › votre profil)');
+      const mark = (q) => markUploaded(q.id, [{ svc: 'QO-100 Dx Club', ok: true }]), fail = (q, m) => { bad++; j.errors.push({ call: q.call, date: q.qso_date, time: q.time_on, band: q.band, mode: q.mode, msg: m }); };
+      for (let i = 0; i < rows.length && !j.stop; i += 50) {
+        const part = rows.slice(i, i + 50);
+        try { await olog.qo100Send(s, part.map((q) => qo100Record(q, def))); part.forEach(mark); ok += part.length; }
+        catch (e) { if (e.status !== 400) throw e;
+          for (const q of part) { if (j.stop) break; try { await olog.qo100Send(s, [qo100Record(q, def)]); mark(q); ok++; } catch (e2) { if (e2.status !== 400) throw e2; fail(q, e2.message.replace(/^QO-100 Dx Club : /, '')); } } }
+        j.pct = Math.round(Math.min(rows.length, i + 50) / rows.length * 100); j.say(`QO-100 Dx Club : ${Math.min(rows.length, i + 50)} / ${rows.length} — ${ok} acceptés, ${bad} refusés`);
+      }
+      j.say(`Terminé : ${ok} QSO marqués « envoyés à QO-100 Dx Club »${bad ? `, ${bad} refusé(s) :` : '.'}`);
+      for (const e of j.errors.slice(0, 50)) j.say(`  ✖ ${e.call || '?'} — ${e.date || ''} ${String(e.time || '').slice(0, 5)} ${e.mode || ''} : ${e.msg}`);
+      if (bad) j.say('Ces QSO ne sont pas marqués « envoyés » : corrigez-les (locator, mode…), puis relancez TÉLÉCHARGER pour n’envoyer qu’eux.');
       return;
     }
     if (svc === 'hamqth' && o.all && !o.range) { // HamQTH : tout le log en un seul fichier (remplace le log sur HamQTH) au lieu de QSO par QSO
@@ -1523,7 +1540,7 @@ async function runRefresh(job, ids, F, CB = {}) {
 
 // ---------------------------------------------------------------- relire un mot de passe / une clé enregistré(e) (bouton 👁 sur un champ vide)
 // seulement après le mot de passe de connexion à SWISSLOG Web (vérifié par le processus principal, avant le passage au log d'un compte inscrit)
-const REVEAL = { clublog: ['password', 'apikey', 'token'], eqsl: ['password'], hamqth: ['password'], hrdlog: ['code'], lotw: ['password', 'tqslPass'] };
+const REVEAL = { qo100: ['apikey'], clublog: ['password', 'apikey', 'token'], eqsl: ['password'], hamqth: ['password'], hrdlog: ['code'], lotw: ['password', 'tqslPass'] };
 function readSecret(dir, svc, field, carnet) {
   svc = String(svc || ''); field = String(field || '');
   if (svc === 'callbook') { const c = readJson(path.join(dir, 'callbook.json')) || {}; if (!['qrz', 'qrzcq', 'hamqth', 'hamcall'].includes(field)) return null;
@@ -1749,8 +1766,33 @@ function spqWhere(qf, args) {
   const ors = [...rows.values()].map((a) => `(${a.join(' AND ')})`);
   return ors.length ? `(${ors.join(' OR ')})` : '';
 }
+// Autofiltre personnalisé (comme Swisslog / Excel) : valeur « ~{"c":[[op,val],[op,val]],"j":"and"|"or"} » sur n'importe quelle colonne
+// op : eq ne gt ge lt le bw nbw ew new ct nct ; ? = un caractère, * = une suite de caractères (dans égal / différent)
+const CF_OPS = new Set(['eq', 'ne', 'gt', 'ge', 'lt', 'le', 'bw', 'nbw', 'ew', 'new', 'ct', 'nct']);
+let QCOLTYPES = null;
+function customWhere(key, raw, args, n) {
+  let o; try { o = JSON.parse(String(raw).slice(1)); } catch (_) { return null; }
+  const isCol = FIELDS.includes(key) || key === 'id'; if (!isCol && !SORT_X[key]) return null;
+  if (!QCOLTYPES) { try { QCOLTYPES = Object.fromEntries(db.prepare("SELECT name, type FROM pragma_table_info('qso')").all().map((r) => [r.name, String(r.type || '').toUpperCase()])); } catch (_) { QCOLTYPES = {}; } }
+  const num = isCol && /INT|REAL|NUM/.test(QCOLTYPES[key] || ''), col = key === 'time_on' ? "REPLACE(IFNULL(time_on, ''), ':', '')" : isCol ? key : SORT_X[key];
+  const txt = `UPPER(CAST(IFNULL(${col}, '') AS TEXT))`, like = (v) => String(v).toUpperCase().replace(/[%_\\]/g, (c) => '\\' + c).replace(/\*/g, '%').replace(/\?/g, '_');
+  const parts = [];
+  (Array.isArray(o.c) ? o.c : []).slice(0, 2).forEach(([op, v], i) => {
+    if (!CF_OPS.has(op)) return; v = String(v ?? '').trim(); if (key === 'time_on') v = v.replace(/:/g, '');
+    const a = `cf${n}_${i}`, wild = /[*?]/.test(v);
+    if (['gt', 'ge', 'lt', 'le'].includes(op)) { const sym = { gt: '>', ge: '>=', lt: '<', le: '<=' }[op];
+      if (num && v !== '' && Number.isFinite(+v.replace(',', '.'))) { args[a] = +v.replace(',', '.'); parts.push(`${col} ${sym} :${a}`); } else { args[a] = v.toUpperCase(); parts.push(`${txt} ${sym} :${a}`); } return; }
+    if ((op === 'eq' || op === 'ne') && !wild) { if (num && v !== '' && Number.isFinite(+v.replace(',', '.'))) { args[a] = +v.replace(',', '.'); parts.push(op === 'eq' ? `${col} = :${a}` : `IFNULL(${col}, '') <> :${a}`); }
+      else { args[a] = v.toUpperCase(); parts.push(`${txt} ${op === 'eq' ? '=' : '<>'} :${a}`); } return; }
+    const pat = { eq: like(v), ne: like(v), bw: like(v) + '%', nbw: like(v) + '%', ew: '%' + like(v), new: '%' + like(v), ct: '%' + like(v) + '%', nct: '%' + like(v) + '%' }[op];
+    args[a] = pat; parts.push(`${txt} ${['ne', 'nbw', 'new', 'nct'].includes(op) ? 'NOT LIKE' : 'LIKE'} :${a} ESCAPE '\\'`);
+  });
+  return parts.length ? '(' + parts.join(o.j === 'or' ? ' OR ' : ' AND ') + ')' : null;
+}
 function buildWhere(p = {}) {
   const where = []; const args = {};
+  // autofiltres personnalisés : traités ici, puis retirés pour que les filtres simples de la colonne ne s'en mêlent pas
+  { let n = 0; const q = {}; for (const [k, v] of Object.entries(p)) { if (typeof v === 'string' && v.startsWith('~{')) { const w = customWhere(k, v, args, n++); if (w) where.push(w); } else q[k] = v; } p = q; }
   if (p.qf) { let qf = p.qf; if (typeof qf === 'string') { try { qf = JSON.parse(qf); } catch (_) { qf = null; } } const s = spqWhere(qf, args); if (s) where.push(s); }
   if (p.callx) { where.push('call = :callx'); args.callx = String(p.callx).toUpperCase(); }
   // Export de log vers WSJT-X/JTDX : liste de modes et indicatif de la station
@@ -1857,7 +1899,7 @@ function applyPcStatus(d, list) {
   if (!list.length) return 0;
   const FL = ['qsl_sent', 'qsl_rcvd', 'lotw_sent', 'lotw_rcvd', 'eqsl_sent', 'eqsl_rcvd'];
   const XK = ['qslsdate', 'qslrdate', 'lotw_qslsdate', 'lotw_qslrdate', 'eqsl_qslsdate', 'eqsl_qslrdate', 'qsl_sent_via', 'app_swisslog_qsl_action',
-    ...['clublog', 'hrdlog', 'qrzcom', 'hamqth', 'hamlogeu'].flatMap((k) => [k + '_qso_upload_status', k + '_qso_upload_date'])];
+    ...['clublog', 'hrdlog', 'qrzcom', 'hamqth', 'hamlogeu', 'hamlogonline', 'app_swl_qo100dx'].flatMap((k) => [k + '_qso_upload_status', k + '_qso_upload_date'])];
   const get = d.prepare('SELECT qsl_sent, qsl_rcvd, lotw_sent, lotw_rcvd, eqsl_sent, eqsl_rcvd, lotw_status, eqsl_status, extra FROM qso WHERE id = ?');
   const up = d.prepare('UPDATE qso SET qsl_sent = :qsl_sent, qsl_rcvd = :qsl_rcvd, lotw_sent = :lotw_sent, lotw_rcvd = :lotw_rcvd, eqsl_sent = :eqsl_sent, eqsl_rcvd = :eqsl_rcvd, lotw_status = :lotw_status, eqsl_status = :eqsl_status, extra = :extra WHERE id = :id');
   let n = 0; d.exec('BEGIN');
@@ -2464,12 +2506,13 @@ const server = http.createServer(async (req, res) => {
     { const want = String(req.headers['x-swl-db'] || ''); if (want && req.method !== 'GET' && want !== dbName && !/^\/api\/(dbs\/|login|logout|reconnect)/.test(p)) return send(res, 409, { error: `Le carnet ouvert est maintenant ${dbName} (ouvert depuis un autre appareil ou onglet) : rien n’a été enregistré.`, code: 'carnet', carnet: dbName }); }
     if (p === '/api/qso' && req.method === 'GET') return send(res, 200, listQso(u));
     if (p === '/api/distinct' && req.method === 'GET') {
-      const prm = paramsObj(u), fld = String(prm.field || ''); if (!DISTINCT_FIELDS.has(fld)) return send(res, 400, { error: 'champ inconnu' });
+      // toutes les colonnes du carnet (et les cases « envoyé » des carnets en ligne) ont leur liste de valeurs
+      const prm = paramsObj(u), fld = String(prm.field || ''); if (!DISTINCT_FIELDS.has(fld) && !FIELDS.includes(fld) && !SORT_X[fld]) return send(res, 400, { error: 'champ inconnu' });
       const q = String(prm.q || '').trim(); delete prm[fld]; delete prm.field; delete prm.q;
-      const { w, args } = buildWhere(prm); const cond = [w ? w.slice(6) : '', `IFNULL(${fld}, '') <> ''`];
+      const { w, args } = buildWhere(prm), base = SORT_X[fld] || fld; const cond = [w ? w.slice(6) : '', `IFNULL(${base}, '') <> ''`];
       // Heure : une ligne par heure (17 → 17:00–17:59) ; Frequ : recherche sur le texte de la valeur en kHz
-      const ex = fld === 'time_on' ? "SUBSTR(REPLACE(time_on, ':', ''), 1, 2)" : fld, lk = fld === 'freq' ? 'CAST(freq AS TEXT)' : fld === 'time_on' ? "REPLACE(time_on, ':', '')" : fld;
-      if (q) { cond.push(`${lk} LIKE :dq`); args.dq = (fld === 'call' ? q.toUpperCase() : fld === 'time_on' ? q.replace(/\D/g, '') : q.replace(/,/g, '.')).replace(/\*/g, '%') + '%'; }
+      const ex = fld === 'time_on' ? "SUBSTR(REPLACE(time_on, ':', ''), 1, 2)" : base, lk = fld === 'time_on' ? "REPLACE(time_on, ':', '')" : `CAST(${base} AS TEXT)`;
+      if (q) { cond.push(`${lk} LIKE :dq`); args.dq = (fld === 'call' ? q.toUpperCase() : fld === 'time_on' ? q.replace(/\D/g, '') : fld === 'freq' ? q.replace(/,/g, '.') : q).replace(/\*/g, '%') + '%'; }
       const lim = Math.min(1000, +(prm.limit || 400));
       const rows = db.prepare(`SELECT ${ex} v, COUNT(*) n FROM qso WHERE ${cond.filter(Boolean).join(' AND ')} GROUP BY ${ex} ORDER BY ${ex} ${fld === 'qso_date' ? 'DESC' : 'ASC'} LIMIT ${lim}`).all(args);
       return send(res, 200, { rows });
@@ -3518,6 +3561,15 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/secret/reveal' && req.method === 'POST') { // seulement sans page de connexion (installation locale) ; sinon traité plus haut, avec le mot de passe
       if (TENANT || auth.enabled) return send(res, 403, { error: 'Mot de passe de connexion à SWISSLOG Web requis', need: 'password' });
       const [code, body] = revealSecret(JSON.parse((await readBody(req, 4000)).toString('utf8') || '{}'), DATA, null); return send(res, code, body); }
+    if (p === '/api/qo100dx/test' && req.method === 'POST') return send(res, 200, { lines: await olog.qo100Test() });
+    // fichier .adi déjà converti pour QO-100 Dx Club (à charger soi-même sur qo100dx.club › Upload Log) : QSO QO-100, tous ou pas encore envoyés, fourchette de dates
+    if (p === '/api/qo100dx/adif' && req.method === 'GET') {
+      const w = [QO_SQL], a = {}; if (u.searchParams.get('new') === '1') w.push("IFNULL(json_extract(CASE WHEN json_valid(extra) THEN extra END, '$.app_swl_qo100dx_qso_upload_status'), '') <> 'Y'");
+      if (u.searchParams.get('from')) { w.push('qso_date >= :f'); a.f = u.searchParams.get('from'); } if (u.searchParams.get('to')) { w.push('qso_date <= :t'); a.t = u.searchParams.get('to'); }
+      const rows = db.prepare(`SELECT * FROM qso WHERE ${w.join(' AND ')} ORDER BY qso_date, time_on`).all(a), def = { myGrid: stationGrid(), call: stationCall() };
+      const body = `QO-100 Dx Club - SWISSLOG Web v${VERSION} - ${rows.length} QSO\n<ADIF_VER:5>3.1.4 <PROGRAMID:13>SWISSLOG Web <EOH>\n` + rows.map((q) => qo100Record(q, def)).join('');
+      return send(res, 200, body, 'text/plain; charset=us-ascii', { 'Content-Disposition': `attachment; filename="qo100dx-${stationCall()}-${new Date().toISOString().slice(0, 10)}.adi"`, 'X-Count': String(rows.length) });
+    }
     if (p === '/api/hamqth/test' && req.method === 'POST') { let b = {}; try { b = JSON.parse((await readBody(req, 2000)).toString('utf8') || '{}'); } catch (_) {} return send(res, 200, { lines: await olog.hamqthTest(b) }); }
     if (p === '/api/clublog/test' && req.method === 'POST') {
       const c = olog.conf().clublog; if (!c.token) return send(res, 200, { lines: ['✖ Aucun Token enregistré (collez-le, puis OK, puis refaites le test).'] });
