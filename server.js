@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '3.84'; // à augmenter à chaque mise à jour publiée
+const VERSION = '3.85'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-17'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -832,6 +832,11 @@ function onlineUpload(id, only, tries = 0, carnet = dbName) {
 function dxccLocal(q) { if (+q.dxcc) return +q.dxcc; try { const r = swlctry.ok ? swlctry.lookup(q.call, q.qso_date) : null; return (r && +r.code) || 0; } catch (_) { return 0; } }
 function dxccName(code, fb) { try { if (swlctry.ok) { const r = swlctry.db().prepare('SELECT s.STR name FROM DXCC_TAB d JOIN CTRY_STR_TAB s ON s.STRID = d.DXCC_NAME AND s.LANGUAGEID = 2 WHERE d.DXCC_CODE = ? ORDER BY d.DELETED LIMIT 1').get(+code); if (r && r.name) return r.name; } } catch (_) {}
   return String(fb || '').toLowerCase().replace(/(^|[\s(&/-])([a-z])/g, (m, a, b) => a + b.toUpperCase()); }
+// nom de pays comparable entre cty.dat (« Fed. Rep. of Germany », « Asiatic Russia »), Swisslog (« Russia AS ») et Club Log (« FEDERAL REPUBLIC OF GERMANY »)
+const CTRY_ALIAS = { asiaticrussia: 'russiaas', europeanrussia: 'russiaeu', kaliningrad: 'russiakaliningrad', usa: 'unitedstates', unitedstatesamerica: 'unitedstates', england: 'england', bosniaherzegovina: 'bosniaandherzegovina' };
+function ctryNorm(s) { let t = String(s || '').replace(/\([^)]*\)/g, ' ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ')
+    .replace(/\b(islands?|isl?|the|of|republic|rep|fed|federal|federation|dem|democratic|peoples?)\b\.?/g, ' ').replace(/\bst\b\.?/g, 'saint').replace(/[^a-z]/g, '');
+  return CTRY_ALIAS[t] || t; }
 // réparation (3.84) : les pays écrits en MAJUSCULES par « Définir le DXCC à partir de Club Log » reprennent leur nom habituel
 function dxccUpperFix(D) { try { const rows = D.prepare("SELECT id, dxcc, country FROM qso WHERE dxcc > 0 AND country <> '' AND country = UPPER(country) AND country GLOB '*[A-Z][A-Z][A-Z]*' AND json_extract(CASE WHEN json_valid(extra) THEN extra END, '$.app_on6dplog_clublog_dxcc') = 'Y'").all();
   if (!rows.length) return 0; const up = D.prepare('UPDATE qso SET country = ? WHERE id = ?'); let n = 0; D.exec('BEGIN'); try { for (const r of rows) { const nm = dxccName(r.dxcc, r.country); if (nm && nm !== r.country) { up.run(nm, r.id); n++; } } D.exec('COMMIT'); } catch (e) { D.exec('ROLLBACK'); throw e; }
@@ -845,8 +850,8 @@ function clublogDxcc(o) {
     j.say(`${rows.length} QSO à vérifier auprès de Club Log…`); j.fixed = []; j.filled = 0; let fails = 0; dxccUpperFix(db);
     const up = db.prepare('UPDATE qso SET dxcc=?, country=?, cont=?, cqz=?, extra=? WHERE id=?'), mark = db.prepare('UPDATE qso SET extra=? WHERE id=?'), fill = db.prepare('UPDATE qso SET dxcc=?, extra=? WHERE id=?');
     // vrai changement de DXCC seulement : un QSO sans numéro DXCC mais du bon pays reçoit juste le numéro (son nom de pays ne change pas)
-    const apply = (q, x, code, name, cont, cqz) => { const loc = dxccLocal(q);
-      if (code === loc) { if (!+q.dxcc) { fill.run(code, JSON.stringify(x), q.id); j.filled++; } else mark.run(JSON.stringify(x), q.id); return null; }
+    const apply = (q, x, code, name, cont, cqz) => { const loc = dxccLocal(q), same = ctryNorm(q.country) && [name, dxccName(code, name)].some((n) => ctryNorm(n) === ctryNorm(q.country));
+      if (code === loc || same) { if (!+q.dxcc) { fill.run(code, JSON.stringify(x), q.id); j.filled++; } else mark.run(JSON.stringify(x), q.id); return null; }
       const nm = dxccName(code, name); up.run(code, nm, cont || q.cont, cqz || q.cqz, JSON.stringify(x), q.id);
       return `${q.call}  ${q.qso_date}  ${q.country || '?'} (${loc || '-'})  →  ${nm} (${code})`; };
     if (c.token) { // API moderne : 100 indicatifs d'une même date par requête (500 requêtes / jour = 50 000 QSO / jour au plus)
