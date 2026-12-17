@@ -7758,6 +7758,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.74'),
+    el('ul', {}, ['HAMLOG.EU : un envoi réussi n’est plus pris pour une erreur quand la page de hamlog.eu affiche le menu « ERROR LOG » (cas du log ON6DP) — le résultat lu est la phrase « The upload of logfile … »'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.73'),
     el('ul', {}, ['Édition d’un QSO › onglet Station : badges MEMBERSHIP / LoTW / eQSL AG retirés (les clubs sont dans l’onglet QTH « Membre de : »)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.72'),
