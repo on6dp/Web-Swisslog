@@ -3901,9 +3901,10 @@ function qsoForm(mode, data = {}) {
       const prev = r.prev.filter((p) => p.id !== data.id);
       tabs.querySelector('[data-t="Préc.QSOs"]').classList.toggle('hot', prev.length > 0);
       const pk = (v) => el('td', { class: 'c' }, el('span', { class: 'pqck' + (v === 'Y' ? ' on' : '') }));
-      prevBox.replaceChildren(prev.length ? el('table', { class: 'mini-table prevtab' }, el('tr', {}, ['Date', 'Heure', 'Bande', 'Mode', 'RST E/R', 'Opérateur', 'QTH', 'QSL_RX', 'LOTW_RX'].map((h) => el('th', {}, h))),
-        prev.map((p) => el('tr', {}, el('td', {}, fmtDate(p.qso_date)), el('td', {}, (p.time_on || '').slice(0, 5)), el('td', {}, p.band), el('td', {}, p.mode),
-          el('td', {}, `${p.rst_sent || ''} / ${p.rst_rcvd || ''}`), el('td', {}, p.name || ''), el('td', {}, p.qth || ''), pk(p.qsl_rcvd), pk(p.lotw_rcvd)))) : el('div', { class: 'msg' }, `${TR_('Aucun QSO précédent avec')} ${call}.`));
+      // clic sur une ligne : ce QSO s'ouvre dans la fenêtre « Edition de QSO’s » (son contenu complet, modifiable)
+      prevBox.replaceChildren(prev.length ? el('table', { class: 'mini-table prevtab' }, el('tr', {}, ['Date', 'Heure', 'Frequ', 'Bande', 'Mode', 'RST E/R', 'Opérateur', 'QTH', 'QSL_RX', 'LOTW_RX', 'eQSL_RX'].map((h) => el('th', {}, h))),
+        prev.map((p) => el('tr', { class: 'clk', title: TR_('Clic : afficher et éditer ce QSO'), onclick: () => openPrev(p.id) }, el('td', {}, fmtDate(p.qso_date)), el('td', {}, (p.time_on || '').slice(0, 5)), el('td', { class: 'n' }, p.freq ? fmtFreq(p.freq) : ''), el('td', {}, p.band), el('td', {}, p.mode),
+          el('td', {}, `${p.rst_sent || ''} / ${p.rst_rcvd || ''}`), el('td', {}, p.name || ''), el('td', {}, p.qth || ''), pk(p.qsl_rcvd), pk(p.lotw_rcvd), pk(p.eqsl_rcvd)))) : el('div', { class: 'msg' }, `${TR_('Aucun QSO précédent avec')} ${call}.`));
       if (r.worked && r.entity) {
         const band = f.band.value, md = f.mode.value, nb = !r.worked.bands.includes(band), nm = !r.worked.modes.includes(md), nc = r.worked.qsos === 0;
         out.status.textContent = nc ? `${TR_('NOUVEAU PAYS')} : ${r.entity.country}` : nb || nm ? `${r.entity.country} : ${TR_('nouveau')} ${nb ? TR_('sur') + ' ' + band : ''}${nb && nm ? ' ' + TR_('et') + ' ' : ''}${nm ? TR_('en') + ' ' + md : ''}` : `${r.entity.country} : ${r.worked.qsos} ${TR_('QSO dans le log')}`;
@@ -3938,6 +3939,10 @@ function qsoForm(mode, data = {}) {
   f['x:qth_name'].addEventListener('change', () => { const x = qths.find((y) => y.name.toUpperCase() === f['x:qth_name'].value.trim().toUpperCase()); if (x) { f['x:qth_name'].value = x.name; if (x.qth) f.qth.value = x.qth; if (x.grid) { f.gridsquare.value = x.grid; lookup(); } } });
   f.gridsquare.addEventListener('change', lookup);
   f.band.addEventListener('change', lookup); f.mode.addEventListener('change', lookup);
+  // Préc.QSOs : ouvrir un autre QSO du même indicatif. En édition, si le QSO affiché a été modifié, on demande avant d'abandonner les modifications
+  let snap = null; setTimeout(() => { try { snap = JSON.stringify(collect()); } catch (_) {} }, 1500);
+  const openPrev = (pid) => { let ch = false; if (mode === 'edit') try { ch = !!snap && JSON.stringify(collect()) !== snap; } catch (_) {}
+    if (ch) confirmWin(TR_('Le QSO affiché a été modifié. Abandonner ces modifications et ouvrir l’autre QSO ?'), TR_('Ouvrir'), () => winEdit(pid)); else winEdit(pid); };
   const collect = () => {
     const q = {}; const x = { ...extra };
     for (const [k, c] of Object.entries(f)) {
@@ -7700,6 +7705,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.60'),
+    el('ul', {}, ['Fenêtre QSO, onglet Préc.QSOs : un clic sur la ligne d’un autre QSO avec le même indicatif l’ouvre dans « Edition de QSO’s » (tout son contenu, modifiable) ; si le QSO affiché a été modifié, SWISSLOG Web demande avant d’abandonner les modifications', 'Préc.QSOs : nouvelles colonnes Frequ et eQSL_RX'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.59'),
     el('ul', {}, ['QO-100 Dx Club : envoi direct de vos QSO QO-100 à qo100dx.club avec votre clé API (Options › Carnets de trafic en ligne › QO-100 DX CLUB) — automatiquement à chaque QSO et/ou en lot (Outils › QO-100 Dx Club › Télécharger le log). Les QSO sont convertis comme le club le demande (13CM / 3CM, fréquences montante et descendante, SAT / QO-100 / SX, FT4 = MFSK/FT4, locators, texte sans accents) : plus besoin de l’ADIF tool de SQ8W. Les QSO refusés sont listés avec la raison donnée par le club', 'Outils › QO-100 Dx Club › Exporter un fichier ADIF : le même fichier converti, à charger soi-même sur qo100dx.club', 'Nouvelle colonne QO100DX_TX (envoyé à QO-100 Dx Club), à afficher par le choix des colonnes', 'Filtres de colonne : toutes les colonnes du carnet ont maintenant leur ▾ avec la liste des valeurs (IOTA, RST, ITU, WAZ, QSL via, commentaire, *_TX…)', '« (Personnaliser…) » ouvre l’Autofiltre personnalisé comme dans Swisslog : deux conditions (égal, différent, supérieur, inférieur, commence par, se termine par, contient…) reliées par Et / Ou, avec ? et * comme jokers ; ex. Frequ ≥ 2400000 et ≤ 2400500'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.58'),

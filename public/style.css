@@ -983,3 +983,5 @@ table.inflk tbody tr{cursor:pointer}table.inflk tbody tr.sel td{background:#1d4e
 .cfrow select, .cfrow input { border-radius: 8px; font-weight: 700; padding: 4px 8px; }
 .cfj { display: flex; gap: 24px; justify-content: center; font-weight: 700; }
 .cfw .hint { margin: 0; }
+
+.mini-table.prevtab tr.clk{cursor:pointer}.mini-table.prevtab tr.clk:hover td{background:#dbeafe}.mini-table.prevtab td.n{text-align:right;white-space:nowrap}
