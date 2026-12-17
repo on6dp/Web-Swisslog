@@ -1145,6 +1145,8 @@ async function load() {
     const r = await api('/api/qso?' + p);
     S.rows = r.rows; S.total = r.total;
     buildHead(); renderGroupBar(); renderRows(); await loadInfo();
+    // lancement du programme : vérifie s'il y a une base des statistiques / table des pays plus récente (au plus une fois par heure côté serveur)
+    if (!S.refChecked) { S.refChecked = true; jpost('/api/refcheck', {}).catch(() => {}); }
     if (!CONFIG || CONFIG.carnet !== S.info.db) await loadConfig();
     // version PC : aucun carnet ouvert (démarrage, programme quitté) → l'utilisateur choisit le sien ; sinon, QSO en attente éventuels
     if (!S.info.db) { if (!wins.has('dbs')) winDbs(); } else checkPending();
@@ -7608,6 +7610,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.51'),
+    el('ul', {}, ['Au lancement de SWISSLOG Web (démarrage, puis ouverture du programme, au plus une fois par heure) : vérification d’une base des statistiques et d’une table des pays plus récentes — log en ligne : site de Swisslog ; version PC : log en ligne. Seul ce qui a changé est téléchargé, puis les numéros de membre sont mis à jour ; « Tables de référence mises à jour » s’affiche dans la barre d’état'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.50'),
     el('ul', {}, ['Numéros de membre des clubs (AGCW, CWOPS, EPC, FT8DMC…) et références des diplômes trouvés dans les listes de membres : enregistrés automatiquement dans chaque nouveau QSO (fenêtre Ajout, JTDX-ON / WSJT-X / API) et à chaque Sauve, ainsi que dans la fiche Callbook de la station — les statistiques de membres comptent le QSO tout de suite', 'Ajout / Edition de QSO : pour une station américaine (USA, Alaska, Hawaï), « Région » devient « State » et « S/Région » devient « County » ; pour une station japonaise, « S/Région » devient « JCC# » ; pour une station française (F, TK), « Dept » ; pour une station espagnole (EA, EA6, EA8, EA9) ou canadienne, « Région » devient « Province »', 'Ajout / Edition de QSO : pour une station allemande (DL), « S/Région » devient « DOK »'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.48'),

@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '3.50'; // à augmenter à chaque mise à jour publiée
+const VERSION = '3.51'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-17'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -509,7 +509,7 @@ function autoUpdate(why = 'nuit') {
       catch (e) { errors.push('base des statistiques : ' + e.message); }
     }
     Object.assign(c, { last: new Date().toISOString(), why, done, errors }); autoSave(c);
-    if ((done.length || errors.length) && tenants && smtpOk() && tenants.conf().adminEmail)
+    if ((done.length || (errors.length && why === 'nuit')) && tenants && smtpOk() && tenants.conf().adminEmail) // au lancement : e-mail seulement si quelque chose a été mis à jour
       mailTo(tenants.conf().adminEmail, `SWISSLOG Web : mise à jour automatique des données${errors.length ? ' (erreur)' : ''}`,
         `Mise à jour automatique des données Swisslog (${baseUrlConf() || 'SWISSLOG Web'}) :\n\n` + (done.length ? 'Mis à jour :\n- ' + done.join('\n- ') + '\n\n' : 'Rien de nouveau.\n\n') + (errors.length ? 'Erreurs :\n- ' + errors.join('\n- ') + '\n\n' : '') +
         'Les logs des inscrits reçoivent ces données à leur prochaine ouverture.\n73\n').catch(() => {});
@@ -522,6 +522,21 @@ const baseUrlConf = () => readJson(AUTOUPD_FILE).url || '';
 if (!TENANT) setInterval(() => { const c = autoConf(); if (!c.enabled) return;
   const now = new Date(), be = new Date(now.toLocaleString('en-US', { timeZone: 'Europe/Brussels' })), day = be.toISOString().slice(0, 10);
   if (be.getHours() === 3 && be.getMinutes() >= 30 && (c.last ? new Date(new Date(c.last).toLocaleString('en-US', { timeZone: 'Europe/Brussels' })).toISOString().slice(0, 10) : '') !== day) autoUpdate('nuit').catch(() => {}); }, 5 * 60e3).unref();
+// au lancement de SWISSLOG Web (démarrage du serveur, puis ouverture du programme dans le navigateur, au plus une fois par heure) :
+// y a-t-il une base des statistiques / table des pays plus récente ? Log en ligne : Swlstat.zip / Swlctry.zip du site de Swisslog (date « Last-Modified »).
+// Version PC : fichiers du log en ligne plus récents que ceux du PC. Rien n'est retéléchargé si c'est déjà à jour.
+let refCheckAt = 0, refCheckRun = null;
+function refCheck(why) {
+  if (TENANT || refCheckRun || Date.now() - refCheckAt < 3600e3) return refCheckRun;
+  refCheckAt = Date.now();
+  refCheckRun = (async () => {
+    if (WINPC) { const c = mirrorConf(); if (!c.url || !c.key) return; const f = await pcRefPull(); if (f.length) console.log(`Données de référence reçues du log en ligne (${why}) : ${f.join(', ')}`); return; }
+    if (!autoConf().enabled) return;
+    const r = await autoUpdate(why); if (r && r.done && r.done.length) sse('refdata', { files: r.done });
+  })().catch((e) => console.error('vérification des mises à jour (' + why + ') :', e.message)).finally(() => { refCheckRun = null; });
+  return refCheckRun;
+}
+setTimeout(() => refCheck('démarrage'), +(process.env.SWL_REFCHECK_DELAY || 45e3)).unref();
 // logs des inscrits : à l'ouverture, reprise des données plus récentes du log principal (les statistiques privées de l'inscrit sont gardées)
 function tenantSync(dir) {
   try { const mine = readJson(CTRYV_FILE), theirs = readJson(path.join(dir, 'swlctry-version.json'));
@@ -3612,6 +3627,7 @@ const server = http.createServer(async (req, res) => {
 
     // ---------- statistiques : Fichier › Importe / Exporte Statistiques
     if (p === '/api/statdb' && req.method === 'GET') return send(res, 200, statInfo());
+    if (p === '/api/refcheck' && req.method === 'POST') { refCheck('ouverture'); return send(res, 200, { ok: true }); }
     if (p === '/api/statdb/update-online' && req.method === 'POST') { try { await statUpdateOnline(); return send(res, 200, { ok: true }); } catch (e) { return send(res, 409, { error: e.message }); } }
     if (p === '/api/statdb/version' && req.method === 'GET') return send(res, 200, statVersion());
     if (p === '/api/statdb/def' && req.method === 'GET') return send(res, 200, statdb.describe(sdbOpen(), u.searchParams.get('name') || '', u.searchParams.get('type') || undefined));
