@@ -7766,6 +7766,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.82'),
+    el('ul', {}, ['Fichier › Exportation ADIF et synchronisation vers Swisslog (PC) : tous les champs du QSO sont maintenant exportés, au format que Swisslog 5 utilise lui-même — dates d’envoi / de réception QSL, LoTW, eQSL (QSLSDATE, LOTW_QSLRDATE…), Région / Sous-région (STATE, CNTY), envois Club Log, HAM365 / HRDLOG, QRZ, HamQTH, HAMLOG (statut + date), Action QSL, statuts LoTW / eQSL, N° de carte, références de diplômes (APP_SWISSLOG_DIPLn), WAE, WPX, SPEZ, SFI, STX / SRX, puissance…', 'La synchronisation vers le PC n’envoyait auparavant que les champs de base : les nouveaux fichiers « A-importer-de-SWISSLOG-Web » contiennent maintenant tout'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.81'),
     el('ul', {}, ['Synchronisation avec Swisslog (PC) : journal.txt et la fenêtre affichent les dates à l’européenne (17/12/2026 20:04:51) et les heures avec « : » (programme PC version 16, mise à jour automatique)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.80'),

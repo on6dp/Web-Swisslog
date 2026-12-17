@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '3.81'; // à augmenter à chaque mise à jour publiée
+const VERSION = '3.82'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-17'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -227,6 +227,15 @@ function qslprintWhere(b) {
 }
 // ascii : texte sans accents ni caractères spéciaux (pour un service qui compte les longueurs en octets ou refuse l'UTF-8)
 const toAscii = (v) => String(v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[ßæœøÆŒØ]/g, (c) => ({ ß: 'ss', æ: 'ae', œ: 'oe', ø: 'o', Æ: 'AE', Œ: 'OE', Ø: 'O' })[c]).replace(/[^\x20-\x7E]/g, '');
+// ADIF pour Swisslog 5 (export, synchronisation vers le PC) : champs propres à Swisslog nommés comme Swisslog les exporte lui-même
+// (APP_SWISSLOG_<champ sans L_> ; P_DIPL_2 -> APP_SWISSLOG_DIPL2), dates AAAAMMJJ, champs internes de SWISSLOG Web laissés de côté
+function swlAdifTag(k) { k = String(k || '').toLowerCase();
+  if (/^app_(swl|on6dplog)_/.test(k) || /^app_swisslog_(qsonr|c_sp\d+|lotwstatus|eqslstatus|l_qrzlogid|p_sourceind|l_qsoseqnr|l_mycondid|l_myeventid|l_condid|l_eqsl_cfmtime|l_sat_mode|l_sat_name)$/.test(k) || ['qth_name', 'my_qth'].includes(k)) return '';
+  let m; if ((m = /^app_swisslog_p_dipl_(\d+)$/.exec(k))) return 'APP_SWISSLOG_DIPL' + m[1];
+  if ((m = /^app_swisslog_[lp]_(.+)$/.exec(k))) return 'APP_SWISSLOG_' + m[1].toUpperCase();
+  if (k === 'qslsdate' || k === 'qslrdate' || /_qsl[sr]date$/.test(k)) return k.toUpperCase().replace(/^QSL([SR])DATE$/, 'QSL$1DATE');
+  return k.toUpperCase(); }
+const adifDay = (v) => { const x = String(v ?? '').replace(/\D/g, ''); return x.length >= 8 ? x.slice(0, 8) : String(v ?? ''); };
 function rowToAdif(q, opt = {}) {
   const f = (k, v) => { if (v === null || v === undefined || v === '' || !/^[A-Z][A-Z0-9_]*$/.test(k)) return ''; // nom de champ ADIF valide seulement
     v = typeof v === 'object' ? JSON.stringify(v) : String(v); if (opt.ascii) v = toAscii(v.replace(/[\r\n]+/g, ' ')).trim();
@@ -240,7 +249,8 @@ function rowToAdif(q, opt = {}) {
     f('WWFF_REF', q.wwff) + f('QSL_SENT', q.qsl_sent) + f('QSL_RCVD', q.qsl_rcvd) + f('LOTW_QSL_SENT', q.lotw_sent) +
     f('LOTW_QSL_RCVD', q.lotw_rcvd) + f('EQSL_QSL_SENT', q.eqsl_sent) + f('EQSL_QSL_RCVD', q.eqsl_rcvd) + f('QSL_VIA', q.qsl_via) +
     f('COMMENT', q.comment) + f('STATION_CALLSIGN', q.station_callsign) + f('MY_GRIDSQUARE', q.my_grid || stationGrid());
-  if (q.extra) { try { for (const [k, v] of Object.entries(JSON.parse(q.extra))) s += f(k.toUpperCase(), v); } catch (_) {} }
+  if (opt.swl) { s += f('APP_SWISSLOG_LOTW_STATUS', q.lotw_status) + f('APP_SWISSLOG_EQSL_STATUS', q.eqsl_status); if (q.extra) { try { for (const [k, v] of Object.entries(JSON.parse(q.extra))) { const t = swlAdifTag(k); if (t) s += f(t, /DATE$/.test(t) ? adifDay(v) : v); } } catch (_) {} } }
+  else if (q.extra) { try { for (const [k, v] of Object.entries(JSON.parse(q.extra))) s += f(k.toUpperCase(), v); } catch (_) {} }
   return s + '<EOR>\n';
 }
 
@@ -2461,7 +2471,7 @@ const server = http.createServer(async (req, res) => {
         const { d, own } = syncDb(c);
         try { const rows = d.prepare(`SELECT * FROM qso WHERE id > ? AND (extra IS NULL OR extra NOT LIKE ?) ORDER BY id LIMIT 5000`).all(c.lastPullId || 0, PC_MARK);
           const upto = rows.length ? rows[rows.length - 1].id : (c.lastPullId || 0);
-          const adif = rows.length ? `SWISSLOG Web ${VERSION} — synchronisation\n<ADIF_VER:5>3.1.4 <PROGRAMID:12>SWISSLOG Web <EOH>\n` + rows.map((q) => rowToAdif({ ...q, extra: null })).join('') : '';
+          const adif = rows.length ? `SWISSLOG Web ${VERSION} — synchronisation\n<ADIF_VER:5>3.1.4 <PROGRAMID:12>SWISSLOG Web <EOH>\n` + rows.map((q) => rowToAdif(q, { swl: true })).join('') : ''; // tous les champs, au format de Swisslog 5
           syncSave({ ...syncConf(), lastPull: new Date().toISOString() });
           return send(res, 200, { n: rows.length, upto, adif, agent: agentVersion() }); } finally { if (own) d.close(); }
       }
@@ -3031,10 +3041,10 @@ const server = http.createServer(async (req, res) => {
       if (fmt === 'csv') {
         var esc = (v) => (v === null || v === undefined ? '' : /[;"\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
         res.write('﻿' + cols.join(';') + '\n');
-      } else res.write(`Export ON6DP Log v${VERSION}\n<ADIF_VER:5>3.1.4 <PROGRAMID:9>ON6DP-Log <EOH>\n`);
+      } else res.write(`Export SWISSLOG Web v${VERSION}\n<ADIF_VER:5>3.1.4 <PROGRAMID:12>SWISSLOG Web <PROGRAMVERSION:${VERSION.length}>${VERSION} <EOH>\n`);
       // envoi par paquets de 500 QSO, en laissant partir les données au fur et à mesure (fenêtre de progression du navigateur)
       let buf = [], gone = false; res.on('close', () => { gone = true; });
-      for (const q of it) { buf.push(fmt === 'csv' ? cols.map((c) => esc(q[c])).join(';') + '\n' : rowToAdif(q));
+      for (const q of it) { buf.push(fmt === 'csv' ? cols.map((c) => esc(q[c])).join(';') + '\n' : rowToAdif(q, { swl: true }));
         if (buf.length >= 500) { const okw = res.write(buf.join('')); buf = []; if (gone) break; await new Promise((r) => (okw ? setImmediate(r) : res.once('drain', r))); } }
       if (buf.length && !gone) res.write(buf.join(''));
       return res.end();
