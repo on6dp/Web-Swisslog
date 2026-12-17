@@ -2332,6 +2332,9 @@ Object.assign(I18N_WIN, {
   "(aucune)": ["(none)", "(keine)", "(ninguna)", "(nessuna)", "(nenhuma)", "(geen)"],
   "Posée sur chaque nouveau QSO de ce carnet qui n’a pas d’action QSL (y compris les QSO venus de JTDX, MSDP…), quand aucune règle ci-dessous ne s’applique. Chaque carnet a la sienne.": ["Set on every new QSO of this logbook without a QSL action (including QSOs from JTDX, MSDP…), when no rule below applies. Each logbook has its own.", "Wird bei jedem neuen QSO dieses Logbuchs ohne QSL-Aktion gesetzt (auch QSOs aus JTDX, MSDP…), wenn keine Regel unten greift. Jedes Logbuch hat seine eigene.", "Se pone en cada QSO nuevo de este libro sin acción QSL (incluidos los de JTDX, MSDP…), cuando no se aplica ninguna regla de abajo. Cada libro tiene la suya.", "Impostata su ogni nuovo QSO di questo registro senza azione QSL (compresi quelli da JTDX, MSDP…), quando nessuna regola sotto si applica. Ogni registro ha la sua.", "Posta em cada novo QSO deste diário sem ação QSL (incluindo os vindos do JTDX, MSDP…), quando nenhuma regra abaixo se aplica. Cada diário tem a sua.", "Wordt gezet op elk nieuw QSO van dit logboek zonder QSL-actie (ook QSO's uit JTDX, MSDP…), als geen regel hieronder geldt. Elk logboek heeft de zijne."],
 });
+Object.assign(I18N_WIN, {
+  "Reçu": ["Received", "Erhalten", "Recibido", "Ricevuto", "Recebido", "Ontvangen"],
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire

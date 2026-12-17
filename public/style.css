@@ -584,14 +584,14 @@ table.grid td[data-k="call"],table.grid td.call,td.callb{font-weight:900!importa
 .qslfs{border:1px solid #94a3b8;border-radius:10px;padding:2px 8px 6px;margin:0}.qslfs legend{font-weight:800;padding:0 4px}
 .qslr{display:flex;align-items:center;gap:6px;margin-top:4px;flex-wrap:wrap}.qslr input:not([type=checkbox]){min-width:0}.qslr>input{flex:1;width:110px}.qslr .qslno{flex:0 0 70px;width:70px}
 .qslfd{display:inline-flex;align-items:center;gap:5px;flex:1}.qslfd input[type=checkbox]{width:17px;height:17px}.qslfd .qsld{flex:1;width:130px}
-.eqslbtn{font-weight:900;color:#fff;background:#3b1e7a;border-radius:50%;padding:6px 6px;font-size:11px;text-decoration:none}
+.eqslbtn[hidden]{display:none}.eqslbtn{font-weight:900;color:#fff;background:#3b1e7a;border-radius:50%;padding:6px 6px;font-size:11px;text-decoration:none}
 .qslit{background:#e2e8f0;font-weight:800;text-align:center;padding:3px;border-radius:8px 8px 0 0}.qslinfo{flex:1;min-height:90px;overflow:auto;border:1px solid #94a3b8;background:#fff;border-radius:0 0 8px 8px}
 .qslitab{border-collapse:collapse;font-size:12px;font-weight:700}.qslitab th,.qslitab td{border:1px solid #94a3b8;padding:1px 6px;text-align:center}.qslitab th{background:#f1f5f9}
 .qslitab td.qi-c{background:#2563eb;color:#fff}.qslitab td.qi-s{background:#fde047}.qslitab td.qi-w{background:#e2e8f0}.qslmgr input{flex:1}
 .qslpane .qslleft{flex:1.6}.qslpane .qslright{flex:1}
 .qslpane .qslr{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr);gap:4px 6px;flex-wrap:nowrap;margin-top:3px}
 .qslpane .qslr.qslmgr{grid-template-columns:auto minmax(0,1fr) auto}.qslpane .qslr.qslmgr .hint{grid-column:1/-1}
-.qslpane .qslfs:last-child .qslr:first-of-type{grid-template-columns:auto minmax(0,1fr) auto}
+.qslpane .qslfs.qsleq .qslr:first-of-type{grid-template-columns:auto minmax(0,1fr) auto}
 .qslpane .qslr>input,.qslpane .qslr .qslno{width:auto;flex:none}.qslfd{min-width:0}.qslfd .qsld{width:100%;min-width:0;padding:2px 4px}
 .qslpane input{padding:3px 6px}.qslfs{padding:0 8px 4px}.qslleft{gap:2px}
 .win[data-id="add"],.win[data-id="edit"]{min-width:min(880px,100%)}
@@ -989,3 +989,4 @@ table.inflk tbody tr{cursor:pointer}table.inflk tbody tr.sel td{background:#1d4e
 /* QSL-Info : carnets en ligne */
 .qslup{gap:8px}
 .qslup .qslupn{min-width:118px;font-weight:800}
+.qslpane .qslr.qslup{grid-template-columns:118px auto minmax(0,1fr) auto minmax(0,1fr)}.qslpane .qslr.qslup[hidden]{display:none}.qslpane .qslr.qslup{margin-top:1px}.qslpane .qslup input.qsld{padding:0 4px}.qslpane .qslfs.qslonl{padding-bottom:2px}

@@ -3738,26 +3738,35 @@ function qsoForm(mode, data = {}) {
       L('Crédits:'), xq('lotw_credits', { 'aria-label': 'Crédits LOTW' })),
     el('div', { class: 'qslr' }, L('Envoyée'), flagDate('lotw_sent', 'lotw_qslsdate', 'LOTW envoyé'), L('Reçue'), flagDate('lotw_rcvd', 'lotw_qslrdate', 'LOTW reçu')));
   f.eqsl_status = el('input', { value: data.eqsl_status || '', list: 'eqslst-' + mode, 'aria-label': 'Statut eQSL' });
-  const qsl3 = el('fieldset', { class: 'qslfs' }, el('legend', {}, 'eQSL'),
+  const qsl3 = el('fieldset', { class: 'qslfs qsleq' }, el('legend', {}, 'eQSL'),
     el('div', { class: 'qslr' }, L('Statut:'), f.eqsl_status, el('datalist', { id: 'eqslst-' + mode }, ...['Confirmed', 'Uploaded', 'Rejected', 'Pending'].map((v) => el('option', { value: v }))),
       el('a', { class: 'eqslbtn', href: 'https://www.eqsl.cc/qslcard/Index.cfm', target: '_blank', rel: 'noopener', title: 'Ouvrir eQSL.cc' }, 'eQSL')),
     el('div', { class: 'qslr' }, L('Envoyée'), flagDate('eqsl_sent', 'eqsl_qslsdate', 'eQSL envoyée'), L('Reçue'), flagDate('eqsl_rcvd', 'eqsl_qslrdate', 'eQSL reçue')));
+  // sigle eQSL : affiché seulement quand le QSO est confirmé par eQSL (case « Reçue » cochée)
+  { const bt = qsl3.querySelector('.eqslbtn'), rc = qsl3.querySelector('input[aria-label="eQSL reçue"]'); bt.title = 'QSO confirmé par eQSL — ouvrir eQSL.cc';
+    const sh = () => { bt.hidden = !rc.checked; }; sh(); rc.addEventListener('change', sh); qslResets.push(() => setTimeout(sh)); }
   // carnets en ligne : case « Envoyé » + date (Club Log, HAMLOG.EU, HAMLOG.ONLINE ; QO-100 Dx Club seulement pour un QSO sur 2 400–2 460 MHz)
   const upSync = [];
-  const flagUp = (base, label) => { const sk = base + '_qso_upload_status', dk = base + '_qso_upload_date', had = extra[sk] != null && extra[sk] !== '';
-    f['x:' + sk] = el('input', { type: 'hidden', value: extra[sk] || '' }); f['x:' + dk] = el('input', { type: 'hidden', value: extra[dk] || '' });
-    const on = /^(Y|1)$/i.test(String(extra[sk] || '')), cb = el('input', { type: 'checkbox', checked: on, 'aria-label': label + ' envoyé' }), di = el('input', { type: 'date', class: 'qsld', value: iso8(String(extra[dk] || '').replace(/-/g, '')), 'aria-label': 'Date ' + label });
-    const put = () => { f['x:' + sk].value = cb.checked ? 'Y' : had ? 'N' : ''; f['x:' + dk].value = cb.checked ? di.value : ''; };
+  // une ligne : nom du carnet | Envoyé ☑ date | Reçu ☑ date ; « reçu » = QSO confirmé par le correspondant sur ce carnet (Club Log : CLUBLOG_RX ; QRZ : QRZCOM_QSO_DOWNLOAD_*)
+  const RCV = { clublog: ['clublog_qsl_rcvd', 'clublog_qslrdate'], qrzcom: ['qrzcom_qso_download_status', 'qrzcom_qso_download_date'] };
+  const onY = (v) => /^(Y|1)$/i.test(String(v || ''));
+  const flagPair = (k, dk, label, fmt8) => { const had = extra[k] != null && extra[k] !== '';
+    f['x:' + k] = el('input', { type: 'hidden', value: extra[k] || '' }); f['x:' + dk] = el('input', { type: 'hidden', value: extra[dk] || '' });
+    const cb = el('input', { type: 'checkbox', checked: onY(extra[k]), 'aria-label': label }), di = el('input', { type: 'date', class: 'qsld', value: iso8(String(extra[dk] || '').replace(/-/g, '')), 'aria-label': 'Date ' + label });
+    const put = () => { f['x:' + k].value = cb.checked ? 'Y' : had ? 'N' : ''; f['x:' + dk].value = cb.checked ? (fmt8 ? di.value.replace(/-/g, '') : di.value) : ''; };
     let touched = false;
     cb.addEventListener('change', () => { touched = true; if (cb.checked && !di.value) di.value = utcNow().slice(0, 10); if (!cb.checked) di.value = ''; put(); });
     di.addEventListener('change', () => { touched = true; if (di.value && !cb.checked) cb.checked = true; put(); });
-    // envoi fait pendant que la fenêtre est ouverte : la case et la date suivent (sauf si vous les avez changées à la main)
-    upSync.push((x) => { if (touched || !/^(Y|1)$/i.test(String(x[sk] || ''))) return; cb.checked = true; di.value = iso8(String(x[dk] || '').replace(/-/g, '')) || di.value; f['x:' + sk].value = 'Y'; f['x:' + dk].value = di.value; });
+    // envoi (ou confirmation) arrivé pendant que la fenêtre est ouverte : la case et la date suivent (sauf si vous les avez changées à la main)
+    upSync.push((x) => { if (touched || !onY(x[k])) return; cb.checked = true; di.value = iso8(String(x[dk] || '').replace(/-/g, '')) || di.value; f['x:' + k].value = 'Y'; f['x:' + dk].value = String(x[dk] || ''); });
     qslResets.push(() => { cb.checked = false; di.value = ''; put(); });
-    return el('div', { class: 'qslr qslup' }, el('b', { class: 'qslupn' }, label), L('Envoyé'), el('span', { class: 'qslfd' }, cb, di)); };
+    return el('span', { class: 'qslfd' }, cb, di); };
+  const flagUp = (base, label) => { const [rk, rdk] = RCV[base] || [base + '_qsl_rcvd', base + '_qslrdate'];
+    return el('div', { class: 'qslr qslup' }, el('b', { class: 'qslupn' }, label), L('Envoyé'), flagPair(base + '_qso_upload_status', base + '_qso_upload_date', label + ' envoyé', false),
+      L('Reçu'), flagPair(rk, rdk, label + ' reçu', true)); };
   const qoRow = flagUp('app_swl_qo100dx', 'QO-100 Dx Club');
-  const qsl4 = el('fieldset', { class: 'qslfs' }, el('legend', {}, 'Carnets en ligne'),
-    flagUp('clublog', 'Club Log'), flagUp('hamlogeu', 'HAMLOG.EU'), flagUp('hamlogonline', 'HAMLOG.ONLINE'), qoRow);
+  const qsl4 = el('fieldset', { class: 'qslfs qslonl' }, el('legend', {}, 'Carnets en ligne'),
+    flagUp('clublog', 'Club Log'), flagUp('qrzcom', 'QRZ Logbook'), flagUp('hamlogeu', 'HAMLOG.EU'), flagUp('hamlogonline', 'HAMLOG.ONLINE'), qoRow);
   if (mode === 'edit' && data.id) UP_HOOKS.set(data.id, { alive: () => qoRow.isConnected, sync: (x) => upSync.forEach((fn) => fn(x || {})) });
   const qoShow = () => { const k = parseFloat(String(f.freq.value).replace(/\s/g, '').replace(',', '.')) || 0; qoRow.hidden = !(k >= 2400000 && k <= 2460000) && !/^QO-?100$/i.test(f.sat_name.value || ''); };
   qoShow(); f.freq.addEventListener('input', qoShow); f.freq.addEventListener('change', () => setTimeout(qoShow)); f.sat_name.addEventListener('change', qoShow);
@@ -7732,6 +7741,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.69'),
+    el('ul', {}, ['Édition d’un QSO › QSL-Info › Carnets en ligne : chaque carnet (Club Log, QRZ Logbook, HAMLOG.EU, HAMLOG.ONLINE, QO-100 Dx Club) a maintenant « Envoyé ☑ date » et « Reçu ☑ date », alignés comme Carte QSL / LOTW / eQSL', 'QRZ Logbook ajouté (case cochée et datée automatiquement après chaque envoi)', 'Club Log « Reçu » = confirmations Club Log (Outils › Club Log), mises à jour aussi fenêtre ouverte', 'Cadre eQSL : le sigle eQSL n’apparaît que quand le QSO est confirmé par eQSL (case « Reçue » cochée)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.68'),
     el('ul', {}, ['Options › Ajout de QSO’s › Règles QSL : « Action QSL par défaut pour ce carnet » (ex. LOTW+eQSL pour OR0L seulement) — posée sur chaque nouveau QSO du carnet sans action QSL, y compris ceux venus de JTDX, MSDP ou d’un autre programme ; les règles par statut restent prioritaires'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.67'),
