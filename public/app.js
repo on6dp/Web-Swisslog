@@ -134,7 +134,7 @@ const xf = (q, k) => { if (q._x === undefined) { try { q._x = JSON.parse(q.extra
 const XFLAG = { clublog_sent: ['clublog_qso_upload_status', 'clublog_qso_upload_date', 'Club Log envoyé'], clublog_rcvd: ['clublog_qsl_rcvd', 'clublog_qslrdate', 'Club Log reçu'],
   qrzcom_sent: ['qrzcom_qso_upload_status', 'qrzcom_qso_upload_date', 'QRZ Logbook envoyé'], hamlogon_sent: ['hamlogonline_qso_upload_status', 'hamlogonline_qso_upload_date', 'HAMLOG.ONLINE envoyé'],
   hamlogeu_sent: ['hamlogeu_qso_upload_status', 'hamlogeu_qso_upload_date', 'HAMLOG.EU envoyé'], hamqth_sent: ['hamqth_qso_upload_status', 'hamqth_qso_upload_date', 'HamQTH envoyé'],
-  hrdlog_sent: ['hrdlog_qso_upload_status', 'hrdlog_qso_upload_date', 'Ham365 (HRDLOG) envoyé'], qo100dx_sent: ['app_swl_qo100dx_qso_upload_status', 'app_swl_qo100dx_qso_upload_date', 'QO-100 Dx Club envoyé'] };
+  hrdlog_sent: ['hrdlog_qso_upload_status', 'hrdlog_qso_upload_date', 'HAM365 / HRDLOG envoyé'], qo100dx_sent: ['app_swl_qo100dx_qso_upload_status', 'app_swl_qo100dx_qso_upload_date', 'QO-100 Dx Club envoyé'] };
 // infobulle d'une case « envoyé » : date d'envoi
 const xsentTip = (q, k) => { const d = xf(q, XFLAG[k][1]); return d ? `${XFLAG[k][2]} le ${String(d).replace(/^(\d{4})-?(\d{2})-?(\d{2}).*/, '$3/$2/$1')}` : ''; };
 const COLS = [
@@ -332,7 +332,7 @@ const MENUS = () => ({
     ['HAMLOG.EU', null, { sub: [['Télécharger le log', () => winUploadLog('hamlog')]] }], SEP,
     ['HAMLOG.ONLINE', null, { sub: [['Télécharger le log', () => winUploadLog('hamlogon')]] }], SEP,
     ['HAMQTH', null, { sub: [['Télécharger le log', () => winUploadLog('hamqth')]] }], SEP,
-    ['Ham365 (HRDLOG)', null, { sub: [['Télécharger le log', () => winUploadLog('hrdlog')]] }], SEP,
+    ['HAM365 / HRDLOG', null, { sub: [['Télécharger le log', () => winUploadLog('hrdlog')]] }], SEP,
     ['QRZ', null, { sub: [['Télécharger le log', () => winUploadLog('qrz')]] }], SEP,
     ['Export de log vers WSJT-X/JTDX', () => winWsjtExport()], SEP,
     ['Compléter les QSO QO-100 (QRG ≥ 2 400 000 : SAT / QO-100)', () => fixQo100()],
@@ -1457,7 +1457,7 @@ async function winQslSync(kind) {
 // onglets Détails (indicatif, fourchette de dates, temporisation) et Traitement (progression + journal) ; seuls les QSO pas encore envoyés partent
 async function winUploadLog(svc) {
   const id = 'upl' + svc; if (carnetBoundWin(id)) return;
-  const NAME = { clublog: 'Club Log', hamlog: 'HAMLOG.EU', hamlogon: 'HAMLOG.ONLINE', hamqth: 'HAMQTH', hrdlog: 'Ham365 (HRDLOG)', qrz: 'QRZ', qo100: 'QO-100 Dx Club' }[svc], c = await api('/api/onlinelogs'), cs = c[svc] || {};
+  const NAME = { clublog: 'Club Log', hamlog: 'HAMLOG.EU', hamlogon: 'HAMLOG.ONLINE', hamqth: 'HAMQTH', hrdlog: 'HAM365 / HRDLOG', qrz: 'QRZ', qo100: 'QO-100 Dx Club' }[svc], c = await api('/api/onlinelogs'), cs = c[svc] || {};
   const hs = svc === 'hamlogon' ? await api('/api/hamlogon/status').catch(() => ({})) : {};
   const calls = [...new Set([...(hs.calls || []), ...(cs.rows || []).map((r) => r.call), ...(svc === 'hamqth' && cs.call ? [cs.call] : []), ...(svc === 'hrdlog' && cs.user ? [cs.user] : []), ...(CONFIG.myCalls || []), S.info.myCall].filter(Boolean))];
   const O = store.get('upl_' + svc, {}), call = el('select', { 'aria-label': 'Indicatif à télécharger' }, el('option', { value: '' }, ''), ...calls.map((x) => el('option', { selected: O.call === x }, x)));
@@ -2832,7 +2832,7 @@ async function winOnlineLogs() {
     ['HAMQTH', el('div', { class: 'olp' }, auto('hamqth'), silent('hamqth'), el('div', { class: 'olf' }, tx('hamqth', 'call', 'Indicatif :'), sec('hamqth', 'password', 'Mot de passe :'), tmo('hamqth')),
       el('div', { class: 'olr', style: 'justify-content:center' }, el('button', { title: 'Vérifie auprès de HamQTH le mot de passe tapé dans le champ (ou, s’il est vide, celui qui est enregistré)', onclick: async (ev) => { ev.target.disabled = true; try { const r = await jpost('/api/hamqth/test', { call: out.hamqth.call ? out.hamqth.call() : '', password: out.hamqth.password() }); infoWin(r.lines.join('\n')); } catch (e) { alertWin(e.message); } ev.target.disabled = false; } }, '🧪 Tester')),
       el('p', { class: 'hint' }, 'Indicatif et mot de passe de votre compte hamqth.com (ou une clé d’API hqk_… créée dans HamQTH › Apps and API keys, à coller à la place du mot de passe). Si HamQTH refuse la connexion, l’envoi automatique est désactivé (sinon chaque QSO refait une tentative et HamQTH bloque le compte) : corrigez, testez, puis recochez-le.'))],
-    ['Ham365 (HRDLOG)', el('div', { class: 'olp' }, auto('hrdlog'), silent('hrdlog'), ck('hrdlog', 'onair', 'Statut sur l’air : envoyer périodiquement la fréquence, le mode, l’indicatif, le transceiver et l’antenne utilisés'),
+    ['HAM365 / HRDLOG', el('div', { class: 'olp' }, auto('hrdlog'), silent('hrdlog'), ck('hrdlog', 'onair', 'Statut sur l’air : envoyer périodiquement la fréquence, le mode, l’indicatif, le transceiver et l’antenne utilisés'),
       el('div', { class: 'olf' }, tx('hrdlog', 'user', 'Nom d’utilisateur :'), sec('hrdlog', 'code', 'Code d’Upload :'), tmo('hrdlog')))],
     ['QRZ', el('div', { class: 'olp' }, auto('qrz'), silent('qrz'), el('div', { class: 'olr', style: 'justify-content:flex-end' }, tmo('qrz')), table('qrz', 'API Key'), el('div', { class: 'olr', style: 'justify-content:center' }, el('button', { title: 'Enregistrez d’abord (OK) si vous venez de coller une clé', onclick: async (ev) => { ev.target.disabled = true; try { const r = await jpost('/api/qrz/test', {}); infoWin(r.lines.join('\n')); } catch (e) { alertWin(e.message); } ev.target.disabled = false; } }, '🧪 Tester les clés QRZ')), el('p', { class: 'hint' }, 'La clé API du logbook QRZ se trouve sur qrz.com › My Logbook › Settings (une clé par indicatif). L’envoi au logbook QRZ demande un abonnement QRZ. 🗑 efface la clé d’une ligne ; effacer l’indicatif supprime toute la ligne.'))],
     ['QO-100 DX CLUB', el('div', { class: 'olp' }, auto('qo100'), silent('qo100'), el('div', { class: 'olf' }, sec('qo100', 'apikey', 'Clé API QO-100 Dx Club :'), tmo('qo100')),
@@ -3782,7 +3782,7 @@ function qsoForm(mode, data = {}) {
       L('Reçu'), flagPair(rk, rdk, label + ' reçu', true)); };
   const qoRow = flagUp('app_swl_qo100dx', 'QO-100 Dx Club');
   const qsl4 = el('fieldset', { class: 'qslfs qslonl' }, el('legend', {}, 'Carnets en ligne'),
-    flagUp('clublog', 'Club Log'), flagUp('qrzcom', 'QRZ Logbook'), flagUp('hrdlog', 'Ham365 (HRDLOG)'), flagUp('hamlogeu', 'HAMLOG.EU'), flagUp('hamlogonline', 'HAMLOG.ONLINE'), qoRow);
+    flagUp('clublog', 'Club Log'), flagUp('qrzcom', 'QRZ Logbook'), flagUp('hrdlog', 'HAM365 / HRDLOG'), flagUp('hamlogeu', 'HAMLOG.EU'), flagUp('hamlogonline', 'HAMLOG.ONLINE'), qoRow);
   if (mode === 'edit' && data.id) UP_HOOKS.set(data.id, { alive: () => qoRow.isConnected, sync: (x, q) => upSync.forEach((fn) => fn(x || {}, q)) });
   const qoShow = () => { const k = parseFloat(String(f.freq.value).replace(/\s/g, '').replace(',', '.')) || 0; qoRow.hidden = !(k >= 2400000 && k <= 2460000) && !/^QO-?100$/i.test(f.sat_name.value || ''); };
   qoShow(); f.freq.addEventListener('input', qoShow); f.freq.addEventListener('change', () => setTimeout(qoShow)); f.sat_name.addEventListener('change', qoShow);
@@ -7758,8 +7758,10 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.76'),
+    el('ul', {}, ['HRDLOG s’appelle maintenant « HAM365 / HRDLOG » partout (menu Outils, Options › Carnets de trafic en ligne, fenêtre d’envoi, QSL-Info)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.75'),
-    el('ul', {}, ['Édition d’un QSO › QSL-Info › Carnets en ligne : Ham365 (ex-HRDLOG.net, même base de données) ajouté (Envoyé ☑ date │ Reçu ☑ date), coché et daté automatiquement après chaque envoi', 'HRDLOG est renommé « Ham365 (HRDLOG) » dans les menus Outils, Options › Carnets de trafic en ligne et la fenêtre d’envoi ; vos réglages et l’envoi restent les mêmes'].map((t) => el('li', {}, t))),
+    el('ul', {}, ['Édition d’un QSO › QSL-Info › Carnets en ligne : Ham365 (ex-HRDLOG.net, même base de données) ajouté (Envoyé ☑ date │ Reçu ☑ date), coché et daté automatiquement après chaque envoi', 'HRDLOG est renommé « HAM365 / HRDLOG » dans les menus Outils, Options › Carnets de trafic en ligne et la fenêtre d’envoi ; vos réglages et l’envoi restent les mêmes'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.74'),
     el('ul', {}, ['HAMLOG.EU : un envoi réussi n’est plus pris pour une erreur quand la page de hamlog.eu affiche le menu « ERROR LOG » (cas du log ON6DP) — le résultat lu est la phrase « The upload of logfile … »'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.73'),
