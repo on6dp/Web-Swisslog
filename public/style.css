@@ -955,3 +955,24 @@ table.inflk tbody tr{cursor:pointer}table.inflk tbody tr.sel td{background:#1d4e
 /* Ajout / Edition de QSO : contenu des champs en gras */
 .win[data-id="add"] input:not([type=checkbox]):not([type=radio]), .win[data-id="add"] select, .win[data-id="add"] textarea,
 .win[data-id="edit"] input:not([type=checkbox]):not([type=radio]), .win[data-id="edit"] select, .win[data-id="edit"] textarea { font-weight: 700; }
+
+/* bandeau DX NEWS (NG3K) */
+#dxnews{display:flex;align-items:center;gap:10px;height:34px;padding:0 8px;background:linear-gradient(#0b1f3a,#0a1730);border-bottom:1px solid #1e3a5f;overflow:hidden;flex:none}
+#dxnews[hidden]{display:none}
+.dxn-pill{flex:none;background:linear-gradient(#fbbf24,#f59e0b);color:#111;font-weight:900;font-size:12px;letter-spacing:1px;padding:4px 12px;border-radius:14px;border:2px solid #fde68a}
+.dxn-track{flex:1;overflow:hidden;position:relative;-webkit-mask-image:linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent);mask-image:linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent)}
+.dxn-run{display:flex;width:max-content;animation:dxnscroll 60s linear infinite}
+.dxn-track:hover .dxn-run{animation-play-state:paused}
+.dxn-seq{display:flex;align-items:center;white-space:nowrap}
+.dxn-it{display:inline-flex;align-items:center;gap:4px;color:#e2e8f0;text-decoration:none;font-weight:600;font-size:13px;padding:0 4px}
+.dxn-it:hover .dxn-call{text-decoration:underline}
+.dxn-call{color:#facc15;font-weight:800}
+.dxn-cty{color:#fff;font-weight:700}
+.dxn-dt{color:#94a3b8}
+.dxn-dot{width:8px;height:8px;border-radius:50%;background:#64748b;display:inline-block;margin-right:3px}
+.dxn-dot.on{background:#22c55e;box-shadow:0 0 6px #22c55e}
+.dxn-sep{color:#38bdf8;margin:0 14px;font-size:10px}
+.dxn-src{flex:none;color:#cbd5e1;font-weight:800;font-size:11px;text-decoration:none;border:1px solid #475569;border-radius:10px;padding:2px 8px}
+.dxn-src:hover{color:#fff;border-color:#94a3b8}
+@keyframes dxnscroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion: reduce){.dxn-run{animation:none}.dxn-track{overflow-x:auto}}

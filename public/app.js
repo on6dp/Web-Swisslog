@@ -45,7 +45,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem('on6dplog.' + k); return v ? JSON.parse(v) : d; } catch (_) { return d; } },
   set(k, v) { try { localStorage.setItem('on6dplog.' + k, JSON.stringify(v)); } catch (_) {} },
 };
-const PREFS_DEFAULT = { smeter: true, autoFit: true, quickStats: true, autoRefresh: true, saveOnQuit: true, fcc: true, network: false, statsActive: false, zero: false,
+const PREFS_DEFAULT = { dxnews: true, smeter: true, autoFit: true, quickStats: true, autoRefresh: true, saveOnQuit: true, fcc: true, network: false, statsActive: false, zero: false,
   font: 'Inter, "Segoe UI", system-ui, sans-serif', fontSize: 13, deskBg: '#f3f5f8' };
 const prefs = { ...PREFS_DEFAULT, ...store.get('prefs', {}) };
 const pref = (k) => prefs[k];
@@ -59,6 +59,7 @@ function applyPrefs() {
   document.body.classList.toggle('zero', !!prefs.zero);
   document.body.classList.toggle('fixedcols', !prefs.autoFit);
   document.body.classList.toggle('nosmeter', !prefs.smeter);
+  if (typeof dxNews === 'function') dxNews();
 }
 // Outils › Simulation Date / Heure : Temps réel, Manuel (date/heure fixes) ou Automatique (départ + « Pas » toutes les « Intervalle »)
 let SIM = null; try { SIM = JSON.parse(sessionStorage.getItem('on6dplog.sim') || 'null'); } catch (_) {}
@@ -248,6 +249,7 @@ const MENUS = () => ({
   ],
   'Affiche': [
     ['Ajout de QSOs', () => winAdd(), { k: 'Ctrl+A' }],
+    ['Bandeau DX News (expéditions annoncées)', () => togglePref('dxnews'), { chk: 'dxnews' }],
     ['Tour de Table', () => winNet()], SEP,
     ['Affichage du Log (dernier)', () => showLast(), { k: 'Ctrl+L' }],
     ['Visualisation du log (sélection)', () => viewSelect(), { k: 'Alt+W' }],
@@ -859,6 +861,26 @@ async function winContestCfg(logId) {
 async function ctRules(logId) { logId = logId || CT.cur; if (!logId) return winContestNew(); try { const R = await api('/api/contest/logs/' + logId); if (R.def.url) window.open(R.def.url, '_blank', 'noopener'); else alertWin(TR_('Pas de lien vers le règlement pour ce contest.')); } catch (e) { alertWin(e.message); } }
 // un QSO ajouté ailleurs (autre onglet / appareil) : fenêtres contest rafraîchies
 setTimeout(() => clusterSubs.add((ev, d) => { if (ev !== 'contest') return; const w = wins.get('ctentry'); if (w && w.ctRefresh && d.log === CT.cur) { clearTimeout(w.ctT); w.ctT = setTimeout(w.ctRefresh, 300); } if (wins.has('ctscore')) { clearTimeout(CT.sT); CT.sT = setTimeout(() => winContestScore(d.log), 500); } }), 0);
+
+// ---------------------------------------------------------------- bandeau DX NEWS : expéditions en cours (point vert) et à venir, d'après NG3K (ADXO) ; clic = fiche QRZ.com
+let dxNewsT = null, dxNewsData = null;
+async function dxNews(force) {
+  const box = document.getElementById('dxnews'); if (!box) return;
+  if (!prefs.dxnews || WINONLY) { box.hidden = true; clearInterval(dxNewsT); dxNewsT = null; return; }
+  if (!dxNewsT) dxNewsT = setInterval(() => dxNews(true), 3600e3);
+  if (!dxNewsData || force) { try { dxNewsData = await api('/api/dxnews'); } catch (_) { dxNewsData = null; } }
+  const d = dxNewsData; if (!d || !d.items || !d.items.length) { box.hidden = true; return; }
+  const fmt = (s) => new Date(s + 'T00:00:00Z').toLocaleDateString(typeof langCode === 'function' ? ({ fr: 'fr-BE', nl: 'nl-BE' }[langCode()] || langCode()) : 'fr-BE', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const item = (x) => el('a', { class: 'dxn-it', href: 'https://www.qrz.com/db/' + encodeURIComponent(x.call), target: '_blank', rel: 'noopener', title: [x.call, x.country, `${x.start} → ${x.end}`, x.qsl && 'QSL : ' + x.qsl, x.info].filter(Boolean).join('\n') },
+    el('span', { class: 'dxn-dot' + (x.active ? ' on' : '') }), el('b', { class: 'dxn-call' }, x.call), ' ', el('span', { class: 'dxn-cty' }, x.country), el('span', { class: 'dxn-dt' }, ` · ${fmt(x.start)} – ${fmt(x.end)}`), el('span', { class: 'dxn-sep' }, '◆'));
+  const run = el('div', { class: 'dxn-run' }, el('div', { class: 'dxn-seq' }, ...d.items.map(item)), el('div', { class: 'dxn-seq', 'aria-hidden': 'true' }, ...d.items.map(item)));
+  box.replaceChildren(el('span', { class: 'dxn-pill' }, 'DX NEWS'), el('div', { class: 'dxn-track' }, run),
+    el('a', { class: 'dxn-src', href: d.url, target: '_blank', rel: 'noopener', title: TR_('Expéditions annoncées (Announced DX Operations) de NG3K') + (d.at ? ' — ' + String(d.at).slice(0, 16).replace('T', ' ') + ' UTC' : '') }, d.source));
+  box.hidden = false;
+  // vitesse constante (≈ 60 px/s) quelle que soit la longueur de la liste
+  requestAnimationFrame(() => { const w = run.firstChild.scrollWidth; run.style.animationDuration = Math.max(20, Math.round(w / 60)) + 's'; });
+}
+setTimeout(() => dxNews(), 1500);
 
 // Outils › QO-100 : fréquence IF du transverter (432 540 kHz) → fréquence montante (2 400 040 kHz), pour les QSO qui arrivent et ceux du carnet
 async function winQoIf() {
@@ -7617,6 +7639,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.53'),
+    el('ul', {}, ['Bandeau défilant DX NEWS sous la barre d’outils : expéditions en cours (point vert) et à venir dans les 45 jours, d’après NG3K (Announced DX Operations), mis à jour toutes les 6 heures ; survol = pause et détails, clic = fiche QRZ.com, NG3K = la liste complète ; Affiche › Bandeau DX News pour le masquer'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.52'),
     el('ul', {}, ['Statistiques (vue classique) : la barre entre la liste et le tableau des totaux se glisse pour agrandir ou réduire les deux zones en hauteur (réglage gardé ; double-clic : taille d’origine)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.51'),

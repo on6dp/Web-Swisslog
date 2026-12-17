@@ -2264,6 +2264,10 @@ Object.assign(I18N_WIN, {
 Object.assign(I18N_WIN, {
 "Glisser pour agrandir ou réduire le tableau des totaux":["Drag to enlarge or reduce the totals table", "Ziehen, um die Summentabelle zu vergrößern oder zu verkleinern", "Arrastrar para agrandar o reducir la tabla de totales", "Trascinare per ingrandire o ridurre la tabella dei totali", "Arrastar para aumentar ou reduzir a tabela dos totais", "Slepen om de totalentabel groter of kleiner te maken"],
 });
+Object.assign(I18N_WIN, {
+"Bandeau DX News (expéditions annoncées)":["DX News ticker (announced DXpeditions)", "DX-News-Laufband (angekündigte DXpeditionen)", "Banda DX News (expediciones anunciadas)", "Banda DX News (spedizioni annunciate)", "Faixa DX News (expedições anunciadas)", "DX News-band (aangekondigde DXpedities)"],
+"Expéditions annoncées (Announced DX Operations) de NG3K":["NG3K Announced DX Operations", "Angekündigte DX-Aktivitäten (Announced DX Operations) von NG3K", "Expediciones anunciadas (Announced DX Operations) de NG3K", "Spedizioni annunciate (Announced DX Operations) di NG3K", "Expedições anunciadas (Announced DX Operations) da NG3K", "Aangekondigde DX-activiteiten (Announced DX Operations) van NG3K"],
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire

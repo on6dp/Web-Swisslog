@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '3.52'; // à augmenter à chaque mise à jour publiée
+const VERSION = '3.53'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-17'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -522,6 +522,38 @@ const baseUrlConf = () => readJson(AUTOUPD_FILE).url || '';
 if (!TENANT) setInterval(() => { const c = autoConf(); if (!c.enabled) return;
   const now = new Date(), be = new Date(now.toLocaleString('en-US', { timeZone: 'Europe/Brussels' })), day = be.toISOString().slice(0, 10);
   if (be.getHours() === 3 && be.getMinutes() >= 30 && (c.last ? new Date(new Date(c.last).toLocaleString('en-US', { timeZone: 'Europe/Brussels' })).toISOString().slice(0, 10) : '') !== day) autoUpdate('nuit').catch(() => {}); }, 5 * 60e3).unref();
+// ---------------------------------------------------------------- DX NEWS : expéditions annoncées (NG3K, Announced DX Operations, flux RSS), pour le bandeau défilant
+const DXNEWS_FILE = path.join(DATA, 'dxnews.json'), MON = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+const xmlText = (s) => String(s || '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/\s+/g, ' ').trim();
+function parseAdxo(xml) {
+  const out = [];
+  for (const it of String(xml).match(/<item>[\s\S]*?<\/item>/gi) || []) {
+    const tag = (t) => { const m = it.match(new RegExp(`<${t}>([\\s\\S]*?)</${t}>`, 'i')); return m ? xmlText(m[1]) : ''; };
+    const title = tag('title'), link = tag('link'), desc = tag('description');
+    // dates « Oct 25, 2026 - Dec 20, 2026 » (année parfois absente au début)
+    const ds = [...(title + ' ' + desc).matchAll(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+(\d{1,2})(?:,?\s*(\d{4}))?/g)].slice(0, 2);
+    if (ds.length < 1) continue;
+    const yEnd = +(ds[1] && ds[1][3]) || +ds[0][3] || new Date().getUTCFullYear();
+    const mk = (m, y) => new Date(Date.UTC(y, MON[m[1].slice(0, 3).toLowerCase()], +m[2]));
+    const end = mk(ds[1] || ds[0], yEnd); let start = mk(ds[0], +ds[0][3] || yEnd); if (start > end) start = mk(ds[0], yEnd - 1);
+    let call = (link.match(/\/db\/([A-Z0-9/]+)/i) || [])[1] || ((title.match(/--\s*([A-Z0-9]+[0-9][A-Z0-9/]*)/i) || [])[1]) || '';
+    const country = (title.split(/:|--/)[0] || '').trim(), qsl = (title.match(/QSL\s*via:?\s*(.+?)\s*(?:--|$)/i) || [])[1] || '';
+    if (!call) continue;
+    out.push({ call: call.toUpperCase(), country, start: start.toISOString().slice(0, 10), end: end.toISOString().slice(0, 10), qsl: qsl.trim(), info: desc.slice(0, 300) });
+  }
+  return out;
+}
+let dxnewsBusy = null;
+async function dxnewsGet() {
+  const c = readJson(DXNEWS_FILE);
+  if (c.at && Date.now() - Date.parse(c.at) < 6 * 3600e3 && Array.isArray(c.items)) return c;
+  if (!dxnewsBusy) dxnewsBusy = (async () => {
+    try { const r = await fetch('https://www.ng3k.com/adxo.xml', { signal: AbortSignal.timeout(30000), headers: { 'User-Agent': `SWISSLOG-Web/${VERSION}` } }); if (!r.ok) throw new Error('HTTP ' + r.status);
+      const items = parseAdxo(await r.text()); if (!items.length) throw new Error('flux vide'); const o = { at: new Date().toISOString(), items }; fs.writeFileSync(DXNEWS_FILE, JSON.stringify(o)); return o; }
+    catch (e) { console.error('DX News (NG3K) :', e.message); return { ...c, error: e.message }; }
+  })().finally(() => { dxnewsBusy = null; });
+  return dxnewsBusy;
+}
 // au lancement de SWISSLOG Web (démarrage du serveur, puis ouverture du programme dans le navigateur, au plus une fois par heure) :
 // y a-t-il une base des statistiques / table des pays plus récente ? Log en ligne : Swlstat.zip / Swlctry.zip du site de Swisslog (date « Last-Modified »).
 // Version PC : fichiers du log en ligne plus récents que ceux du PC. Rien n'est retéléchargé si c'est déjà à jour.
@@ -3627,6 +3659,10 @@ const server = http.createServer(async (req, res) => {
 
     // ---------- statistiques : Fichier › Importe / Exporte Statistiques
     if (p === '/api/statdb' && req.method === 'GET') return send(res, 200, statInfo());
+    if (p === '/api/dxnews' && req.method === 'GET') { const c = await dxnewsGet(), today = new Date().toISOString().slice(0, 10), lim = new Date(Date.now() + 45 * 86400e3).toISOString().slice(0, 10);
+      // en cours, puis à venir dans les 45 jours
+      const items = (c.items || []).filter((x) => x.end >= today && x.start <= lim).map((x) => ({ ...x, active: x.start <= today })).sort((a, b) => (b.active - a.active) || a.start.localeCompare(b.start));
+      return send(res, 200, { items, at: c.at || null, error: c.error || null, source: 'NG3K', url: 'https://www.ng3k.com/Misc/adxo.html' }); }
     if (p === '/api/refcheck' && req.method === 'POST') { refCheck('ouverture'); return send(res, 200, { ok: true }); }
     if (p === '/api/statdb/update-online' && req.method === 'POST') { try { await statUpdateOnline(); return send(res, 200, { ok: true }); } catch (e) { return send(res, 409, { error: e.message }); } }
     if (p === '/api/statdb/version' && req.method === 'GET') return send(res, 200, statVersion());
