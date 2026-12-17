@@ -3814,7 +3814,10 @@ function qsoForm(mode, data = {}) {
   const cbClear = () => { for (const e of Object.values(CB)) e.value = ''; CB.lon.value = CB.lat.value = CB.tz.value = '0'; };
   // onglet Station › Adresse : nom, rue, code, ville, région, pays repris de la fiche CallBook (champs vides, ou tous avec « Copie tout »)
   const cbAddr = (d, all) => { if (!d) return; const put = (fe, v) => { if (fe && v && (all || !fe.value.trim())) { fe.value = String(v); cbDirty = true; } };
-    put(SF.name, [d.first, d.middle, d.last].filter(Boolean).join(' ')); put(SF.street, d.addr1); put(SF.zip, d.zip); put(SF.city, d.qth); put(SF.region, d.state); put(SF.country, d.country); };
+    put(SF.name, [d.first, d.middle, d.last].filter(Boolean).join(' ')); put(SF.street, d.addr1); put(SF.zip, d.zip); put(SF.city, d.qth); put(SF.region, d.state); put(SF.country, d.country);
+    // haut de l'onglet : Nom (prénom), QSL-Manager, Home-DXCC (préfixe DXCC du QSO)
+    put(SF.operator, d.nick || d.first); if (d.qslmgr && String(d.qslmgr).length < 15 && /^[A-Z0-9/]+$/i.test(d.qslmgr)) { put(SF.mgr, String(d.qslmgr).toUpperCase()); if (!f.qsl_via.value) f.qsl_via.value = SF.mgr.value; }
+    put(SF.homedxcc, out.dxcc && out.dxcc.value); };
   const cbShow = (d) => { cbClear(); if (!d) return;
     const name = [d.first, d.middle, d.last].filter(Boolean).join(' '); CB.addr.value = [name, d.addr1, d.qth].filter(Boolean).join(', ');
     Object.assign(CB.state, { value: d.state || '' }); CB.zip.value = d.zip || ''; CB.iota.value = d.iota || ''; CB.county.value = d.county || ''; CB.lon.value = d.lon ?? 0; CB.lat.value = d.lat ?? 0;
@@ -3824,7 +3827,7 @@ function qsoForm(mode, data = {}) {
     const c = f.call.value.trim().toUpperCase(); if (c.length < 3) { cbFor = ''; cbData = null; cbShow(null); cbMsg.textContent = ''; return; }
     if ((cbStop && !force) || (c === cbFor && !force)) return;
     cbFor = c; cbMsg.textContent = 'Recherche dans QRZ…';
-    try { const r = await api('/api/callbook/lookup?call=' + encodeURIComponent(c)); if (cbFor !== c) return; cbData = r.found ? r : null; cbShow(cbData); if (cbData && cbCall && ['name', 'street', 'zip', 'city', 'region', 'country'].every((k) => !SF[k].value.trim())) cbAddr(cbData, false); cbMsg.textContent = r.found ? 'Indicatif trouvé dans QRZ' : 'Indicatif: N’existe pas'; }
+    try { const r = await api('/api/callbook/lookup?call=' + encodeURIComponent(c)); if (cbFor !== c) return; cbData = r.found ? r : null; cbShow(cbData); if (cbData && cbCall === c) cbAddr(cbData, false); /* onglet Station : chaque champ vide reçoit la valeur de QRZ */ cbMsg.textContent = r.found ? 'Indicatif trouvé dans QRZ' : 'Indicatif: N’existe pas'; }
     catch (e) { if (cbFor === c) { cbData = null; cbShow(null); cbMsg.textContent = /configur|identifiant|username|password/i.test(e.message) ? 'QRZ.com non configuré : Options › Callbook / Paramètres QRZ.com' : e.message; cbFor = ''; } }
   }
   // Copie : remplit seulement les champs vides du QSO ; Copie tout : remplace ; cp = champs choisis dans Options › Callbook (Instruction de copie des champs)
@@ -3887,7 +3890,7 @@ function qsoForm(mode, data = {}) {
     if (call.length >= 3) try { const m = await api('/api/members?diag=1&call=' + encodeURIComponent(call)); if (call !== cbCall) return; for (const [k, v] of Object.entries(m.values || {})) if (!cbX[k]) cbX[k] = v;
       const n = Object.keys(m.values || {}).length;
       memHint.textContent = m.empty && m.empty.length ? `Listes de membres vides : ${m.empty.join(', ')} — Outils › Mettre à jour information de diplômes (internet) › Mise à jour COMPLÈTE.` : n ? '' : `${call} n’est membre d’aucun de ces clubs (d’après les listes chargées).`; } catch (_) {}
-    fillStation();
+    fillStation(); if (cbData && cbFor === call && String(cbData.call || '').toUpperCase() === call) cbAddr(cbData, false); // fiche QRZ déjà reçue : champs vides de la station
   }
   async function saveStation(call) {
     if (!cbDirty || !call || call !== cbCall) return;
@@ -3909,7 +3912,11 @@ function qsoForm(mode, data = {}) {
   const pane = el('div', { class: 'tabpane' });
   const tabs = el('div', { class: 'tabs bottom' });
   let curTab = 'QTH';
-  const showTab = (name) => { curTab = name; pane.replaceChildren(panes[name]); if (name === 'QSL-Info') mgrIn.value = f.qsl_via.value; if (name === 'Station') SF.mgr.value = f.qsl_via.value; if (name === 'Callbook') cbLookup(false); tabs.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.t === name)); if (name === 'Nouv.QSOs') drawNew().catch(() => {}); };
+  // onglet Station : fiche QRZ.com cherchée d'office (si QRZ est configuré et la recherche pas arrêtée), puis chaque champ vide de la station rempli
+  const stQrz = async () => { const c = f.call.value.trim().toUpperCase(); if (c.length < 3) return;
+    if (!(cbData && cbFor === c)) { try { const o = await cbOpts(); if (!o.hasPassword || !o.internet || cbStop) return; } catch (_) { return; } await cbLookup(false); }
+    if (cbData && cbFor === c && cbCall === c) { cbAddr(cbData, false); cbSt.textContent = 'Champs vides repris de QRZ.com.'; } };
+  const showTab = (name) => { curTab = name; pane.replaceChildren(panes[name]); if (name === 'QSL-Info') mgrIn.value = f.qsl_via.value; if (name === 'Station') { SF.mgr.value = f.qsl_via.value || SF.mgr.value; stQrz(); } if (name === 'Callbook') cbLookup(false); tabs.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.t === name)); if (name === 'Nouv.QSOs') drawNew().catch(() => {}); };
   for (const name of Object.keys(panes)) tabs.append(el('button', { 'data-t': name, onclick: () => showTab(name) }, name));
   showTab(mode === 'add' && store.get('addTab', 'QTH') === 'Nouv.QSOs' ? 'Nouv.QSOs' : 'QTH');
   tabs.addEventListener('click', () => mode === 'add' && store.set('addTab', curTab));
@@ -7758,6 +7765,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.77'),
+    el('ul', {}, ['Onglet Station : la fiche QRZ.com est cherchée d’office à l’ouverture de l’onglet et remplit chaque champ VIDE de la station (Nom / Prénom, Rue, Code, Ville, Région, Pays, Nom, QSL-Manager, Home-DXCC), même si d’autres champs étaient déjà remplis ; « Récupère adresse » remplace toujours toute l’adresse'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.76'),
     el('ul', {}, ['HRDLOG s’appelle maintenant « HAM365 / HRDLOG » partout (menu Outils, Options › Carnets de trafic en ligne, fenêtre d’envoi, QSL-Info)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.75'),
