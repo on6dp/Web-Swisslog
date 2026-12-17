@@ -7705,6 +7705,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.64'),
+    el('ul', {}, ['HAMLOG.ONLINE : si un paquet de 50 QSO est refusé en bloc (ex. « HTTP 422 — Malformed ADIF structure »), ses QSO repartent un par un ; un QSO encore refusé est renvoyé en texte sans accents (nom, QTH, commentaire), et ceux qui restent refusés sont nommés dans le journal. Même second essai sans accents pour l’envoi automatique de chaque QSO', 'Export ADIF : les champs au nom invalide (espaces, caractères spéciaux) ne sont plus écrits'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.63'),
     el('ul', {}, ['Contest : toute la liste des contests de N1MM Logger+ est reprise — 527 contests de plus (contests intégrés à N1MM et contests UDC), soit 566 au total. Nouveaux boutons « QSO Parties » et « Autres (liste N1MM) » ; les contests VHF, numériques et belges vont dans leur catégorie', 'Ces nouveaux contests ont une fiche simplifiée : RS(T) + n° de série, RS(T) + échange libre (État, comté, nom, n° de membre…), ou locator et points au km pour les VHF/UHF ; 1 point par QSO, multiplicateurs de base. Le règlement de l’organisateur fait foi : pour un score exact, importez le fichier .udc du contest'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.62'),
