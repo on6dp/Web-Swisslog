@@ -851,7 +851,7 @@ function clublogDxcc(o) {
     const up = db.prepare('UPDATE qso SET dxcc=?, country=?, cont=?, cqz=?, extra=? WHERE id=?'), mark = db.prepare('UPDATE qso SET extra=? WHERE id=?'), fill = db.prepare('UPDATE qso SET dxcc=?, extra=? WHERE id=?');
     // vrai changement de DXCC seulement : un QSO sans numéro DXCC mais du bon pays reçoit juste le numéro (son nom de pays ne change pas)
     const apply = (q, x, code, name, cont, cqz) => { const loc = dxccLocal(q), same = ctryNorm(q.country) && [name, dxccName(code, name)].some((n) => ctryNorm(n) === ctryNorm(q.country));
-      if (code === loc || same) { if (!+q.dxcc) { fill.run(code, JSON.stringify(x), q.id); j.filled++; } else mark.run(JSON.stringify(x), q.id); return null; }
+      if (code === loc || same) { if (+q.dxcc !== code) { fill.run(code, JSON.stringify(x), q.id); j.filled++; } else mark.run(JSON.stringify(x), q.id); return null; } // bon pays : seul le numéro DXCC est (re)mis
       const nm = dxccName(code, name); up.run(code, nm, cont || q.cont, cqz || q.cqz, JSON.stringify(x), q.id);
       return `${q.call}  ${q.qso_date}  ${q.country || '?'} (${loc || '-'})  →  ${nm} (${code})`; };
     if (c.token) { // API moderne : 100 indicatifs d'une même date par requête (500 requêtes / jour = 50 000 QSO / jour au plus)
@@ -888,7 +888,7 @@ function clublogDxcc(o) {
           const t = apply(q, x, +r.dxcc, r.name, r.cont, r.cqz); if (t) { j.fixed.push(t); j.qsl.push({ id: q.id, call: q.call, date: q.qso_date, band: '', mode: '', qsl: '' }); j.say('Corrigé : ' + t); } });
         done += part.length; j.pct = Math.round(done / rows.length * 100); await new Promise((r) => setTimeout(r, 1100));
       }
-      j.say(`Terminé : ${j.fixed.length} QSO corrigé(s) (vrai changement de pays)${j.filled ? `, ${j.filled} numéro(s) DXCC ajouté(s) sans changer le pays` : ''}.`); return;
+      j.say(`Terminé : ${j.fixed.length} QSO corrigé(s) (vrai changement de pays)${j.filled ? `, ${j.filled} numéro(s) DXCC ajouté(s) ou rectifié(s) sans changer le pays` : ''}.`); return;
     }
     for (let i = 0; i < rows.length && !j.stop; i++) {
       const q = rows[i], dt = `${q.qso_date}T${String(q.time_on || '00:00:00').padEnd(8, ':00').slice(0, 8)}Z`;
@@ -902,7 +902,7 @@ function clublogDxcc(o) {
       } catch (e) { if (e.fatal) throw e; j.errors.push({ call: q.call, date: q.qso_date, msg: e.message }); if (++fails >= 5) { j.say('Arrêt : Club Log ne répond pas (' + e.message + ').'); break; } }
       j.pct = Math.round(((i + 1) / rows.length) * 100); await new Promise((ok) => setTimeout(ok, 250));
     }
-    j.say(`Terminé : ${j.fixed.length} QSO corrigé(s) (vrai changement de pays)${j.filled ? `, ${j.filled} numéro(s) DXCC ajouté(s) sans changer le pays` : ''}.`);
+    j.say(`Terminé : ${j.fixed.length} QSO corrigé(s) (vrai changement de pays)${j.filled ? `, ${j.filled} numéro(s) DXCC ajouté(s) ou rectifié(s) sans changer le pays` : ''}.`);
   });
 }
 // Outils › Club Log › Obtenir les confirmations Club Log : QSO trouvés aussi dans le log du correspondant (GET /logs/{call}/matches, paginé)

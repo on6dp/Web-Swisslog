@@ -7773,7 +7773,7 @@ async function winSwNews() {
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
     el('h3', {}, 'Version 3.85'),
-    el('ul', {}, ['DXCC à partir de Club Log : un QSO dont le nom de pays est déjà le bon (même écrit autrement : « Asiatic Russia » / « Russia AS », « Fed. Rep. of Germany » / « Federal Republic of Germany ») n’est plus listé comme corrigé — il reçoit juste son numéro DXCC'].map((t) => el('li', {}, t))),
+    el('ul', {}, ['DXCC à partir de Club Log : un QSO dont le nom de pays est déjà le bon (même écrit autrement : « Asiatic Russia » / « Russia AS », « Fed. Rep. of Germany » / « Federal Republic of Germany ») n’est plus listé comme corrigé — il reçoit juste son numéro DXCC, ou le bon numéro s’il en avait un faux (ex. Serbia 501 → 296)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.84'),
     el('ul', {}, ['Outils › Club Log › Définir le DXCC à partir de Club Log : seuls les QSO dont le pays change VRAIMENT sont « corrigés » — un QSO sans numéro DXCC mais du bon pays reçoit juste le numéro DXCC, sans changer son nom de pays (avant, presque tous les QSO étaient listés et leur pays passait en MAJUSCULES, ex. « Belgium » → « BELGIUM »)', 'Réparation automatique : les pays déjà passés en MAJUSCULES par cette fonction reprennent leur nom habituel (« Belgium », « Ceuta & Melilla »…)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.83'),
