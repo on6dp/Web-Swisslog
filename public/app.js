@@ -7705,6 +7705,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.65'),
+    el('ul', {}, ['HAMLOG.ONLINE : « envoyé sans accents » n’est plus affiché pour un QSO qui n’en contient pas (il a seulement été réessayé) ; courte pause entre les envois QSO par QSO et avant le second essai'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.64'),
     el('ul', {}, ['HAMLOG.ONLINE : si un paquet de 50 QSO est refusé en bloc (ex. « HTTP 422 — Malformed ADIF structure »), ses QSO repartent un par un ; un QSO encore refusé est renvoyé en texte sans accents (nom, QTH, commentaire), et ceux qui restent refusés sont nommés dans le journal. Même second essai sans accents pour l’envoi automatique de chaque QSO', 'Export ADIF : les champs au nom invalide (espaces, caractères spéciaux) ne sont plus écrits'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.63'),

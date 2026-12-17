@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '3.64'; // à augmenter à chaque mise à jour publiée
+const VERSION = '3.65'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-17'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1197,10 +1197,12 @@ function bulkUpload(svc, o) {
             // paquet refusé en bloc (ex. HTTP 422 « Malformed ADIF ») : QSO par QSO, puis en texte sans accents, pour envoyer les bons et nommer le fautif
             j.say(`HAMLOG.ONLINE (${st}) : paquet ${i + 1}–${i + part.length} refusé (${olog.hloErr(r)}) → envoi QSO par QSO…`);
             res = [];
-            for (let k = 0; k < part.length && !j.stop; k++) { let x = await olog.hloSend(st, [rowToAdif(part[k])], tm), e = (x.j.results || [])[0];
-              if (!e || e.status !== 'saved') { const y = await olog.hloSend(st, [rowToAdif(part[k], { ascii: true })], tm), e2 = (y.j.results || [])[0];
-                if (e2 && e2.status === 'saved') e = { ...e2, note: 'envoyé sans accents' }; else e = e2 || e || { status: 'refusé', message: olog.hloErr(y) }; }
-              res.push({ ...e, record: k + 1 }); }
+            for (let k = 0; k < part.length && !j.stop; k++) { const a0 = rowToAdif(part[k]), a1 = rowToAdif(part[k], { ascii: true });
+              let x = await olog.hloSend(st, [a0], tm), e = (x.j.results || [])[0];
+              if (!e || e.status !== 'saved') { await new Promise((w) => setTimeout(w, 1500)); // second essai (sans accents s'il y en a), après une pause
+                const y = await olog.hloSend(st, [a1], tm), e2 = (y.j.results || [])[0];
+                if (e2 && e2.status === 'saved') e = { ...e2, note: a1 !== a0 ? 'envoyé sans accents' : '' }; else e = e2 || e || { status: 'refusé', message: olog.hloErr(y) }; }
+              res.push({ ...e, record: k + 1 }); await new Promise((w) => setTimeout(w, 300)); }
           }
           if (!res.length) throw new Error(olog.hloErr(r));
           part.forEach((q, k) => { const e = res.find((x) => +x.record === k + 1) || {}; if (e.status === 'saved') { ok++; markUploaded(q.id, [{ svc: 'HAMLOG.ONLINE', ok: true }]); if (e.note) j.say(`  ${q.call} ${q.qso_date} : ${e.note} (caractère refusé par HAMLOG.ONLINE dans le nom, le QTH ou le commentaire)`); }
