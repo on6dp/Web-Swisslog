@@ -7705,6 +7705,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.61'),
+    el('ul', {}, ['QO-100 Dx Club : les QSO envoyés contiennent aussi la zone CQ, la zone ITU, le DXCC, le pays et le continent (la colonne CQ du Logbook du club était vide)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.60'),
     el('ul', {}, ['Fenêtre QSO, onglet Préc.QSOs : un clic sur la ligne d’un autre QSO avec le même indicatif l’ouvre dans « Edition de QSO’s » (tout son contenu, modifiable) ; si le QSO affiché a été modifié, SWISSLOG Web demande avant d’abandonner les modifications', 'Préc.QSOs : nouvelles colonnes Frequ et eQSL_RX'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.59'),
