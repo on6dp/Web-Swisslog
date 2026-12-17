@@ -1126,14 +1126,17 @@ const IDX_FILTER = new Set(['call', 'band', 'mode', 'cont', 'gridsquare', 'count
 function renderPager() {
   const pages = Math.max(1, Math.ceil(S.total / S.pageSize));
   const col = COLS.find((c) => c[0] === S.sort) || COLS[0];
-  const numeric = ['id', 'freq', 'cqz', 'ituz'].includes(S.sort) || S.sort === 'qso_date';
+  const numeric = ['id', 'freq'].includes(S.sort) || S.sort === 'qso_date';
   const keys = numeric ? '0123456789'.split('') : 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'.split('');
+  // colonne de tri « texte » (indicatif, nom, QTH, pays…) : les lettres filtrent cette colonne ; pour les autres (IOTA, ITU, WAZ, QSL, *_TX, RST…)
+  // les lettres filtrent l'indicatif, en gardant le tri choisi (ex. tri IOTA + V = les indicatifs en V triés par IOTA)
+  const fk = numeric ? null : IDX_FILTER.has(S.sort) ? S.sort : 'call', fl = fk && (COLS.find((c) => c[0] === fk) || [fk, 'Indicatif'])[1];
   const r1 = $('#nav1'); r1.replaceChildren(
-    el('span', { class: 'mark', title: 'Index sur la colonne de tri : ' + col[1] }, '▮'),
-    // lettre / chiffre : n'affiche que les QSO dont la colonne de tri commence par ce caractère (bouton rouge) ; 2e clic = tout
-    ...keys.map((k) => { const flt = !numeric && IDX_FILTER.has(S.sort), on = flt && S.filters[S.sort] === k;
-      return el('button', { class: on ? 'on' : '', title: flt ? (on ? `Afficher à nouveau tous les QSO` : `Seulement les QSO dont « ${col[1]} » commence par ${k}`) : `Aller au premier QSO dont « ${col[1]} » commence par ${k}`,
-        onclick: () => { if (!flt) return seek(k); if (on) delete S.filters[S.sort]; else S.filters[S.sort] = k; S.page = 0; S.selId = null; load(); } }, numeric ? k + '...' : k); }),
+    el('span', { class: 'mark', title: TR_('Index') + ' : ' + (fl || col[1]) }, '▮'),
+    // lettre / chiffre : n'affiche que les QSO dont la colonne commence par ce caractère (bouton rouge) ; 2e clic = tout
+    ...keys.map((k) => { const on = fk && S.filters[fk] === k;
+      return el('button', { class: on ? 'on' : '', title: fk ? (on ? `Afficher à nouveau tous les QSO` : `Seulement les QSO dont « ${fl} » commence par ${k}`) : `Aller au premier QSO dont « ${col[1]} » commence par ${k}`,
+        onclick: () => { if (!fk) return seek(k); if (on) delete S.filters[fk]; else S.filters[fk] = k; S.page = 0; S.selId = null; load(); } }, numeric ? k + '...' : k); }),
     // pages : première, précédente, numéro à taper, suivante, dernière (aussi touches Page préc. / Page suiv.)
     el('span', { class: 'pinfo pnav' }, el('button', { title: 'Première page', disabled: S.page === 0, onclick: () => goPage(0) }, '⏮'), el('button', { title: 'Page précédente (touche Page préc.)', disabled: S.page === 0, onclick: () => goPage(S.page - 1) }, '◄'),
       ' Page ', el('input', { class: 'pgin', value: S.page + 1, 'aria-label': 'Numéro de page', title: 'Tapez un numéro de page puis Entrée', onkeydown: (e) => { if (e.key === 'Enter') goPage((parseInt(e.target.value, 10) || 1) - 1); } }), ` / ${pages} `,
@@ -1142,7 +1145,7 @@ function renderPager() {
     ...[1, 10, 100, 1000, 10000, 100000, 1000000, 10000000].map((n) => el('button', { title: `Aller au QSO n° ${n.toLocaleString('fr-BE')} de la liste`, disabled: n > S.total && n !== 1, onclick: () => goPos(n - 1) }, String(n))));
   const r2 = $('#nav2'); r2.replaceChildren(
     el('button', { class: S.sort === 'manual' ? 'on' : '', title: 'Ordre de saisie', onclick: () => { S.sort = 'id'; S.dir = 'asc'; store.set('sort', 'id'); store.set('dir', 'asc'); S.page = 0; load(); } }, 'Manuel'),
-    ...shownCols().filter(([k]) => k !== 'qso_date' && k !== 'time_on' || false).map(([k, l]) => el('button', { class: S.sort === k ? 'on' : '', onclick: () => sortBy(k) }, l)),
+    ...shownCols().filter(([k]) => k !== 'qso_date' && k !== 'time_on' || false).map(([k, l]) => el('button', { class: S.sort === k ? 'on' : '', title: TR_('Trier le carnet sur cette colonne (2e clic : ordre inverse)'), onclick: async () => { sortBy(k); setTimeout(() => { const th = document.querySelector(`#grid th[data-dk="${k}"]`); if (th) th.scrollIntoView({ block: 'nearest', inline: 'center' }); }, 400); } }, l)),
     ...Object.keys(S.filters).map((k) => el('button', { class: 'fchip', title: 'Retirer ce filtre', onclick: () => { delete S.filters[k]; load(); } }, `✕ ${COLS.find((c) => c[0] === k)?.[1] || k} = ${k === 'qso_date' ? fmtFilterDate(S.filters[k]) : String(S.filters[k]).replace(/^=/, '')}`)));
 }
 async function seek(prefix) {
@@ -7650,6 +7653,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.58'),
+    el('ul', {}, ['Barre de lettres A…Z / 0…9 : quand le carnet est trié sur une colonne qui n’est pas du texte (IOTA, ITU, WAZ, QSL, LOTW, *_TX, RST…), la lettre filtre maintenant l’indicatif en gardant le tri (ex. tri IOTA puis V = les indicatifs en V, triés par IOTA). Avant, elle cherchait la lettre dans la colonne IOTA / ITU…', 'Onglets de tri du bas : la grille défile jusqu’à la colonne triée, pour qu’on voie le tri'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.57'),
     el('ul', {}, ['Onglets de tri du bas du carnet : IOTA, QRZ_TX, HAMLOG.ONLINE_TX, HAMLOG.EU_TX, HAMQTH_TX, HRDLOG_TX, CLUBLOG_TX / RX trient maintenant le carnet ; les QSO sans valeur (pas d’IOTA, pas envoyé…) passent toujours à la fin, pour voir d’abord ceux qui ont la donnée'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.56'),

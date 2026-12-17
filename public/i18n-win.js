@@ -2272,6 +2272,10 @@ Object.assign(I18N_WIN, {
 "Sélection":["Selection", "Auswahl", "Selección", "Selezione", "Seleção", "Selectie"],
 "QSO sélectionnés":["QSOs selected", "QSOs ausgewählt", "QSO seleccionados", "QSO selezionati", "QSO selecionados", "QSO's geselecteerd"],
 });
+Object.assign(I18N_WIN, {
+  'Index': ['Index', 'Index', 'Índice', 'Indice', 'Índice', 'Index'],
+  'Trier le carnet sur cette colonne (2e clic : ordre inverse)': ['Sort the logbook on this column (2nd click: reverse order)', 'Logbuch nach dieser Spalte sortieren (2. Klick: umgekehrte Reihenfolge)', 'Ordenar el libro por esta columna (2.º clic: orden inverso)', 'Ordina il registro su questa colonna (2° clic: ordine inverso)', 'Ordenar o diário por esta coluna (2.º clique: ordem inversa)', 'Logboek op deze kolom sorteren (2e klik: omgekeerde volgorde)'],
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire
