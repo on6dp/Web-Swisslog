@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '3.62'; // à augmenter à chaque mise à jour publiée
+const VERSION = '3.63'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-17'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1302,7 +1302,7 @@ function applyChange(D, rec) {
 const sameMode = (a, b) => { a = String(a || '').toUpperCase().trim(); b = String(b || '').toUpperCase().trim(); return !a || !b || a === 'MFSK' || b === 'MFSK' || a === b; };
 // QO-100 avec transverter : fréquence IF notée par le programme (432 540 kHz) → fréquence montante (2 400 040 kHz) ; réglage de ce serveur (Outils › QO-100 : fréquence IF…)
 // ---------------------------------------------------------------- CONTESTS (comme N1MM : un log séparé par contest, base contests.db de cette installation)
-const contestLib = require('./lib/contests'), CONTEST_DEFS = require('./lib/contest-defs');
+const contestLib = require('./lib/contests'), CONTEST_DEFS = [...require('./lib/contest-defs'), ...require('./lib/contest-n1mm')]; // fiches détaillées puis liste N1MM (fiches simplifiées)
 const UDC_DIR = path.join(DATA, 'contests-udc');
 let cdb = null;
 function cdbOpen() {

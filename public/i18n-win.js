@@ -2315,6 +2315,10 @@ Object.assign(I18N_WIN, {
   "Le QSO affiché a été modifié. Abandonner ces modifications et ouvrir l’autre QSO ?": ["The displayed QSO has been changed. Discard these changes and open the other QSO?", "Das angezeigte QSO wurde geändert. Änderungen verwerfen und das andere QSO öffnen?", "El QSO mostrado ha sido modificado. ¿Descartar los cambios y abrir el otro QSO?", "Il QSO visualizzato è stato modificato. Abbandonare le modifiche e aprire l’altro QSO?", "O QSO mostrado foi alterado. Abandonar as alterações e abrir o outro QSO?", "Het getoonde QSO is gewijzigd. Wijzigingen verwerpen en het andere QSO openen?"],
   "Ouvrir": ["Open", "Öffnen", "Abrir", "Apri", "Abrir", "Openen"],
 });
+Object.assign(I18N_WIN, {
+  "QSO Parties": ["QSO Parties", "QSO Parties", "QSO Parties", "QSO Party", "QSO Parties", "QSO Parties"],
+  "Autres (liste N1MM)": ["Others (N1MM list)", "Weitere (N1MM-Liste)", "Otros (lista N1MM)", "Altri (elenco N1MM)", "Outros (lista N1MM)", "Overige (N1MM-lijst)"],
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire

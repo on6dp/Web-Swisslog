@@ -676,7 +676,7 @@ function colDnD(root, tag, onMove) {
 // ---------------------------------------------------------------- CONTEST (façon N1MM) : un log séparé par contest, saisie rapide, doublons, multis, score, Cabrillo / EDI
 const CT = { defs: null, my: null, cur: store.get('contestLog', null) };
 const CT_LABEL = { rst: 'RST', nr: 'N°', zone: 'Zone', state: 'État/Prov.', sect: 'Section', dok: 'DOK', loc: 'Locator', grid: 'Locator', year: 'Année', iota: 'IOTA', pwr: 'Puiss.', county: 'Comitat', prov: 'Province', name: 'Nom', ex1: 'Échange', x1: 'Échange', x2: 'Échange 2', x3: 'Échange 3', cmt: 'Commentaire' };
-const CT_CAT = [['all', 'Tous'], ['dx', 'DX HF'], ['on', 'Belgique (UBA)'], ['eu', 'Européens'], ['vhf', 'VHF / UHF'], ['dig', 'Numériques'], ['udc', 'Importés (.udc)'], ['gen', 'Génériques']];
+const CT_CAT = [['all', 'Tous'], ['dx', 'DX HF'], ['on', 'Belgique (UBA)'], ['eu', 'Européens'], ['vhf', 'VHF / UHF'], ['dig', 'Numériques'], ['qsop', 'QSO Parties'], ['n1mm', 'Autres (liste N1MM)'], ['udc', 'Importés (.udc)'], ['gen', 'Génériques']];
 const ctLab = (k) => TR_(CT_LABEL[k] || k);
 async function ctDefs(force) { if (!CT.defs || force) { const r = await api('/api/contest/defs'); CT.defs = r.defs; CT.my = r.my; } return CT.defs; }
 const ctSetCur = (id) => { CT.cur = id; store.set('contestLog', id); };
@@ -7705,6 +7705,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.63'),
+    el('ul', {}, ['Contest : toute la liste des contests de N1MM Logger+ est reprise — 527 contests de plus (contests intégrés à N1MM et contests UDC), soit 566 au total. Nouveaux boutons « QSO Parties » et « Autres (liste N1MM) » ; les contests VHF, numériques et belges vont dans leur catégorie', 'Ces nouveaux contests ont une fiche simplifiée : RS(T) + n° de série, RS(T) + échange libre (État, comté, nom, n° de membre…), ou locator et points au km pour les VHF/UHF ; 1 point par QSO, multiplicateurs de base. Le règlement de l’organisateur fait foi : pour un score exact, importez le fichier .udc du contest'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.62'),
     el('ul', {}, ['QO-100 Dx Club : les QSO partent un par un (l’API du club n’enregistrait que le premier QSO de chaque paquet de 50 envoyé par la 3.59 à 3.61). Renvoyez vos QSO QO-100 : Outils › QO-100 Dx Club › Télécharger le log, en cochant « Renvoyer aussi les QSO déjà envoyés »'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.61'),
