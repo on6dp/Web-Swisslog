@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '3.79'; // à augmenter à chaque mise à jour publiée
+const VERSION = '3.80'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-17'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -2481,7 +2481,7 @@ const server = http.createServer(async (req, res) => {
           for (const x of q.list.slice(0, 200)) { const r = get.get(x.id); if (!r) { list.push({ id: x.id, kind: x.kind, gone: true }); continue; }
             let e = {}; try { e = JSON.parse(r.extra || '{}'); } catch (_) {}
             list.push({ id: r.id, kind: x.kind, call: r.call, date: String(r.qso_date || '').slice(0, 10), time: String(r.time_on || '').replace(/:/g, '').padEnd(6, '0').slice(0, 6), band: String(r.band || '').toLowerCase(), mode: r.mode || '',
-              qslrdate: String((x.kind === 'eqsl' ? e.eqsl_qslrdate : e.lotw_qslrdate) || new Date().toISOString()).slice(0, 10) }); }
+              qslrdate: (() => { const v = String((x.kind === 'eqsl' ? e.eqsl_qslrdate : e.lotw_qslrdate) || '').replace(/\D/g, ''); return v.length >= 8 ? `${v.slice(0, 4)}-${v.slice(4, 6)}-${v.slice(6, 8)}` : new Date().toISOString().slice(0, 10); })() }); } // date toujours AAAA-MM-JJ (elle est parfois gardée en AAAAMMJJ)
           return send(res, 200, { list, waiting: (q.list || []).length });
         } finally { if (own) d.close(); }
       }

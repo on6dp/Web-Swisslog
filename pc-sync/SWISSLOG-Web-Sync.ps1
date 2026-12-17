@@ -8,7 +8,7 @@
 # Réglages : config.json (même dossier). Journal : journal.txt. État : etat.json (dernier QSO envoyé).
 # Lancement : Synchroniser-maintenant.cmd (une fois) ou Installer-synchro-automatique.cmd (toutes les X minutes).
 param([switch]$Once)
-$AGENT = '14'   # version du programme (comparée à celle du serveur)
+$AGENT = '15'   # version du programme (comparée à celle du serveur)
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $logFile = Join-Path $here 'journal.txt'
@@ -106,6 +106,9 @@ $script:sigs = @{}
 $SIGF = @('L_QSL_SEND', 'L_QSL_RECEIVED', 'L_QSL_ACTION', 'L_LOTW_SENT', 'L_LOTW_RECEIVED', 'L_LOTW_Status', 'L_eQSL_SENT', 'L_eQSL_RECEIVED', 'L_eQSL_Status',
   'L_QSL_Send_date', 'L_QSL_RECEIVED_date', 'L_LOTW_Send_date', 'L_LOTW_RECEIVED_date', 'L_eQSL_Send_date', 'L_eQSL_RECEIVED_date',
   'L_CLUBLOG_QSO_UPLOAD_STATUS', 'L_HRDLOG_QSO_UPLOAD_STATUS', 'L_QRZCOM_QSO_UPLOAD_STATUS', 'L_HAMQTH_QSO_UPLOAD_STATUS', 'L_HAMLOG_QSO_UPLOAD_STATUS')
+# date « AAAA-MM-JJ », « AAAAMMJJ » ou « AAAA-MM-JJTHH… » -> [datetime] (date seule) ; $null si illisible
+function PDate($s) { $x = ([string]$s) -replace '[^0-9]', ''; if ($x.Length -lt 8) { return $null }
+  try { return [datetime]::ParseExact($x.Substring(0, 8), 'yyyyMMdd', [Globalization.CultureInfo]::InvariantCulture) } catch { return $null } }
 function Sig($r) { $a = foreach ($f in $SIGF) { [string]$r[$f] }; return ($a -join '|') }
 function Send-Status($cn, $rows, $bands, $modes, $myqth) {
   $chg = New-Object System.Collections.Generic.List[object]
@@ -219,7 +222,7 @@ function Confirms {
       foreach ($q in $todo) {
         $kk = $(if ($q.kind -eq 'eqsl') { 'eQSL' } else { 'LOTW' }); $fy = $colMap[$kk + '_y']; $fd = $colMap[$kk + '_d']
         if (-not $fy -or -not $types[$fy]) { $miss++; $missing.Add(@{ id = $q.id; kind = $q.kind; why = ('colonne « reçue » ' + $kk + ' introuvable dans LOGBOOK') }); if ($diag -lt 1) { $diag++; Log ("  introuvable : colonne « reçue » " + $kk + " absente de LOGBOOK") }; continue }
-        $d = [datetime]::ParseExact([string]$q.date, 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)
+        $d = PDate $q.date; if (-not $d) { $miss++; $missing.Add(@{ id = $q.id; kind = $q.kind; why = ('date du QSO illisible : ' + [string]$q.date) }); continue }
         $cmd = $cn.CreateCommand(); $cmd.CommandText = 'SELECT * FROM LOGBOOK WHERE L_CALL = ? AND L_DATE >= ? AND L_DATE < ?'
         [void]$cmd.Parameters.Add('c', [Data.OleDb.OleDbType]::VarWChar); $cmd.Parameters[0].Value = [string]$q.call
         [void]$cmd.Parameters.Add('d1', [Data.OleDb.OleDbType]::Date); $cmd.Parameters[1].Value = $d
@@ -250,7 +253,7 @@ function Confirms {
           $already++; $done.Add(@{ id = $q.id; kind = $q.kind }); continue
         }
         # (une case LoTW remplie autrement, par ex. -1 au lieu de 1, est corrigée)
-        $rd = [datetime]::ParseExact([string]$q.qslrdate, 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)
+        $rd = PDate $q.qslrdate; if (-not $rd) { $rd = (Get-Date).Date }
         $u = $cn.CreateCommand()
         if ($fd -and $types[$fd]) {
           $u.CommandText = "UPDATE LOGBOOK SET [$fy] = ?, [$fd] = ? WHERE L_QSONR = ?"

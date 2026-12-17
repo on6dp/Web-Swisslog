@@ -7766,6 +7766,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.80'),
+    el('ul', {}, ['Synchronisation avec Swisslog (PC) : « ERREUR confirmations -> Swisslog : ParseExact … DateTime » corrigé — une date de confirmation gardée en AAAAMMJJ (cochée à la main dans QSL-Info) bloquait tout le passage ; le programme du PC passe en version 15 et se met à jour tout seul'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.79'),
     el('ul', {}, ['Onglet QTH : pour les stations belges (ON), « S/Région » s’appelle « Province »', 'Fichier › Ferme / bouton ✕ Ferme : le carnet est maintenant vraiment fermé aussi sur le serveur (plus seulement sur PC) — « Logbook … » disparaît du haut de l’écran et la liste n’indique plus « (ouvert) » ; les QSO reçus de JTDX, MSDP… pendant ce temps sont mis en attente et proposés au carnet que vous rouvrez'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.78'),
