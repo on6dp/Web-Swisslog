@@ -973,3 +973,5 @@ table.inflk tbody tr{cursor:pointer}table.inflk tbody tr.sel td{background:#1d4e
 .dxn-sep{color:#38bdf8;margin:0 14px;font-size:10px}
 .dxn-src{flex:none;color:#cbd5e1;font-weight:800;font-size:11px;text-decoration:none;border:1px solid #475569;border-radius:10px;padding:2px 8px}
 .dxn-src:hover{color:#fff;border-color:#94a3b8}
+
+#st-right .st-sel{color:#fde047;font-weight:800}

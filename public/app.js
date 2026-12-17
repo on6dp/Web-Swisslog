@@ -1032,7 +1032,7 @@ function renderSel() {
   const trs = [...document.querySelectorAll('#grid tbody tr:not(.grow)')];
   trs.forEach((tr, i) => { const q = S.rows[i]; if (!q) return; const on = S.selIds.has(q.id) || q.id === S.selId; tr.classList.toggle('sel', on);
     tr.firstChild.textContent = q.id === S.selId ? '▶' : ''; tr.querySelectorAll('td[data-k]').forEach((td) => td.classList.toggle('curcell', q.id === S.selId && td.dataset.k === S.selCol)); });
-  const n = S.selIds.size; $('#st-right').textContent = `${t("Nbre d'enregistrements")}: ${S.total.toLocaleString('fr-BE')}` + (n > 1 ? ` · ${n} sélectionnés` : '');
+  stRight();
 }
 // Fonctions › Edite › Modifie les QSO's sélectionnés / Modifier tous les QSOs : la colonne courante reçoit une même valeur
 const BATCH_FIELDS = new Set(['qso_date', 'time_on', 'time_off', 'call', 'band', 'freq', 'mode', 'rst_sent', 'rst_rcvd', 'name', 'qth', 'gridsquare', 'prop_mode', 'sat_name', 'cont', 'country', 'cqz', 'ituz', 'iota', 'wwff',
@@ -1218,7 +1218,14 @@ async function loadInfo() {
   $('#tb-info').textContent = `[${TR_('Affichage')}: ${TR_('Carnet de trafic')}, ${S.view ? '[' + S.view.path.replace(/^@queries\//, 'Queries/') + ']' : S.info.db || TR_('aucun carnet ouvert')} — ${TR_(S.source.label)}]`;
   { const tt = $('#carnet-tt'); if (tt) tt.textContent = `Affichage: Carnet de trafic, [${S.view ? S.view.path.replace(/^@queries\//, 'Queries/') : S.info.db}]`; }
   $('#st-left').textContent = `${t("Nombre de QSO's")} = ${S.info.qsos.toLocaleString('fr-BE')}, ${t("Nombre d'Indicatifs")} = ${S.info.calls.toLocaleString('fr-BE')}, ${TR_('BD')} = ${S.info.dbFile}` + (S.info.cty ? '' : ' · ' + TR_('table des pays absente'));
-  $('#st-right').textContent = `${t("Nbre d'enregistrements")}: ${S.total.toLocaleString('fr-BE')}`;
+  stRight();
+}
+// en bas à droite : nombre d'enregistrements affichés (filtre ou requête : « Sélection N / total ») et QSO sélectionnés à la souris
+function stRight() {
+  const b = $('#st-right'); if (!b) return; const nf = (n) => Number(n || 0).toLocaleString('fr-BE'), all = S.info && S.info.qsos, n = S.selIds ? S.selIds.size : 0;
+  const filtered = all != null && S.total !== all;
+  b.replaceChildren(el('span', {}, filtered ? `${TR_('Sélection')}: ${nf(S.total)} / ${nf(all)}` : `${t("Nbre d'enregistrements")}: ${nf(S.total)}`),
+    ...(n > 1 ? [el('span', { class: 'st-sel' }, ` · ${nf(n)} ${TR_('QSO sélectionnés')}`)] : []));
 }
 const setPageSize = (n) => { S.pageSize = n; store.set('pageSize', n); S.page = 0; load(); };
 const showLast = () => { openCarnet(); endGroupView(); S.filters = {}; S.source = { label: 'Carnet de trafic' }; S.sort = 'id'; S.dir = 'desc'; S.group = null; S.page = 0; store.set('sort', 'id'); store.set('dir', 'desc'); load(); };
@@ -7643,6 +7650,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.56'),
+    el('ul', {}, ['Barre d’état, en bas à droite : avec un filtre ou une requête, « Sélection : N / total » donne le nombre de QSO de la sélection ; les QSO sélectionnés à la souris (Ctrl / Maj + clic) sont comptés à côté'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.55'),
     el('ul', {}, ['Bandeau DX NEWS : les dates sont en bleu clair et en gras, plus lisibles'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.54'),
