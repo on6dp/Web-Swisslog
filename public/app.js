@@ -878,7 +878,11 @@ async function dxNews(force) {
     el('a', { class: 'dxn-src', href: d.url, target: '_blank', rel: 'noopener', title: TR_('Expéditions annoncées (Announced DX Operations) de NG3K') + (d.at ? ' — ' + String(d.at).slice(0, 16).replace('T', ' ') + ' UTC' : '') }, d.source));
   box.hidden = false;
   // vitesse constante (≈ 60 px/s) quelle que soit la longueur de la liste
-  requestAnimationFrame(() => { const w = run.firstChild.scrollWidth; run.style.animationDuration = Math.max(20, Math.round(w / 60)) + 's'; });
+  // défilement en JavaScript (≈ 60 px/s) : tourne même si Windows a désactivé les animations (« Afficher les animations » = non), qui arrête les animations CSS
+  cancelAnimationFrame(dxNews.raf); let x = 0, t0 = 0;
+  const step = (t) => { if (!box.isConnected || box.hidden) return; const dt = t0 ? Math.min(100, t - t0) : 0; t0 = t; const w = run.firstChild.scrollWidth || 1;
+    if (!box.matches(':hover')) { x -= dt * 0.06; if (-x >= w) x += w; run.style.transform = `translateX(${x}px)`; } dxNews.raf = requestAnimationFrame(step); };
+  dxNews.raf = requestAnimationFrame(step);
 }
 setTimeout(() => dxNews(), 1500);
 
@@ -7639,6 +7643,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.54'),
+    el('ul', {}, ['Bandeau DX NEWS : défile maintenant aussi quand les animations de Windows sont désactivées (Paramètres › Accessibilité › Effets visuels)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.53'),
     el('ul', {}, ['Bandeau défilant DX NEWS sous la barre d’outils : expéditions en cours (point vert) et à venir dans les 45 jours, d’après NG3K (Announced DX Operations), mis à jour toutes les 6 heures ; survol = pause et détails, clic = fiche QRZ.com, NG3K = la liste complète ; Affiche › Bandeau DX News pour le masquer'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.52'),
