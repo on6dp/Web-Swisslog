@@ -2389,6 +2389,12 @@ Object.assign(I18N_WIN, {
 Object.assign(I18N_WIN, {
   "association HAMLOG.ONLINE comprise": ["HAMLOG.ONLINE link included", "HAMLOG.ONLINE-Verknüpfung inbegriffen", "asociación HAMLOG.ONLINE incluida", "associazione HAMLOG.ONLINE compresa", "associação HAMLOG.ONLINE incluída", "HAMLOG.ONLINE-koppeling inbegrepen"],
 });
+Object.assign(I18N_WIN, {
+  "Champ à modifier": ["Field to change", "Zu ändernes Feld", "Campo a modificar", "Campo da modificare", "Campo a alterar", "Te wijzigen veld"],
+  "Champ :": ["Field:", "Feld:", "Campo:", "Campo:", "Campo:", "Veld:"],
+  "Nouvelle valeur :": ["New value:", "Neuer Wert:", "Nuevo valor:", "Nuovo valore:", "Novo valor:", "Nieuwe waarde:"],
+  "choisissez le champ et sa nouvelle valeur.": ["choose the field and its new value.", "Feld und neuen Wert wählen.", "elija el campo y su nuevo valor.", "scegliete il campo e il nuovo valore.", "escolha o campo e o novo valor.", "kies het veld en de nieuwe waarde."],
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire

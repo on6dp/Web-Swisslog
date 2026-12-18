@@ -1074,27 +1074,31 @@ function renderSel() {
 const BATCH_FIELDS = new Set(['qso_date', 'time_on', 'time_off', 'call', 'band', 'freq', 'mode', 'rst_sent', 'rst_rcvd', 'name', 'qth', 'gridsquare', 'prop_mode', 'sat_name', 'cont', 'country', 'cqz', 'ituz', 'iota', 'wwff',
   'qsl_sent', 'qsl_rcvd', 'lotw_sent', 'lotw_rcvd', 'lotw_status', 'eqsl_sent', 'eqsl_rcvd', 'eqsl_status', 'qsl_via', 'comment', 'station_callsign', 'my_grid']);
 async function batchEdit(all) {
-  const k = S.selCol || 'id', col = COLS.find((c) => c[0] === k), lab = col ? col[1] : k;
-  if (k === 'id') return alertWin("Le champ L_QSONR ne peut pas être utilisé pour le traitement par lots ! Utiliser 'Editer Enregistrement' !");
-  if (!BATCH_FIELDS.has(k)) return alertWin(`Le champ « ${lab} » ne peut pas être utilisé pour le traitement par lots ! Utiliser 'Editer Enregistrement' !`);
+  // champ à modifier : choisi dans la liste (par défaut la colonne cliquée), plus besoin d'afficher la colonne
+  const labOf = (x) => { const c = COLS.find((c) => c[0] === x) || MAP_FIELDS.find((c) => c[0] === x); return c ? TR_(c[1]) : x; };
+  const list = [...BATCH_FIELDS].map((x) => [x, labOf(x)]).sort((a, b) => a[1].localeCompare(b[1], 'fr', { sensitivity: 'base' }));
+  let k = BATCH_FIELDS.has(S.selCol) ? S.selCol : 'my_grid';
   const ids = [...(S.selIds.size ? S.selIds : S.selId ? [S.selId] : [])];
   if (!all && !ids.length) return alertWin('Sélectionnez d’abord des QSO dans le carnet (Ctrl+clic ou Maj+clic pour en prendre plusieurs).');
   const f = all ? currentFilters() : { ids };
   const { n } = await jpost('/api/bulk', { filters: f, all: all && !hasFilter(f), action: 'count' });
-  const flag = SPQ_FLAGS.has(k) || /^(qsl|lotw|eqsl)_(sent|rcvd)$/.test(k);
-  const input = flag ? el('select', { 'aria-label': lab }, ...[['Y', 'Oui (Y)'], ['N', 'Non (N)'], ['R', 'Demandée (R)'], ['', 'Vide']].map(([v, t]) => el('option', { value: v }, t)))
-    : el('input', { 'aria-label': lab, type: k === 'qso_date' ? 'date' : 'text', class: /^(call|band|mode|gridsquare|cont|iota|wwff|qsl_via|station_callsign|my_grid)$/.test(k) ? 'up' : '' });
-  const wid = 'batch';
-  const ok = () => {
+  const wid = 'batch', slot = el('div', { style: 'flex:1' }), sel = el('select', { 'aria-label': TR_('Champ à modifier') }, ...list.map(([v, t]) => el('option', { value: v, selected: v === k }, t)));
+  let input;
+  const build = () => { const lab = labOf(k), flag = SPQ_FLAGS.has(k) || /^(qsl|lotw|eqsl)_(sent|rcvd)$/.test(k);
+    input = flag ? el('select', { 'aria-label': lab }, ...[['Y', 'Oui (Y)'], ['N', 'Non (N)'], ['R', 'Demandée (R)'], ['', 'Vide']].map(([v, t]) => el('option', { value: v }, t)))
+      : el('input', { 'aria-label': lab, type: k === 'qso_date' ? 'date' : 'text', class: /^(call|band|mode|gridsquare|cont|iota|wwff|qsl_via|station_callsign|my_grid)$/.test(k) ? 'up' : '' });
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') ok(); }); slot.replaceChildren(input); };
+  sel.addEventListener('change', () => { k = sel.value; build(); input.focus(); });
+  const ok = () => { const lab = labOf(k);
     let v = input.value.trim(); if (input.classList.contains('up')) v = v.toUpperCase();
     if (k === 'freq') v = v ? Math.round(parseFloat(v.replace(',', '.')) * (/[.,]/.test(v) && parseFloat(v.replace(',', '.')) < 1000 ? 1000 : 1)) : null;
     closeWin(wid);
     confirmWin(`Mettre « ${lab} » = « ${v === null || v === '' ? '(vide)' : v} » sur ${n.toLocaleString('fr-BE')} QSO ?`, 'Oui, modifier', async () => {
       const r = await jpost('/api/bulk', { filters: f, all: all && !hasFilter(f), action: 'set', set: { [k]: v === '' ? null : v } }); alertWin(`${r.n.toLocaleString('fr-BE')} QSO modifiés.`); load(); });
   };
-  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') ok(); });
-  makeWin(wid, 'Traitement par lots', el('div', {}, el('div', { class: 'msg' }, el('strong', {}, `${n.toLocaleString('fr-BE')} QSO`), all ? ` affichés (${S.source.label}${Object.keys(S.filters).length ? ', avec filtres' : ''})` : ' sélectionnés', ` : nouvelle valeur pour le champ « ${lab} ».`),
-    el('div', { class: 'form' }, el('label', { class: 's2', style: 'grid-column:span 4' }, lab, input)),
+  build();
+  makeWin(wid, 'Traitement par lots', el('div', {}, el('div', { class: 'msg' }, el('strong', {}, `${n.toLocaleString('fr-BE')} QSO`), all ? ` affichés (${S.source.label}${Object.keys(S.filters).length ? ', avec filtres' : ''})` : ' sélectionnés', ' : ' + TR_('choisissez le champ et sa nouvelle valeur.')),
+    el('div', { class: 'olf', style: 'gap:6px;padding:4px 8px' }, el('div', { class: 'olr' }, el('b', {}, TR_('Champ :')), sel), el('div', { class: 'olr' }, el('b', {}, TR_('Nouvelle valeur :')), slot)),
     el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: ok }, '✔ OK'), el('button', { onclick: () => closeWin(wid) }, 'Annuler'))), { w: 520, x: 300, y: 140 });
   input.focus();
 }
@@ -7803,6 +7807,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.96'),
+    el('ul', {}, ['Fonctions › Edite › Modifier tous les QSOs / les QSO sélectionnés : le champ à modifier se choisit dans une liste (Mon locator, Indicatif de la station, Mode, Bande…) — plus besoin d’afficher la colonne et de cliquer dedans avant'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.95'),
     el('ul', {}, ['Journaux d’envoi : les noms de fichiers gardent leur date telle quelle (lotw-OR0L_HOMEQTH-2026-12-18.adi) ; seules les dates affichées seules passent en JJ/MM/AAAA'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.94'),
