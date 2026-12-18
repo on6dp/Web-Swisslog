@@ -420,6 +420,9 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <h3>11. UDP (opcional)</h3>
 <p>Pestaña <b>UDP</b>: reenvía cada QSO a otro programa (formato N1MM XML o ADIF), <b>Dirección IP</b> y <b>Puerto</b>. En el log en línea los paquetes salen del servidor (127.0.0.1 = el propio servidor).</p>
 
+<h3>DX Cluster: un spot tras cada QSO (opcional)</h3>
+<p>Pestaña <b>DX CLUSTER</b>: marque <b>«Enviar un spot al DX Cluster tras cada QSO»</b>, <b>Dirección del DX Cluster</b> (p. ej. <code>op0p.be</code>) y <b>Puerto</b> (p. ej. <code>8000</code>), <b>🧪 Probar la conexión</b> y <b>✔ OK</b>. <b>Indicativo de conexión</b> vacío = el indicativo del QSO (ON6DP, OP0P, OR0L…). <b>Comentario del spot</b>: <code>{mode} {rst_rcvd}</code> por defecto (p. ej. «FT8 -12»). Solo se spotean los QSO recientes (15 minutos por defecto), nunca una importación ni una sincronización, y no dos veces el mismo indicativo en la misma banda en 30 minutos. En un PC unido al log en línea, déjelo desmarcado: el log en línea envía el spot.</p>
+
 <h3>12. Un nuevo PC unido al log en línea</h3>
 <ol>
 <li>Instale <b>SWISSLOG Web</b> en el PC (<b>SWISSLOG-Web-Setup-….exe</b>, o la pastilla 🔔 Nueva versión).</li>
@@ -627,6 +630,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li>Versión 3.98: LoTW ocupado — pausa de 20 minutos sin nuevas peticiones (hora indicada)</li>
 <li>Versión 3.99: guía — nuevo capítulo 23 «Puesta en marcha paso a paso» (logs en línea, claves, nuevo PC, concursos) con los errores más frecuentes y su solución; botón ❓ Ayuda paso a paso en Opciones › Libros de guardia en línea</li>
 <li>Versión 4.00: eQSL — tras un envío automático correcto se marca «eQSL enviado» (antes nada lo mostraba); Opciones › Libros de guardia en línea › 📜 Registro de envíos: cada envío, servicio por servicio (correcto, rechazado con el motivo, o envío automático desmarcado)</li>
+<li>Versión 4.01: Opciones › Libros de guardia en línea › DX CLUSTER — un spot «DX frecuencia indicativo comentario» enviado al DX Cluster (p. ej. op0p.be puerto 8000) tras cada QSO reciente</li>
 </ul>
 <h3>Contraseñas guardadas (👁)</h3>
 <p>Una contraseña o clave guardada nunca se envía al navegador. El botón <b>👁</b> en un campo vacío «(guardada)» pide su <b>contraseña de acceso a SWISSLOG Web</b> y luego muestra el valor guardado. 5 errores: 15 minutos de espera.</p>

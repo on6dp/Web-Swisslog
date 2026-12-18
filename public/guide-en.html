@@ -420,6 +420,9 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <h3>11. UDP (optional)</h3>
 <p><b>UDP</b> tab: sends each QSO on to another program (N1MM XML or ADIF format), <b>IP address</b> and <b>Port</b>. On the online log, the packets leave from the server (127.0.0.1 = the server itself).</p>
 
+<h3>DX Cluster: a spot after each QSO (optional)</h3>
+<p><b>DX CLUSTER</b> tab: tick <b>“Send a spot to the DX Cluster after each QSO”</b>, <b>DX Cluster address</b> (e.g. <code>op0p.be</code>) and <b>Port</b> (e.g. <code>8000</code>), <b>🧪 Test the connection</b>, then <b>✔ OK</b>. Empty <b>Login callsign</b> = the QSO’s callsign (ON6DP, OP0P, OR0L…). <b>Spot comment</b>: <code>{mode} {rst_rcvd}</code> by default (e.g. “FT8 -12”). Only recent QSOs (15 minutes by default) are spotted, never an import or a synchronisation, and not twice the same callsign on the same band within 30 minutes. On a PC linked to the online log, leave it unticked: the online log sends the spot.</p>
+
 <h3>12. A new PC linked to the online log</h3>
 <ol>
 <li>Install <b>SWISSLOG Web</b> on the PC (<b>SWISSLOG-Web-Setup-….exe</b>, or the 🔔 New version badge).</li>
@@ -627,6 +630,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li>Version 3.98: LoTW busy — 20-minute pause without new requests (time shown)</li>
 <li>Version 3.99: guide — new chapter 23 “Step-by-step setup” (online logbooks, keys, new PC, contests) with the most common mistakes and how to fix them; ❓ Step-by-step help button in Options › Online logbooks</li>
 <li>Version 4.00: eQSL — after a successful automatic upload, the “eQSL sent” box is ticked (before, nothing showed it); Options › Online logbooks › 📜 Upload log: each upload, service by service (successful, refused with the reason, or automatic upload unticked)</li>
+<li>Version 4.01: Options › Online logbooks › DX CLUSTER — a “DX frequency callsign comment” spot sent to the DX Cluster (e.g. op0p.be port 8000) after each recent QSO</li>
 </ul>
 <h3>Saved passwords (👁)</h3>
 <p>A saved password or key is never sent to the browser. The <b>👁</b> button on an empty “(saved)” field asks for your <b>SWISSLOG Web login password</b>, then shows the saved value. 5 errors: 15 minutes wait.</p>

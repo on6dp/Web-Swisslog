@@ -420,6 +420,9 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <h3>11. UDP (opcional)</h3>
 <p>Separador <b>UDP</b>: reenvia cada QSO para outro programa (formato N1MM XML ou ADIF), <b>Endereço IP</b> e <b>Porta</b>. No log online os pacotes saem do servidor (127.0.0.1 = o próprio servidor).</p>
 
+<h3>DX Cluster: um spot após cada QSO (opcional)</h3>
+<p>Separador <b>DX CLUSTER</b>: marque <b>«Enviar um spot ao DX Cluster após cada QSO»</b>, <b>Endereço do DX Cluster</b> (ex. <code>op0p.be</code>) e <b>Porta</b> (ex. <code>8000</code>), <b>🧪 Testar a ligação</b>, depois <b>✔ OK</b>. <b>Indicativo de ligação</b> vazio = o indicativo do QSO (ON6DP, OP0P, OR0L…). <b>Comentário do spot</b>: <code>{mode} {rst_rcvd}</code> por omissão (ex. «FT8 -12»). Só os QSO recentes (15 minutos por omissão) são spotados, nunca uma importação nem uma sincronização, e não duas vezes o mesmo indicativo na mesma banda em 30 minutos. Num PC ligado ao log online, deixe desmarcado: é o log online que envia o spot.</p>
+
 <h3>12. Um novo PC ligado ao log online</h3>
 <ol>
 <li>Instale o <b>SWISSLOG Web</b> no PC (<b>SWISSLOG-Web-Setup-….exe</b>, ou o selo 🔔 Nova versão).</li>
@@ -627,6 +630,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li>Versão 3.98: LoTW ocupado — pausa de 20 minutos sem novos pedidos (hora indicada)</li>
 <li>Versão 3.99: guia — novo capítulo 23 «Configuração passo a passo» (logs online, chaves, novo PC, concursos) com os erros mais frequentes e a sua solução; botão ❓ Ajuda passo a passo em Opções › Livros de registo online</li>
 <li>Versão 4.00: eQSL — após um envio automático bem-sucedido, a caixa «eQSL enviado» fica marcada (antes nada o mostrava); Opções › Livros de registo online › 📜 Registo de envios: cada envio, serviço a serviço (bem-sucedido, recusado com o motivo, ou envio automático desmarcado)</li>
+<li>Versão 4.01: Opções › Livros de registo online › DX CLUSTER — um spot «DX frequência indicativo comentário» enviado ao DX Cluster (ex. op0p.be porta 8000) após cada QSO recente</li>
 </ul>
 <h3>Senhas guardadas (👁)</h3>
 <p>Uma senha ou chave guardada nunca é enviada ao navegador. O botão <b>👁</b> num campo vazio «(guardada)» pede a sua <b>senha de acesso ao SWISSLOG Web</b> e depois mostra o valor guardado. 5 erros: 15 minutos de espera.</p>

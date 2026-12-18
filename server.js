@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '4.00'; // à augmenter à chaque mise à jour publiée
+const VERSION = '4.01'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-18'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -692,6 +692,10 @@ const CLUSTER_SERVERS = [{ type: 'DXC', name: 'OP0P', host: 'op0p.no-ip.org', de
 const CLUSTER_DEFAULT = { enabled: false, host: 'op0p.no-ip.org', port: 8000, call: '', commands: '', maxRows: 300, sound: false, ccModes: true, servers: CLUSTER_SERVERS, listDate: DXC_LIST.date };
 const clusterConf = () => { try { return { ...CLUSTER_DEFAULT, ...JSON.parse(fs.readFileSync(CLUSTER_FILE, 'utf8')) }; } catch (_) { return { ...CLUSTER_DEFAULT }; } };
 const cluster = new Cluster();
+// spot après un QSO (Options › Carnets de trafic en ligne › DX CLUSTER) : par la connexion du programme si c'est le même cluster et le même indicatif
+OnlineLogs.clusterWrite = (host, port, call, line) => { const c = cluster.conf || {}, base = (x) => String(x || '').toUpperCase().split('/').reduce((a, b) => (b.length > a.length ? b : a), '');
+  if (!cluster.logged || !cluster.sock || cluster.sock.destroyed || String(c.host || '').toLowerCase() !== String(host).toLowerCase() || (+c.port || 7300) !== +port || base(c.call) !== base(call)) return false;
+  return cluster.write(line); };
 // une liste enregistrée avant cette liste-ci reçoit une fois les serveurs ajoutés depuis (ceux que l'utilisateur a supprimés ne reviennent pas)
 try { if (fs.existsSync(CLUSTER_FILE)) { const c = JSON.parse(fs.readFileSync(CLUSTER_FILE, 'utf8'));
   if (Array.isArray(c.servers) && DXC_LIST.date && (c.listDate || '') < DXC_LIST.date) { const m = dxclusters.merge(c.servers, DXC_LIST.servers, c.removed || []);
@@ -806,7 +810,7 @@ setInterval(() => { try { const c = olog.conf(), L = c.lotw; if (!L.autoGet || !
   const w = setInterval(() => { if (!j.done) return; clearInterval(w); if (j.errors.some((e) => !e.call)) { const c2 = olog.conf(); c2.lotw.lastAuto = new Date(Date.now() - Math.max(1, +c2.lotw.autoHours || 6) * 3600e3 + 30 * 60e3).toISOString(); olog.writeRaw(c2); } }, 30000); w.unref();
   } catch (_) {} }, 10 * 60e3).unref();
 // Carnets de trafic en ligne : chaque nouveau QSO est envoyé (Club Log, eQSL, HamQTH, HRDLOG, QRZ, UDP) ; résultat aux navigateurs
-const UPKEY = { 'Club Log': 'clublog', HamQTH: 'hamqth', HRDLOG: 'hrdlog', 'QRZ Logbook': 'qrzcom', HAMLOG: 'hamlogeu', 'HAMLOG.ONLINE': 'hamlogonline', 'QO-100 Dx Club': 'app_swl_qo100dx' };
+const UPKEY = { 'Club Log': 'clublog', HamQTH: 'hamqth', HRDLOG: 'hrdlog', 'QRZ Logbook': 'qrzcom', HAMLOG: 'hamlogeu', 'HAMLOG.ONLINE': 'hamlogonline', 'QO-100 Dx Club': 'app_swl_qo100dx', 'DX Cluster': 'app_swl_dxspot' };
 // QSO envoyé à un carnet en ligne : <service>_qso_upload_status = Y et date (champs ADIF, comme Swisslog)
 function markUploaded(id, results, D = db) {
   const ok = results.filter((r) => r.ok && UPKEY[r.svc]), eq = results.some((r) => r.ok && r.svc === 'eQSL'); if (!ok.length && !eq) return;
@@ -3715,6 +3719,9 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/onlinelogs/share' && req.method === 'POST') { const b = JSON.parse((await readBody(req, 200)).toString('utf8') || '{}'), until = b.off ? 0 : Date.now() + 10 * 60000;
       fs.writeFileSync(OLSHARE(), JSON.stringify({ until }), { mode: 0o600 }); return send(res, 200, { share: Math.max(0, until - Date.now()) }); }
     // PC : reprendre les réglages du même carnet sur le log en ligne (mots de passe compris, de serveur à serveur ; jamais montrés au navigateur)
+    if (p === '/api/dxspot/test' && req.method === 'POST') { const b = JSON.parse((await readBody(req, 2000)).toString('utf8') || '{}'), o = OL(), s0 = o.conf().dxspot;
+      const s1 = { ...s0, host: String(b.host || s0.host || '').trim(), port: +b.port || s0.port, call: String(b.call ?? s0.call ?? '').trim() };
+      try { return send(res, 200, { ok: true, msg: await o.dxSpot(s1, {}, o.myCall, true) }); } catch (e) { return send(res, 200, { ok: false, msg: e.message }); } }
     if (p === '/api/onlinelogs/journal' && req.method === 'GET') { if (!Array.isArray(OLJ)) { OLJ = readJson(OLJ_FILE()); if (!Array.isArray(OLJ)) OLJ = []; } const c = u.searchParams.get('carnet'); return send(res, 200, { winpc: WINPC, items: OLJ.filter((x) => !c || x.carnet === c).slice(-300).reverse() }); }
     if (p === '/api/onlinelogs/fromserver' && req.method === 'POST') {
       if (!dbName) return send(res, 409, { error: 'Ouvrez d’abord un carnet' });

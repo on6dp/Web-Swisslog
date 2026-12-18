@@ -420,6 +420,9 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <h3>11. UDP (facoltativo)</h3>
 <p>Scheda <b>UDP</b>: rinvia ogni QSO a un altro programma (formato N1MM XML o ADIF), <b>Indirizzo IP</b> e <b>Porta</b>. Sul log online i pacchetti partono dal server (127.0.0.1 = il server stesso).</p>
 
+<h3>DX Cluster: uno spot dopo ogni QSO (facoltativo)</h3>
+<p>Scheda <b>DX CLUSTER</b>: spuntate <b>«Invia uno spot al DX Cluster dopo ogni QSO»</b>, <b>Indirizzo del DX Cluster</b> (es. <code>op0p.be</code>) e <b>Porta</b> (es. <code>8000</code>), <b>🧪 Prova la connessione</b>, poi <b>✔ OK</b>. <b>Nominativo di accesso</b> vuoto = il nominativo del QSO (ON6DP, OP0P, OR0L…). <b>Commento dello spot</b>: <code>{mode} {rst_rcvd}</code> per default (es. «FT8 -12»). Solo i QSO recenti (15 minuti per default) vengono spottati, mai un’importazione o una sincronizzazione, e non due volte lo stesso nominativo sulla stessa banda in 30 minuti. Su un PC collegato al log online lasciatelo non spuntato: è il log online che invia lo spot.</p>
+
 <h3>12. Un nuovo PC collegato al log online</h3>
 <ol>
 <li>Installate <b>SWISSLOG Web</b> sul PC (<b>SWISSLOG-Web-Setup-….exe</b>, o il bollino 🔔 Nuova versione).</li>
@@ -627,6 +630,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li>Versione 3.98: LoTW occupato — pausa di 20 minuti senza nuove richieste (ora indicata)</li>
 <li>Versione 3.99: guida — nuovo capitolo 23 «Avvio passo per passo» (log online, chiavi, nuovo PC, contest) con gli errori più frequenti e la loro soluzione; pulsante ❓ Aiuto passo per passo in Opzioni › Registri online</li>
 <li>Versione 4.00: eQSL — dopo un invio automatico riuscito viene spuntato «eQSL inviato» (prima nulla lo indicava); Opzioni › Registri online › 📜 Registro degli invii: ogni invio, servizio per servizio (riuscito, rifiutato con il motivo, o invio automatico non spuntato)</li>
+<li>Versione 4.01: Opzioni › Registri online › DX CLUSTER — uno spot «DX frequenza nominativo commento» inviato al DX Cluster (es. op0p.be porta 8000) dopo ogni QSO recente</li>
 </ul>
 <h3>Password salvate (👁)</h3>
 <p>Una password o una chiave salvata non viene mai inviata al browser. Il pulsante <b>👁</b> su un campo vuoto «(salvata)» chiede la <b>password di accesso a SWISSLOG Web</b>, poi mostra il valore salvato. 5 errori: 15 minuti di attesa.</p>

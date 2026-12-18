@@ -420,6 +420,9 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <h3>11. UDP (optioneel)</h3>
 <p>Tabblad <b>UDP</b>: stuurt elk QSO door naar een ander programma (formaat N1MM XML of ADIF), <b>IP-adres</b> en <b>Poort</b>. Op de online log vertrekken de pakketten van de server (127.0.0.1 = de server zelf).</p>
 
+<h3>DX-cluster: een spot na elk QSO (optioneel)</h3>
+<p>Tabblad <b>DX CLUSTER</b>: vink <b>„Na elk QSO een spot naar de DX-cluster sturen”</b> aan, <b>Adres van de DX-cluster</b> (bv. <code>op0p.be</code>) en <b>Poort</b> (bv. <code>8000</code>), <b>🧪 Verbinding testen</b>, dan <b>✔ OK</b>. Lege <b>Aanmeldroepnaam</b> = de roepnaam van het QSO (ON6DP, OP0P, OR0L…). <b>Spotcommentaar</b>: standaard <code>{mode} {rst_rcvd}</code> (bv. „FT8 -12”). Alleen recente QSO’s (standaard 15 minuten) worden gespot, nooit een import of synchronisatie, en niet twee keer dezelfde roepnaam op dezelfde band binnen 30 minuten. Op een pc gekoppeld aan de online log uitgevinkt laten: de online log stuurt de spot.</p>
+
 <h3>12. Een nieuwe pc gekoppeld aan de online log</h3>
 <ol>
 <li>Installeer <b>SWISSLOG Web</b> op de pc (<b>SWISSLOG-Web-Setup-….exe</b>, of de badge 🔔 Nieuwe versie).</li>
@@ -627,6 +630,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li>Versie 3.98: LoTW bezet — 20 minuten pauze zonder nieuwe aanvragen (tijd vermeld)</li>
 <li>Versie 3.99: handleiding — nieuw hoofdstuk 23 „Stap voor stap” (online logboeken, sleutels, nieuwe pc, contests) met de meest voorkomende fouten en hun oplossing; knop ❓ Hulp stap voor stap in Opties › Online logboeken</li>
 <li>Versie 4.00: eQSL — na een geslaagde automatische upload wordt „eQSL verzonden” aangevinkt (vroeger toonde niets het); Opties › Online logboeken › 📜 Uploadlogboek: elke upload, dienst per dienst (geslaagd, geweigerd met de reden, of automatisch uploaden uitgevinkt)</li>
+<li>Versie 4.01: Opties › Online logboeken › DX CLUSTER — een spot „DX frequentie roepnaam commentaar” naar de DX-cluster (bv. op0p.be poort 8000) na elk recent QSO</li>
 </ul>
 <h3>Opgeslagen wachtwoorden (👁)</h3>
 <p>Een opgeslagen wachtwoord of sleutel wordt nooit naar de browser gestuurd. De knop <b>👁</b> op een leeg veld „(opgeslagen)” vraagt uw <b>SWISSLOG Web-aanmeldwachtwoord</b> en toont daarna de opgeslagen waarde. 5 fouten: 15 minuten wachten.</p>

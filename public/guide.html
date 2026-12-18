@@ -420,6 +420,9 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <h3>11. UDP (facultatif)</h3>
 <p>Onglet <b>UDP</b> : renvoie chaque QSO à un autre programme (format N1MM XML ou ADIF), <b>Adresse IP</b> et <b>Port</b>. Sur le log en ligne, les paquets partent du serveur (127.0.0.1 = le serveur lui-même).</p>
 
+<h3>DX Cluster : un spot après chaque QSO (facultatif)</h3>
+<p>Onglet <b>DX CLUSTER</b> : cochez <b>« Envoyer un spot au DX Cluster après chaque QSO »</b>, <b>Adresse du DX Cluster</b> (ex. <code>op0p.be</code>) et <b>Port</b> (ex. <code>8000</code>), <b>🧪 Tester la connexion</b>, puis <b>✔ OK</b>. <b>Indicatif de connexion</b> vide = l’indicatif du QSO (ON6DP, OP0P, OR0L…). <b>Commentaire du spot</b> : par défaut <code>{mode} {rst_rcvd}</code> (ex. « FT8 -12 »). Seuls les QSO récents (15 minutes par défaut) sont spottés, jamais un import ni une synchronisation, et pas deux fois le même indicatif sur la même bande en 30 minutes. Sur un PC relié au log en ligne, laissez-le décoché : le log en ligne envoie le spot.</p>
+
 <h3>12. Un nouveau PC relié au log en ligne</h3>
 <ol>
 <li>Installez <b>SWISSLOG Web</b> sur le PC (<b>SWISSLOG-Web-Setup-….exe</b>, ou la pastille 🔔 Nouvelle version).</li>
@@ -628,6 +631,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li>Version 3.98 : LoTW occupé — pause de 20 minutes sans nouvelle demande (heure indiquée)</li>
 <li>Version 3.99 : guide — nouveau chapitre 23 « Mise en route pas à pas » (carnets en ligne, clés, nouveau PC, contests) avec les erreurs les plus fréquentes et leur solution ; bouton ❓ Aide pas à pas dans Options › Carnets de trafic en ligne</li>
 <li>Version 4.00 : eQSL — après un envoi automatique réussi, la case « eQSL envoyé » est cochée (avant, rien ne le montrait) ; Options › Carnets de trafic en ligne › 📜 Journal des envois : chaque envoi, service par service (réussi, refusé avec la raison, ou envoi automatique décoché)</li>
+<li>Version 4.01 : Options › Carnets de trafic en ligne › DX CLUSTER — un spot « DX fréquence indicatif commentaire » envoyé au DX Cluster (ex. op0p.be port 8000) après chaque QSO récent</li>
 </ul>
 <h3>Mots de passe enregistrés (👁)</h3>
 <p>Un mot de passe ou une clé déjà enregistré(e) n’est jamais envoyé(e) au navigateur. Le bouton <b>👁</b> sur un champ vide « (enregistré) » demande votre <b>mot de passe de connexion à SWISSLOG Web</b>, puis affiche la valeur enregistrée. 5 erreurs : 15 minutes d’attente.</p>

@@ -420,6 +420,9 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <h3>11. UDP (optional)</h3>
 <p>Register <b>UDP</b>: leitet jedes QSO an ein anderes Programm weiter (Format N1MM XML oder ADIF), <b>IP-Adresse</b> und <b>Port</b>. Im Online-Log gehen die Pakete vom Server aus (127.0.0.1 = der Server selbst).</p>
 
+<h3>DX-Cluster: ein Spot nach jedem QSO (optional)</h3>
+<p>Register <b>DX CLUSTER</b>: <b>„Nach jedem QSO einen Spot an den DX-Cluster senden“</b> ankreuzen, <b>Adresse des DX-Clusters</b> (z. B. <code>op0p.be</code>) und <b>Port</b> (z. B. <code>8000</code>), <b>🧪 Verbindung testen</b>, dann <b>✔ OK</b>. Leeres <b>Anmelde-Rufzeichen</b> = das Rufzeichen des QSOs (ON6DP, OP0P, OR0L…). <b>Spot-Kommentar</b>: standardmäßig <code>{mode} {rst_rcvd}</code> (z. B. „FT8 -12“). Nur neue QSOs (standardmäßig 15 Minuten) werden gespottet, nie ein Import oder eine Synchronisation, und nicht zweimal dasselbe Rufzeichen auf demselben Band in 30 Minuten. Auf einem mit dem Online-Log verbundenen PC abgehakt lassen: Das Online-Log sendet den Spot.</p>
+
 <h3>12. Ein neuer PC, verbunden mit dem Online-Log</h3>
 <ol>
 <li><b>SWISSLOG Web</b> auf dem PC installieren (<b>SWISSLOG-Web-Setup-….exe</b> oder das Abzeichen 🔔 Neue Version).</li>
@@ -627,6 +630,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li>Version 3.98: LoTW belegt — 20 Minuten Pause ohne neue Anfrage (Uhrzeit angezeigt)</li>
 <li>Version 3.99: Anleitung — neues Kapitel 23 „Schritt für Schritt“ (Online-Logbücher, Schlüssel, neuer PC, Contests) mit den häufigsten Fehlern und ihrer Behebung; Schaltfläche ❓ Hilfe Schritt für Schritt in Optionen › Online-Logbücher</li>
 <li>Version 4.00: eQSL — nach einem erfolgreichen automatischen Upload wird „eQSL gesendet“ angekreuzt (vorher zeigte nichts es an); Optionen › Online-Logbücher › 📜 Upload-Protokoll: jeder Upload, Dienst für Dienst (erfolgreich, abgelehnt mit Grund, oder automatischer Upload abgehakt)</li>
+<li>Version 4.01: Optionen › Online-Logbücher › DX CLUSTER — ein Spot „DX Frequenz Rufzeichen Kommentar“ an den DX-Cluster (z. B. op0p.be Port 8000) nach jedem neuen QSO</li>
 </ul>
 <h3>Gespeicherte Passwörter (👁)</h3>
 <p>Ein gespeichertes Passwort oder ein Schlüssel wird nie an den Browser gesendet. Die Schaltfläche <b>👁</b> auf einem leeren Feld „(gespeichert)“ fragt nach Ihrem <b>SWISSLOG-Web-Anmeldepasswort</b> und zeigt dann den gespeicherten Wert. 5 Fehler: 15 Minuten Wartezeit.</p>
