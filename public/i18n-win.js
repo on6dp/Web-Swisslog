@@ -2383,6 +2383,9 @@ Object.assign(I18N_WIN, {
   "Une synchronisation par carnet : ouvrez un autre carnet (Fichier › Ouvre la base de données) pour régler la sienne.": ["One synchronisation per logbook: open another logbook (File › Open database) to set up its own.", "Eine Synchronisation pro Logbuch: öffnen Sie ein anderes Logbuch (Datei › Datenbank öffnen), um seine einzurichten.", "Una sincronización por libro: abra otro libro (Archivo › Abrir base de datos) para configurar la suya.", "Una sincronizzazione per registro: aprite un altro registro (File › Apri database) per impostare la sua.", "Uma sincronização por diário: abra outro diário (Ficheiro › Abrir base de dados) para configurar a dele.", "Eén synchronisatie per logboek: open een ander logboek (Bestand › Database openen) om de zijne in te stellen."],
   "Déjà active pour": ["Already active for", "Bereits aktiv für", "Ya activa para", "Già attiva per", "Já ativa para", "Al actief voor"],
 });
+Object.assign(I18N_WIN, {
+  "Enregistre les réglages puis teste la connexion de chaque ligne": ["Saves the settings then tests the connection of each line", "Speichert die Einstellungen und testet dann die Verbindung jeder Zeile", "Guarda los ajustes y prueba la conexión de cada línea", "Salva le impostazioni e prova la connessione di ogni riga", "Guarda as definições e testa a ligação de cada linha", "Slaat de instellingen op en test de verbinding van elke regel"],
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire
