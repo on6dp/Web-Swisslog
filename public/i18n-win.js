@@ -2395,6 +2395,10 @@ Object.assign(I18N_WIN, {
   "Nouvelle valeur :": ["New value:", "Neuer Wert:", "Nuevo valor:", "Nuovo valore:", "Novo valor:", "Nieuwe waarde:"],
   "choisissez le champ et sa nouvelle valeur.": ["choose the field and its new value.", "Feld und neuen Wert wählen.", "elija el campo y su nuevo valor.", "scegliete il campo e il nuovo valore.", "escolha o campo e o novo valor.", "kies het veld en de nieuwe waarde."],
 });
+Object.assign(I18N_WIN, {
+  "Aide pas à pas": ["Step-by-step help", "Hilfe Schritt für Schritt", "Ayuda paso a paso", "Aiuto passo per passo", "Ajuda passo a passo", "Hulp stap voor stap"],
+  "Guide : chaque service pas à pas, nouveau PC, erreurs fréquentes et leur solution": ["Guide: each service step by step, new PC, common mistakes and how to fix them", "Anleitung: jeder Dienst Schritt für Schritt, neuer PC, häufige Fehler und ihre Behebung", "Guía: cada servicio paso a paso, nuevo PC, errores frecuentes y su solución", "Guida: ogni servizio passo per passo, nuovo PC, errori frequenti e soluzione", "Guia: cada serviço passo a passo, novo PC, erros frequentes e a sua solução", "Handleiding: elke dienst stap voor stap, nieuwe pc, veelvoorkomende fouten en hun oplossing"],
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire

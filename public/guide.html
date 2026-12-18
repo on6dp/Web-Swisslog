@@ -52,7 +52,8 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <a href="#comptes">20. Inscription et comptes</a>
 <a href="#pcsync">21. Synchronisation avec Swisslog (PC)</a>
 <a href="#urlink">22. Synchronisation avec Ultimate Remote</a>
-<a href="#recent">23. Autres fonctions</a>
+<a href="#pasapas">23. Pas à pas : carnets en ligne, nouveau PC</a>
+<a href="#recent">24. Autres fonctions</a>
 </nav>
 <main>
 <h1>Guide de l'utilisateur</h1>
@@ -337,7 +338,196 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <p>La fenêtre montre la date de la dernière relève et le nombre de QSO relevés. Les modifications et suppressions de QSO déjà relevés ne sont pas relayées. Cette clé est distincte de celle du programme du PC (chapitre 21) : l’une ne dérange pas l’autre. <b>Nouvelle clé</b> désactive l’ancienne ; <b>Supprimer la clé</b> arrête la relève.</p>
 <h3>Ultimate Remote → ce log</h3>
 <p><b>Options › Interface Modes Numériques › WSJT-X / JTDX / JTDX-ON / MSHV / JS8Call Réglages UDP</b>, cadre « SEULEMENT les requêtes de mise en log de QSO » : un emplacement <b>Actif</b> sur un port libre (ex. <b>2238</b>). Dans Ultimate Remote, onglet <b>UDP</b> de la configuration : adresse <code>127.0.0.1</code> (même serveur), port 2238, format « WSJT-X Logged ADIF », et vos indicatifs dans <b>Indicatifs</b> (ex. <code>ON6DP OP0P</code>). Un QSO revenu ainsi dans ce log n’est pas recopié une seconde fois dans Ultimate Remote.</p>
-<h2 id="recent">23. Autres fonctions</h2>
+<h2 id="pasapas">23. Mise en route pas à pas : carnets en ligne, clés et nouveau PC</h2>
+<p>Ce chapitre reprend, dans l’ordre, tout ce qu’il faut régler pour que chaque QSO parte vers Club Log, eQSL, LoTW, QRZ, HAMLOG… et pour qu’un nouveau PC travaille avec le log en ligne. Le chapitre 12 donne le détail de chaque service.</p>
+<p class="note"><b>Avant de commencer.</b> Un mot de passe, une clé API ou un token vaut une clé de maison : ne le montrez jamais (capture d’écran, e-mail, forum, conversation avec une IA). Dans SWISSLOG Web, il reste sur le serveur et s’affiche ●●●●●● ; 👁 montre ce que vous tapez, 🗑 efface la valeur enregistrée. <b>Rien n’est enregistré sans ✔ OK</b> en bas de la fenêtre. Si une clé a été vue, révoquez-la sur le site et créez-en une autre.</p>
+
+<h3>1. Le principe : un jeu de comptes par carnet</h3>
+<ol>
+<li>Ouvrez le carnet à régler : <b>Fichier › Ouvre la base de données</b> (ex. ON6DP). Son nom et son indicatif sont rappelés en haut de la fenêtre des réglages.</li>
+<li><b>Options › Carnets de trafic en ligne</b> : un onglet par service (CLUBLOG, eQSL, HAMLOG.EU, HAMLOG.ONLINE, HAMQTH, HAM365 / HRDLOG, QRZ, QO-100 DX CLUB, UDP).</li>
+<li>Dans chaque onglet utilisé : remplissez les champs, cochez <b>« Télécharger les QSO automatiquement lors de leur sauvegarde »</b>, puis <b>✔ OK</b>.</li>
+<li>Recommencez pour chaque carnet (OP0P, OR0L…). Un carnet sans réglages n’envoie rien : les QSO d’OR0L ne partent jamais avec les comptes d’ON6DP.</li>
+<li>Pour gagner du temps : <b>📋 Reprendre les réglages du carnet</b> copie ceux d’un autre carnet (envois automatiques décochés) ; adaptez indicatif, pseudo, clés, puis recochez les envois et <b>OK</b>.</li>
+</ol>
+<p>Réglez tout <b>une fois sur le log en ligne</b> (ex. swisslog.on6dp.be) : c’est lui qui envoie les QSO. Les PC reprennent ensuite ces réglages (point 12).</p>
+
+<h3>2. Club Log</h3>
+<ol>
+<li>Sur <b>clublog.org</b>, connecté : <b>Settings › API › Create token</b>. Le token (cl_…) n’est affiché qu’une fois : copiez-le.</li>
+<li>Onglet <b>CLUBLOG</b> : collez-le dans <b>Token Club Log (cl_…)</b>, indiquez l’<b>Indicatif du compte Club Log</b> (ex. OR0L).</li>
+<li>Cochez l’envoi automatique, <b>OK</b>, puis <b>🧪 Tester le Token Club Log</b>.</li>
+<li>Pour envoyer les QSO déjà faits : <b>Outils › Club Log › Télécharger le log</b>.</li>
+</ol>
+
+<h3>3. eQSL</h3>
+<ol>
+<li>Sur <b>eQSL.cc › My Profile</b>, notez le <b>QTH Nickname</b> exactement (majuscules comprises, ex. ON6DP_HomeQTH).</li>
+<li>Onglet <b>eQSL › Configuration eQSL</b> : <b>Utilisateur (indicatif)</b>, <b>Mot de passe</b> du site eQSL, <b>Surnom du QTH</b> ; <b>✔ OK</b>.</li>
+<li>Cochez l’envoi automatique et <b>OK</b>.</li>
+<li>Confirmations et QSO déjà faits : <b>Outils › Synchronisation eQSL</b>, onglet <b>Traitement</b>, <b>Démarrer sync</b>.</li>
+</ol>
+
+<h3>4. LoTW (TQSL)</h3>
+<ol>
+<li>Installez <b>TQSL</b> (site de l’ARRL) sur le PC. Demandez le certificat de l’indicatif (<b>Callsign Certificates</b> dans TQSL), puis chargez le fichier <code>.tq6</code> reçu de l’ARRL.</li>
+<li>Dans TQSL, créez un <b>lieu de station</b> par indicatif (<b>Station Locations</b>) avec le <b>bon locator</b> : ex. ON6DP_HomeQTH en JO20SM, OR0L_HomeQTH en JO20RP.</li>
+<li>Dans SWISSLOG Web : <b>Outils › Synchronisation LOTW</b>, onglet <b>Configuration</b> : <b>Utilisateur LoTW (indicatif)</b>, <b>Mot de passe</b> du site LoTW, <b>Lieux de station LoTW</b> (un par ligne, écrits comme dans TQSL). <b>Mot de passe du certificat TQSL</b> : seulement si votre certificat en a un.</li>
+<li><b>Log en ligne</b> : TQSL doit être sur le serveur avec vos certificats. L’administrateur installe <code>trustedqsl</code> et <code>xvfb</code>, puis copie le dossier <code>TrustedQSL</code> du PC (certificats, clés, <code>station_data</code>) dans <code>/opt/on6dp-log/data/tqsl</code> (chapitre 12). <b>À refaire après chaque nouveau certificat ou nouveau lieu de station.</b></li>
+<li><b>Version PC</b> : TQSL utilise directement le dossier TrustedQSL de votre compte Windows ; le champ <b>TQSL</b> donne le chemin de <code>tqsl.exe</code>.</li>
+<li>Onglet <b>Traitement</b> : <b>Exporter les QSOs › Signer les QSOs › Téléchargement vers LOTW › Statut d’actualisation</b> (cette dernière étape coche « LOTW envoyé »), et <b>Obtenir les QSOs LOTW</b> pour les confirmations.</li>
+<li>Le <b>Mon locator</b> des QSO doit être celui du lieu de station. Sinon : sélectionnez les QSO, <b>Fonctions › Edite › Modifie les QSO’s sélectionnés</b>, champ <b>my_grid</b>.</li>
+</ol>
+
+<h3>5. HAMLOG.EU</h3>
+<ol>
+<li>Onglet <b>HAMLOG.EU</b> : une ligne par indicatif (<b>Callsign</b> + <b>Mot de passe</b> de votre compte hamlog.eu).</li>
+<li>Cochez l’envoi automatique, puis <b>🧪 Tester la connexion</b> (il enregistre d’abord les réglages) et <b>OK</b>.</li>
+<li>QSO déjà faits : <b>Outils › HAMLOG.EU › Télécharger le log</b>.</li>
+</ol>
+
+<h3>6. HAMLOG.ONLINE (sans mot de passe)</h3>
+<ol>
+<li>Onglet <b>HAMLOG.ONLINE › 🔗 Associer à mon compte HAMLOG.ONLINE</b> : un code s’affiche (10 minutes).</li>
+<li><b>🌐 Ouvrir hamlog.online</b>, connexion avec l’application <b>WWPass Key</b>, cochez vos indicatifs, approuvez.</li>
+<li>L’onglet passe au vert ; cochez l’envoi automatique et <b>OK</b>. <b>🧪 Tester la connexion</b> vérifie l’association.</li>
+</ol>
+
+<h3>7. HamQTH</h3>
+<ol>
+<li>Onglet <b>HAMQTH</b> : <b>Indicatif</b> et <b>Mot de passe</b> de votre compte hamqth.com (ou une clé <code>hqk_…</code> de <b>HamQTH › Apps and API keys</b>, à la place du mot de passe).</li>
+<li><b>🧪 Tester</b>, cochez l’envoi automatique, <b>OK</b>.</li>
+</ol>
+
+<h3>8. HAM365 / HRDLOG</h3>
+<ol>
+<li>Onglet <b>HAM365 / HRDLOG</b> : <b>Nom d’utilisateur</b> et <b>Code d’Upload</b>. Le code d’upload est envoyé par e-mail à l’inscription : <b>ce n’est pas le mot de passe du site</b>.</li>
+<li>Option : <b>Statut sur l’air</b> (fréquence et mode envoyés quand le transceiver est relié). Cochez l’envoi automatique, <b>OK</b>.</li>
+</ol>
+
+<h3>9. QRZ Logbook</h3>
+<ol>
+<li>L’envoi demande un abonnement QRZ. Sur <b>qrz.com › Logbook › Settings</b>, copiez la <b>clé API</b> du logbook (une par indicatif).</li>
+<li>Onglet <b>QRZ</b> : une ligne par indicatif (<b>Callsign</b> + <b>API Key</b>), <b>OK</b>, puis <b>🧪 Tester les clés QRZ</b> (logbook trouvé et nombre de QSO).</li>
+</ol>
+
+<h3>10. QO-100 Dx Club</h3>
+<ol>
+<li>Sur <b>qo100dx.club › Profile › API key</b>, copiez la clé.</li>
+<li>Onglet <b>QO-100 DX CLUB</b> : <b>Clé API QO-100 Dx Club</b>, <b>OK</b>, puis <b>🧪 Tester la clé</b>. Seuls les QSO via QO-100 partent.</li>
+</ol>
+
+<h3>11. UDP (facultatif)</h3>
+<p>Onglet <b>UDP</b> : renvoie chaque QSO à un autre programme (format N1MM XML ou ADIF), <b>Adresse IP</b> et <b>Port</b>. Sur le log en ligne, les paquets partent du serveur (127.0.0.1 = le serveur lui-même).</p>
+
+<h3>12. Un nouveau PC relié au log en ligne</h3>
+<ol>
+<li>Installez <b>SWISSLOG Web</b> sur le PC (<b>SWISSLOG-Web-Setup-….exe</b>, ou la pastille 🔔 Nouvelle version).</li>
+<li>Sur le <b>log en ligne</b> : <b>Fichier › Programmes externes (API)…</b>, un nom (ex. « PC OP0P-2 »), <b>🔑 Créer une clé</b>, <b>Copier</b>. Elle n’est affichée qu’une fois : une clé par PC.</li>
+<li>Sur le <b>PC</b> : <b>Fichier › Synchroniser avec un SWISSLOG Web en ligne…</b> : <b>Adresse</b> (ex. https://swisslog.on6dp.be), collez la <b>clé</b>, une ligne par carnet (ON6DP ↔ ON6DP, OP0P ↔ OP0P, OR0L ↔ OR0L…), cochez <b>Synchronisation automatique active</b>, <b>🧪 Tester</b>, <b>✔ OK</b>. Le premier passage d’un gros log prend quelques minutes.</li>
+<li>Sur le <b>log en ligne</b> : <b>Options › Carnets de trafic en ligne › 🔓 Autoriser le PC (10 min)</b>.</li>
+<li>Dans les 10 minutes, sur le <b>PC</b>, pour chaque carnet : ouvrez-le (<b>Fichier › Ouvre la base de données</b>), <b>Options › Carnets de trafic en ligne › ⬇ Reprendre les réglages du serveur › Oui</b>. Mots de passe, clés, réglages LoTW et eQSL et association HAMLOG.ONLINE sont recopiés ; le chemin de TQSL du PC est gardé.</li>
+<li>Sur le PC, les envois automatiques restent <b>décochés</b> : c’est le log en ligne qui envoie les QSO, une seule fois. Ne les recochez pas.</li>
+<li>Faites un QSO d’essai sur le PC : il apparaît sur le log en ligne puis sur les autres PC en quelques secondes, et part vers les carnets en ligne.</li>
+</ol>
+<p><b>En déplacement</b> : saisissez vos QSO sur le log en ligne (téléphone, tablette, autre PC), dans le bon carnet. Ils partent tout de suite vers les carnets en ligne, et OP0P, OP0P-2… les reçoivent en quelques secondes, ou à leur prochain démarrage s’ils sont éteints.</p>
+<p>Pour relier aussi <b>Swisslog 5</b> (Windows), voir le chapitre 21 : une synchronisation par carnet.</p>
+
+<h3>13. Contests : les QSO dans le carnet</h3>
+<ol>
+<li>Ouvrez le carnet de l’indicatif du contest (ex. OR0L) <b>avant</b> le contest, et gardez-le ouvert.</li>
+<li><b>Contest › Nouveau log de contest…</b> (ou <b>Configuration du log de contest…</b>) : cochez <b>« Copier aussi chaque QSO dans le carnet de trafic ouvert »</b> pour une copie immédiate de chaque QSO.</li>
+<li>Sinon, à la fin : <b>Contest › Copier les QSO du contest dans le carnet de trafic</b> (seulement ceux pas encore copiés, doublons sautés).</li>
+<li>Les QSO copiés partent vers les carnets en ligne et se synchronisent avec les PC ; le log de contest lui-même reste sur l’appareil où il a été créé.</li>
+</ol>
+
+
+<h3>14. Les erreurs les plus fréquentes et comment les corriger</h3>
+<p>Le plus souvent, un QSO qui ne part pas vient d’un réglage oublié, d’un mauvais carnet ouvert ou d’un mot de passe mis à la place d’une clé. Cherchez votre cas ci-dessous.</p>
+
+<h3>14.1 Partout</h3>
+<table>
+<tr><th>Erreur de l’OM</th><th>Ce qu’on voit</th><th>Comment corriger</th></tr>
+<tr><td>Champs remplis, test réussi, mais <b>✔ OK</b> pas cliqué</td><td>Rien ne part ; à la réouverture, les champs sont vides</td><td>Refaites la saisie et terminez toujours par <b>✔ OK</b> en bas de la fenêtre.</td></tr>
+<tr><td>Envoi automatique pas coché</td><td>Les QSO restent sans la marque « envoyé »</td><td>Cochez <b>« Télécharger les QSO automatiquement… »</b> dans l’onglet, <b>OK</b>. Pour les QSO déjà faits : <b>Outils › [service] › Télécharger le log</b>.</td></tr>
+<tr><td>Réglages faits dans un autre carnet que celui des QSO</td><td>« e-mail, mot de passe ou clé API manquant », ou rien ne part pour OP0P / OR0L</td><td>Regardez le nom du carnet en haut de la fenêtre des réglages ; ouvrez le bon carnet et réglez-le (ou <b>📋 Reprendre les réglages du carnet</b> puis adaptez l’indicatif).</td></tr>
+<tr><td>Réglages copiés d’un autre carnet sans changer l’indicatif</td><td>Les QSO d’OR0L arrivent dans le log ON6DP de Club Log, QRZ…</td><td>Dans chaque onglet, mettez l’indicatif, le pseudo et les clés du bon compte. Les QSO mal placés sont à supprimer sur le site concerné.</td></tr>
+<tr><td>Mot de passe du site mis à la place de la clé (ou l’inverse)</td><td>« refusé », « invalid key », « login failed »</td><td>Chaque service a son code : token Club Log, clé API QRZ, code d’upload HRDLOG, clé QO-100… (points 2 à 10). Collez la clé sans espace avant ni après.</td></tr>
+<tr><td>Plusieurs essais avec un mauvais mot de passe</td><td>L’envoi automatique s’est décoché tout seul</td><td>C’est voulu, pour que le site ne bloque pas le compte : corrigez, <b>🧪 Testez</b>, recochez l’envoi, <b>OK</b>.</td></tr>
+<tr><td>Clé ou mot de passe montré sur une capture d’écran, un e-mail, un forum</td><td>—</td><td>Révoquez-la tout de suite sur le site, créez-en une nouvelle et collez-la ; 🗑 efface l’ancienne.</td></tr>
+<tr><td>QSO arrivé dans le mauvais carnet (ex. OR0L dans ON6DP)</td><td>Avertissement « autre indicatif que celui du carnet »</td><td>Cliquez <b>Déplacer</b> ; sinon sélectionnez-les et <b>Fonctions › Supprime › Déplacer les QSOs sélectionnés vers un autre carnet…</b> S’ils sont déjà partis sur un site, supprimez-les là-bas aussi.</td></tr>
+<tr><td>Heure du PC fausse, ou heure locale au lieu de l’UTC</td><td>Les confirmations LoTW / eQSL / Club Log ne correspondent pas</td><td>Mettez l’horloge de Windows à l’heure automatique ; corrigez les QSO par <b>Fonctions › Edite › Modifie les QSO’s sélectionnés</b>.</td></tr>
+<tr><td>QSO anciens déjà présents sur les sites mais sans la marque « envoyé »</td><td>Le programme veut les renvoyer</td><td><b>Fonctions › Place l’indicateur « envoyé » des carnets en ligne</b> : marque sans rien renvoyer.</td></tr>
+<tr><td>QSO supprimé dans SWISSLOG Web</td><td>Il reste sur LoTW, eQSL, Club Log… et sur les autres PC</td><td>Les suppressions ne sont pas transmises : supprimez-le aussi sur chaque site (LoTW ne permet pas de supprimer) et sur chaque PC.</td></tr>
+</table>
+
+<h3>14.2 Club Log</h3>
+<table>
+<tr><th>Erreur de l’OM</th><th>Ce qu’on voit</th><th>Comment corriger</th></tr>
+<tr><td>Ancienne clé API ou mot de passe Club Log au lieu du <b>token</b></td><td>Envoi refusé</td><td>Créez un token (<b>Settings › API › Create token</b>), collez-le dans <b>Token Club Log (cl_…)</b>, <b>OK</b>, <b>🧪 Tester le Token Club Log</b>.</td></tr>
+<tr><td>Token copié à moitié ou perdu (il n’est affiché qu’une fois)</td><td>Token refusé</td><td>Révoquez-le sur Club Log et créez-en un autre.</td></tr>
+<tr><td><b>Indicatif du compte Club Log</b> vide ou d’un autre carnet</td><td>QSO refusés ou dans le mauvais log Club Log</td><td>Mettez l’indicatif exact du log Club Log de ce carnet (OP0P pour OP0P…).</td></tr>
+<tr><td>Envoi de tout un gros log plusieurs fois</td><td>« limite atteinte » (Club Log : 10 000 envois par jour)</td><td>Attendez minuit UTC ; seuls les QSO pas encore envoyés repartent.</td></tr>
+</table>
+
+<h3>14.3 eQSL</h3>
+<table>
+<tr><th>Erreur de l’OM</th><th>Ce qu’on voit</th><th>Comment corriger</th></tr>
+<tr><td><b>Surnom du QTH</b> écrit autrement que sur eQSL (majuscules, tiret, espace)</td><td>QTH Nickname non reconnu</td><td>Recopiez-le exactement depuis <b>eQSL.cc › My Profile</b> (pas « My Accounts »).</td></tr>
+<tr><td>Utilisateur différent de l’indicatif du compte eQSL</td><td>Utilisateur ou mot de passe refusé</td><td><b>Utilisateur</b> = l’indicatif du compte eQSL (ex. OR0L), mot de passe du site eQSL.</td></tr>
+<tr><td>QSO en dehors des dates du profil eQSL</td><td>QSO refusés par eQSL</td><td>Sur eQSL.cc, élargissez les dates du profil (QTH) ou créez un profil pour cette période.</td></tr>
+<tr><td>Synchronisation lancée trop souvent</td><td>eQSL ne répond pas tout de suite</td><td>eQSL demande au moins 30 secondes entre deux demandes : laissez finir.</td></tr>
+</table>
+
+<h3>14.4 LoTW et TQSL</h3>
+<table>
+<tr><th>Erreur de l’OM</th><th>Ce qu’on voit</th><th>Comment corriger</th></tr>
+<tr><td>Certificat ou lieu de station créé sur un PC mais pas copié sur le serveur</td><td>« station location not found », TQSL code 10</td><td>Recopiez le dossier <code>TrustedQSL</code> du PC dans <code>/opt/on6dp-log/data/tqsl</code> sur le serveur (point 4), après chaque nouveau certificat ou lieu.</td></tr>
+<tr><td>Nom du lieu de station mal écrit dans <b>Lieux de station LoTW</b></td><td>Lieu introuvable, aucun QSO choisi</td><td>Écrivez-le comme dans TQSL (ex. OR0L_HomeQTH) ; l’indicatif avant « _ » choisit les QSO de ce lieu.</td></tr>
+<tr><td>Locator du lieu de station différent du <b>Mon locator</b> des QSO</td><td>TQSL refuse de signer (locator différent)</td><td>Corrigez <b>my_grid</b> des QSO (<b>Fonctions › Edite › Modifie les QSO’s sélectionnés</b>) ou le lieu de station dans TQSL, selon celui qui est faux.</td></tr>
+<tr><td>Mot de passe du site LoTW et mot de passe du certificat confondus</td><td>Connexion LoTW refusée, ou TQSL ne signe pas</td><td><b>Mot de passe</b> = celui du site LoTW (confirmations) ; <b>Mot de passe du certificat TQSL</b> = seulement si vous en avez mis un au certificat, sinon laissez vide.</td></tr>
+<tr><td>Certificat expiré, ou QSO avant la date de début du certificat</td><td>TQSL refuse ces QSO</td><td>Renouvelez le certificat dans TQSL ; pour des QSO plus anciens, demandez un certificat qui couvre ces dates.</td></tr>
+<tr><td>QSO faits avec un autre indicatif (ex. F/ON6DP, ON6DP/MM, OR0L) signés avec le certificat ON6DP</td><td>Refusés ou mal attribués</td><td>Un indicatif différent demande son propre certificat et son propre lieu de station.</td></tr>
+<tr><td>Plusieurs PC ou programmes (Swisslog 5, autre PC, log en ligne) qui relèvent LoTW en même temps</td><td>« Page Request Limit », LoTW occupé</td><td>Une seule demande à la fois par compte : laissez le log en ligne relever, coupez les relevés LoTW ailleurs. Le programme attend 20 minutes tout seul.</td></tr>
+<tr><td>Envoi refait de QSO déjà chez LoTW</td><td>« tous ces QSO avaient déjà été signés et envoyés » (code 8)</td><td>Pas une erreur. Faites <b>Statut d’actualisation</b> pour cocher « LOTW envoyé ».</td></tr>
+</table>
+
+<h3>14.5 QRZ, HAM365 / HRDLOG, HamQTH, HAMLOG, QO-100</h3>
+<table>
+<tr><th>Erreur de l’OM</th><th>Ce qu’on voit</th><th>Comment corriger</th></tr>
+<tr><td>QRZ : clé du <b>Callbook</b> (recherche d’indicatifs) mise à la place de la clé du <b>Logbook</b></td><td>Clé QRZ refusée</td><td>Le Callbook se règle dans <b>Options › Callbook CD / Bases de donnés Internet</b> ; la clé API du Logbook (qrz.com › Logbook › Settings) va dans l’onglet <b>QRZ</b>.</td></tr>
+<tr><td>QRZ : clé du logbook ON6DP sur la ligne OP0P</td><td>QSO d’OP0P dans le logbook ON6DP</td><td><b>🧪 Tester les clés QRZ</b> montre à quel logbook appartient chaque clé : remettez chaque clé sur sa ligne.</td></tr>
+<tr><td>QRZ : pas d’abonnement</td><td>Envoi refusé par QRZ</td><td>L’envoi vers le Logbook demande un abonnement QRZ.</td></tr>
+<tr><td>HAM365 / HRDLOG : mot de passe du site au lieu du <b>Code d’Upload</b></td><td>Envoi refusé</td><td>Le code d’upload est envoyé par e-mail à l’inscription ; demandez-le au site si vous ne l’avez plus.</td></tr>
+<tr><td>HamQTH : mauvais mot de passe répété</td><td>Connexion refusée, compte bloqué un moment</td><td>Testez avec <b>🧪 Tester</b> avant d’enregistrer ; ou utilisez une clé <code>hqk_…</code>.</td></tr>
+<tr><td>HAMLOG.EU et HAMLOG.ONLINE confondus</td><td>Mot de passe refusé, ou rien à associer</td><td>Ce sont deux sites différents : <b>HAMLOG.EU</b> = indicatif + mot de passe ; <b>HAMLOG.ONLINE</b> = association WWPass, sans mot de passe.</td></tr>
+<tr><td>HAMLOG.EU : indicatif absent du tableau</td><td>Les QSO de cet indicatif ne partent pas</td><td>Ajoutez une ligne par indicatif, <b>🧪 Tester la connexion</b>.</td></tr>
+<tr><td>HAMLOG.ONLINE : code pas approuvé dans les 10 minutes, ou sans l’application WWPass Key</td><td>Onglet pas vert, « pas encore associé »</td><td>Installez WWPass Key sur le téléphone, puis <b>🔗 Associer</b> à nouveau.</td></tr>
+<tr><td>QO-100 : QSO pas marqué satellite</td><td>Le QSO ne part pas vers QO-100 Dx Club</td><td>Seuls partent les QSO en SAT / QO-100 ou entre 2 400 et 2 450 MHz : corrigez la fréquence ou le mode de propagation.</td></tr>
+</table>
+
+<h3>14.6 Nouveau PC et synchronisation</h3>
+<table>
+<tr><th>Erreur de l’OM</th><th>Ce qu’on voit</th><th>Comment corriger</th></tr>
+<tr><td>« Reprendre les réglages du serveur » cliqué sans autorisation, ou après 10 minutes</td><td>« non autorisé : … Autoriser le PC (10 min) »</td><td>Cliquez <b>🔓 Autoriser le PC (10 min)</b> sur le log en ligne, puis reprenez tous les carnets dans les 10 minutes.</td></tr>
+<tr><td>Bouton « ⬇ Reprendre les réglages du serveur » introuvable</td><td>—</td><td>Ce carnet n’a pas de ligne dans <b>Fichier › Synchroniser avec un SWISSLOG Web en ligne…</b> : ajoutez-la (ex. OR0L ↔ OR0L), <b>OK</b>. Sur le log en ligne, le bouton n’existe pas (c’est là qu’est <b>Autoriser le PC</b>).</td></tr>
+<tr><td>Carnets mal appariés (ON6DP du PC ↔ OP0P en ligne)</td><td>QSO mélangés, avertissement d’indicatif</td><td>Corrigez la ligne ; déplacez les QSO mal placés (14.1).</td></tr>
+<tr><td>Adresse du log en ligne mal tapée (http au lieu de https, page en plus)</td><td><b>🧪 Tester</b> échoue</td><td>Seulement l’adresse du site, ex. <code>https://swisslog.on6dp.be</code>.</td></tr>
+<tr><td>Même clé utilisée sur deux PC, ou clé supprimée sur le log en ligne</td><td>Un PC ne reçoit pas les QSO de l’autre, ou clé refusée</td><td>Une clé par PC : <b>Fichier › Programmes externes (API)… › 🔑 Créer une clé</b>, collez-la dans la synchronisation du PC.</td></tr>
+<tr><td>Envois automatiques recochés sur le PC</td><td>Envois en double, erreurs « déjà présent »</td><td>Décochez-les sur le PC : le log en ligne envoie déjà chaque QSO.</td></tr>
+<tr><td>JTDX / WSJT-X envoie à la fois au PC et au log en ligne</td><td>QSO en double</td><td>Un seul destinataire : l’application du PC <b>ou</b> le log en ligne.</td></tr>
+<tr><td>PC éteint pendant des QSO faits ailleurs</td><td>QSO absents sur ce PC</td><td>Rien à faire : tout est rattrapé au démarrage (<b>⟳ Synchroniser maintenant</b> pour forcer).</td></tr>
+<tr><td>Antivirus qui bloque la mise à jour du PC</td><td>« Installer maintenant » échoue</td><td>Exceptions pour <code>C:\ProgramData\SWISSLOGWebUpdate</code> et <code>C:\Program Files\SWISSLOG Web</code>, ou téléchargez l’installateur.</td></tr>
+</table>
+
+<h3>14.7 Contests</h3>
+<table>
+<tr><th>Erreur de l’OM</th><th>Ce qu’on voit</th><th>Comment corriger</th></tr>
+<tr><td>Mauvais carnet ouvert pendant le contest</td><td>QSO du contest dans le carnet d’un autre indicatif</td><td>Déplacez-les (14.1). La prochaine fois, ouvrez le carnet du contest avant de commencer.</td></tr>
+<tr><td>Case de copie automatique pas cochée</td><td>Le contest n’apparaît pas dans le carnet</td><td><b>Contest › Copier les QSO du contest dans le carnet de trafic</b> à la fin (sans doublons).</td></tr>
+<tr><td>Log de contest cherché sur un autre PC</td><td>Le contest n’est pas dans la liste</td><td>Un log de contest reste sur l’appareil où il a été créé ; seuls les QSO copiés dans le carnet se synchronisent.</td></tr>
+</table>
+<h2 id="recent">24. Autres fonctions</h2>
 <h3 id="contest">Contests (façon N1MM)</h3>
 <p><b>Menu Contest</b> : chaque contest a son propre log, séparé du carnet de trafic (comme N1MM). <b>Contest › Nouveau log de contest…</b> : choisissez le contest dans la liste (filtres DX HF, Belgique, Européens, VHF/UHF, Numériques), lisez le résumé du règlement et ouvrez le <b>règlement officiel</b> (il fait foi : dates et règles changent chaque année), puis indiquez votre indicatif, locator, catégories Cabrillo et l’échange envoyé (ex. section UBA). <b>Fenêtre de saisie</b> : tapez l’indicatif ; la fenêtre affiche les champs d’échange attendus (ex. section UBA pour une station ON), le pays, les zones, la distance, l’alerte <b>DOUBLON</b> et « <b>Nouveau multi</b> ». Le n° de série est automatique ; fréquence et mode suivent le transceiver. <span class="k">Entrée</span> enregistre, <span class="k">Échap</span> efface, <span class="k">Espace</span> passe au champ suivant ; double-clic sur un QSO pour le corriger. <b>Score</b> : par bande, points et multis (score indicatif, l’organisateur fait foi). <b>Cabrillo / EDI</b> : fichier à envoyer à l’organisateur (EDI pour les contests VHF/UHF de l’IARU Région 1). <b>Copier au carnet</b> : les QSO du contest passent dans le carnet de trafic ouvert (CONTEST_ID, numéros envoyés/reçus, échange), ou automatiquement à chaque QSO si l’option est cochée. Pour un contest absent de la liste, <b>importez son fichier .udc de N1MM</b> (User Defined Contest) ; ce qui n’a pas d’équivalent est signalé.</p>
 <h3>Confirmations en ligne → Swisslog (PC)</h3>
@@ -435,6 +625,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li>Version 3.96 : Modifier tous les QSOs — le champ se choisit dans une liste</li>
 <li>Version 3.97 : LoTW — « tous déjà envoyés » (code 8 de TQSL) n’est plus une erreur</li>
 <li>Version 3.98 : LoTW occupé — pause de 20 minutes sans nouvelle demande (heure indiquée)</li>
+<li>Version 3.99 : guide — nouveau chapitre 23 « Mise en route pas à pas » (carnets en ligne, clés, nouveau PC, contests) avec les erreurs les plus fréquentes et leur solution ; bouton ❓ Aide pas à pas dans Options › Carnets de trafic en ligne</li>
 </ul>
 <h3>Mots de passe enregistrés (👁)</h3>
 <p>Un mot de passe ou une clé déjà enregistré(e) n’est jamais envoyé(e) au navigateur. Le bouton <b>👁</b> sur un champ vide « (enregistré) » demande votre <b>mot de passe de connexion à SWISSLOG Web</b>, puis affiche la valeur enregistrée. 5 erreurs : 15 minutes d’attente.</p>

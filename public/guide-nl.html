@@ -52,7 +52,8 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <a href="#comptes">20. Inschrijving en accounts</a>
 <a href="#pcsync">21. Synchronisatie met Swisslog (pc)</a>
 <a href="#urlink">22. Synchronisatie met Ultimate Remote</a>
-<a href="#recent">23. Andere functies</a>
+<a href="#pasapas">23. Stap voor stap: online logboeken, nieuwe pc</a>
+<a href="#recent">24. Andere functies</a>
 </nav>
 <main>
 <h1>Gebruikershandleiding</h1>
@@ -337,7 +338,195 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <p>Het venster toont de datum van de laatste ophaling en het aantal opgehaalde QSO's. Wijzigingen en verwijderingen van reeds opgehaalde QSO's worden niet doorgegeven. Deze sleutel staat los van die van het pc-programma (hoofdstuk 21): de ene stoort de andere niet. <b>Nieuwe sleutel</b> schakelt de oude uit; <b>Sleutel verwijderen</b> stopt het ophalen.</p>
 <h3>Ultimate Remote → dit log</h3>
 <p><b>Opties › Interface digitale modes › WSJT-X / JTDX / JTDX-ON / MSHV / JS8Call UDP-instellingen</b>, kader „ALLEEN verzoeken om QSO's te loggen”: één <b>actieve</b> plaats op een vrije poort (bv. <b>2238</b>). In Ultimate Remote, tabblad <b>UDP</b> van de configuratie: adres <code>127.0.0.1</code> (zelfde server), poort 2238, formaat „WSJT-X Logged ADIF”, en uw roepnamen in <b>Indicatifs</b> (bv. <code>ON6DP OP0P</code>). Een QSO dat zo in dit log terugkomt, wordt geen tweede keer in Ultimate Remote gekopieerd.</p>
-<h2 id="recent">23. Andere functies</h2>
+<h2 id="pasapas">23. Stap voor stap: online logboeken, sleutels en een nieuwe pc</h2>
+<p>Dit hoofdstuk overloopt, in volgorde, alles wat ingesteld moet worden opdat elk QSO naar Club Log, eQSL, LoTW, QRZ, HAMLOG… gaat en opdat een nieuwe pc met de online log werkt. Hoofdstuk 12 geeft de details van elke dienst.</p>
+<p class="note"><b>Voor u begint.</b> Een wachtwoord, een API-sleutel of een token is als een huissleutel: toon het nooit (schermafdruk, e-mail, forum, gesprek met een AI). In SWISSLOG Web blijft het op de server en verschijnt het als ●●●●●●; 👁 toont wat u typt, 🗑 wist de opgeslagen waarde. <b>Niets wordt opgeslagen zonder ✔ OK</b> onderaan het venster. Is een sleutel gezien, trek hem dan in op de site en maak een nieuwe.</p>
+
+<h3>1. Het principe: één set accounts per logboek</h3>
+<ol>
+<li>Open het logboek dat u wilt instellen: <b>Bestand › Database openen</b> (bv. ON6DP). Naam en roepnaam staan bovenaan het instellingenvenster.</li>
+<li><b>Opties › Online logboeken</b>: één tabblad per dienst (CLUBLOG, eQSL, HAMLOG.EU, HAMLOG.ONLINE, HAMQTH, HAM365 / HRDLOG, QRZ, QO-100 DX CLUB, UDP).</li>
+<li>In elk gebruikt tabblad: vul de velden in, vink <b>„QSO's automatisch uploaden bij het opslaan”</b> aan, daarna <b>✔ OK</b>.</li>
+<li>Herhaal voor elk logboek (OP0P, OR0L…). Een logboek zonder instellingen verzendt niets: QSO's van OR0L gaan nooit weg met de accounts van ON6DP.</li>
+<li>Om tijd te winnen: <b>📋 Instellingen overnemen van logboek</b> kopieert die van een ander logboek (automatische uploads uitgevinkt); pas roepnaam, bijnaam en sleutels aan, vink de uploads opnieuw aan en <b>OK</b>.</li>
+</ol>
+<p>Stel alles <b>één keer in op de online log</b> (bv. swisslog.on6dp.be): die verzendt de QSO's. De pc's nemen die instellingen daarna over (stap 12).</p>
+
+<h3>2. Club Log</h3>
+<ol>
+<li>Op <b>clublog.org</b>, aangemeld: <b>Settings › API › Create token</b>. De token (cl_…) wordt maar één keer getoond: kopieer hem.</li>
+<li>Tabblad <b>CLUBLOG</b>: plak hem in <b>Club Log-token (cl_…)</b>, vul de <b>roepnaam van het Club Log-account</b> in (bv. OR0L).</li>
+<li>Vink automatisch uploaden aan, <b>OK</b>, daarna <b>🧪 Club Log-token testen</b>.</li>
+<li>Om de al gemaakte QSO's te verzenden: <b>Extra › Club Log › Log downloaden</b>.</li>
+</ol>
+
+<h3>3. eQSL</h3>
+<ol>
+<li>Noteer op <b>eQSL.cc › My Profile</b> de <b>QTH Nickname</b> exact (hoofdletters inbegrepen, bv. ON6DP_HomeQTH).</li>
+<li>Tabblad <b>eQSL › eQSL-configuratie</b>: <b>Gebruiker (roepnaam)</b>, <b>Wachtwoord</b> van de eQSL-site, <b>QTH-bijnaam</b>; <b>✔ OK</b>.</li>
+<li>Vink automatisch uploaden aan en <b>OK</b>.</li>
+<li>Bevestigingen en al gemaakte QSO's: <b>Extra › eQSL-synchronisatie</b>, tabblad <b>Verwerking</b>, <b>Sync starten</b>.</li>
+</ol>
+
+<h3>4. LoTW (TQSL)</h3>
+<ol>
+<li>Installeer <b>TQSL</b> (website van de ARRL) op de pc. Vraag het certificaat van de roepnaam aan (<b>Callsign Certificates</b> in TQSL) en laad daarna het <code>.tq6</code>-bestand dat u van de ARRL krijgt.</li>
+<li>Maak in TQSL één <b>stationslocatie</b> per roepnaam (<b>Station Locations</b>) met de <b>juiste locator</b>: bv. ON6DP_HomeQTH in JO20SM, OR0L_HomeQTH in JO20RP.</li>
+<li>In SWISSLOG Web: <b>Extra › LOTW-synchronisatie</b>, tabblad <b>Configuratie</b>: <b>LoTW-gebruiker (roepnaam)</b>, <b>Wachtwoord</b> van de LoTW-site, <b>LoTW-stationslocaties</b> (één per regel, geschreven zoals in TQSL). <b>Wachtwoord van het TQSL-certificaat</b>: alleen als uw certificaat er een heeft.</li>
+<li><b>Online log</b>: TQSL moet met uw certificaten op de server staan. De beheerder installeert <code>trustedqsl</code> en <code>xvfb</code> en kopieert de map <code>TrustedQSL</code> van de pc (certificaten, sleutels, <code>station_data</code>) naar <code>/opt/on6dp-log/data/tqsl</code> (hoofdstuk 12). <b>Opnieuw doen na elk nieuw certificaat of elke nieuwe stationslocatie.</b></li>
+<li><b>Pc-versie</b>: TQSL gebruikt rechtstreeks de map TrustedQSL van uw Windows-account; het veld <b>TQSL</b> geeft het pad van <code>tqsl.exe</code>.</li>
+<li>Tabblad <b>Verwerking</b>: <b>QSO's exporteren › QSO's ondertekenen › Uploaden naar LOTW › Bijwerkstatus</b> (die laatste stap vinkt „LOTW verzonden” aan), en <b>LOTW-QSO's ophalen</b> voor de bevestigingen.</li>
+<li>De <b>eigen locator</b> van de QSO's moet die van de stationslocatie zijn. Anders: selecteer de QSO's, <b>Functies › Bewerken › Geselecteerde QSO's wijzigen</b>, veld <b>my_grid</b>.</li>
+</ol>
+
+<h3>5. HAMLOG.EU</h3>
+<ol>
+<li>Tabblad <b>HAMLOG.EU</b>: één regel per roepnaam (<b>Callsign</b> + <b>Wachtwoord</b> van uw hamlog.eu-account).</li>
+<li>Vink automatisch uploaden aan, daarna <b>🧪 Verbinding testen</b> (die slaat eerst de instellingen op) en <b>OK</b>.</li>
+<li>Al gemaakte QSO's: <b>Extra › HAMLOG.EU › Log downloaden</b>.</li>
+</ol>
+
+<h3>6. HAMLOG.ONLINE (zonder wachtwoord)</h3>
+<ol>
+<li>Tabblad <b>HAMLOG.ONLINE › 🔗 Koppelen aan mijn HAMLOG.ONLINE-account</b>: er verschijnt een code (10 minuten).</li>
+<li><b>🌐 hamlog.online openen</b>, aanmelden met de app <b>WWPass Key</b>, vink uw roepnamen aan, keur goed.</li>
+<li>Het tabblad wordt groen; vink automatisch uploaden aan en <b>OK</b>. <b>🧪 Verbinding testen</b> controleert de koppeling.</li>
+</ol>
+
+<h3>7. HamQTH</h3>
+<ol>
+<li>Tabblad <b>HAMQTH</b>: <b>Roepnaam</b> en <b>Wachtwoord</b> van uw hamqth.com-account (of een sleutel <code>hqk_…</code> uit <b>HamQTH › Apps and API keys</b>, in plaats van het wachtwoord).</li>
+<li><b>🧪 Testen</b>, vink automatisch uploaden aan, <b>OK</b>.</li>
+</ol>
+
+<h3>8. HAM365 / HRDLOG</h3>
+<ol>
+<li>Tabblad <b>HAM365 / HRDLOG</b>: <b>Gebruikersnaam</b> en <b>Uploadcode</b>. De uploadcode komt per e-mail bij de inschrijving: <b>het is niet het wachtwoord van de site</b>.</li>
+<li>Optie: <b>on-air-status</b> (frequentie en mode verzonden als de transceiver verbonden is). Vink automatisch uploaden aan, <b>OK</b>.</li>
+</ol>
+
+<h3>9. QRZ Logbook</h3>
+<ol>
+<li>Uploaden vraagt een QRZ-abonnement. Kopieer op <b>qrz.com › Logbook › Settings</b> de <b>API-sleutel</b> van het logbook (één per roepnaam).</li>
+<li>Tabblad <b>QRZ</b>: één regel per roepnaam (<b>Callsign</b> + <b>API Key</b>), <b>OK</b>, daarna <b>🧪 QRZ-sleutels testen</b> (gevonden logbook en aantal QSO's).</li>
+</ol>
+
+<h3>10. QO-100 Dx Club</h3>
+<ol>
+<li>Kopieer op <b>qo100dx.club › Profile › API key</b> de sleutel.</li>
+<li>Tabblad <b>QO-100 DX CLUB</b>: <b>QO-100 Dx Club API-sleutel</b>, <b>OK</b>, daarna <b>🧪 Sleutel testen</b>. Alleen QSO's via QO-100 gaan weg.</li>
+</ol>
+
+<h3>11. UDP (optioneel)</h3>
+<p>Tabblad <b>UDP</b>: stuurt elk QSO door naar een ander programma (formaat N1MM XML of ADIF), <b>IP-adres</b> en <b>Poort</b>. Op de online log vertrekken de pakketten van de server (127.0.0.1 = de server zelf).</p>
+
+<h3>12. Een nieuwe pc gekoppeld aan de online log</h3>
+<ol>
+<li>Installeer <b>SWISSLOG Web</b> op de pc (<b>SWISSLOG-Web-Setup-….exe</b>, of de badge 🔔 Nieuwe versie).</li>
+<li>Op de <b>online log</b>: <b>Bestand › Externe programma's (API)…</b>, een naam (bv. „PC OP0P-2”), <b>🔑 Sleutel maken</b>, <b>Kopiëren</b>. Hij wordt maar één keer getoond: één sleutel per pc.</li>
+<li>Op de <b>pc</b>: <b>Bestand › Synchroniseren met een online SWISSLOG Web…</b>: <b>Adres</b> (bv. https://swisslog.on6dp.be), plak de <b>sleutel</b>, één regel per logboek (ON6DP ↔ ON6DP, OP0P ↔ OP0P, OR0L ↔ OR0L…), vink <b>Automatische synchronisatie aan</b> aan, <b>🧪 Testen</b>, <b>✔ OK</b>. De eerste doorgang van een grote log duurt enkele minuten.</li>
+<li>Op de <b>online log</b>: <b>Opties › Online logboeken › 🔓 Pc toestaan (10 min)</b>.</li>
+<li>Binnen de 10 minuten, op de <b>pc</b>, voor elk logboek: open het (<b>Bestand › Database openen</b>), <b>Opties › Online logboeken › ⬇ Instellingen van de server overnemen › Ja</b>. Wachtwoorden, sleutels, LoTW- en eQSL-instellingen en de HAMLOG.ONLINE-koppeling worden gekopieerd; het TQSL-pad van de pc blijft.</li>
+<li>Op de pc blijven de automatische uploads <b>uitgevinkt</b>: de online log verzendt de QSO's, één keer. Vink ze niet opnieuw aan.</li>
+<li>Maak een test-QSO op de pc: het verschijnt op de online log, daarna binnen enkele seconden op de andere pc's, en gaat naar de online logboeken.</li>
+</ol>
+<p><b>Onderweg</b>: voer uw QSO's in op de online log (telefoon, tablet, andere pc), in het juiste logboek. Ze gaan meteen naar de online logboeken, en de pc's krijgen ze binnen enkele seconden, of bij hun volgende start als ze uitgeschakeld zijn.</p>
+<p>Om ook <b>Swisslog 5</b> (Windows) te koppelen, zie hoofdstuk 21: één synchronisatie per logboek.</p>
+
+<h3>13. Contests: de QSO's in het logboek</h3>
+<ol>
+<li>Open het logboek van de contestroepnaam (bv. OR0L) <b>vóór</b> de contest en laat het open.</li>
+<li><b>Contest › Nieuw contestlog…</b> (of <b>Configuratie van het contestlog…</b>): vink <b>„Elk QSO ook naar het geopende logboek kopiëren”</b> aan om elk QSO meteen te kopiëren.</li>
+<li>Anders, op het einde: <b>Contest › Contest-QSO's naar het logboek kopiëren</b> (alleen de nog niet gekopieerde, dubbels overgeslagen).</li>
+<li>Gekopieerde QSO's gaan naar de online logboeken en synchroniseren met de pc's; het contestlog zelf blijft op het toestel waar het gemaakt werd.</li>
+</ol>
+
+<h3>14. De meest voorkomende fouten en hoe ze te verhelpen</h3>
+<p>Meestal komt een QSO dat niet weggaat door een vergeten instelling, het verkeerde open logboek of een wachtwoord in plaats van een sleutel. Zoek uw geval hieronder.</p>
+
+<h3>14.1 Overal</h3>
+<table>
+<tr><th>Fout van de OM</th><th>Wat u ziet</th><th>Hoe verhelpen</th></tr>
+<tr><td>Velden ingevuld, test geslaagd, maar <b>✔ OK</b> niet geklikt</td><td>Niets gaat weg; bij heropenen zijn de velden leeg</td><td>Opnieuw invullen en altijd eindigen met <b>✔ OK</b> onderaan het venster.</td></tr>
+<tr><td>Automatisch uploaden niet aangevinkt</td><td>QSO's blijven zonder „verzonden”-markering</td><td>Vink <b>„QSO's automatisch uploaden…”</b> aan in het tabblad, <b>OK</b>. Voor al gemaakte QSO's: <b>Extra › [dienst] › Log downloaden</b>.</td></tr>
+<tr><td>Instellingen gemaakt in een ander logboek dan dat van de QSO's</td><td>„e-mail, wachtwoord of API-sleutel ontbreekt”, of niets gaat weg voor OP0P / OR0L</td><td>Kijk naar de logboeknaam bovenaan het instellingenvenster; open het juiste logboek en stel het in (of <b>📋 Instellingen overnemen van logboek</b> en pas de roepnaam aan).</td></tr>
+<tr><td>Instellingen gekopieerd van een ander logboek zonder de roepnaam te wijzigen</td><td>QSO's van OR0L komen in de ON6DP-log bij Club Log, QRZ…</td><td>Vul in elk tabblad roepnaam, bijnaam en sleutels van het juiste account in. Verkeerd geplaatste QSO's moeten op de betrokken site gewist worden.</td></tr>
+<tr><td>Wachtwoord van de site in plaats van de sleutel (of omgekeerd)</td><td>„geweigerd”, „invalid key”, „login failed”</td><td>Elke dienst heeft zijn eigen code: Club Log-token, QRZ-API-sleutel, HRDLOG-uploadcode, QO-100-sleutel… (stappen 2 tot 10). Plak de sleutel zonder spatie ervoor of erna.</td></tr>
+<tr><td>Meerdere pogingen met een fout wachtwoord</td><td>Automatisch uploaden is vanzelf uitgevinkt</td><td>Dat is de bedoeling, zodat de site het account niet blokkeert: verbeter, <b>🧪 test</b>, vink het uploaden opnieuw aan, <b>OK</b>.</td></tr>
+<tr><td>Sleutel of wachtwoord getoond op een schermafdruk, in een e-mail, op een forum</td><td>—</td><td>Trek hem meteen in op de site, maak een nieuwe en plak die; 🗑 wist de oude.</td></tr>
+<tr><td>QSO in het verkeerde logboek (bv. OR0L in ON6DP)</td><td>Waarschuwing „andere roepnaam dan die van het logboek”</td><td>Klik <b>Verplaatsen</b>; anders selecteer ze en <b>Functies › Verwijderen › Geselecteerde QSO's naar een ander logboek verplaatsen…</b> Zijn ze al naar een site gegaan, wis ze daar ook.</td></tr>
+<tr><td>Klok van de pc fout, of lokale tijd in plaats van UTC</td><td>Bevestigingen van LoTW / eQSL / Club Log komen niet overeen</td><td>Zet de Windows-klok op automatische tijd; verbeter de QSO's met <b>Functies › Bewerken › Geselecteerde QSO's wijzigen</b>.</td></tr>
+<tr><td>Oude QSO's al op de sites maar zonder „verzonden”-markering</td><td>Het programma wil ze opnieuw verzenden</td><td><b>Functies › Online logboeken als „verzonden” markeren</b>: markeert zonder iets te verzenden.</td></tr>
+<tr><td>QSO gewist in SWISSLOG Web</td><td>Het blijft op LoTW, eQSL, Club Log… en op de andere pc's</td><td>Wissen wordt niet doorgegeven: wis het ook op elke site (LoTW laat geen wissen toe) en op elke pc.</td></tr>
+</table>
+
+<h3>14.2 Club Log</h3>
+<table>
+<tr><th>Fout van de OM</th><th>Wat u ziet</th><th>Hoe verhelpen</th></tr>
+<tr><td>Oude API-sleutel of Club Log-wachtwoord in plaats van de <b>token</b></td><td>Upload geweigerd</td><td>Maak een token (<b>Settings › API › Create token</b>), plak hem in <b>Club Log-token (cl_…)</b>, <b>OK</b>, <b>🧪 Club Log-token testen</b>.</td></tr>
+<tr><td>Token half gekopieerd of kwijt (wordt maar één keer getoond)</td><td>Token geweigerd</td><td>Trek hem in bij Club Log en maak een andere.</td></tr>
+<tr><td><b>Roepnaam van het Club Log-account</b> leeg of van een ander logboek</td><td>QSO's geweigerd of in de verkeerde Club Log-log</td><td>Vul de exacte roepnaam in van de Club Log-log van dit logboek (OP0P voor OP0P…).</td></tr>
+<tr><td>Een hele grote log meerdere keren verzonden</td><td>„limiet bereikt” (Club Log: 10 000 uploads per dag)</td><td>Wacht tot middernacht UTC; alleen de nog niet verzonden QSO's gaan opnieuw weg.</td></tr>
+</table>
+
+<h3>14.3 eQSL</h3>
+<table>
+<tr><th>Fout van de OM</th><th>Wat u ziet</th><th>Hoe verhelpen</th></tr>
+<tr><td><b>QTH-bijnaam</b> anders geschreven dan op eQSL (hoofdletters, streepje, spatie)</td><td>QTH Nickname niet herkend</td><td>Neem hem exact over van <b>eQSL.cc › My Profile</b> (niet „My Accounts”).</td></tr>
+<tr><td>Gebruiker verschilt van de roepnaam van het eQSL-account</td><td>Gebruiker of wachtwoord geweigerd</td><td><b>Gebruiker</b> = de roepnaam van het eQSL-account (bv. OR0L), wachtwoord van de eQSL-site.</td></tr>
+<tr><td>QSO's buiten de datums van het eQSL-profiel</td><td>QSO's geweigerd door eQSL</td><td>Verruim op eQSL.cc de datums van het profiel (QTH) of maak een profiel voor die periode.</td></tr>
+<tr><td>Synchronisatie te vaak gestart</td><td>eQSL antwoordt niet meteen</td><td>eQSL vraagt minstens 30 seconden tussen twee aanvragen: laat ze eindigen.</td></tr>
+</table>
+
+<h3>14.4 LoTW en TQSL</h3>
+<table>
+<tr><th>Fout van de OM</th><th>Wat u ziet</th><th>Hoe verhelpen</th></tr>
+<tr><td>Certificaat of stationslocatie op een pc gemaakt maar niet naar de server gekopieerd</td><td>„station location not found”, TQSL-code 10</td><td>Kopieer de map <code>TrustedQSL</code> van de pc opnieuw naar <code>/opt/on6dp-log/data/tqsl</code> op de server (stap 4), na elk nieuw certificaat of elke nieuwe locatie.</td></tr>
+<tr><td>Naam van de locatie verkeerd geschreven in <b>LoTW-stationslocaties</b></td><td>Locatie niet gevonden, geen QSO gekozen</td><td>Schrijf hem zoals in TQSL (bv. OR0L_HomeQTH); de roepnaam vóór „_” kiest de QSO's van die locatie.</td></tr>
+<tr><td>Locator van de locatie verschilt van de <b>eigen locator</b> van de QSO's</td><td>TQSL weigert te ondertekenen (andere locator)</td><td>Verbeter <b>my_grid</b> van de QSO's (<b>Functies › Bewerken › Geselecteerde QSO's wijzigen</b>) of de locatie in TQSL, naargelang wat fout is.</td></tr>
+<tr><td>Wachtwoord van de LoTW-site en van het certificaat verward</td><td>LoTW-aanmelding geweigerd, of TQSL ondertekent niet</td><td><b>Wachtwoord</b> = dat van de LoTW-site (bevestigingen); <b>Wachtwoord van het TQSL-certificaat</b> = alleen als u het certificaat er een gaf, anders leeg laten.</td></tr>
+<tr><td>Certificaat verlopen, of QSO's vóór de begindatum van het certificaat</td><td>TQSL weigert die QSO's</td><td>Vernieuw het certificaat in TQSL; vraag voor oudere QSO's een certificaat aan dat die datums dekt.</td></tr>
+<tr><td>QSO's met een andere roepnaam (bv. F/ON6DP, ON6DP/MM, OR0L) ondertekend met het ON6DP-certificaat</td><td>Geweigerd of verkeerd toegewezen</td><td>Een andere roepnaam heeft een eigen certificaat en een eigen stationslocatie nodig.</td></tr>
+<tr><td>Meerdere pc's of programma's (Swisslog 5, andere pc, online log) die LoTW tegelijk bevragen</td><td>„Page Request Limit”, LoTW bezet</td><td>Eén aanvraag tegelijk per account: laat de online log bevragen en zet LoTW-bevragingen elders uit. Het programma wacht zelf 20 minuten.</td></tr>
+<tr><td>QSO's die al op LoTW staan opnieuw verzonden</td><td>„al deze QSO's waren al ondertekend en verzonden” (code 8)</td><td>Geen fout. Doe <b>Bijwerkstatus</b> om „LOTW verzonden” aan te vinken.</td></tr>
+</table>
+
+<h3>14.5 QRZ, HAM365 / HRDLOG, HamQTH, HAMLOG, QO-100</h3>
+<table>
+<tr><th>Fout van de OM</th><th>Wat u ziet</th><th>Hoe verhelpen</th></tr>
+<tr><td>QRZ: sleutel van het <b>Callbook</b> (roepnaam opzoeken) in plaats van die van het <b>Logbook</b></td><td>QRZ-sleutel geweigerd</td><td>Het Callbook stelt u in bij <b>Opties › Callbook-cd / Internetdatabanken</b>; de API-sleutel van het Logbook (qrz.com › Logbook › Settings) hoort in het tabblad <b>QRZ</b>.</td></tr>
+<tr><td>QRZ: sleutel van het ON6DP-logbook op de regel OP0P</td><td>QSO's van OP0P in het ON6DP-logbook</td><td><b>🧪 QRZ-sleutels testen</b> toont bij welk logbook elke sleutel hoort: zet elke sleutel op zijn regel.</td></tr>
+<tr><td>QRZ: geen abonnement</td><td>Upload geweigerd door QRZ</td><td>Uploaden naar het Logbook vraagt een QRZ-abonnement.</td></tr>
+<tr><td>HAM365 / HRDLOG: wachtwoord van de site in plaats van de <b>Uploadcode</b></td><td>Upload geweigerd</td><td>De uploadcode komt per e-mail bij de inschrijving; vraag hem opnieuw aan de site als u hem niet meer hebt.</td></tr>
+<tr><td>HamQTH: herhaald fout wachtwoord</td><td>Aanmelding geweigerd, account een tijdje geblokkeerd</td><td>Test met <b>🧪 Testen</b> vóór het opslaan; of gebruik een sleutel <code>hqk_…</code>.</td></tr>
+<tr><td>HAMLOG.EU en HAMLOG.ONLINE verward</td><td>Wachtwoord geweigerd, of niets te koppelen</td><td>Het zijn twee verschillende sites: <b>HAMLOG.EU</b> = roepnaam + wachtwoord; <b>HAMLOG.ONLINE</b> = WWPass-koppeling, zonder wachtwoord.</td></tr>
+<tr><td>HAMLOG.EU: roepnaam ontbreekt in de tabel</td><td>QSO's van die roepnaam gaan niet weg</td><td>Voeg één regel per roepnaam toe, <b>🧪 Verbinding testen</b>.</td></tr>
+<tr><td>HAMLOG.ONLINE: code niet binnen 10 minuten goedgekeurd, of zonder de app WWPass Key</td><td>Tabblad niet groen, „nog niet gekoppeld”</td><td>Installeer WWPass Key op de telefoon en <b>🔗 Koppel</b> opnieuw.</td></tr>
+<tr><td>QO-100: QSO niet als satelliet gemarkeerd</td><td>Het QSO gaat niet naar QO-100 Dx Club</td><td>Alleen QSO's in SAT / QO-100 of tussen 2 400 en 2 450 MHz gaan weg: verbeter de frequentie of de propagatiemode.</td></tr>
+</table>
+
+<h3>14.6 Nieuwe pc en synchronisatie</h3>
+<table>
+<tr><th>Fout van de OM</th><th>Wat u ziet</th><th>Hoe verhelpen</th></tr>
+<tr><td>„Instellingen van de server overnemen” geklikt zonder toestemming, of na 10 minuten</td><td>„niet toegestaan: … Pc toestaan (10 min)”</td><td>Klik <b>🔓 Pc toestaan (10 min)</b> op de online log en neem alle logboeken over binnen 10 minuten.</td></tr>
+<tr><td>Knop „⬇ Instellingen van de server overnemen” niet te vinden</td><td>—</td><td>Dit logboek heeft geen regel in <b>Bestand › Synchroniseren met een online SWISSLOG Web…</b>: voeg hem toe (bv. OR0L ↔ OR0L), <b>OK</b>. Op de online log bestaat de knop niet (daar staat <b>Pc toestaan</b>).</td></tr>
+<tr><td>Logboeken verkeerd gekoppeld (ON6DP van de pc ↔ OP0P online)</td><td>QSO's door elkaar, roepnaamwaarschuwing</td><td>Verbeter de regel; verplaats de verkeerd geplaatste QSO's (14.1).</td></tr>
+<tr><td>Adres van de online log verkeerd getypt (http in plaats van https, extra pagina)</td><td><b>🧪 Testen</b> mislukt</td><td>Alleen het adres van de site, bv. <code>https://swisslog.on6dp.be</code>.</td></tr>
+<tr><td>Dezelfde sleutel op twee pc's, of sleutel gewist op de online log</td><td>Een pc krijgt de QSO's van de andere niet, of sleutel geweigerd</td><td>Eén sleutel per pc: <b>Bestand › Externe programma's (API)… › 🔑 Sleutel maken</b>, plak hem in de synchronisatie van de pc.</td></tr>
+<tr><td>Automatische uploads opnieuw aangevinkt op de pc</td><td>Dubbele uploads, fouten „al aanwezig”</td><td>Vink ze uit op de pc: de online log verzendt elk QSO al.</td></tr>
+<tr><td>JTDX / WSJT-X verzendt zowel naar de pc als naar de online log</td><td>Dubbele QSO's</td><td>Eén bestemming: de pc-toepassing <b>of</b> de online log.</td></tr>
+<tr><td>Pc uitgeschakeld terwijl elders QSO's gemaakt worden</td><td>QSO's ontbreken op die pc</td><td>Niets te doen: alles wordt bij het opstarten ingehaald (<b>⟳ Nu synchroniseren</b> om het te forceren).</td></tr>
+<tr><td>Antivirus die de update van de pc blokkeert</td><td>„Nu installeren” mislukt</td><td>Uitzonderingen voor <code>C:\ProgramData\SWISSLOGWebUpdate</code> en <code>C:\Program Files\SWISSLOG Web</code>, of download het installatieprogramma.</td></tr>
+</table>
+
+<h3>14.7 Contests</h3>
+<table>
+<tr><th>Fout van de OM</th><th>Wat u ziet</th><th>Hoe verhelpen</th></tr>
+<tr><td>Verkeerd logboek open tijdens de contest</td><td>Contest-QSO's in het logboek van een andere roepnaam</td><td>Verplaats ze (14.1). Open de volgende keer het contestlogboek vóór de start.</td></tr>
+<tr><td>Vakje voor automatisch kopiëren niet aangevinkt</td><td>De contest verschijnt niet in het logboek</td><td><b>Contest › Contest-QSO's naar het logboek kopiëren</b> op het einde (zonder dubbels).</td></tr>
+<tr><td>Contestlog gezocht op een andere pc</td><td>De contest staat niet in de lijst</td><td>Een contestlog blijft op het toestel waar het gemaakt werd; alleen de naar het logboek gekopieerde QSO's synchroniseren.</td></tr>
+</table>
+<h2 id="recent">24. Andere functies</h2>
 <h3 id="contest">Contests (zoals N1MM)</h3>
 <p><b>Menu Contest</b>: elke contest heeft een eigen log, los van het logboek (zoals in N1MM). <b>Contest › Nieuw contestlog…</b>: kies de contest uit de lijst (filters HF-DX, België, Europese, VHF/UHF, Digitaal), lees de samenvatting en open het <b>officiële reglement</b> (bindend: data en regels veranderen elk jaar), vul daarna roepnaam, locator, Cabrillo-categorieën en verzonden uitwisseling in (bv. UBA-sectie). <b>Invoervenster</b>: typ de roepnaam; het venster toont de verwachte uitwisselingsvelden (bv. UBA-sectie voor een ON-station), land, zones, afstand, de waarschuwing <b>DUBBEL</b> en „<b>Nieuwe multi</b>”. Het volgnummer is automatisch; frequentie en mode volgen de transceiver. <span class="k">Enter</span> logt, <span class="k">Esc</span> wist, <span class="k">Spatie</span> gaat naar het volgende veld; dubbelklik op een QSO om het te corrigeren. <b>Score</b>: per band, punten en multi's (indicatief; de organisator is bindend). <b>Cabrillo / EDI</b>: bestand voor de organisator (EDI voor de VHF/UHF-contests van IARU Regio 1). <b>Naar logboek kopiëren</b>: de contest-QSO's gaan naar het geopende logboek (CONTEST_ID, verzonden/ontvangen nummers, uitwisseling), of automatisch bij elk QSO als de optie is aangevinkt. Voor een contest die niet in de lijst staat, <b>importeer zijn N1MM-.udc-bestand</b> (User Defined Contest); wat geen equivalent heeft, wordt gemeld.</p>
 <h3>Online bevestigingen → Swisslog (pc)</h3>
@@ -435,6 +624,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li>Versie 3.96: Alle QSO's wijzigen — het veld kies je uit een lijst</li>
 <li>Versie 3.97: LoTW — „allemaal al verzonden” (TQSL-code 8) is geen fout meer</li>
 <li>Versie 3.98: LoTW bezet — 20 minuten pauze zonder nieuwe aanvragen (tijd vermeld)</li>
+<li>Versie 3.99: handleiding — nieuw hoofdstuk 23 „Stap voor stap” (online logboeken, sleutels, nieuwe pc, contests) met de meest voorkomende fouten en hun oplossing; knop ❓ Hulp stap voor stap in Opties › Online logboeken</li>
 </ul>
 <h3>Opgeslagen wachtwoorden (👁)</h3>
 <p>Een opgeslagen wachtwoord of sleutel wordt nooit naar de browser gestuurd. De knop <b>👁</b> op een leeg veld „(opgeslagen)” vraagt uw <b>SWISSLOG Web-aanmeldwachtwoord</b> en toont daarna de opgeslagen waarde. 5 fouten: 15 minuten wachten.</p>

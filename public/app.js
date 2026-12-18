@@ -2894,7 +2894,8 @@ async function winOnlineLogs() {
   makeWin(id, `${TR_('Configuration de carnets de trafic en ligne')} — ${c._carnet || ''}`, el('div', { class: 'olw' }, head, el('div', { class: 'tabs' }, ...tabs), box, msg,
     el('div', { class: 'wbtns', style: 'justify-content:center' }, el('button', { class: 'ok', onclick: async () => {
       const b = Object.fromEntries(keys.map((k) => [k, Object.fromEntries(Object.entries(out[k]).map(([f, g]) => [f, g()]))]));
-      try { await jpost('/api/onlinelogs', b, 'PUT'); await ologInfo(); closeWin(id); } catch (e) { msg.textContent = 'Erreur : ' + e.message; } } }, '✔ OK'))), { w: 660, h: Math.max(480, Math.min(820, window.innerHeight - 130)), x: 240, y: 20 });
+      try { await jpost('/api/onlinelogs', b, 'PUT'); await ologInfo(); closeWin(id); } catch (e) { msg.textContent = 'Erreur : ' + e.message; } } }, '✔ OK'),
+      el('button', { title: TR_('Guide : chaque service pas à pas, nouveau PC, erreurs fréquentes et leur solution'), onclick: () => winHelp('pasapas') }, '❓ ' + TR_('Aide pas à pas')))), { w: 660, h: Math.max(480, Math.min(820, window.innerHeight - 130)), x: 240, y: 20 });
 }
 function clusterUnsub(f) { clusterSubs.delete(f); if (!clusterSubs.size && clusterES) { clusterES.close(); clusterES = null; } }
 async function winCluster() {
@@ -7807,6 +7808,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.99'),
+    el('ul', {}, ['Guide (Aide › Contenu), dans les 7 langues : nouveau chapitre 23 « Mise en route pas à pas » — Club Log, eQSL, LoTW / TQSL, HAMLOG.EU, HAMLOG.ONLINE, HamQTH, HAM365 / HRDLOG, QRZ, QO-100 Dx Club, UDP, nouveau PC relié au log en ligne, contests', 'Les erreurs les plus fréquentes des OM, service par service, avec ce qu’on voit et comment corriger', 'Options › Carnets de trafic en ligne : bouton « ❓ Aide pas à pas » qui ouvre ce chapitre'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.98'),
     el('ul', {}, ['LoTW « une seule demande à la fois » : après un refus de LoTW, plus aucune demande de confirmations n’est envoyée pendant 20 minutes pour ce compte (relève automatique comprise) — le message dit jusqu’à quelle heure ; renvoyer sans cesse prolongeait l’attente chez LoTW. L’envoi des QSO reste possible pendant ce temps'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.97'),
