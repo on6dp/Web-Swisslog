@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '4.04'; // à augmenter à chaque mise à jour publiée
+const VERSION = '4.05'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-18'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1772,6 +1772,30 @@ async function mirrorPair(c, P) {
       }
       // ce que l'on vient d'appliquer ici repart vers le log en ligne au passage suivant, où il est reconnu comme « pas plus récent » : sans effet
     }
+    // suppressions (log en ligne 4.05+) : un QSO supprimé (ou déplacé vers un autre carnet) disparaît aussi ailleurs ; plus de 100 d'un coup : en attente d'un accord
+    st.delIn = 0; st.delOut = 0;
+    if (verNum(ping.version) >= verNum('4.05')) {
+      const DMAX = 100, cur0 = (mirrorConf().pairs.find((x) => x.local === P.local)) || {}; let dPull = cur0.delPull, dPush = cur0.delPush, hold = null;
+      const localMax = () => D.prepare('SELECT IFNULL(MAX(seq), 0) m FROM qso_del').get().m;
+      if (!(dPull >= 0) || cur0.delSkipIn) { dPull = (await F('/api/ext/deleted?after=-1')).max || 0; mirrorPairSave(P.local, { delPull: dPull, delSkipIn: false }); } // au départ : les suppressions d'avant ne comptent pas
+      if (!(dPush >= 0) || cur0.delSkipOut) { dPush = localMax(); mirrorPairSave(P.local, { delPush: dPush, delSkipOut: false }); }
+      const delLocal = D.prepare("DELETE FROM qso WHERE (CASE WHEN json_valid(extra) THEN json_extract(extra, '$.app_swl_uid') END) = ?");
+      for (let page = 0; page < 10; page++) {
+        const j = await F(`/api/ext/deleted?after=${dPull}&limit=1000`); if (!j.items || !j.items.length) break;
+        if (+j.count > DMAX && !cur0.delOkIn) { hold = { ...(hold || {}), in: +j.count, inEx: j.items.slice(0, 5).map((x) => x.call).join(', ') }; break; }
+        D.exec('BEGIN'); try { D.exec('INSERT INTO qso_del_mute VALUES (1)'); for (const x of j.items) st.delIn += Number(delLocal.run(String(x.uid)).changes); D.exec('DELETE FROM qso_del_mute'); D.exec('COMMIT'); } catch (e) { D.exec('ROLLBACK'); throw e; }
+        dPull = +j.upto || dPull; mirrorPairSave(P.local, { delPull: dPull });
+      }
+      const pend = D.prepare('SELECT COUNT(*) n FROM qso_del WHERE seq > ?').get(dPush).n;
+      if (pend > DMAX && !cur0.delOkOut) hold = { ...(hold || {}), out: pend, outEx: D.prepare('SELECT call FROM qso_del WHERE seq > ? ORDER BY seq LIMIT 5').all(dPush).map((x) => x.call).join(', ') };
+      else for (let page = 0; page < 10; page++) {
+        const rows = D.prepare('SELECT seq, uid FROM qso_del WHERE seq > ? ORDER BY seq LIMIT 1000').all(dPush); if (!rows.length) break;
+        const j = await F('/api/ext/deleted', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uids: rows.map((x) => x.uid) }) });
+        st.delOut += +j.deleted || 0; dPush = rows[rows.length - 1].seq; mirrorPairSave(P.local, { delPush: dPush });
+      }
+      mirrorPairSave(P.local, { delHold: hold, ...(hold && hold.in ? {} : { delOkIn: false }), ...(hold && hold.out ? {} : { delOkOut: false }) });
+      if (st.delIn && P.local === dbName) sse('udplog', { call: `${st.delIn} QSO supprimés (log en ligne)`, src: 'mirror' });
+    }
     const cur = (mirrorConf().pairs.find((x) => x.local === P.local)) || {};
     mirrorPairSave(P.local, { progress: null, pullAfter, pushAfter, last: st, lastOk: at, lastError: null, pulledTotal: (cur.pulledTotal || 0) + st.pulled, pushedTotal: (cur.pushedTotal || 0) + st.pushed });
     if (st.pulled && P.local === dbName) sse('udplog', { call: `${st.pulled} QSO venus du log en ligne`, src: 'mirror' });
@@ -2336,7 +2360,7 @@ const server = http.createServer(async (req, res) => {
       const openX = () => { if (Xown) return true; XD = db; XI = insertStmt; XN = dbName; if (!want || want === dbName) return true;
         if (!fs.existsSync(dbFile(want))) { if (req.headers['x-swl-create'] !== '1') { send(res, 404, { error: `carnet ${want} introuvable` }); return false; } newCarnet(want); }
         XD = new DatabaseSync(dbFile(want)); XD.exec('PRAGMA busy_timeout = 10000'); XD.exec(SCHEMA); try { ensureUids(XD); } catch (_) {} XI = XD.prepare(`INSERT INTO qso (${cols}) VALUES (${FIELDS.map((f) => ':' + f).join(',')})`); XN = want; Xown = true; return true; };
-      if ((p === '/api/ext/ping' || (p === '/api/ext/qso' && req.method === 'GET') || (p === '/api/ext/changes' && req.method === 'GET') || p === '/api/ext/statreps' || p === '/api/ext/wait') && !openX()) return;
+      if ((p === '/api/ext/ping' || (p === '/api/ext/qso' && req.method === 'GET') || (p === '/api/ext/changes' && req.method === 'GET') || (p === '/api/ext/deleted' && req.method === 'GET') || p === '/api/ext/statreps' || p === '/api/ext/wait') && !openX()) return;
       const XCall = () => { if (!Xown) return stationCall(); try { const r = XD.prepare("SELECT v FROM meta WHERE k='station_call'").get(); return (r && r.v) || stationCall(); } catch (_) { return stationCall(); } };
       try {
       // tables de référence pour un autre SWISSLOG Web (Fichier › Synchroniser avec un SWISSLOG Web en ligne) : liste, puis fichier (copie cohérente des bases SQLite)
@@ -2377,6 +2401,20 @@ const server = http.createServer(async (req, res) => {
         const hlo = null; // association HAMLOG.ONLINE : plus jamais copiée sur un PC (4.03) — un même jeton renouvelé à deux endroits révoque celui du log en ligne
         return send(res, 200, { conf: readJson(f) || {}, carnet: n, hlo }); }
       if (p === '/api/ext/statreps' && req.method === 'GET') { if (!openX()) return; let v = null; try { const r = XD.prepare("SELECT v FROM meta WHERE k='cfg_statreps'").get(); v = r ? JSON.parse(r.v) : null; } catch (_) {} return send(res, 200, { statreps: v }); }
+      // suppressions (4.05) : identifiants des QSO supprimés ici, et suppressions venues d'un PC
+      if (p === '/api/ext/deleted' && req.method === 'GET') {
+        const after = parseInt(u.searchParams.get('after'), 10), lim = Math.max(1, Math.min(1000, parseInt(u.searchParams.get('limit'), 10) || 1000)), max = XD.prepare('SELECT IFNULL(MAX(seq), 0) m FROM qso_del').get().m;
+        if (!(after >= 0)) return send(res, 200, { max, items: [], count: 0 });
+        const items = XD.prepare('SELECT seq, uid, call, qso_date FROM qso_del WHERE seq > ? ORDER BY seq LIMIT ?').all(after, lim), count = XD.prepare('SELECT COUNT(*) n FROM qso_del WHERE seq > ?').get(after).n;
+        return send(res, 200, { max, count, upto: items.length ? items[items.length - 1].seq : max, items });
+      }
+      if (p === '/api/ext/deleted' && req.method === 'POST') {
+        const b = JSON.parse((await readBody(req, 2 * 1024 * 1024)).toString('utf8') || '{}'); if (!openX()) return;
+        const del = XD.prepare("DELETE FROM qso WHERE (CASE WHEN json_valid(extra) THEN json_extract(extra, '$.app_swl_uid') END) = ?"); let n = 0; XD.exec('BEGIN');
+        try { for (const id of (Array.isArray(b.uids) ? b.uids : []).slice(0, 1000)) if (/^[0-9a-f]{8,64}$/i.test(String(id))) n += Number(del.run(String(id)).changes); XD.exec('COMMIT'); } catch (e) { XD.exec('ROLLBACK'); throw e; }
+        if (n && !Xown) sse('udplog', { call: `${n} QSO supprimés depuis SWISSLOG Web (PC)`, src: 'mirror' });
+        return send(res, 200, { deleted: n });
+      }
       if (p === '/api/ext/changes' && req.method === 'GET') {
         const after = parseInt(u.searchParams.get('after'), 10), lim = Math.max(1, Math.min(1000, parseInt(u.searchParams.get('limit'), 10) || 500)), max = XD.prepare('SELECT IFNULL(MAX(seq), 0) m FROM qso_chg').get().m;
         if (!(after >= 0)) return send(res, 200, { max, rows: [] });
@@ -2411,6 +2449,8 @@ const server = http.createServer(async (req, res) => {
       } finally { if (Xown) try { XD.close(); } catch (_) {} }
     }
     // Fichier › Synchroniser avec un SWISSLOG Web en ligne (réglages ; la clé n'est jamais renvoyée au navigateur)
+    if (p === '/api/mirror/delok' && req.method === 'POST') { const b = JSON.parse((await readBody(req, 2000)).toString('utf8') || '{}'); if (!NAME_RE.test(b.local || '')) return send(res, 400, { error: 'carnet ?' });
+      const io = b.dir === 'out' ? 'Out' : 'In'; mirrorPairSave(b.local, b.action === 'skip' ? { ['delSkip' + io]: true, ['delOk' + io]: false, delHold: null } : { ['delOk' + io]: true }); mirrorKick('delok'); return send(res, 200, { ok: true }); }
     if (p === '/api/mirror/status' && req.method === 'GET') { const { key, ...pub } = mirrorConf();
       const count = (n) => { try { if (n === dbName) return db.prepare('SELECT COUNT(*) n FROM qso').get().n; if (!fs.existsSync(dbFile(n))) return null; const d = new DatabaseSync(dbFile(n), { readOnly: true }); try { return d.prepare('SELECT COUNT(*) n FROM qso').get().n; } finally { d.close(); } } catch (_) { return null; } };
       pub.pairs = pub.pairs.map((x) => ({ ...x, count: count(x.local) }));

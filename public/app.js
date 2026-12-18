@@ -1922,7 +1922,11 @@ async function winMirror() {
   const show = (c) => { const L = c.last || {};
     for (const r of pairsBox.children) { const P = (c.pairs || []).find((x) => x.local === r._local()); r._info.replaceChildren(!P ? '' : el('span', {}, `${(P.count || 0).toLocaleString('fr-BE')} QSO — ${TR_('Dernier passage')} : ${fdt(P.last && P.last.at)}${P.last && !P.last.error ? ` (${P.last.pulled || 0} ${TR_('reçus')}, ${P.last.pushed || 0} ${TR_('envoyés')}${P.last.modIn || P.last.modOut ? ` ; ${TR_('modifications')} : ${P.last.modIn || 0} ${TR_('reçues')}, ${P.last.modOut || 0} ${TR_('envoyées')}` : ''})` : ''}`),
       P && P.progress ? el('div', { style: 'color:#1d4ed8;font-weight:700' }, `⏳ ${TR_('en cours')} : ${(P.progress.pulled || 0).toLocaleString('fr-BE')} ${TR_('reçus')}, ${(P.progress.dups || 0).toLocaleString('fr-BE')} ${TR_('doublons ignorés')} — ${TR_('relu jusqu’au n°')} ${(P.progress.upto || 0).toLocaleString('fr-BE')} / ${(P.progress.max || 0).toLocaleString('fr-BE')}`) : '',
-      P && P.lastError ? el('div', { style: 'color:#b91c1c;font-weight:700' }, '✖ ' + errTxt(P.lastError)) : ''); }
+      P && P.lastError ? el('div', { style: 'color:#b91c1c;font-weight:700' }, '✖ ' + errTxt(P.lastError)) : '',
+      ...(P && P.delHold ? [['in', P.delHold.in, P.delHold.inEx, 'suppressions venues du log en ligne'], ['out', P.delHold.out, P.delHold.outEx, 'suppressions faites sur ce PC']].filter((h) => h[1]).map(([dir, n, ex, lab]) => el('div', { class: 'delhold' },
+        `⚠ ${n} ${TR_(lab)} ${TR_('en attente (plus de 100 d’un coup)')}${ex ? ' — ' + ex + '…' : ''} `,
+        el('button', { onclick: async () => { if (!confirm(`${TR_('Supprimer ces')} ${n} QSO ${dir === 'in' ? TR_('dans le carnet de ce PC') : TR_('dans le carnet du log en ligne')} ?`)) return; await jpost('/api/mirror/delok', { local: P.local, dir, action: 'apply' }); refresh(); } }, '🗑 ' + TR_('Appliquer')),
+        el('button', { onclick: async () => { await jpost('/api/mirror/delok', { local: P.local, dir, action: 'skip' }); refresh(); } }, TR_('Ignorer')))) : [])); }
     box.replaceChildren(el('div', { class: 'olr awbar', style: 'flex-wrap:wrap' }, el('b', {}, 'État : '),
       el('span', {}, c.active && c.hasKey ? TR_('active') + ` — ${TR_('toutes les')} ${c.minutes || 1} min` : TR_('arrêtée')),
       el('span', { style: 'flex-basis:100%' }, `${TR_('Dernier passage')} : ${fdt(L.at)} — ${L.pulled || 0} ${TR_('reçus')}, ${L.pushed || 0} ${TR_('envoyés')}, ${L.dups || 0} ${TR_('doublons ignorés')}`),
@@ -1950,7 +1954,7 @@ async function winMirror() {
     el('ul', { class: 'hint', style: 'margin:0 0 0 18px' },
       el('li', {}, 'Les doublons (même indicatif, date, bande, mode et mêmes références (châteaux…), à 2 minutes près) sont ignorés des deux côtés.'),
       el('li', {}, 'Les QSO faits ici partent ensuite vers LoTW, eQSL, Club Log… par le log en ligne, selon ses réglages : ne réglez pas aussi l’envoi automatique ici.'),
-      el('li', {}, TR_('Les modifications et les confirmations sont recopiées aussi, dans les deux sens : la plus récente gagne, et une confirmation ou un envoi déjà coché n’est jamais retiré. Les suppressions ne sont pas recopiées.')),
+      el('li', {}, TR_('Les modifications et les confirmations sont recopiées aussi, dans les deux sens : la plus récente gagne, et une confirmation ou un envoi déjà coché n’est jamais retiré. Les suppressions et les déplacements vers un autre carnet aussi (plus de 100 d’un coup : à confirmer ici).')),
       el('li', {}, 'Les tables de référence du log en ligne (statistiques et listes de membres des clubs, table des pays de Swisslog, cty.dat) sont recopiées au premier passage, puis une fois par jour.')),
     box, st,
     el('div', { class: 'wbtns' },
@@ -7830,6 +7834,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.05'),
+    el('ul', {}, ['Fichier › Synchroniser avec un SWISSLOG Web en ligne : un QSO supprimé, ou déplacé vers un autre carnet (Fonctions › Supprime › Déplacer…), l’est aussi sur le log en ligne et sur tous les PC reliés — log en ligne et PC en 4.05 ou plus ; les suppressions faites avant la mise à jour ne sont pas rejouées', 'Garde-fou : plus de 100 suppressions d’un coup (« Supprime tous les QSO », gros nettoyage) attendent un accord dans la fenêtre de synchronisation : 🗑 Appliquer ou Ignorer', 'QRZ.com / HamQTH : la ville (QTH) est reprise sans le code postal (« 4120 Neupré » → « Neupré »)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.04'),
     el('ul', {}, ['Avertissement « Le carnet ouvert est maintenant… » : il dit d’où vient l’ouverture — navigateur et système (ex. Chrome sous Windows), adresse de l’appareil, ou « sur ce PC (autre onglet ou fenêtre) » dans la version PC — et l’heure'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.03'),

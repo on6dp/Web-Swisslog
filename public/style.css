@@ -117,6 +117,7 @@ table.grid tbody tr.sel{background:#bfdbfe}
 .mini-table th{background:#1f2a37;color:#fff;text-align:left;padding:4px 8px;font-weight:700}
 .mini-table td{padding:3px 8px;border-bottom:1px solid #e2e8f0}
 .olj{max-height:420px;overflow:auto;border:1px solid #94a3b8;border-radius:10px;margin:6px 0}.olj .mini-table td{font-weight:700;white-space:nowrap}.olj .mini-table td:last-child{white-space:normal}tr.oljok td:last-child{color:#15803d}tr.oljko td:last-child{color:#b91c1c}tr.oljoff td:last-child{color:#a16207}
+.delhold{margin-top:4px;padding:5px 8px;border:2px solid #d97706;border-radius:10px;background:#fef3c7;color:#92400e;font-weight:800;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .msg{padding:10px 12px}
 .badge{display:inline-block;padding:2px 8px;border-radius:999px;background:#dcfce7;color:#14532d}
 .badge.no{background:#fee2e2;color:#7f1d1d}
