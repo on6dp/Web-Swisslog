@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '3.96'; // à augmenter à chaque mise à jour publiée
+const VERSION = '3.97'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-17'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -431,6 +431,7 @@ function normRow(r) {
 const fileSize = (f) => { try { return fs.statSync(f).size; } catch (_) { return 0; } };
 const dbSize = (n) => fileSize(dbFile(n)) + fileSize(dbFile(n) + '-wal');
 {
+  for (const ext of ['', '-wal', '-shm']) { try { fs.rmSync(dbFile('') + ext, { force: true }); } catch (_) {} } // « .db » sans nom : jamais un vrai carnet (créé par erreur pendant qu'aucun carnet n'était ouvert)
   let start = fs.existsSync(CURRENT) ? fs.readFileSync(CURRENT, 'utf8').trim() : '';
   if (!start) {
     // 1er démarrage de la v0.2 : l'ancien log.db devient le carnet de l'indicatif

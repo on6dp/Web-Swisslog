@@ -7807,6 +7807,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.97'),
+    el('ul', {}, ['LoTW : quand TQSL répond que TOUS les QSO avaient déjà été signés et envoyés (« Previously Signed QSO », code 8), ce n’est plus compté comme une erreur — les QSO sont marqués « LOTW envoyé »', 'Nettoyage : un fichier « .db » sans nom, créé par erreur quand aucun carnet n’était ouvert, est supprimé au démarrage'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.96'),
     el('ul', {}, ['Fonctions › Edite › Modifier tous les QSOs / les QSO sélectionnés : le champ à modifier se choisit dans une liste (Mon locator, Indicatif de la station, Mode, Bande…) — plus besoin d’afficher la colonne et de cliquer dedans avant'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.95'),
