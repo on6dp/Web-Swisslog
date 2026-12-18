@@ -447,6 +447,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <h3>14.1 Everywhere</h3>
 <table>
 <tr><th>The operator’s mistake</th><th>What you see</th><th>How to fix it</th></tr>
+<tr><td>You do not know why a QSO did not go out</td><td>No “sent” mark for a service</td><td><b>Options › Online logbooks › 📜 Upload log</b>: for each QSO and each service, ✔ successful, ✖ refused with the reason given by the site, or ⏸ automatic upload unticked.</td></tr>
 <tr><td>Fields filled in, test successful, but <b>✔ OK</b> not clicked</td><td>Nothing goes out; when reopened, the fields are empty</td><td>Enter them again and always finish with <b>✔ OK</b> at the bottom of the window.</td></tr>
 <tr><td>Automatic upload not ticked</td><td>QSOs stay without the “sent” mark</td><td>Tick <b>“Upload QSOs automatically…”</b> in the tab, <b>OK</b>. For QSOs already made: <b>Tools › [service] › Download the log</b>.</td></tr>
 <tr><td>Settings made in another logbook than the QSOs’</td><td>“e-mail, password or API key missing”, or nothing goes out for OP0P / OR0L</td><td>Look at the logbook name at the top of the settings window; open the right logbook and set it (or <b>📋 Take over the settings of logbook</b>, then adapt the callsign).</td></tr>
@@ -625,6 +626,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li>Version 3.97: LoTW — “all already sent” (TQSL code 8) is no longer an error</li>
 <li>Version 3.98: LoTW busy — 20-minute pause without new requests (time shown)</li>
 <li>Version 3.99: guide — new chapter 23 “Step-by-step setup” (online logbooks, keys, new PC, contests) with the most common mistakes and how to fix them; ❓ Step-by-step help button in Options › Online logbooks</li>
+<li>Version 4.00: eQSL — after a successful automatic upload, the “eQSL sent” box is ticked (before, nothing showed it); Options › Online logbooks › 📜 Upload log: each upload, service by service (successful, refused with the reason, or automatic upload unticked)</li>
 </ul>
 <h3>Saved passwords (👁)</h3>
 <p>A saved password or key is never sent to the browser. The <b>👁</b> button on an empty “(saved)” field asks for your <b>SWISSLOG Web login password</b>, then shows the saved value. 5 errors: 15 minutes wait.</p>

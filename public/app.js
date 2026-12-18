@@ -2895,7 +2895,24 @@ async function winOnlineLogs() {
     el('div', { class: 'wbtns', style: 'justify-content:center' }, el('button', { class: 'ok', onclick: async () => {
       const b = Object.fromEntries(keys.map((k) => [k, Object.fromEntries(Object.entries(out[k]).map(([f, g]) => [f, g()]))]));
       try { await jpost('/api/onlinelogs', b, 'PUT'); await ologInfo(); closeWin(id); } catch (e) { msg.textContent = 'Erreur : ' + e.message; } } }, '✔ OK'),
+      el('button', { title: TR_('Chaque envoi automatique, service par service : réussi, refusé (avec la raison) ou envoi automatique décoché'), onclick: () => winOlJournal(c._carnet) }, '📜 ' + TR_('Journal des envois')),
       el('button', { title: TR_('Guide : chaque service pas à pas, nouveau PC, erreurs fréquentes et leur solution'), onclick: () => winHelp('pasapas') }, '❓ ' + TR_('Aide pas à pas')))), { w: 660, h: Math.max(480, Math.min(820, window.innerHeight - 130)), x: 240, y: 20 });
+}
+// Options › Carnets de trafic en ligne › 📜 Journal des envois : le résultat de chaque envoi automatique, service par service
+async function winOlJournal(carnet) {
+  const id = 'oljournal', all = el('input', { type: 'checkbox', checked: !carnet }), box = el('div', { class: 'olj' });
+  const fdt = (d) => { try { return new Date(d).toLocaleString('fr-BE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); } catch (_) { return d; } };
+  const qd = (x) => { const d = String(x.date || ''), t = String(x.time || '').replace(/:/g, ''); return (d.length >= 10 ? d.slice(8, 10) + '/' + d.slice(5, 7) : d) + ' ' + (t ? t.slice(0, 2) + ':' + t.slice(2, 4) : ''); };
+  const load = async () => { let j; try { j = await api('/api/onlinelogs/journal' + (all.checked || !carnet ? '' : '?carnet=' + encodeURIComponent(carnet))); } catch (e) { box.replaceChildren(el('p', {}, e.message)); return; }
+    if (!j.items.length) { box.replaceChildren(el('p', { class: 'hint' }, TR_('Aucun envoi automatique pour l’instant (les envois sont notés à partir de la version 4.00).'))); return; }
+    box.replaceChildren(el('table', { class: 'mini-table' }, el('thead', {}, el('tr', {}, ...['Heure', 'Carnet', 'QSO', 'Service', 'Résultat'].map((h) => el('th', {}, TR_(h))))),
+      el('tbody', {}, ...j.items.map((x) => el('tr', { class: x.ok ? 'oljok' : x.off ? 'oljoff' : 'oljko' }, el('td', {}, fdt(x.at)), el('td', {}, x.carnet || ''), el('td', {}, el('b', {}, x.call || ''), ' ' + qd(x)), el('td', {}, x.svc || ''),
+        el('td', {}, x.ok ? '✔ ' + (x.msg || 'OK') : x.off ? '⏸ ' + TR_('envoi automatique décoché') : '✖ ' + (x.msg || TR_('Erreur')) + (x.retry ? ` — ${TR_('nouvel essai dans')} ${x.retry} min` : '')))))));
+    if (j.winpc) box.prepend(el('p', { class: 'hint' }, TR_('Sur un PC relié au log en ligne, « envoi automatique décoché » est normal : c’est le log en ligne qui envoie les QSO.'))); };
+  if (wins.has(id)) closeWin(id, true);
+  makeWin(id, TR_('Journal des envois automatiques'), el('div', { class: 'cbedit' }, el('div', { class: 'olr' }, carnet ? el('label', { class: 'chk' }, all, ' ' + TR_('Tous les carnets')) : '', el('span', { style: 'flex:1' }),
+    el('button', { onclick: load }, '⟳ ' + TR_('Rafraîchit la liste'))), box, el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: () => closeWin(id) }, TR_('Fermer')))), { w: 820, h: 560, x: 200, y: 40 });
+  all.addEventListener('change', load); await load();
 }
 function clusterUnsub(f) { clusterSubs.delete(f); if (!clusterSubs.size && clusterES) { clusterES.close(); clusterES = null; } }
 async function winCluster() {
@@ -7808,6 +7825,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.00'),
+    el('ul', {}, ['eQSL : après un envoi automatique réussi, la case « eQSL envoyé » (et sa date) est cochée dans le carnet — avant, l’envoi se faisait mais rien ne le montrait', 'Options › Carnets de trafic en ligne › « 📜 Journal des envois » : pour chaque QSO et chaque service, ✔ réussi, ✖ refusé avec la raison donnée par le site (et l’heure du nouvel essai), ou ⏸ envoi automatique décoché', 'Guide, chapitre 23 (7 langues) : renvoi vers ce journal dans les erreurs fréquentes'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.99'),
     el('ul', {}, ['Guide (Aide › Contenu), dans les 7 langues : nouveau chapitre 23 « Mise en route pas à pas » — Club Log, eQSL, LoTW / TQSL, HAMLOG.EU, HAMLOG.ONLINE, HamQTH, HAM365 / HRDLOG, QRZ, QO-100 Dx Club, UDP, nouveau PC relié au log en ligne, contests', 'Les erreurs les plus fréquentes des OM, service par service, avec ce qu’on voit et comment corriger', 'Options › Carnets de trafic en ligne : bouton « ❓ Aide pas à pas » qui ouvre ce chapitre'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.98'),

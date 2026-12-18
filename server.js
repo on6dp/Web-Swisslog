@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '3.99'; // à augmenter à chaque mise à jour publiée
+const VERSION = '4.00'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-18'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -809,11 +809,17 @@ setInterval(() => { try { const c = olog.conf(), L = c.lotw; if (!L.autoGet || !
 const UPKEY = { 'Club Log': 'clublog', HamQTH: 'hamqth', HRDLOG: 'hrdlog', 'QRZ Logbook': 'qrzcom', HAMLOG: 'hamlogeu', 'HAMLOG.ONLINE': 'hamlogonline', 'QO-100 Dx Club': 'app_swl_qo100dx' };
 // QSO envoyé à un carnet en ligne : <service>_qso_upload_status = Y et date (champs ADIF, comme Swisslog)
 function markUploaded(id, results, D = db) {
-  const ok = results.filter((r) => r.ok && UPKEY[r.svc]); if (!ok.length) return;
-  const q = D.prepare('SELECT extra FROM qso WHERE id=?').get(id); if (!q) return; let x = {}; try { x = JSON.parse(q.extra || '{}') || {}; } catch (_) {}
+  const ok = results.filter((r) => r.ok && UPKEY[r.svc]), eq = results.some((r) => r.ok && r.svc === 'eQSL'); if (!ok.length && !eq) return;
+  const q = D.prepare('SELECT extra, eqsl_sent FROM qso WHERE id=?').get(id); if (!q) return; let x = {}; try { x = JSON.parse(q.extra || '{}') || {}; } catch (_) {}
   const d = new Date().toISOString().slice(0, 10); for (const r of ok) { x[UPKEY[r.svc] + '_qso_upload_status'] = 'Y'; x[UPKEY[r.svc] + '_qso_upload_date'] = d; }
+  if (eq && q.eqsl_sent !== 'Y') { x.eqsl_qslsdate = d.replace(/-/g, ''); D.prepare("UPDATE qso SET extra=?, eqsl_sent='Y' WHERE id=?").run(JSON.stringify(x), id); return; } // eQSL : case « eQSL envoyé » cochée, comme après la synchronisation eQSL
   D.prepare('UPDATE qso SET extra=? WHERE id=?').run(JSON.stringify(x), id);
 }
+// journal des envois automatiques (Options › Carnets de trafic en ligne › 📜) : les 400 derniers résultats, par service, avec la raison d'un échec
+const OLJ_FILE = () => path.join(DATA, 'olog-journal.json'); let OLJ = null, oljT = null;
+function oljAdd(carnet, q, results, tries) { try { if (!Array.isArray(OLJ)) { OLJ = readJson(OLJ_FILE()); if (!Array.isArray(OLJ)) OLJ = []; } const at = new Date().toISOString();
+  for (const r of results) OLJ.push({ at, carnet, id: q.id, call: q.call, date: q.qso_date, time: q.time_on, svc: r.svc, ok: !!r.ok, off: !!r.off, msg: String(r.msg || '').slice(0, 200), retry: !r.ok && !r.off && r.transient && tries < OL_RETRY.length ? OL_RETRY[tries] : 0 });
+  if (OLJ.length > 400) OLJ = OLJ.slice(-400); clearTimeout(oljT); oljT = setTimeout(() => { try { fs.writeFileSync(OLJ_FILE(), JSON.stringify(OLJ)); } catch (_) {} }, 2000); oljT.unref?.(); } catch (_) {} }
 // travail sur un carnet quelconque : le carnet ouvert, ou une connexion à part, refermée aussitôt
 function withCarnet(n, fn) { if (!n || n === dbName) return fn(db); const d = new DatabaseSync(dbFile(n)); try { d.exec('PRAGMA busy_timeout = 10000'); return fn(d); } finally { d.close(); } }
 // envoi d'un nouveau QSO aux carnets en ligne ; un service injoignable ou trop lent (eQSL…) est réessayé seul après 2, 10 puis 30 minutes,
@@ -823,7 +829,7 @@ const OL_RETRY = [2, 10, 30];
 function onlineUpload(id, only, tries = 0, carnet = dbName, skipDone = false) { // skipDone : QSO venu d'un SWISSLOG Web du PC — pas renvoyé là où le PC l'a déjà envoyé
   try { if (carnet !== dbName && !fs.existsSync(dbFile(carnet))) return; const q = withCarnet(carnet, (D) => D.prepare('SELECT * FROM qso WHERE id=?').get(id)); if (!q) return;
     if (!String(q.station_callsign || '').trim()) q.station_callsign = carnetCall(carnet); // indicatif de CE carnet (OP0P), pas celui du carnet ouvert
-    OL(carnet).upload(q, rowToAdif(q), only, skipDone).then((r) => { try { withCarnet(carnet, (D) => markUploaded(id, r, D)); } catch (_) {}
+    OL(carnet).upload(q, rowToAdif(q), only, skipDone).then((r) => { oljAdd(carnet, q, r, tries); r = r.filter((x) => !x.off); try { withCarnet(carnet, (D) => markUploaded(id, r, D)); } catch (_) {}
       const later = r.filter((x) => !x.ok && x.transient && x.key && tries < OL_RETRY.length);
       for (const x of later) setTimeout(() => onlineUpload(id, x.key, tries + 1, carnet, skipDone), OL_RETRY[tries] * 60000).unref?.();
       const show = r.filter((x) => !later.includes(x)).map((x) => (tries && x.ok ? { ...x, msg: x.msg + ` (${tries + 1}e essai)` } : !x.ok && tries ? { ...x, msg: x.msg + ` — ${tries + 1} essais` } : x));
@@ -3709,6 +3715,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/onlinelogs/share' && req.method === 'POST') { const b = JSON.parse((await readBody(req, 200)).toString('utf8') || '{}'), until = b.off ? 0 : Date.now() + 10 * 60000;
       fs.writeFileSync(OLSHARE(), JSON.stringify({ until }), { mode: 0o600 }); return send(res, 200, { share: Math.max(0, until - Date.now()) }); }
     // PC : reprendre les réglages du même carnet sur le log en ligne (mots de passe compris, de serveur à serveur ; jamais montrés au navigateur)
+    if (p === '/api/onlinelogs/journal' && req.method === 'GET') { if (!Array.isArray(OLJ)) { OLJ = readJson(OLJ_FILE()); if (!Array.isArray(OLJ)) OLJ = []; } const c = u.searchParams.get('carnet'); return send(res, 200, { winpc: WINPC, items: OLJ.filter((x) => !c || x.carnet === c).slice(-300).reverse() }); }
     if (p === '/api/onlinelogs/fromserver' && req.method === 'POST') {
       if (!dbName) return send(res, 409, { error: 'Ouvrez d’abord un carnet' });
       const mc = mirrorConf(), pr = (mc.pairs || []).find((x) => x.local === dbName);
