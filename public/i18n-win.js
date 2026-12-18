@@ -2447,6 +2447,9 @@ Object.assign(I18N_WIN, {
 Object.assign(I18N_WIN, {
   "Obtenir les confirmations Club Log — tout l’historique": ["Get Club Log confirmations — whole history", "Club-Log-Bestätigungen holen — gesamter Verlauf", "Obtener las confirmaciones Club Log — todo el historial", "Ottieni le conferme Club Log — tutto lo storico", "Obter as confirmações Club Log — todo o histórico", "Club Log-bevestigingen ophalen — volledige geschiedenis"],
 });
+Object.assign(I18N_WIN, {
+  "Reprendre automatiquement les confirmations Club Log une fois par jour (CLUBLOG_RX)": ["Get Club Log confirmations automatically once a day (CLUBLOG_RX)", "Club-Log-Bestätigungen einmal täglich automatisch holen (CLUBLOG_RX)", "Obtener automáticamente las confirmaciones Club Log una vez al día (CLUBLOG_RX)", "Ottieni automaticamente le conferme Club Log una volta al giorno (CLUBLOG_RX)", "Obter automaticamente as confirmações Club Log uma vez por dia (CLUBLOG_RX)", "Club Log-bevestigingen automatisch eenmaal per dag ophalen (CLUBLOG_RX)"],
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire

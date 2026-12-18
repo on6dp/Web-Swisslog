@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '4.09'; // à augmenter à chaque mise à jour publiée
+const VERSION = '4.10'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-18'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -826,6 +826,16 @@ setInterval(() => { try { const c = olog.conf(), L = c.lotw; if (!L.autoGet || !
   // échec (LoTW occupé, réseau…) : nouvel essai dans 30 minutes au lieu d'attendre X heures
   const w = setInterval(() => { if (!j.done) return; clearInterval(w); if (j.errors.some((e) => !e.call)) { const c2 = olog.conf(); c2.lotw.lastAuto = new Date(Date.now() - Math.max(1, +c2.lotw.autoHours || 6) * 3600e3 + 30 * 60e3).toISOString(); olog.writeRaw(c2); } }, 30000); w.unref();
   } catch (_) {} }, 10 * 60e3).unref();
+// Club Log automatique : une fois par jour, pour chaque carnet dont la case « Reprendre les confirmations automatiquement » est cochée (onglet CLUBLOG),
+// les nouvelles confirmations sont reprises (CLUBLOG_RX). Un carnet à la fois ; sur un PC relié au log en ligne, c'est le log en ligne qui le fait (la synchronisation recopie les cases).
+setInterval(() => { try { if (qsync.running('clmatch')) return;
+  const names = fs.readdirSync(DATA).filter((f) => f.endsWith('.db')).map((f) => f.slice(0, -3)).filter((n) => NAME_RE.test(n) && !/^swl(ctry|stat)$/i.test(n));
+  for (const n of names) { const O = OL(n); if (O.mirrored) continue; const c = O.conf(), C = c.clublog || {}; if (!C.autoGet || !C.token) continue;
+    if (C.lastAuto && Date.now() - Date.parse(C.lastAuto) < 24 * 3600e3) continue;
+    c.clublog.lastAuto = new Date().toISOString(); O.writeRaw(c); let j; try { j = clublogMatches({ carnet: n }); } catch (e) { console.error('Club Log automatique (' + n + ') :', e.message); continue; }
+    // échec (Club Log injoignable…) : nouvel essai dans une heure au lieu du lendemain
+    const w = setInterval(() => { if (!j.done) return; clearInterval(w); if (j.errors.some((e) => !e.call)) { const c2 = OL(n).conf(); c2.clublog.lastAuto = new Date(Date.now() - 23 * 3600e3).toISOString(); OL(n).writeRaw(c2); } else console.log(`Club Log automatique (${n}) : ${j.result || 'terminé'}`.replace(/\n/g, ' ')); }, 30000); w.unref();
+    return; } } catch (e) { console.error('Club Log automatique :', e.message); } }, 15 * 60e3).unref();
 // Carnets de trafic en ligne : chaque nouveau QSO est envoyé (Club Log, eQSL, HamQTH, HRDLOG, QRZ, UDP) ; résultat aux navigateurs
 const UPKEY = { 'Club Log': 'clublog', HamQTH: 'hamqth', HRDLOG: 'hrdlog', 'QRZ Logbook': 'qrzcom', HAMLOG: 'hamlogeu', 'HAMLOG.ONLINE': 'hamlogonline', 'QO-100 Dx Club': 'app_swl_qo100dx', 'DX Cluster': 'app_swl_dxspot' };
 // QSO envoyé à un carnet en ligne : <service>_qso_upload_status = Y et date (champs ADIF, comme Swisslog)
@@ -936,19 +946,23 @@ function clublogDxcc(o) {
 // Outils › Club Log › Obtenir les confirmations Club Log : QSO trouvés aussi dans le log du correspondant (GET /logs/{call}/matches, paginé)
 // → case CLUBLOG_RX (extra clublog_qsl_rcvd = Y, clublog_qslrdate). Une page = 1 requête générale (500 / jour).
 function clublogMatches(o = {}) {
+  // o.carnet : un carnet précis (reprise automatique quotidienne), sinon le carnet ouvert
+  const CN = o.carnet || dbName; if (!CN) throw new Error('Ouvrez d’abord un carnet');
+  const O = OL(CN), c = O.conf().clublog; if (!c.token) throw new Error('Club Log : collez votre Token (cl_…) dans Options › Carnets de trafic en ligne › CLUBLOG');
   return qsync.run('clmatch', async (j) => {
-    const c = olog.conf().clublog; if (!c.token) throw new Error('Club Log : collez votre Token (cl_…) dans Options › Carnets de trafic en ligne › CLUBLOG');
-    const api = olog.clublogApi(c), owner = String(c.call || MY_CALL).toUpperCase(), g = (o, re) => { for (const [k, v] of Object.entries(o || {})) if (re.test(k) && v !== null && v !== '' && typeof v !== 'object') return v; for (const v of Object.values(o || {})) if (v && typeof v === 'object' && !Array.isArray(v)) { const r = g(v, re); if (r !== null && r !== undefined) return r; } return null; };
+    const own = CN !== dbName, clDb = own ? new DatabaseSync(dbFile(CN)) : db; if (own) clDb.exec('PRAGMA busy_timeout = 10000');
+    try {
+    const api = O.clublogApi(c), owner = String(c.call || carnetCall(CN) || MY_CALL).toUpperCase(), g = (o, re) => { for (const [k, v] of Object.entries(o || {})) if (re.test(k) && v !== null && v !== '' && typeof v !== 'object') return v; for (const v of Object.values(o || {})) if (v && typeof v === 'object' && !Array.isArray(v)) { const r = g(v, re); if (r !== null && r !== undefined) return r; } return null; };
     const bandOfCl = (b) => { b = String(b || '').toLowerCase().trim(); if (!b) return ''; if (/^\d+(\.\d+)?$/.test(b)) return ['70', '23', '13', '9', '6', '3'].includes(b) ? b + 'cm' : b + 'm'; return b; };
     const secs = (t) => { const d = String(t || '').replace(/\D/g, '').padEnd(6, '0'); return +d.slice(0, 2) * 3600 + +d.slice(2, 4) * 60 + +d.slice(4, 6); };
-    const st = db.prepare("SELECT id, time_on, extra FROM qso WHERE call = ? AND REPLACE(qso_date, '-', '') = ? AND (? = '' OR LOWER(IFNULL(band, '')) = ?)"), up = db.prepare('UPDATE qso SET extra = ? WHERE id = ?');
+    const st = clDb.prepare("SELECT id, time_on, extra FROM qso WHERE call = ? AND REPLACE(qso_date, '-', '') = ? AND (? = '' OR LOWER(IFNULL(band, '')) = ?)"), up = clDb.prepare('UPDATE qso SET extra = ? WHERE id = ?');
     let cursor = '', page = 0, seen = 0, ok = 0, already = 0, lost = 0; j.qsl = []; j.say(`Obtenir les confirmations Club Log pour ${owner} (QSO trouvés aussi dans le log du correspondant)…`);
     let legacy = false, lim = 500, again = false, cut = false;
     const SF = path.join(DATA, 'clublog-matches.json'), sinceAll = (() => { try { return JSON.parse(fs.readFileSync(SF, 'utf8')); } catch (_) { return {}; } })();
     let since = o.all ? '2000-01-01' : sinceAll[owner] || '2000-01-01'; if (o.all) j.say('Tout l’historique est redemandé à Club Log (depuis 2000).');
     if (since !== '2000-01-01') j.say(`Correspondances trouvées par Club Log depuis le ${since} (dernier passage réussi).`);
     const take = (items) => {
-      db.exec('BEGIN');
+      clDb.exec('BEGIN');
       try { for (const it of items) { seen++;
         // indicatif du correspondant : champs essayés dans cet ordre, jamais l'indicatif du propriétaire du log (certains champs « callsign » sont le sien)
         const ownB = baseCall(owner), call = (() => { for (const re of [/^(dx_?call|worked_?call|their_?call|call_?worked|contacted_?call|other_?call|worked)$/i, /^call$/i, /^callsign$/i]) { for (const [k, v] of Object.entries(it || {})) if (re.test(k) && v && typeof v !== 'object' && baseCall(v) !== ownB) return String(v); } return String(g(it, /^(call|dxcall)$/i) || ''); })().toUpperCase(), dt = String(g(it, /^(datetime|qso_?datetime|timestamp|date_?time|time_on|time)$/i) || ''), dd = String(g(it, /^(date|qso_?date)$/i) || dt).replace(/\D/g, '').slice(0, 8);
@@ -959,7 +973,7 @@ function clublogMatches(o = {}) {
         let x = {}; try { x = JSON.parse(best.extra || '{}') || {}; } catch (_) {}
         if (x.clublog_qsl_rcvd === 'Y') { already++; continue; }
         x.clublog_qsl_rcvd = 'Y'; x.clublog_qslrdate = new Date().toISOString().slice(0, 10).replace(/-/g, ''); up.run(JSON.stringify(x), best.id); ok++; j.qsl.push({ id: best.id, call, date: dd, band, mode: String(g(it, /^mode$/i) || ''), qsl: '' });
-      } db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
+      } clDb.exec('COMMIT'); } catch (e) { clDb.exec('ROLLBACK'); throw e; }
     };
     do {
       let r; again = false;
@@ -992,9 +1006,10 @@ function clublogMatches(o = {}) {
     if (!j.stop && !cut && (ok + already > 0 || !lost)) { const d = new Date(Date.now() - 3 * 86400000).toISOString().slice(0, 10); sinceAll[owner] = d; try { fs.writeFileSync(SF, JSON.stringify(sinceAll)); } catch (_) {} }
     else if (lost && !(ok + already)) j.say('Aucune confirmation n’a été retrouvée dans le carnet : le prochain passage redemandera tout.');
     j.say(`Terminé : ${ok} QSO cochés CLUBLOG_RX.`);
-    j.result = `Club Log (${owner}, carnet ${dbName || '?'}) — correspondances depuis le ${since.split('-').reverse().join('/')} :\n${seen} lues, ${ok} QSO cochés CLUBLOG_RX, ${already} déjà cochés, ${lost} introuvables dans le carnet.` + (lost && !(ok + already) ? '\nAucune n’a été retrouvée : vérifiez que le carnet ouvert est bien celui de ' + owner + ' (le prochain passage redemandera tout).' : '');
+    j.result = `Club Log (${owner}, carnet ${CN}) — correspondances depuis le ${since.split('-').reverse().join('/')} :\n${seen} lues, ${ok} QSO cochés CLUBLOG_RX, ${already} déjà cochés, ${lost} introuvables dans le carnet.` + (lost && !(ok + already) ? '\nAucune n’a été retrouvée : vérifiez que le carnet ouvert est bien celui de ' + owner + ' (le prochain passage redemandera tout).' : '');
     j.errors = j.errors.filter((e) => !e.call); // les QSO introuvables ne sont pas des erreurs de la tâche (voir Journal complet)
-    j.lost = lost;
+    j.lost = lost; if (o.onDone) o.onDone(ok);
+    } finally { if (own) try { clDb.close(); } catch (_) {} }
   });
 }
 // Outils › Mise à jour des QSO's basés sur la statistique du call : statistiques dont l'information vient d'une table INF_… (membres AGCW, DIG, HSC…)
