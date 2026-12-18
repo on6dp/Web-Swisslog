@@ -7829,6 +7829,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.02'),
+    el('ul', {}, ['Édition d’un QSO › onglet QTH › « Membre de : » : les clubs (EPC, AGCW, UBA…) sur fond jaune fluo, bien visibles'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.01'),
     el('ul', {}, ['Options › Carnets de trafic en ligne › nouvel onglet DX CLUSTER : après chaque QSO, un spot « DX fréquence indicatif commentaire » part vers le DX Cluster (ex. op0p.be, port 8000), avec l’indicatif du QSO (ON6DP, OP0P, OR0L…)', 'Commentaire au choix ({mode} {rst_rcvd}… → « FT8 -12 »), seulement les QSO récents (pas les imports ni les synchronisations), jamais deux fois le même indicatif sur la même bande en 30 minutes ; QO-100 spotté sur 10 489 MHz', 'Si le DX Cluster du programme est déjà connecté au même serveur avec le même indicatif, le spot passe par cette connexion ; sinon une courte connexion est ouverte puis refermée', 'Le résultat de chaque spot apparaît dans le 📜 Journal des envois'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.00'),
