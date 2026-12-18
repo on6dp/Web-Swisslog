@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '3.93'; // à augmenter à chaque mise à jour publiée
+const VERSION = '3.94'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-17'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1242,13 +1242,13 @@ function bulkUpload(svc, o) {
               res.push({ ...e, record: k + 1 }); await new Promise((w) => setTimeout(w, 300)); }
           }
           if (!res.length) throw new Error(olog.hloErr(r));
-          part.forEach((q, k) => { const e = res.find((x) => +x.record === k + 1) || {}; if (e.status === 'saved' && ad[k][1] && !e.note) e.note = 'envoyé sans accents'; if (e.status === 'saved') { ok++; markUploaded(q.id, [{ svc: 'HAMLOG.ONLINE', ok: true }]); if (e.note) j.say(`  ${q.call} ${q.qso_date} : ${e.note} (caractère refusé par HAMLOG.ONLINE dans le nom, le QTH ou le commentaire)`); }
+          part.forEach((q, k) => { const e = res.find((x) => +x.record === k + 1) || {}; if (e.status === 'saved' && ad[k][1] && !e.note) e.note = 'envoyé sans accents'; if (e.status === 'saved') { ok++; markUploaded(q.id, [{ svc: 'HAMLOG.ONLINE', ok: true }]); if (e.note) (j.noAcc ||= []).push(q.call); }
             else { bad++; j.errors.push({ call: q.call, date: q.qso_date, time: q.time_on, band: q.band, mode: q.mode, msg: `${e.message || e.status || 'pas de réponse'}${e.http_status ? ' (HTTP ' + e.http_status + ')' : ''}${e.retryable ? ' — à réessayer' : ''}` }); } });
           done += part.length; j.pct = Math.round(done / rows.length * 100); j.say(`HAMLOG.ONLINE (${st}) : ${done} / ${rows.length} — ${ok} enregistrés, ${bad} refusés`);
           if (i + 50 < list.length) await new Promise((x) => setTimeout(x, 500));
         }
       }
-      j.say(`Terminé : ${ok} QSO marqués « envoyés à HAMLOG.ONLINE »${bad ? `, ${bad} refusé(s) :` : '.'} (HAMLOG.ONLINE reconnaît les doublons : renvoyer ne crée pas de second QSO.)`);
+      if (j.noAcc && j.noAcc.length) j.say(`${j.noAcc.length} QSO envoyés sans accents (HAMLOG.ONLINE refuse les accents ; votre log les garde) : ${j.noAcc.slice(0, 40).join(', ')}${j.noAcc.length > 40 ? '…' : ''}`); j.say(`Terminé : ${ok} QSO marqués « envoyés à HAMLOG.ONLINE »${bad ? `, ${bad} refusé(s) :` : '.'} (HAMLOG.ONLINE reconnaît les doublons : renvoyer ne crée pas de second QSO.)`);
       for (const e of j.errors.slice(0, 50)) j.say(`  ✖ ${e.call || '?'} — ${e.date || ''} ${String(e.time || '').slice(0, 5)} ${e.band || ''} ${e.mode || ''} : ${e.msg}`);
       return;
     }
