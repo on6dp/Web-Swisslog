@@ -2883,7 +2883,7 @@ async function winOnlineLogs() {
       try { await jpost('/api/onlinelogs/copy', { from: fromSel.value }); closeWin(id); await ologInfo(); winOnlineLogs(); } catch (e) { msg.textContent = TR_('Erreur') + ' : ' + TR_(e.message); } }) }, '📋 ' + TR_('Reprendre les réglages du carnet')), fromSel) : '',
     // PC relié au log en ligne : reprendre les réglages du même carnet sur le serveur (mots de passe compris, sans passer par l'écran)
     c._mirror ? el('span', { class: 'olr' }, el('button', { title: TR_('Copie sur ce PC les réglages du même carnet sur le log en ligne, mots de passe compris ; les envois automatiques sont décochés (le serveur envoie déjà les QSO)'), onclick: () => warnYesNo(`${TR_('Remplacer les réglages du carnet')} ${c._carnet} ${TR_('par ceux du log en ligne')} (${c._mirror.host}, ${c._mirror.remote}) ?`, async () => {
-      msg.textContent = '…'; try { const r = await jpost('/api/onlinelogs/fromserver', {}); closeWin(id); await ologInfo(); await winOnlineLogs(); infoWin(`${TR_('Réglages repris du log en ligne')} (${r.from}). ${TR_('Les envois automatiques sont décochés sur ce PC : le serveur envoie déjà les QSO.')}`); } catch (e) { msg.textContent = TR_('Erreur') + ' : ' + TR_(e.message); } }) }, '⬇ ' + TR_('Reprendre les réglages du serveur'))) : '',
+      msg.textContent = '…'; try { const r = await jpost('/api/onlinelogs/fromserver', {}); closeWin(id); await ologInfo(); await winOnlineLogs(); infoWin(`${TR_('Réglages repris du log en ligne')} (${r.from})${r.hlo ? ', ' + TR_('association HAMLOG.ONLINE comprise') : ''}. ${TR_('Les envois automatiques sont décochés sur ce PC : le serveur envoie déjà les QSO.')}`); } catch (e) { msg.textContent = TR_('Erreur') + ' : ' + TR_(e.message); } }) }, '⬇ ' + TR_('Reprendre les réglages du serveur'))) : '',
     // log en ligne : autoriser un PC à reprendre ces réglages pendant 10 minutes
     S.info && !S.info.winpc ? (() => { const st = el('span', { class: 'hint' }), show = (ms) => { st.textContent = ms > 0 ? `${TR_('PC autorisé encore')} ${Math.ceil(ms / 60000)} min` : ''; };
       show(c._share || 0); return el('span', { class: 'olr' }, el('button', { title: TR_('Pendant 10 minutes, SWISSLOG Web sur votre PC (relié par sa clé) peut reprendre ces réglages, mots de passe compris'), onclick: async () => { try { const r = await jpost('/api/onlinelogs/share', {}); show(r.share); } catch (e) { msg.textContent = TR_('Erreur') + ' : ' + TR_(e.message); } } }, '🔓 ' + TR_('Autoriser le PC (10 min)')), st); })() : '');
@@ -7803,6 +7803,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.91'),
+    el('ul', {}, ['« ⬇ Reprendre les réglages du serveur » reprend aussi l’association HAMLOG.ONLINE (WWPass) du carnet : plus besoin de rescanner le QR code WWPass sur chaque PC'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.90'),
     el('ul', {}, ['Carnets de trafic en ligne › HAMLOG.EU : « Tester la connexion » enregistre d’abord les réglages — un mot de passe qu’on vient de taper est donc bien testé (avant, il fallait cliquer OK puis rouvrir)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.89'),

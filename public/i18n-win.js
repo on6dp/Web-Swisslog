@@ -2386,6 +2386,9 @@ Object.assign(I18N_WIN, {
 Object.assign(I18N_WIN, {
   "Enregistre les réglages puis teste la connexion de chaque ligne": ["Saves the settings then tests the connection of each line", "Speichert die Einstellungen und testet dann die Verbindung jeder Zeile", "Guarda los ajustes y prueba la conexión de cada línea", "Salva le impostazioni e prova la connessione di ogni riga", "Guarda as definições e testa a ligação de cada linha", "Slaat de instellingen op en test de verbinding van elke regel"],
 });
+Object.assign(I18N_WIN, {
+  "association HAMLOG.ONLINE comprise": ["HAMLOG.ONLINE link included", "HAMLOG.ONLINE-Verknüpfung inbegriffen", "asociación HAMLOG.ONLINE incluida", "associazione HAMLOG.ONLINE compresa", "associação HAMLOG.ONLINE incluída", "HAMLOG.ONLINE-koppeling inbegrepen"],
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire

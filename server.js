@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '3.90'; // à augmenter à chaque mise à jour publiée
+const VERSION = '3.91'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-17'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -2352,7 +2352,8 @@ const server = http.createServer(async (req, res) => {
         if (Date.now() > olShareUntil()) return send(res, 403, { error: 'non autorisé : Options › Carnets de trafic en ligne › « Autoriser le PC (10 min) » sur le log en ligne' });
         const n = want || dbName; if (!n || !fs.existsSync(dbFile(n))) return send(res, 404, { error: `carnet ${n} introuvable` });
         const f = olFile(n); if (!fs.existsSync(f)) return send(res, 404, { error: `le carnet ${n} n’a pas de réglages de carnets en ligne sur le log en ligne` });
-        return send(res, 200, { conf: readJson(f) || {}, carnet: n }); }
+        let hlo = null; try { hlo = readJson(OL(n).hloFile()); } catch (_) {} // association HAMLOG.ONLINE (WWPass) du carnet
+        return send(res, 200, { conf: readJson(f) || {}, carnet: n, hlo }); }
       if (p === '/api/ext/statreps' && req.method === 'GET') { if (!openX()) return; let v = null; try { const r = XD.prepare("SELECT v FROM meta WHERE k='cfg_statreps'").get(); v = r ? JSON.parse(r.v) : null; } catch (_) {} return send(res, 200, { statreps: v }); }
       if (p === '/api/ext/changes' && req.method === 'GET') {
         const after = parseInt(u.searchParams.get('after'), 10), lim = Math.max(1, Math.min(1000, parseInt(u.searchParams.get('limit'), 10) || 500)), max = XD.prepare('SELECT IFNULL(MAX(seq), 0) m FROM qso_chg').get().m;
@@ -3713,7 +3714,8 @@ const server = http.createServer(async (req, res) => {
         if (j.error || !j.conf || typeof j.conf !== 'object') return send(res, 400, { error: j.error || 'réponse inattendue du log en ligne' });
         const c = olQuiet(j.conf), cur = readJson(olFile(dbName)) || {};
         if (cur.lotw && cur.lotw.tqsl) { c.lotw = c.lotw || {}; c.lotw.tqsl = cur.lotw.tqsl; } else if (c.lotw && !/^[A-Z]:\\/i.test(String(c.lotw.tqsl || ''))) delete c.lotw.tqsl; // chemin de TQSL : celui du PC
-        olMain(); OL().writeRaw(c); return send(res, 200, { ok: true, from: pr.remote || dbName, n: Object.keys(c).length }); }
+        olMain(); OL().writeRaw(c); let hlo = false; if (j.hlo && typeof j.hlo === 'object') { try { fs.writeFileSync(OL().hloFile(), JSON.stringify(j.hlo), { mode: 0o600 }); hlo = true; } catch (_) {} }
+        return send(res, 200, { ok: true, from: pr.remote || dbName, n: Object.keys(c).length, hlo }); }
       catch (e) { return send(res, 400, { error: /HTTP 403/.test(e.message) ? 'le log en ligne refuse : cliquez d’abord sur « 🔓 Autoriser le PC (10 min) » dans Options › Carnets de trafic en ligne, sur le log en ligne' : e.message }); } }
     // reprendre les réglages d'un autre carnet (mots de passe compris, côté serveur) — envois automatiques décochés : à recocher après avoir adapté indicatif, pseudo, clé…
     if (p === '/api/onlinelogs/copy' && req.method === 'POST') { const b = JSON.parse((await readBody(req, 2000)).toString('utf8') || '{}');
