@@ -7834,6 +7834,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.07'),
+    el('ul', {}, ['Un QSO envoyé par un programme avec une clé API (MSDP, JTDX-ON, WSJT-X…) va dans le carnet de son indicatif (STATION_CALLSIGN) : un QSO fait avec ON6DP n’arrive plus dans OR0L parce qu’OR0L était ouvert dans le navigateur. Une clé liée à un carnet (Fichier › Programmes externes) garde son carnet.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.06'),
     el('ul', {}, ['Page de présentation publique, sans connexion, en 7 langues : https://swisslog.on6dp.be/presentation — fonctions, captures, guide vidéo, téléchargement de la dernière version Windows, questions fréquentes ; lien « ✨ Présentation de SWISSLOG Web » sur la page de connexion'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.05'),
