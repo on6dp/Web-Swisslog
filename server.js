@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '4.05'; // à augmenter à chaque mise à jour publiée
+const VERSION = '4.06'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-18'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -2168,7 +2168,7 @@ ${reg ? `<form id="r" hidden><div class="h">${T('Inscription : vous recevrez vot
 <label class="hp" aria-hidden="true">Website<input type="text" id="rw" tabindex="-1" autocomplete="off"></label>
 <label>${T('Recopiez les caractères de l’image')}<span class="cap"><span id="ci"></span><button type="button" id="cr" title="${T('Autre image')}" aria-label="${T('Autre image')}">↻</button></span><input type="text" id="ca" autocapitalize="characters" autocomplete="off" maxlength="8" required></label>
 <button type="submit">${T('S’inscrire')}</button><div class="e" id="re2" role="alert"></div><div class="ok" id="ro" role="status"></div></form>` : ''}
-<div class="gd"><a href="/guide?lang=${lang}" target="_blank" rel="noopener">📖 ${T('Guide de l’utilisateur')}</a></div></div>
+<div class="gd"><a href="/guide?lang=${lang}" target="_blank" rel="noopener">📖 ${T('Guide de l’utilisateur')}</a> · <a href="/presentation?lang=${lang}" target="_blank" rel="noopener">✨ ${T('Présentation de SWISSLOG Web')}</a></div></div>
 <script>document.querySelectorAll('#u,#rc').forEach((i)=>i.addEventListener('input',()=>{const a=i.selectionStart,b=i.selectionEnd;i.value=i.value.toUpperCase();try{i.setSelectionRange(a,b);}catch(_){}}));
 document.querySelectorAll('.lg a').forEach((a)=>a.onclick=(ev)=>{ev.preventDefault();document.cookie='lang='+a.dataset.l+'; path=/; max-age=315360000; SameSite=Lax';location.reload();});
 const $=(i)=>document.getElementById(i);
@@ -2182,6 +2182,7 @@ document.getElementById('f').onsubmit=async(ev)=>{ev.preventDefault();const e=do
 try{const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user:document.getElementById('u').value,password:document.getElementById('p').value,keep:document.getElementById('k').checked})});
 const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||r.statusText);location.reload();}catch(x){e.textContent=x.message;document.getElementById('p').select();}};</script></body></html>`;
 }
+const PRES = require('./lib/presentation'); let PRES_DL = null;
 const server = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
   const p = u.pathname;
@@ -2200,6 +2201,17 @@ const server = http.createServer(async (req, res) => {
         res.writeHead(206, { ...H, 'Content-Range': `bytes ${a}-${b}/${size}`, 'Content-Length': b - a + 1 }); if (req.method === 'HEAD') return res.end(); return fs.createReadStream(f, { start: a, end: b }).pipe(res); }
       res.writeHead(200, { ...H, 'Content-Length': size }); if (req.method === 'HEAD') return res.end(); return fs.createReadStream(f).pipe(res);
     }
+    // page de présentation publique (sans connexion) : /presentation?lang=xx, ses captures et le lien vers le dernier installateur Windows
+    if (p === '/presentation' || p === '/presentation/') { const ck = String(req.headers.cookie || '').match(/(?:^|;\s*)lang=([a-z]{2})/), al = String(req.headers['accept-language'] || '').slice(0, 2).toLowerCase();
+      const lg = u.searchParams.get('lang') || (ck && ck[1]) || (PRES.LANGS[al] ? al : 'fr');
+      return send(res, 200, PRES.page(PRES.LANGS[lg] ? lg : 'fr', VERSION, WINPC ? 'https://swisslog.on6dp.be' : baseUrl(req)), 'text/html; charset=utf-8', { 'Cache-Control': 'public, max-age=600' }); }
+    if (/^\/presentation\/[a-z]+-[a-z]{2}\.jpg$/.test(p)) { const f = path.join(__dirname, 'public', p); if (!fs.existsSync(f)) { if (WINPC) { res.writeHead(302, { Location: 'https://swisslog.on6dp.be' + p }); return res.end(); } return send(res, 404, 'introuvable', 'text/plain'); }
+      res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=86400' }); return fs.createReadStream(f).pipe(res); }
+    if (p === '/presentation/windows') { let to = 'https://github.com/on6dp/Web-Swisslog/releases/latest';
+      try { if (!PRES_DL || Date.now() - PRES_DL.at > 3600e3) { const r = await fetch('https://api.github.com/repos/on6dp/Web-Swisslog/releases?per_page=5', { headers: { 'User-Agent': 'SWISSLOG-Web' }, signal: AbortSignal.timeout(8000) });
+        const j = r.ok ? await r.json() : []; const a = (j || []).flatMap((x) => x.assets || []).find((x) => /SWISSLOG-Web-Setup-.*\.exe$/.test(x.name)); if (a) PRES_DL = { at: Date.now(), url: a.browser_download_url }; }
+        if (PRES_DL) to = PRES_DL.url; } catch (_) {}
+      res.writeHead(302, { Location: to }); return res.end(); }
     if (p === '/guide' || /^\/guide(-[a-z]{2})?\.html$/.test(p)) {
       const m = p.match(/^\/guide-([a-z]{2})\.html$/), ck = String(req.headers.cookie || '').match(/(?:^|;\s*)lang=([a-z]{2})/);
       const lg = (m && m[1]) || u.searchParams.get('lang') || (ck && ck[1]) || 'fr';

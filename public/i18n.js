@@ -173,6 +173,7 @@ const I18N = {
   'Rester connecté 30 jours sur cet appareil': ['Stay signed in for 30 days on this device', '30 Tage auf diesem Gerät angemeldet bleiben', 'Mantener la sesión 30 días en este dispositivo', 'Resta connesso 30 giorni su questo dispositivo', 'Manter sessão 30 dias neste dispositivo'],
   'Connexion': ['Sign in', 'Anmelden', 'Conectar', 'Accedi', 'Entrar'],
   'Guide de l’utilisateur': ['User guide', 'Benutzerhandbuch', 'Guía del usuario', 'Guida per l’utente', 'Guia do utilizador', 'Gebruikershandleiding'],
+  'Présentation de SWISSLOG Web': ['About SWISSLOG Web', 'SWISSLOG Web im Überblick', 'Presentación de SWISSLOG Web', 'Presentazione di SWISSLOG Web', 'Apresentação do SWISSLOG Web', 'Kennismaking met SWISSLOG Web'],
   'Langue :': ['Language:', 'Sprache:', 'Idioma:', 'Lingua:', 'Idioma:'],
   'Indicatif ou mot de passe incorrect': ['Wrong callsign or password', 'Rufzeichen oder Passwort falsch', 'Indicativo o contraseña incorrectos', 'Nominativo o password errati', 'Indicativo ou palavra-passe incorretos'],
   'Trop d’essais : réessayez dans 15 minutes': ['Too many attempts: try again in 15 minutes', 'Zu viele Versuche: in 15 Minuten erneut versuchen', 'Demasiados intentos: inténtelo de nuevo en 15 minutos', 'Troppi tentativi: riprova tra 15 minuti', 'Demasiadas tentativas: tente de novo dentro de 15 minutos'],

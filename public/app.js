@@ -7834,6 +7834,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.06'),
+    el('ul', {}, ['Page de présentation publique, sans connexion, en 7 langues : https://swisslog.on6dp.be/presentation — fonctions, captures, guide vidéo, téléchargement de la dernière version Windows, questions fréquentes ; lien « ✨ Présentation de SWISSLOG Web » sur la page de connexion'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.05'),
     el('ul', {}, ['Fichier › Synchroniser avec un SWISSLOG Web en ligne : un QSO supprimé, ou déplacé vers un autre carnet (Fonctions › Supprime › Déplacer…), l’est aussi sur le log en ligne et sur tous les PC reliés — log en ligne et PC en 4.05 ou plus ; les suppressions faites avant la mise à jour ne sont pas rejouées', 'Garde-fou : plus de 100 suppressions d’un coup (« Supprime tous les QSO », gros nettoyage) attendent un accord dans la fenêtre de synchronisation : 🗑 Appliquer ou Ignorer', 'QRZ.com / HamQTH : la ville (QTH) est reprise sans le code postal (« 4120 Neupré » → « Neupré »)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.04'),
