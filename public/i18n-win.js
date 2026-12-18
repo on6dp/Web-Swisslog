@@ -2444,6 +2444,9 @@ Object.assign(I18N_WIN, {
   "Erreur : ": ["Error: ", "Fehler: ", "Error: ", "Errore: ", "Erro: ", "Fout: "],
   "Terminé.": ["Done.", "Fertig.", "Terminado.", "Terminato.", "Concluído.", "Klaar."],
 });
+Object.assign(I18N_WIN, {
+  "Obtenir les confirmations Club Log — tout l’historique": ["Get Club Log confirmations — whole history", "Club-Log-Bestätigungen holen — gesamter Verlauf", "Obtener las confirmaciones Club Log — todo el historial", "Ottieni le conferme Club Log — tutto lo storico", "Obter as confirmações Club Log — todo o histórico", "Club Log-bevestigingen ophalen — volledige geschiedenis"],
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire

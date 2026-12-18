@@ -332,7 +332,7 @@ const MENUS = () => ({
     ['Enregistre les cartes QSL', () => qslRec(!QR.on), { chkFn: () => QR.on }],
     ['Synchronisation LOTW', () => winQslSync('lotw')],
     ['Synchronisation eQSL', () => winQslSync('eqsl')], SEP,
-    ['Club Log', null, { sub: [['Obtenir les confirmations Club Log (CLUBLOG_RX)', async () => { try { const r = await jpost('/api/clublog-matches', {}); jobWin('Confirmations Club Log', r.id); } catch (e) { alertWin(e.message); } }], ['Définir le DXCC à partir de Club Log', () => clublogDxccAsk()], ['Télécharger le log', () => winUploadLog('clublog')], ['Traiter le fichier ADIF OQRS', NA]] }], SEP,
+    ['Club Log', null, { sub: [['Obtenir les confirmations Club Log (CLUBLOG_RX)', async () => { try { const r = await jpost('/api/clublog-matches', {}); jobWin('Confirmations Club Log', r.id); } catch (e) { alertWin(e.message); } }], ['Obtenir les confirmations Club Log — tout l’historique', async () => { try { const r = await jpost('/api/clublog-matches', { all: true }); jobWin('Confirmations Club Log', r.id); } catch (e) { alertWin(e.message); } }], ['Définir le DXCC à partir de Club Log', () => clublogDxccAsk()], ['Télécharger le log', () => winUploadLog('clublog')], ['Traiter le fichier ADIF OQRS', NA]] }], SEP,
     ['HAMLOG.EU', null, { sub: [['Télécharger le log', () => winUploadLog('hamlog')]] }], SEP,
     ['HAMLOG.ONLINE', null, { sub: [['Télécharger le log', () => winUploadLog('hamlogon')]] }], SEP,
     ['HAMQTH', null, { sub: [['Télécharger le log', () => winUploadLog('hamqth')]] }], SEP,
@@ -7844,6 +7844,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.09'),
+    el('ul', {}, ['Confirmations Club Log : bilan à la fin (lues, cochées, déjà cochées, introuvables, carnet et période) ; nouvelle ligne « Obtenir les confirmations Club Log — tout l’historique » ; les QSO introuvables ne s’affichent plus comme une erreur.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.08'),
     el('ul', {}, ['Fenêtres des tâches longues (Outils › Club Log › Obtenir les confirmations Club Log, mise à jour CallBook…) : on voit ce que fait la tâche (pages lues, confirmations trouvées), avec Arrêter et Journal complet ; avant, la barre restait à 0 % jusqu’à la fin.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.07'),

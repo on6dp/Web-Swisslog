@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '4.08'; // à augmenter à chaque mise à jour publiée
+const VERSION = '4.09'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-18'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -935,7 +935,7 @@ function clublogDxcc(o) {
 }
 // Outils › Club Log › Obtenir les confirmations Club Log : QSO trouvés aussi dans le log du correspondant (GET /logs/{call}/matches, paginé)
 // → case CLUBLOG_RX (extra clublog_qsl_rcvd = Y, clublog_qslrdate). Une page = 1 requête générale (500 / jour).
-function clublogMatches() {
+function clublogMatches(o = {}) {
   return qsync.run('clmatch', async (j) => {
     const c = olog.conf().clublog; if (!c.token) throw new Error('Club Log : collez votre Token (cl_…) dans Options › Carnets de trafic en ligne › CLUBLOG');
     const api = olog.clublogApi(c), owner = String(c.call || MY_CALL).toUpperCase(), g = (o, re) => { for (const [k, v] of Object.entries(o || {})) if (re.test(k) && v !== null && v !== '' && typeof v !== 'object') return v; for (const v of Object.values(o || {})) if (v && typeof v === 'object' && !Array.isArray(v)) { const r = g(v, re); if (r !== null && r !== undefined) return r; } return null; };
@@ -945,12 +945,13 @@ function clublogMatches() {
     let cursor = '', page = 0, seen = 0, ok = 0, already = 0, lost = 0; j.qsl = []; j.say(`Obtenir les confirmations Club Log pour ${owner} (QSO trouvés aussi dans le log du correspondant)…`);
     let legacy = false, lim = 500, again = false, cut = false;
     const SF = path.join(DATA, 'clublog-matches.json'), sinceAll = (() => { try { return JSON.parse(fs.readFileSync(SF, 'utf8')); } catch (_) { return {}; } })();
-    let since = sinceAll[owner] || '2000-01-01';
+    let since = o.all ? '2000-01-01' : sinceAll[owner] || '2000-01-01'; if (o.all) j.say('Tout l’historique est redemandé à Club Log (depuis 2000).');
     if (since !== '2000-01-01') j.say(`Correspondances trouvées par Club Log depuis le ${since} (dernier passage réussi).`);
     const take = (items) => {
       db.exec('BEGIN');
       try { for (const it of items) { seen++;
-        const call = String(g(it, /^(call|dxcall|worked|worked_?call|their_?call|callsign|call_?worked)$/i) || '').toUpperCase(), dt = String(g(it, /^(datetime|qso_?datetime|timestamp|date_?time|time_on|time)$/i) || ''), dd = String(g(it, /^(date|qso_?date)$/i) || dt).replace(/\D/g, '').slice(0, 8);
+        // indicatif du correspondant : champs essayés dans cet ordre, jamais l'indicatif du propriétaire du log (certains champs « callsign » sont le sien)
+        const ownB = baseCall(owner), call = (() => { for (const re of [/^(dx_?call|worked_?call|their_?call|call_?worked|contacted_?call|other_?call|worked)$/i, /^call$/i, /^callsign$/i]) { for (const [k, v] of Object.entries(it || {})) if (re.test(k) && v && typeof v !== 'object' && baseCall(v) !== ownB) return String(v); } return String(g(it, /^(call|dxcall)$/i) || ''); })().toUpperCase(), dt = String(g(it, /^(datetime|qso_?datetime|timestamp|date_?time|time_on|time)$/i) || ''), dd = String(g(it, /^(date|qso_?date)$/i) || dt).replace(/\D/g, '').slice(0, 8);
         const tt = /T(\d\d):?(\d\d):?(\d\d)?/.exec(dt) ? /T(\d\d):?(\d\d):?(\d\d)?/.exec(dt).slice(1).map((x) => x || '00').join('') : String(g(it, /^(time_?on|time)$/i) || '').replace(/\D/g, ''), band = bandOfCl(g(it, /^band$/i));
         if (!call || dd.length !== 8) { lost++; continue; }
         let best = null, bd = 1e9; for (const q of st.all(call, dd, band, band)) { const d = Math.abs(secs(q.time_on) - secs(tt)); if (d < bd) { bd = d; best = q; } }
@@ -979,15 +980,21 @@ function clublogMatches() {
         let arr; try { arr = JSON.parse(tx); } catch (_) { throw new Error('Club Log (ancienne méthode) : réponse illisible — ' + tx.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 160)); }
         r = (Array.isArray(arr) ? arr : []).map((x) => ({ call: x[0], date: String(x[2] || '').slice(0, 10), time: String(x[2] || '').slice(11), band: x[3], mode: x[4] === 'false' ? '' : x[4] })); }
       const items = (r && (r.matches || r.results || r.qsos || r.data || r.items)) || (Array.isArray(r) ? r : []);
-      if (!page && items.length && !legacy) j.say('Champs reçus : ' + Object.keys(items[0]).join(', '));
+      if (!page && items.length && !legacy) { j.say('Champs reçus : ' + Object.keys(items[0]).join(', ')); j.say('Exemple reçu : ' + JSON.stringify(items[0]).slice(0, 300)); }
+      if (!page && !items.length) j.say(`Club Log n’a renvoyé aucune correspondance depuis le ${since}.`);
       take(items);
       cursor = legacy ? '' : (r && (r.next_cursor || (r.meta && r.meta.next_cursor) || (r.pagination && r.pagination.next_cursor))) || ''; page++;
       j.say(`Page ${page} : ${seen} confirmations lues — ${ok} nouvelles, ${already} déjà cochées, ${lost} introuvables`);
       if (cursor) await new Promise((res) => setTimeout(res, 1100));
     } while ((again || cursor) && page < 300 && !j.stop);
     if (cut) j.say(`Remarque : Club Log n’a répondu que pour les correspondances depuis le ${since} ; les plus anciennes seront redemandées au prochain passage.`);
-    if (!j.stop && !cut) { const d = new Date(Date.now() - 3 * 86400000).toISOString().slice(0, 10); sinceAll[owner] = d; try { fs.writeFileSync(SF, JSON.stringify(sinceAll)); } catch (_) {} }
+    // la date « depuis » n'avance que si le passage a retrouvé des QSO : un passage où tout est « introuvable » sera refait en entier la prochaine fois
+    if (!j.stop && !cut && (ok + already > 0 || !lost)) { const d = new Date(Date.now() - 3 * 86400000).toISOString().slice(0, 10); sinceAll[owner] = d; try { fs.writeFileSync(SF, JSON.stringify(sinceAll)); } catch (_) {} }
+    else if (lost && !(ok + already)) j.say('Aucune confirmation n’a été retrouvée dans le carnet : le prochain passage redemandera tout.');
     j.say(`Terminé : ${ok} QSO cochés CLUBLOG_RX.`);
+    j.result = `Club Log (${owner}, carnet ${dbName || '?'}) — correspondances depuis le ${since.split('-').reverse().join('/')} :\n${seen} lues, ${ok} QSO cochés CLUBLOG_RX, ${already} déjà cochés, ${lost} introuvables dans le carnet.` + (lost && !(ok + already) ? '\nAucune n’a été retrouvée : vérifiez que le carnet ouvert est bien celui de ' + owner + ' (le prochain passage redemandera tout).' : '');
+    j.errors = j.errors.filter((e) => !e.call); // les QSO introuvables ne sont pas des erreurs de la tâche (voir Journal complet)
+    j.lost = lost;
   });
 }
 // Outils › Mise à jour des QSO's basés sur la statistique du call : statistiques dont l'information vient d'une table INF_… (membres AGCW, DIG, HSC…)
@@ -3785,7 +3792,7 @@ const server = http.createServer(async (req, res) => {
       lines.push(lines.some((l) => l.startsWith('✖') && /HTTP 5\d\d/.test(l)) ? '→ Une erreur « HTTP 5xx » vient du serveur de Club Log (panne de leur côté) : signalez-la à leur helpdesk avec ces lignes.' : lines.some((l) => /HTTP 40[13]/.test(l)) ? '→ Token refusé, ou indicatif pas rattaché à ce compte Club Log.' : '→ Tout répond.');
       return send(res, 200, { lines });
     }
-    if (p === '/api/clublog-matches' && req.method === 'POST') { try { return send(res, 200, { id: clublogMatches().id }); } catch (e) { return send(res, 409, { error: e.message }); } }
+    if (p === '/api/clublog-matches' && req.method === 'POST') { let b = {}; try { b = JSON.parse((await readBody(req, 2000)).toString('utf8') || '{}'); } catch (_) {} try { return send(res, 200, { id: clublogMatches({ all: !!b.all }).id }); } catch (e) { return send(res, 409, { error: e.message }); } }
     if (p === '/api/clublog-dxcc' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')); try { return send(res, 200, { id: clublogDxcc(b).id }); } catch (e) { return send(res, 409, { error: e.message }); } }
     if (p === '/api/upload-log' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')); try { return send(res, 200, { id: bulkUpload(String(b.svc || ''), b).id }); } catch (e) { return send(res, 409, { error: e.message }); } }
     if (p === '/api/qslsync/files' && req.method === 'GET') { const d = qsync.dir(); return send(res, 200, fs.readdirSync(d).filter((f) => /\.adi$/i.test(f)).map((f) => { const st = fs.statSync(path.join(d, f)); return { name: f, size: st.size, date: st.mtime.toISOString() }; }).sort((x, y) => y.date.localeCompare(x.date))); }
