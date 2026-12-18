@@ -7807,6 +7807,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.98'),
+    el('ul', {}, ['LoTW « une seule demande à la fois » : après un refus de LoTW, plus aucune demande de confirmations n’est envoyée pendant 20 minutes pour ce compte (relève automatique comprise) — le message dit jusqu’à quelle heure ; renvoyer sans cesse prolongeait l’attente chez LoTW. L’envoi des QSO reste possible pendant ce temps'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.97'),
     el('ul', {}, ['LoTW : quand TQSL répond que TOUS les QSO avaient déjà été signés et envoyés (« Previously Signed QSO », code 8), ce n’est plus compté comme une erreur — les QSO sont marqués « LOTW envoyé »', 'Nettoyage : un fichier « .db » sans nom, créé par erreur quand aucun carnet n’était ouvert, est supprimé au démarrage'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.96'),
