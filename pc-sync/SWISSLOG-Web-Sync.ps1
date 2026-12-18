@@ -8,7 +8,7 @@
 # Réglages : config.json (même dossier). Journal : journal.txt. État : etat.json (dernier QSO envoyé).
 # Lancement : Synchroniser-maintenant.cmd (une fois) ou Installer-synchro-automatique.cmd (toutes les X minutes).
 param([switch]$Once)
-$AGENT = '16'   # version du programme (comparée à celle du serveur)
+$AGENT = '17'   # version du programme (comparée à celle du serveur)
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $logFile = Join-Path $here 'journal.txt'
@@ -341,4 +341,8 @@ function Check-Update {
 
 Log ("Synchronisation avec " + $base + ($(if ($Once) { " (une fois)" } else { " toutes les $every minutes" })))
 if ($Once) { Cycle; Check-Update; exit }
+# un seul exemplaire automatique par dossier (chaque carnet a son dossier : SWISSLOG-Web-Sync-OP0P…)
+try { $mxName = 'Local\SWISSLOG-Web-Sync-' + (([BitConverter]::ToString([Security.Cryptography.SHA1]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($here.ToLower())))) -replace '-', '')
+  $mx = New-Object System.Threading.Mutex($false, $mxName); $own = $false; try { $own = $mx.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $own = $true }
+  if (-not $own) { Log 'Synchronisation automatique déjà en cours pour ce dossier : ce second exemplaire s''arrête.'; exit } } catch {}
 while ($true) { Cycle; Check-Update; Start-Sleep -Seconds ($every * 60) }

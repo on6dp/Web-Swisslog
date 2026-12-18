@@ -9,7 +9,9 @@ Ce dossier synchronise votre Swisslog (Windows) avec votre log SWISSLOG Web en l
     dans un fichier ADIF, dans le dossier « dossierImport » de config.json. Importez ce fichier dans Swisslog :
     Fichier › Importation QSO's › ADIF. Une bulle Windows vous prévient quand un fichier arrive.
 
-1. Placez ce dossier où vous voulez (par exemple C:\Swisslog5\SWISSLOG-Web-Sync) — pas dans « Téléchargements ».
+1. Placez ce dossier où vous voulez (par exemple C:\Swisslog5\SWISSLOG-Web-Sync-OP0P) — pas dans « Téléchargements ».
+   Une synchronisation par carnet : chaque carnet (ON6DP, OP0P, ON5VL…) a son propre dossier, sa clé, sa base
+   Swisslog et son dossier d'import ; elles tournent côte à côte sur le même PC sans se gêner.
 
 2. Ouvrez config.json avec le Bloc-notes et vérifiez :
      "baseSwisslog"      : le chemin de votre base Swisslog (.mdb), par exemple C:\\Swisslog5\\ON6DP.mdb
@@ -27,7 +29,7 @@ Ce dossier synchronise votre Swisslog (Windows) avec votre log SWISSLOG Web en l
 
 4. Pour que ça tourne tout seul : double-cliquez sur « Installer-synchro-automatique.cmd ».
    La synchronisation démarre à chaque ouverture de session Windows et se fait toutes les X minutes, fenêtre cachée.
-   Pour l'arrêter : « Desinstaller-synchro.cmd ».
+   Pour l'arrêter : « Desinstaller-synchro.cmd » (seulement la synchro de ce dossier ; les autres carnets continuent).
 
 LoTW automatique
   Si vous l'activez dans le log en ligne (Outils › Synchronisation LOTW › Configuration › Automatique, avec une date

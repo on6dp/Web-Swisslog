@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '3.88'; // à augmenter à chaque mise à jour publiée
+const VERSION = '3.89'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-17'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1924,13 +1924,23 @@ function listQso(u) {
 const SYNC_FILE = path.join(DATA, 'sync.json');
 const syncConf = (dir = DATA) => readJson(path.join(dir, 'sync.json'));
 const syncSave = (c) => fs.writeFileSync(SYNC_FILE, JSON.stringify(c, null, 1), { mode: 0o600 });
+// synchronisation avec Swisslog (PC) : une clé par carnet (sync-<CARNET>.json) ; l'ancien sync.json reste celui de son carnet jusqu'au premier enregistrement
+const syncLegacyCarnet = () => { const L = readJson(SYNC_FILE); return L && (L.hash || L.carnet) ? (L.carnet && NAME_RE.test(L.carnet) ? L.carnet : dbName) : ''; };
+const syncFileOf = (n) => path.join(DATA, `sync-${n}.json`);
+function syncConfOf(n) { if (!n || !NAME_RE.test(n)) return {}; const f = syncFileOf(n); if (fs.existsSync(f)) return readJson(f) || {};
+  return syncLegacyCarnet() === n ? { ...(readJson(SYNC_FILE) || {}), carnet: n } : {}; }
+function syncSaveOf(n, c) { if (!n || !NAME_RE.test(n)) return; fs.writeFileSync(syncFileOf(n), JSON.stringify({ ...c, carnet: n }, null, 1), { mode: 0o600 });
+  if (syncLegacyCarnet() === n) { try { const pc = path.join(DATA, 'pc-confirms.json'), pn = pcConfFile(n); if (fs.existsSync(pc) && !fs.existsSync(pn)) fs.renameSync(pc, pn); fs.unlinkSync(SYNC_FILE); } catch (_) {} } }
+const pcConfFile = (n) => path.join(DATA, `pc-confirms-${n}.json`);
+const pcConfRead = (n) => { for (const f of [pcConfFile(n), ...(syncLegacyCarnet() === n ? [path.join(DATA, 'pc-confirms.json')] : [])]) { try { return JSON.parse(fs.readFileSync(f, 'utf8')) || {}; } catch (_) {} } return {}; };
+const syncCarnets = () => { const out = new Set(); try { for (const f of fs.readdirSync(DATA)) { const m = /^sync-(.+)\.json$/.exec(f); if (m && NAME_RE.test(m[1])) out.add(m[1]); } } catch (_) {} const L = syncLegacyCarnet(); if (L) out.add(L); return [...out]; };
 const sha = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
 const syncPrefix = () => TENANT || 'owner';
 // à qui appartient une clé : 'self' (ce log) ou { tenant } (log d'un inscrit, relayé par le log principal)
 function syncWho(tok) {
   const m = /^([A-Za-z0-9/_-]{1,20})\.([a-f0-9]{48})$/.exec(String(tok || '')); if (!m) return null;
   const eq = (h) => h && h.length === 64 && crypto.timingSafeEqual(Buffer.from(h), Buffer.from(sha(tok)));
-  if (m[1] === syncPrefix()) return eq(syncConf().hash) ? 'self' : null;
+  if (m[1] === syncPrefix()) { for (const n of syncCarnets()) if (eq(syncConfOf(n).hash)) return { self: true, carnet: n }; return null; }
   if (!TENANT && typeof tenants !== 'undefined' && tenants) { const u = tenants.get(m[1]); if (u && u.status === 'active' && eq(syncConf(tenants.dirOf(u.call)).hash)) return { tenant: u.call }; }
   return null;
 }
@@ -2439,14 +2449,15 @@ const server = http.createServer(async (req, res) => {
     // Fichier › Synchroniser avec Swisslog (PC)
     if (p.startsWith('/api/sync/')) {
       const isBearer = /^Bearer /i.test(String(req.headers.authorization || ''));
-      if (isBearer && syncWho(String(req.headers.authorization).slice(7).trim()) !== 'self') return send(res, 401, { error: 'Clé de synchronisation invalide' });
-      const c = syncConf();
-      if (p === '/api/sync/status' && req.method === 'GET' && !isBearer) { const { hash, ...pub } = c; let pcq = {}; try { pcq = JSON.parse(fs.readFileSync(path.join(DATA, 'pc-confirms.json'), 'utf8')) || {}; } catch (_) {}
+      const sw = isBearer ? syncWho(String(req.headers.authorization).slice(7).trim()) : null;
+      if (isBearer && !(sw && sw.self)) return send(res, 401, { error: 'Clé de synchronisation invalide' });
+      const SC = isBearer ? sw.carnet : dbName, c = syncConfOf(SC), syncConf = () => syncConfOf(SC), syncSave = (x) => syncSaveOf(SC, x); // carnet de la clé (PC) ou carnet ouvert (navigateur)
+      if (p === '/api/sync/status' && req.method === 'GET' && !isBearer) { const { hash, ...pub } = c; let pcq = pcConfRead(SC);
         const getq = db.prepare('SELECT call, qso_date, time_on, band FROM qso WHERE id = ?'), missSample = (pcq.missingList || []).slice(0, 30).map((x) => { const r = getq.get(x.id) || {}; return { ...x, call: r.call, date: r.qso_date, time: r.time_on, band: r.band }; });
-        return send(res, 200, { ...pub, confirmsWaiting: (pcq.list || []).length, confirmsMissingSample: missSample, hasKey: !!hash, carnet: c.carnet || dbName }); }
+        return send(res, 200, { ...pub, confirmsWaiting: (pcq.list || []).length, confirmsMissingSample: missSample, hasKey: !!hash, carnet: SC, others: syncCarnets().filter((n) => n !== SC && syncConfOf(n).hash) }); }
       if (p === '/api/sync/key' && req.method === 'POST' && !isBearer) {
         const tok = `${syncPrefix()}.${crypto.randomBytes(24).toString('hex')}`, mx = db.prepare('SELECT IFNULL(MAX(id), 0) m FROM qso').get().m;
-        syncSave({ ...c, hash: sha(tok), created: new Date().toISOString(), carnet: dbName, lastPullId: c.carnet === dbName && c.lastPullId ? c.lastPullId : mx }); return send(res, 200, { key: tok, carnet: dbName });
+        syncSave({ ...c, hash: sha(tok), created: new Date().toISOString(), carnet: dbName, lastPullId: c.lastPullId ? c.lastPullId : mx }); return send(res, 200, { key: tok, carnet: dbName });
       }
       if (p === '/api/sync/key' && req.method === 'DELETE' && !isBearer) { delete c.hash; syncSave(c); return send(res, 200, { ok: true }); }
       if (p === '/api/sync/agent' && req.method === 'POST' && !isBearer) { // paquet du programme pour le PC (config.json rempli)
@@ -2454,9 +2465,10 @@ const server = http.createServer(async (req, res) => {
         const dir = path.join(__dirname, 'pc-sync'), rd = (f) => fs.readFileSync(path.join(dir, f));
         const conf = { serveur: baseUrl(req), cle: b.key, baseSwisslog: String(b.mdb || 'C:\\Swisslog5\\ON6DP.mdb').slice(0, 300), dossierImport: String(b.dir || 'C:\\Swisslog5\\A-importer-de-SWISSLOG-Web').slice(0, 300), intervalleMinutes: Math.max(1, Math.min(1440, parseInt(b.every, 10) || 5)), motDePasseBase: '', tqsl: '', tqslMotDePasse: '', ecrireConfirmations: true };
         const lis = '\ufeff' + fs.readFileSync(path.join(dir, 'LISEZMOI.txt'), 'utf8').replace(/\r?\n/g, '\r\n');
-        const zip = zipBuffers([{ name: 'SWISSLOG-Web-Sync/LISEZMOI.txt', data: lis }, { name: 'SWISSLOG-Web-Sync/config.json', data: JSON.stringify(conf, null, 2) },
-          ...['SWISSLOG-Web-Sync.ps1', 'Synchroniser-maintenant.cmd', 'Installer-synchro-automatique.cmd', 'Desinstaller-synchro.cmd'].map((f) => ({ name: 'SWISSLOG-Web-Sync/' + f, data: rd(f) }))]);
-        return send(res, 200, zip, 'application/zip', { 'Content-Disposition': 'attachment; filename="SWISSLOG-Web-Sync.zip"' });
+        const fold = `SWISSLOG-Web-Sync-${SC}`; // un dossier par carnet : plusieurs synchros (ON6DP, OP0P, ON5VL…) côte à côte sur le même PC
+        const zip = zipBuffers([{ name: fold + '/LISEZMOI.txt', data: lis }, { name: fold + '/config.json', data: JSON.stringify(conf, null, 2) },
+          ...['SWISSLOG-Web-Sync.ps1', 'Synchroniser-maintenant.cmd', 'Installer-synchro-automatique.cmd', 'Desinstaller-synchro.cmd'].map((f) => ({ name: fold + '/' + f, data: rd(f) }))]);
+        return send(res, 200, zip, 'application/zip', { 'Content-Disposition': `attachment; filename="${fold}.zip"` });
       }
       if (p === '/api/sync/lotwpc' && req.method === 'GET' && !isBearer) { const st = lotwPc(); return send(res, 200, { last: st.last || null, fails: st.fails || 0, nextTry: st.nextTry || 0, pending: Object.values(st.pending).reduce((n, v) => n + v.ids.length, 0), sent: st.sent || 0, agent: agentVersion() }); }
       if (p === '/api/sync/lotwpc/reset' && req.method === 'POST' && !isBearer) { const st = lotwPc(); st.fails = 0; st.nextTry = 0; st.pending = {}; lotwPcSave(st); return send(res, 200, { ok: true }); }
@@ -2508,7 +2520,7 @@ const server = http.createServer(async (req, res) => {
       // en ligne -> PC : confirmations LoTW / eQSL reçues par ce log, à cocher aussi dans la base Swisslog (le programme du PC les écrit, puis accuse réception)
       // la 1re fois : les confirmations des 60 derniers jours (le programme ne coche que celles qui ne le sont pas encore sur le PC)
       if (p === '/api/sync/confirms' && req.method === 'GET') {
-        const f = path.join(DATA, 'pc-confirms.json'); let q = {}; try { q = JSON.parse(fs.readFileSync(f, 'utf8')) || {}; } catch (_) {}
+        const f = pcConfFile(SC); let q = pcConfRead(SC);
         const { d, own } = syncDb(c);
         try {
           if (!q.seeded || q.v !== 14) { if (q.seeded) q.list = [...(q.list || []), ...(q.missingList || []).map(({ id, kind }) => ({ id, kind }))]; q.missingList = [];
@@ -2526,7 +2538,7 @@ const server = http.createServer(async (req, res) => {
         } finally { if (own) d.close(); }
       }
       if (p === '/api/sync/confirms/ack' && req.method === 'POST') {
-        const b = JSON.parse((await readBody(req, 200000)).toString('utf8')), f = path.join(DATA, 'pc-confirms.json'); let q = {}; try { q = JSON.parse(fs.readFileSync(f, 'utf8')) || {}; } catch (_) {}
+        const b = JSON.parse((await readBody(req, 200000)).toString('utf8')), f = pcConfFile(SC); let q = pcConfRead(SC);
         const miss = (Array.isArray(b.missing) ? b.missing : []).filter((x) => x && x.id).map((x) => ({ id: +x.id, kind: String(x.kind), why: String(x.why || '').slice(0, 400) }));
         const done = new Set([...(Array.isArray(b.done) ? b.done : []), ...miss].map((x) => x.kind + x.id)); q.list = (q.list || []).filter((x) => !done.has(x.kind + x.id));
         q.missingList = [...(q.missingList || []).filter((x) => !done.has(x.kind + x.id)), ...miss].slice(-5000); fs.writeFileSync(f, JSON.stringify(q));
