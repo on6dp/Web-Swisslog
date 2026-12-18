@@ -7803,6 +7803,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.95'),
+    el('ul', {}, ['Journaux d’envoi : les noms de fichiers gardent leur date telle quelle (lotw-OR0L_HOMEQTH-2026-12-18.adi) ; seules les dates affichées seules passent en JJ/MM/AAAA'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.94'),
     el('ul', {}, ['HAMLOG.ONLINE : les QSO envoyés sans accents sont résumés en une seule ligne à la fin (« 8 QSO envoyés sans accents : EB3JT, LB1UK… ») au lieu d’une longue ligne par QSO'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.93'),
