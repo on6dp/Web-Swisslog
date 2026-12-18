@@ -2437,6 +2437,13 @@ Object.assign(I18N_WIN, {
   "Ignorer": ["Ignore", "Ignorieren", "Ignorar", "Ignora", "Ignorar", "Negeren"],
   "Les modifications et les confirmations sont recopiées aussi, dans les deux sens : la plus récente gagne, et une confirmation ou un envoi déjà coché n’est jamais retiré. Les suppressions et les déplacements vers un autre carnet aussi (plus de 100 d’un coup : à confirmer ici).": ["Changes and confirmations are copied too, both ways: the most recent wins, and a confirmation or an upload already ticked is never removed. Deletions and moves to another logbook too (more than 100 at once: to confirm here).", "Änderungen und Bestätigungen werden auch übertragen, in beide Richtungen: die neueste gewinnt, und eine Bestätigung oder ein schon angekreuzter Upload wird nie entfernt. Ebenso Löschungen und Verschiebungen in ein anderes Logbuch (mehr als 100 auf einmal: hier zu bestätigen).", "Las modificaciones y confirmaciones también se copian, en ambos sentidos: gana la más reciente, y una confirmación o un envío ya marcado nunca se quita. También los borrados y los traslados a otro libro (más de 100 de una vez: a confirmar aquí).", "Anche modifiche e conferme vengono copiate, nei due sensi: vince la più recente, e una conferma o un invio già spuntato non viene mai tolto. Anche cancellazioni e spostamenti in un altro registro (più di 100 in una volta: da confermare qui).", "As modificações e confirmações também são copiadas, nos dois sentidos: ganha a mais recente, e uma confirmação ou um envio já marcado nunca é retirado. Também as eliminações e mudanças para outro diário (mais de 100 de uma vez: a confirmar aqui).", "Ook wijzigingen en bevestigingen worden overgenomen, in beide richtingen: de recentste wint, en een bevestiging of al aangevinkte upload wordt nooit weggehaald. Ook verwijderingen en verplaatsingen naar een ander logboek (meer dan 100 tegelijk: hier te bevestigen)."],
 });
+Object.assign(I18N_WIN, {
+  "Démarrage…": ["Starting…", "Start…", "Iniciando…", "Avvio…", "A iniciar…", "Starten…"],
+  "Arrêter": ["Stop", "Anhalten", "Detener", "Ferma", "Parar", "Stoppen"],
+  "Journal complet": ["Full log", "Vollständiges Protokoll", "Registro completo", "Registro completo", "Registo completo", "Volledig logboek"],
+  "Erreur : ": ["Error: ", "Fehler: ", "Error: ", "Errore: ", "Erro: ", "Fout: "],
+  "Terminé.": ["Done.", "Fertig.", "Terminado.", "Terminato.", "Concluído.", "Klaar."],
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire

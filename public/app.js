@@ -1741,11 +1741,21 @@ async function winAwinfo() {
   q.focus();
 }
 function jobWin(title, jobId) {
+  // tâche longue (confirmations Club Log, mise à jour CallBook…) : barre de progression, ce que fait la tâche en ce moment (dernières lignes du journal) et bouton Arrêter
   const id = 'job' + jobId, bar = el('div', { class: 'qsbar sgbar' }, el('div')), pct = el('div', { class: 'uplpct' }, '0%'), cnt = el('div', { class: 'gmsg', style: 'text-align:center' });
-  makeWin(id, title, el('div', { class: 'qsw statupd' }, cnt, el('div', { class: 'uplbar' }, bar, pct)), { w: 560, x: 320, y: 140 });
-  const t = setInterval(async () => { const j = await api('/api/qslsync/job/' + jobId).catch(() => null); if (!j) return;
-    bar.firstChild.style.width = j.pct + '%'; pct.textContent = j.pct + '%'; cnt.textContent = j.total ? `${(j.cnt || 0).toLocaleString('fr-BE')}/${j.total.toLocaleString('fr-BE')}` : '';
-    if (j.done) { clearInterval(t); closeWin(id); loadAwinfo(); if (j.errors && j.errors.length) alertWin('Erreur : ' + j.errors[0].msg); else infoWin(j.result || 'Terminé.'); } }, 700);
+  const log = el('pre', { class: 'joblog', style: 'margin:8px 0 0;max-height:150px;overflow:auto;white-space:pre-wrap;font:600 12.5px/1.35 Consolas,monospace;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:10px;padding:6px 8px' }, TR_('Démarrage…'));
+  let full = [], t = null;
+  const stopB = el('button', { onclick: () => jpost('/api/qslsync/job/' + jobId, {}, 'DELETE').catch(() => {}) }, '■ ' + TR_('Arrêter'));
+  const fullB = el('button', { onclick: () => infoWin(full.join('\n') || '…') }, '📜 ' + TR_('Journal complet'));
+  makeWin(id, title, el('div', { class: 'qsw statupd' }, cnt, el('div', { class: 'uplbar' }, bar, pct), log, el('div', { class: 'wbtns', style: 'justify-content:center' }, stopB, fullB)), { w: 620, x: 300, y: 140 });
+  wins.get(id).onclose = () => { if (t) clearInterval(t); };
+  t = setInterval(async () => { const j = await api('/api/qslsync/job/' + jobId).catch(() => null); if (!j) return; full = j.log || [];
+    // sans total connu (pages de Club Log…), la barre avance d'elle-même pour montrer que la tâche travaille
+    const p = j.total || j.pct ? j.pct : Math.min(95, (+bar.dataset.p || 0) + 1); bar.dataset.p = p;
+    bar.firstChild.style.width = p + '%'; pct.textContent = j.total || j.pct ? j.pct + '%' : '…'; cnt.textContent = j.total ? `${(j.cnt || 0).toLocaleString('fr-BE')}/${j.total.toLocaleString('fr-BE')}` : '';
+    if (full.length) { log.textContent = full.slice(-6).join('\n'); log.scrollTop = 1e9; }
+    if (j.done) { clearInterval(t); t = null; closeWin(id); loadAwinfo(); const last = full.length ? full[full.length - 1].replace(/^\d\d:\d\d:\d\d\s+/, '') : '';
+      if (j.errors && j.errors.length && !(j.errors[0] && j.errors[0].call)) alertWin(TR_('Erreur : ') + j.errors[0].msg); else infoWin(j.result || last || TR_('Terminé.')); } }, 700);
 }
 // Outils › Résoudre les conflits de champ de statistique
 async function winStatConflicts() {
@@ -7834,6 +7844,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.08'),
+    el('ul', {}, ['Fenêtres des tâches longues (Outils › Club Log › Obtenir les confirmations Club Log, mise à jour CallBook…) : on voit ce que fait la tâche (pages lues, confirmations trouvées), avec Arrêter et Journal complet ; avant, la barre restait à 0 % jusqu’à la fin.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.07'),
     el('ul', {}, ['Un QSO envoyé par un programme avec une clé API (MSDP, JTDX-ON, WSJT-X…) va dans le carnet de son indicatif (STATION_CALLSIGN) : un QSO fait avec ON6DP n’arrive plus dans OR0L parce qu’OR0L était ouvert dans le navigateur. Une clé liée à un carnet (Fichier › Programmes externes) garde son carnet.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.06'),
