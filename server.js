@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '4.03'; // à augmenter à chaque mise à jour publiée
+const VERSION = '4.04'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-18'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -267,6 +267,12 @@ function enrich(q) {
 }
 const cols = FIELDS.join(',');
 function bindRow(q) { const o = {}; for (const f of FIELDS) o[f] = q[f] ?? null; return o; }
+// qui a ouvert le carnet (navigateur, système, adresse) : montré aux autres pages dans l'avertissement « le carnet ouvert est maintenant… »
+let OPEN_BY = null;
+function whoReq(req) { const ua = String(req.headers['user-agent'] || ''), ip = String(req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim().replace(/^::ffff:/, '');
+  const br = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'navigateur';
+  const os = /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iPhone / iPad' : /Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : '';
+  return { br, os, ip, local: !!WINPC && /^(127\.|::1$|localhost)/.test(ip) }; }
 function openDb(name) {
   if (!NAME_RE.test(name)) throw new Error('Nom de carnet invalide (lettres, chiffres, - et _ seulement)');
   const d = new DatabaseSync(dbFile(name));
@@ -280,7 +286,7 @@ function openDb(name) {
   setTimeout(() => { if (dbName === name) try { dxccUpperFix(db); } catch (_) {} }, 0);
   setTimeout(() => { if (dbName === name) try { convert5118(db); } catch (e) { console.log('Swisslog 5.118 (DEE / LLOTA) : ' + e.message); } }, 0); // après le démarrage (base des statistiques prête)
   fs.writeFileSync(CURRENT, name);
-  try { sse('carnet', { name, pending: pendingCount() }); } catch (_) {} // toutes les pages ouvertes (autres onglets, autres appareils) suivent le changement de carnet
+  try { sse('carnet', { name, pending: pendingCount(), by: OPEN_BY, at: new Date().toISOString() }); } catch (_) {} OPEN_BY = null; // toutes les pages ouvertes (autres onglets, autres appareils) suivent le changement de carnet
 }
 // aucun carnet ouvert : base vide en mémoire (rien n'y est gardé), nom de carnet vide ; les QSO reçus vont dans qso-en-attente.adi
 function closeDb() {
@@ -2981,7 +2987,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/dbs/open' && req.method === 'POST') {
       const { name } = JSON.parse((await readBody(req)).toString('utf8'));
       if (!NAME_RE.test(name || '') || !fs.existsSync(dbFile(name))) return send(res, 404, { error: 'Carnet introuvable' });
-      openDb(name); return send(res, 200, { ok: true, current: dbName });
+      OPEN_BY = whoReq(req); openDb(name); return send(res, 200, { ok: true, current: dbName });
     }
     if (p === '/api/dbs/create' && req.method === 'POST') {
       // assistant « Crée une nouvelle base de données » : copie au choix des éléments du carnet ouvert

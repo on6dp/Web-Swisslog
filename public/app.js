@@ -25,13 +25,14 @@ const api = async (url, opt = {}) => {
   return j;
 };
 // un autre carnet a été ouvert (autre onglet, autre appareil) : la page passe sur ce carnet et le dit
-const carnetMsg = (n, refused) => `${TR_('Le carnet ouvert est maintenant')} ${n} (${TR_('ouvert depuis un autre appareil ou onglet')})${refused ? ' : ' + TR_('rien n’a été enregistré') : ''}. ${TR_('L’affichage passe sur ce carnet ; les nouveaux QSO iront dans')} ${n}.`;
+const carnetBy = (b, at) => { if (!b) return TR_('ouvert depuis un autre appareil ou onglet'); const h = at ? new Date(at).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' }) : ''; return `${TR_('ouvert depuis')} ${b.br}${b.os ? ' ' + TR_('sous') + ' ' + b.os : ''}, ${b.local ? TR_('sur ce PC (autre onglet ou fenêtre)') : b.ip}${h ? ', ' + h : ''}`; };
+const carnetMsg = (n, refused, b, at) => `${TR_('Le carnet ouvert est maintenant')} ${n} (${carnetBy(b, at)})${refused ? ' : ' + TR_('rien n’a été enregistré') : ''}. ${TR_('L’affichage passe sur ce carnet ; les nouveaux QSO iront dans')} ${n}.`;
 let carnetBusy = 0;
-function carnetChanged(n, refused, quiet) {
+function carnetChanged(n, refused, quiet, by, at) {
   if (typeof S === 'undefined' || !S.info || n === undefined || n === null || (S.info.db || '') === n || Date.now() - carnetBusy < 3000) return; carnetBusy = Date.now();
   S.page = 0; S.filters = {}; Promise.resolve(load()).catch(() => {});
   if (!n) return; // carnet fermé (version PC, programme quitté) : load() affiche la fenêtre « Ouvre la base de données »
-  if (!refused && !quiet) alertWin(carnetMsg(n), 'Avertissement');
+  if (!refused && !quiet) alertWin(carnetMsg(n, false, by, at), 'Avertissement');
 }
 // QSO reçus (JTDX, WSJT-X, API…) pendant qu'aucun carnet n'était ouvert : proposés une fois au carnet qu'on ouvre
 const pendingAsked = new Set();
@@ -2772,7 +2773,7 @@ function clusterStream() {
 // enregistrement en temps réel (WSJT-X, JTDX, MSHV, JS8Call, DM780 / N1MM) : le carnet se recharge quand un QSO arrive
 const udplogSub = (ev, d) => {
   // carnet ouvert depuis un autre appareil ou onglet (ou par cette page : déjà à jour, rien à faire)
-  if (ev === 'carnet') { setTimeout(() => carnetChanged(d.name, false, d.hello), d.hello ? 0 : 1500); return; }
+  if (ev === 'carnet') { setTimeout(() => carnetChanged(d.name, false, d.hello, d.by, d.at), d.hello ? 0 : 1500); return; }
   if (ev === 'pending') { const s = document.getElementById('st-right'); if (s) s.textContent = `${d.call} : ${TR_('QSO mis en attente (aucun carnet ouvert)')} — ${d.n}`; if (S.info) S.info.pending = d.n; return; }
   // tables de référence remplacées (base des statistiques, table des pays) : listes de statistiques et versions relues
   if (ev === 'refdata') { memberDefs = null; AWINFO = null; api('/api/statdb/version').then((v) => (STATV = v)).catch(() => {}); const s = document.getElementById('st-right'); if (s) s.textContent = TR_('Tables de référence mises à jour'); return; }
@@ -7829,6 +7830,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.04'),
+    el('ul', {}, ['Avertissement « Le carnet ouvert est maintenant… » : il dit d’où vient l’ouverture — navigateur et système (ex. Chrome sous Windows), adresse de l’appareil, ou « sur ce PC (autre onglet ou fenêtre) » dans la version PC — et l’heure'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.03'),
     el('ul', {}, ['HAMLOG.ONLINE : l’association n’est plus recopiée sur les PC par « Reprendre les réglages du serveur ». Le même jeton renouvelé sur un PC était révoqué sur le log en ligne (« l’association a expiré ou a été révoquée ») : plus aucun QSO ne partait', 'Sur un PC relié au log en ligne, une association déjà recopiée est mise de côté au démarrage (fichier .copie-du-serveur) ; c’est le log en ligne qui envoie à HAMLOG.ONLINE', 'À faire une fois : sur le log en ligne, « 🔗 Associer » dans chaque carnet (ON6DP, OP0P, OR0L…)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.02'),
