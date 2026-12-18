@@ -7803,6 +7803,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 3.93'),
+    el('ul', {}, ['Fenêtres d’envoi et de synchronisation (Club Log, HAMLOG, QRZ, LoTW, eQSL…), onglet Traitement : les dates s’affichent à l’européenne (17/12/2026 au lieu de 2026-12-17)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.92'),
     el('ul', {}, ['HAMLOG.ONLINE : les QSO avec un accent (é, ö, ł…) dans le nom, le QTH ou le commentaire partent directement sans accents — les paquets de 50 QSO ne sont plus refusés en bloc (« Malformed ADIF ») ni renvoyés QSO par QSO : l’envoi d’un log est bien plus rapide'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.91'),
