@@ -1,5 +1,5 @@
 01-01|Swisslog Web: Ihr Swisslog-5-Logbuch im Browser. Dies ist die vollständige Video-Anleitung, von O N 6 D P.
-01-02|Inhalt: die Anmeldung, der Hauptbildschirm, das Logbuch, Q S Os eingeben und ändern, der Transceiver, der D X-Cluster, W S J T X, die Statistiken, Q S L, die Synchronisation mit Swisslog auf dem P C, Import und Sicherung, und zum Schluss die Hilfe.
+01-02|Inhalt: die Anmeldung, der Hauptbildschirm, das Logbuch, Q S Os eingeben, der Transceiver, der D X-Cluster, W S J T X, die Statistiken, Q S L, Swisslog auf dem P C, Import und Sicherung, die Hilfe, und dann das Neue: mehrere Logbücher und die Online-Logbücher, das Online-Log mit Ihren P Cs, und die Contests.
 02-01|Kapitel 1: Anmeldung und Sprache.
 02-02|Öffnen Sie die Adresse Ihres Swisslog Web, in Chrome oder Edge auf dem P C, oder im Browser eines Tablets oder Telefons.
 02-03|Wählen Sie die Sprache. Es gibt sieben: der ganze Bildschirm, die Menüs und die Anleitung wechseln die Sprache.
@@ -68,11 +68,11 @@
 11-06|Die Online-Logbücher: Club Log, e Q S L, Hamlog Punkt online, Ham Q T H und Q R Z. Jedes Q S O kann gleich nach dem Speichern hochgeladen werden.
 11-07|Im Logbuch werden die Spalten von L O T W, Club Log und e Q S L, gesendet und empfangen, automatisch angehakt.
 11-08|Zum Drucken der Q S L-Karten wählen Sie die Q S Os nach Datum, Betriebsart, Band oder erhaltener Q S L, und drucken dann Karten oder Etiketten.
-12-01|Kapitel 11: die Synchronisation mit Swisslog auf Ihrem P C.
-12-02|Unter Datei, Mit Swisslog synchronisieren, verbindet ein kleines Windows-Programm Ihr Swisslog mit Swisslog Web, alle fünf Minuten.
-12-03|Die Synchronisation funktioniert in beide Richtungen: neue Q S Os vom P C gehen online, und online gemachte Q S Os kommen in einer ADIF-Datei zum Import in Swisslog.
-12-04|Außerdem: die Kästchen Q S L, L O T W und e Q S L werden übernommen, der L O T W-Upload läuft über T Q S L, und das Programm aktualisiert sich selbst.
-12-05|Zur Installation: klicken Sie auf „Neuer Schlüssel plus Programm herunterladen“. Entpacken Sie das Zip nach C, Swisslog 5. Starten Sie „Installer synchro automatique“. Fertig: die Synchronisation startet mit Windows.
+12-01|Kapitel 11: die Synchronisation mit Swisslog 5 auf Ihrem P C.
+12-02|Unter Datei, Mit Swisslog synchronisieren, verbindet ein kleines Windows-Programm Ihr Swisslog 5 mit Swisslog Web. Es gibt eine Synchronisation pro Logbuch: O N 6 D P, O P 0 P, O R 0 L, nebeneinander auf demselben P C.
+12-03|Sie funktioniert in beide Richtungen: neue Q S Os vom P C gehen online, und anderswo gemachte Q S Os kommen in einer ADIF-Datei, die in Swisslog importiert wird.
+12-04|Auch die Bestätigungen folgen: die Kästchen Q S L, L O T W, e Q S L und Club Log, mit ihren Daten, den Regionen und den Diplomen.
+12-05|Zur Installation: öffnen Sie das Logbuch, klicken Sie auf „Neuer Schlüssel plus Programm herunterladen“, entpacken Sie das Zip nach C, Swisslog 5, und starten Sie „Installer synchro automatique“. Danach startet sie mit Windows.
 13-01|Kapitel 12: importieren, exportieren und sichern.
 13-02|Datei, Q S Os importieren, ADIF-Datei. Q S Os, die schon im Logbuch sind, werden nicht erneut importiert.
 13-03|Der Export erfolgt in ADIF, C S V und anderen Formaten, für das ganze Logbuch oder nur die ausgewählten Zeilen.
@@ -82,4 +82,24 @@
 14-03|Die Desktops halten Ihre Fenster an ihrem Platz. Ein Fenster kann auch aus dem Browser auf einen anderen Bildschirm wandern.
 14-04|Hilfe, Neuigkeiten, zeigt alles, was sich mit jeder Version ändert.
 14-05|Hilfe, Benutzerhandbuch, öffnet die vollständige Anleitung, Kapitel für Kapitel, in allen sieben Sprachen.
-15-01|Swisslog Web: das Swisslog-Logbuch überall, auf dem P C, dem Tablet und dem Telefon. Mit Transceiver, Cluster, W S J T X, Statistiken und Diplomen. L O T W, e Q S L, Club Log, Hamlog Punkt online und Q R Z automatisch. Und synchronisiert mit Swisslog auf Ihrem P C. 73 von O N 6 D P.
+15-01|Kapitel 14: mehrere Logbücher, und die Online-Logbücher.
+15-02|Ein Logbuch pro Rufzeichen: O N 6 D P, O P 0 P, O R 0 L. Datei, Datenbank öffnen, wechselt das Logbuch. Das offene Logbuch steht immer in der Titelleiste.
+15-03|Optionen, Online-Logbücher: ein Register pro Dienst. Jedes Logbuch hat eigene Konten: Q S Os von O R 0 L gehen nie mit den Konten von O N 6 D P hinaus.
+15-04|Für Club Log fügen Sie das auf der Club-Log-Website erstellte Token ein, geben das Rufzeichen des Kontos an, kreuzen den automatischen Upload an, dann O K. Ohne O K wird nichts gespeichert.
+15-05|Hamlog Punkt online braucht kein Passwort: klicken Sie auf „Verbinden“ und bestätigen Sie mit der App W W Pass.
+15-06|Für Q R Z und Hamlog Punkt E U eine Zeile pro Rufzeichen. Die Schaltfläche Testen prüft Schlüssel oder Passwort vor dem Hochladen.
+15-07|Die Schaltfläche „Hilfe Schritt für Schritt“ öffnet die Anleitung: jeder Dienst Schritt für Schritt, und die häufigsten Fehler mit ihrer Behebung.
+15-08|Für L O T W: Benutzer, Passwort und die Standorte aus T Q S L. Im Online-Log läuft T Q S L auf dem Server, mit einer Kopie Ihrer Zertifikate.
+16-01|Kapitel 15: das Online-Log und Ihre P Cs.
+16-02|Swisslog Web gibt es auch als Windows-Anwendung. Das Online-Log steht in der Mitte: Es sendet jedes Q S O an Club Log, L O T W, e Q S L, Q R Z und Hamlog, und jeder P C erhält die Q S Os der anderen in Sekunden.
+16-03|Im Online-Log, Datei, Externe Programme: erstellen Sie für jeden P C einen Schlüssel. Er wird nur einmal angezeigt.
+16-04|Auf dem P C, Datei, Mit einem Online-Swisslog-Web synchronisieren: die Adresse des Logs, der Schlüssel, und eine Zeile pro Logbuch. Kreuzen Sie die automatische Synchronisation an.
+16-05|Um nicht alles neu einzugeben: Klicken Sie im Online-Log auf „PC erlauben“. Dann auf dem P C, innerhalb von zehn Minuten, „Einstellungen vom Server übernehmen“, Logbuch für Logbuch.
+16-06|Unterwegs geben Sie Ihre Q S Os im Online-Log ein, vom Telefon oder Tablet. Sie gehen sofort an die Online-Logbücher und kommen auf Ihren P Cs an, oder beim nächsten Start, wenn diese ausgeschaltet sind.
+17-01|Kapitel 16: die Contests.
+17-02|Das Menü Contest funktioniert wie N 1 M M: ein eigenes Log für jeden Contest, mit mehr als vierzig Contests und ihren Regeln.
+17-03|Neues Contest-Log: das Rufzeichen, die Cabrillo-Kategorien und der gesendete Austausch. Kreuzen Sie „Jedes Q S O auch ins geöffnete Logbuch kopieren“ an, um sie sofort in Ihrem Logbuch zu finden.
+17-04|Das Eingabefenster nummeriert die Q S Os selbst und meldet Duplikate und neue Multiplikatoren. Die Eingabetaste speichert.
+17-05|Der Punktestand wird live berechnet, Band für Band. Am Ende erstellen Sie die Cabrillo-Datei, oder E D I, für den Veranstalter.
+17-06|War das automatische Kopieren nicht angekreuzt: Contest, Contest-Q S Os ins Logbuch kopieren. Duplikate werden übersprungen. Öffnen Sie vorher das Logbuch des Contest-Rufzeichens.
+18-01|Swisslog Web: das Swisslog-Logbuch überall, auf dem P C, dem Tablet und dem Telefon, und als Windows-Anwendung. Mehrere Logbücher, Contests, Transceiver, Cluster und W S J T X. L O T W, e Q S L, Club Log, Q R Z und Hamlog automatisch. Synchronisiert mit Swisslog 5 und zwischen allen Ihren P Cs. 73 von O N 6 D P.

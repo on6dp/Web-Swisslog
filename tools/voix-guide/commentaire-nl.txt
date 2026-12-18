@@ -1,5 +1,5 @@
 01-01|Swisslog Web: uw Swisslog 5-logboek, in de browser. Dit is de volledige videohandleiding, door O N 6 D P.
-01-02|Inhoud: aanmelden, het hoofdscherm, het logboek, Q S O's invoeren en wijzigen, de transceiver, de D X-cluster, W S J T X, de statistieken, Q S L, de synchronisatie met Swisslog op de pc, importeren en back-up, en tot slot de hulp.
+01-02|Inhoud: aanmelden, het hoofdscherm, het logboek, Q S O's invoeren, de transceiver, de D X-cluster, W S J T X, de statistieken, Q S L, Swisslog op de pc, importeren en back-up, de hulp, en dan het nieuwe: meerdere logboeken en de online logboeken, de online log met uw pc's, en de contests.
 02-01|Hoofdstuk 1: aanmelden en taal.
 02-02|Open het adres van uw Swisslog Web, in Chrome of Edge op de pc, of in de browser van een tablet of een telefoon.
 02-03|Kies de taal. Er zijn er zeven: het hele scherm, de menu's en de handleiding veranderen van taal.
@@ -68,11 +68,11 @@
 11-06|De online logboeken: Club Log, e Q S L, Hamlog punt online, Ham Q T H en Q R Z. Elk Q S O kan vertrekken zodra het is opgeslagen.
 11-07|In het logboek worden de kolommen van L O T W, Club Log en e Q S L, verstuurd en ontvangen, vanzelf aangevinkt.
 11-08|Om Q S L-kaarten af te drukken, kiest u de Q S O's op datum, mode, band of ontvangen Q S L, en drukt u kaarten of etiketten af.
-12-01|Hoofdstuk 11: de synchronisatie met Swisslog op uw pc.
-12-02|In Bestand, Synchroniseren met Swisslog, koppelt een klein Windows-programma uw Swisslog aan Swisslog Web, elke vijf minuten.
-12-03|De synchronisatie werkt in beide richtingen: nieuwe Q S O's van de pc gaan online, en online gemaakte Q S O's komen in een ADIF-bestand om in Swisslog te importeren.
-12-04|En ook: de vakjes Q S L, L O T W en e Q S L worden overgenomen, de L O T W-upload loopt via T Q S L, en het programma werkt zichzelf bij.
-12-05|Om te installeren: klik op „Nieuwe sleutel plus programma downloaden”. Pak de zip uit in C, Swisslog 5. Start „Installer synchro automatique”. Klaar: de synchronisatie start met Windows.
+12-01|Hoofdstuk 11: de synchronisatie met Swisslog 5 op uw pc.
+12-02|In Bestand, Synchroniseren met Swisslog, koppelt een klein Windows-programma uw Swisslog 5 aan Swisslog Web. Er is één synchronisatie per logboek: O N 6 D P, O P 0 P, O R 0 L, naast elkaar op dezelfde pc.
+12-03|Ze werkt in beide richtingen: nieuwe Q S O's van de pc gaan online, en elders gemaakte Q S O's komen in een ADIF-bestand dat in Swisslog geïmporteerd wordt.
+12-04|Ook de bevestigingen volgen: de vakjes Q S L, L O T W, e Q S L en Club Log, met hun datums, de regio's en de diploma's.
+12-05|Om te installeren: open het logboek, klik op „Nieuwe sleutel plus programma downloaden”, pak de zip uit in C, Swisslog 5, en start „Installer synchro automatique”. Daarna start ze met Windows.
 13-01|Hoofdstuk 12: importeren, exporteren en back-up.
 13-02|Bestand, Q S O's importeren, ADIF-bestand. Q S O's die al in het logboek staan, worden niet opnieuw geïmporteerd.
 13-03|De export gebeurt in ADIF, C S V en andere formaten, voor het hele logboek of alleen de geselecteerde regels.
@@ -82,4 +82,24 @@
 14-03|De bureaubladen houden uw vensters op hun plaats. Een venster kan ook uit de browser, naar een ander scherm.
 14-04|Help, Nieuw, toont alles wat in elke versie verandert.
 14-05|Help, Gebruikershandleiding, opent de volledige handleiding, hoofdstuk per hoofdstuk, in de zeven talen.
-15-01|Swisslog Web: het Swisslog-logboek overal, op de pc, de tablet en de telefoon. Met de transceiver, de cluster, W S J T X, statistieken en diploma's. L O T W, e Q S L, Club Log, Hamlog punt online en Q R Z automatisch. En gesynchroniseerd met Swisslog op uw pc. 73 van O N 6 D P.
+15-01|Hoofdstuk 14: meerdere logboeken, en de online logboeken.
+15-02|Eén logboek per roepnaam: O N 6 D P, O P 0 P, O R 0 L. Bestand, Database openen, wisselt van logboek. Het open logboek staat altijd in de titelbalk.
+15-03|Opties, Online logboeken: één tabblad per dienst. Elk logboek heeft zijn eigen accounts: Q S O's van O R 0 L gaan nooit weg met de accounts van O N 6 D P.
+15-04|Voor Club Log plakt u de token die u op de site van Club Log maakte, vult u de roepnaam van het account in, vinkt u automatisch uploaden aan, en dan O K. Zonder O K wordt niets opgeslagen.
+15-05|Hamlog punt online vraagt geen wachtwoord: klik op „Koppelen” en keur goed met de app W W Pass.
+15-06|Voor Q R Z en Hamlog punt E U één regel per roepnaam. De knop Testen controleert de sleutel of het wachtwoord vóór het uploaden.
+15-07|De knop „Hulp stap voor stap” opent de handleiding: elke dienst stap voor stap, en de meest voorkomende fouten met hun oplossing.
+15-08|Voor L O T W: de gebruiker, het wachtwoord en de stationslocaties uit T Q S L. Op de online log draait T Q S L op de server, met een kopie van uw certificaten.
+16-01|Hoofdstuk 15: de online log en uw pc's.
+16-02|Swisslog Web bestaat ook als Windows-toepassing. De online log staat in het midden: hij stuurt elk Q S O naar Club Log, L O T W, e Q S L, Q R Z en Hamlog, en elke pc krijgt de Q S O's van de andere binnen enkele seconden.
+16-03|Op de online log, Bestand, Externe programma's: maak een sleutel voor elke pc. Hij wordt maar één keer getoond.
+16-04|Op de pc, Bestand, Synchroniseren met een online Swisslog Web: het adres van de log, de sleutel, en één regel per logboek. Vink de automatische synchronisatie aan.
+16-05|Om niet alles opnieuw te typen: klik op de online log op „Pc toestaan”. Daarna op de pc, binnen tien minuten, „Instellingen van de server overnemen”, logboek per logboek.
+16-06|Onderweg voert u uw Q S O's in op de online log, vanaf een telefoon of tablet. Ze gaan meteen naar de online logboeken en komen op uw pc's aan, of bij hun volgende start als ze uitgeschakeld zijn.
+17-01|Hoofdstuk 16: de contests.
+17-02|Het menu Contest werkt zoals N 1 M M: een apart log voor elke contest, met meer dan veertig contests en hun reglement.
+17-03|Nieuw contestlog: de roepnaam, de Cabrillo-categorieën en de verzonden uitwisseling. Vink „Elk Q S O ook naar het geopende logboek kopiëren” aan om ze meteen in uw logboek terug te vinden.
+17-04|Het invoervenster nummert de Q S O's zelf en meldt dubbels en nieuwe multipliers. De Enter-toets slaat op.
+17-05|De score wordt live berekend, band per band. Maak op het einde het Cabrillo-bestand, of E D I, voor de organisator.
+17-06|Was automatisch kopiëren niet aangevinkt: Contest, Contest-Q S O's naar het logboek kopiëren. Dubbels worden overgeslagen. Open eerst het logboek van de contestroepnaam.
+18-01|Swisslog Web: het Swisslog-logboek overal, op de pc, de tablet en de telefoon, en als Windows-toepassing. Meerdere logboeken, contests, de transceiver, de cluster en W S J T X. L O T W, e Q S L, Club Log, Q R Z en Hamlog automatisch. Gesynchroniseerd met Swisslog 5 en tussen al uw pc's. 73 van O N 6 D P.

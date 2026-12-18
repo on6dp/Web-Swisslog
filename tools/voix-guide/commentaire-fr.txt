@@ -1,5 +1,5 @@
 01-01|Swisslog Web : votre carnet Swisslog 5, dans le navigateur. Voici le guide vidéo complet, par O N 6 D P.
-01-02|Au sommaire : la connexion, l'écran principal, le carnet de trafic, la saisie et la modification des Q S O, le transceiver, le D X cluster, W S J T X, les statistiques, les Q S L, la synchronisation avec Swisslog sur le P C, l'import et la sauvegarde, et enfin l'aide.
+01-02|Au sommaire : la connexion, l'écran principal, le carnet de trafic, la saisie des Q S O, le transceiver, le D X cluster, W S J T X, les statistiques, les Q S L, Swisslog sur le P C, l'import et la sauvegarde, l'aide, puis les nouveautés : plusieurs carnets et les carnets en ligne, le log en ligne avec vos P C, et les contests.
 02-01|Chapitre 1 : connexion et langue.
 02-02|Ouvrez l'adresse de votre Swisslog Web, dans Chrome ou Edge sur le P C, ou dans le navigateur d'une tablette ou d'un téléphone.
 02-03|Choisissez la langue. Il y en a sept : tout l'écran, les menus et le guide changent de langue.
@@ -68,11 +68,11 @@
 11-06|Les carnets en ligne : Club Log, e Q S L, Hamlog point online, Ham Q T H et Q R Z. Chaque Q S O peut partir dès qu'il est sauvé.
 11-07|Dans le carnet, les colonnes L O T W, Club Log et e Q S L, envoyé et reçu, se cochent toutes seules.
 11-08|Pour imprimer les cartes Q S L, choisissez les Q S O par date, mode, bande ou Q S L reçue, puis imprimez des cartes ou des étiquettes.
-12-01|Chapitre 11 : la synchronisation avec Swisslog sur votre P C.
-12-02|Dans Fichier, Synchroniser avec Swisslog, un petit programme Windows relie votre Swisslog et Swisslog Web, toutes les cinq minutes.
-12-03|La synchronisation marche dans les deux sens : les nouveaux Q S O du P C passent en ligne, et les Q S O faits en ligne arrivent dans un fichier adif à importer dans Swisslog.
-12-04|Et aussi : les cases Q S L, L O T W et e Q S L sont reprises, l'envoi L O T W passe par T Q S L, et le programme se met à jour tout seul.
-12-05|Pour l'installer : cliquez sur « Nouvelle clé plus télécharger le programme ». Décompressez le zip dans C, Swisslog 5. Lancez « Installer synchro automatique ». C'est tout : la synchronisation démarre avec Windows.
+12-01|Chapitre 11 : la synchronisation avec Swisslog 5 sur votre P C.
+12-02|Dans Fichier, Synchroniser avec Swisslog, un petit programme Windows relie votre Swisslog 5 et Swisslog Web. Il y a une synchronisation par carnet : O N 6 D P, O P 0 P, O R 0 L, côte à côte sur le même P C.
+12-03|Elle marche dans les deux sens : les nouveaux Q S O du P C passent en ligne, et les Q S O faits ailleurs arrivent dans un fichier adif, importé dans Swisslog.
+12-04|Les confirmations suivent aussi : les cases Q S L, L O T W, e Q S L et Club Log, avec leurs dates, les régions et les diplômes.
+12-05|Pour l'installer : ouvrez le carnet, cliquez sur « Nouvelle clé plus télécharger le programme », décompressez le zip dans C, Swisslog 5, et lancez « Installer synchro automatique ». Elle démarre ensuite avec Windows.
 13-01|Chapitre 12 : importer, exporter et sauvegarder.
 13-02|Fichier, Importation, adif. Les Q S O déjà présents dans le carnet ne sont pas réimportés.
 13-03|L'export se fait en adif, en C S V, et d'autres formats, pour tout le carnet ou seulement les lignes sélectionnées.
@@ -82,4 +82,24 @@
 14-03|Les bureaux gardent vos fenêtres à leur place. Une fenêtre peut aussi sortir du navigateur, vers un autre écran.
 14-04|Aide, Nouveautés, montre tout ce qui change à chaque version.
 14-05|Aide, Guide, ouvre le guide complet, chapitre par chapitre, dans les sept langues.
-15-01|Swisslog Web : le carnet Swisslog partout, sur le P C, la tablette et le téléphone. Avec le transceiver, le cluster, W S J T X, les statistiques et les diplômes. L O T W, e Q S L, Club Log, Hamlog point online et Q R Z automatiques. Et synchronisé avec Swisslog sur votre P C. 73 de O N 6 D P.
+15-01|Chapitre 14 : plusieurs carnets, et les carnets en ligne.
+15-02|Un carnet par indicatif : O N 6 D P, O P 0 P, O R 0 L. Fichier, Ouvre la base de données, change de carnet. Le carnet ouvert est toujours affiché dans la barre de titre.
+15-03|Options, Carnets de trafic en ligne : un onglet par service. Chaque carnet a ses propres comptes : les Q S O d'O R 0 L ne partent jamais avec les comptes d'O N 6 D P.
+15-04|Pour Club Log, collez le token créé sur le site de Club Log, indiquez l'indicatif du compte, cochez l'envoi automatique, puis O K. Sans O K, rien n'est enregistré.
+15-05|Hamlog point online ne demande pas de mot de passe : cliquez sur « Associer », puis approuvez avec l'application W W Pass.
+15-06|Pour Q R Z et Hamlog point E U, une ligne par indicatif. Le bouton Tester vérifie la clé ou le mot de passe avant l'envoi.
+15-07|Le bouton « Aide pas à pas » ouvre le guide : chaque service étape par étape, et les erreurs les plus fréquentes, avec leur solution.
+15-08|Pour L O T W : l'utilisateur, le mot de passe et les lieux de station de T Q S L. Sur le log en ligne, T Q S L tourne sur le serveur, avec une copie de vos certificats.
+16-01|Chapitre 15 : le log en ligne et vos P C.
+16-02|Swisslog Web existe aussi en application Windows. Le log en ligne est au centre : il envoie chaque Q S O vers Club Log, L O T W, e Q S L, Q R Z et Hamlog, et chaque P C reçoit les Q S O des autres en quelques secondes.
+16-03|Sur le log en ligne, Fichier, Programmes externes : créez une clé pour chaque P C. Elle n'est affichée qu'une seule fois.
+16-04|Sur le P C, Fichier, Synchroniser avec un Swisslog Web en ligne : l'adresse du log, la clé, et une ligne par carnet. Cochez la synchronisation automatique.
+16-05|Pour ne pas tout retaper : sur le log en ligne, cliquez sur « Autoriser le P C ». Puis, sur le P C, dans les dix minutes, « Reprendre les réglages du serveur », carnet par carnet.
+16-06|En déplacement, saisissez vos Q S O sur le log en ligne, depuis un téléphone ou une tablette. Ils partent tout de suite vers les carnets en ligne, et arrivent sur vos P C, ou à leur prochain démarrage s'ils sont éteints.
+17-01|Chapitre 16 : les contests.
+17-02|Le menu Contest fonctionne comme N 1 M M : un log séparé pour chaque contest, avec plus de quarante contests et leur règlement.
+17-03|Nouveau log de contest : l'indicatif, les catégories Cabrillo et l'échange envoyé. Cochez « Copier aussi chaque Q S O dans le carnet de trafic ouvert » pour les retrouver aussitôt dans votre carnet.
+17-04|La fenêtre de saisie numérote les Q S O toute seule, signale les doublons et les nouveaux multiplicateurs. La touche Entrée enregistre.
+17-05|Le score se calcule en direct, bande par bande. À la fin, générez le fichier Cabrillo, ou E D I, pour l'organisateur.
+17-06|Si la copie automatique n'était pas cochée : Contest, Copier les Q S O du contest dans le carnet de trafic. Les doublons sont sautés. Ouvrez d'abord le carnet de l'indicatif du contest.
+18-01|Swisslog Web : le carnet Swisslog partout, sur le P C, la tablette et le téléphone, et en application Windows. Plusieurs carnets, les contests, le transceiver, le cluster et W S J T X. L O T W, e Q S L, Club Log, Q R Z et Hamlog automatiques. Synchronisé avec Swisslog 5 et entre tous vos P C. 73 de O N 6 D P.

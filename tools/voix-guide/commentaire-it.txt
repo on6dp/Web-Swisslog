@@ -1,5 +1,5 @@
 01-01|Swisslog Web: il vostro registro Swisslog 5, nel browser. Questa è la guida video completa, di O N 6 D P.
-01-02|Sommario: l'accesso, la schermata principale, il registro, inserire e modificare i Q S O, il ricetrasmettitore, il D X cluster, W S J T X, le statistiche, le Q S L, la sincronizzazione con Swisslog sul P C, l'importazione e il backup, e infine l'aiuto.
+01-02|Sommario: l'accesso, la schermata principale, il registro, inserire i Q S O, il ricetrasmettitore, il D X cluster, W S J T X, le statistiche, le Q S L, Swisslog sul P C, l'importazione e il backup, l'aiuto, e poi le novità: più registri e i log online, il log online con i vostri P C, e i contest.
 02-01|Capitolo 1: accesso e lingua.
 02-02|Aprite l'indirizzo del vostro Swisslog Web, in Chrome o Edge sul P C, oppure nel browser di un tablet o di un telefono.
 02-03|Scegliete la lingua. Sono sette: tutto lo schermo, i menu e la guida cambiano lingua.
@@ -68,11 +68,11 @@
 11-06|I registri online: Club Log, e Q S L, Hamlog punto online, Ham Q T H e Q R Z. Ogni Q S O può partire appena salvato.
 11-07|Nel registro, le colonne di L O T W, Club Log ed e Q S L, inviato e ricevuto, si spuntano da sole.
 11-08|Per stampare le cartoline Q S L, scegliete i Q S O per data, modo, banda o Q S L ricevuta, poi stampate cartoline o etichette.
-12-01|Capitolo 11: la sincronizzazione con Swisslog sul vostro P C.
-12-02|In File, Sincronizza con Swisslog, un piccolo programma Windows collega il vostro Swisslog e Swisslog Web, ogni cinque minuti.
-12-03|La sincronizzazione funziona nei due sensi: i nuovi Q S O del P C vanno online, e i Q S O fatti online arrivano in un file ADIF da importare in Swisslog.
-12-04|E inoltre: le caselle Q S L, L O T W ed e Q S L sono riprese, l'invio a L O T W passa per T Q S L, e il programma si aggiorna da solo.
-12-05|Per installarla: cliccate su «Nuova chiave più scarica il programma». Decomprimete lo zip in C, Swisslog 5. Avviate «Installer synchro automatique». Fatto: la sincronizzazione parte con Windows.
+12-01|Capitolo 11: la sincronizzazione con Swisslog 5 sul vostro P C.
+12-02|In File, Sincronizza con Swisslog, un piccolo programma Windows collega il vostro Swisslog 5 e Swisslog Web. C'è una sincronizzazione per registro: O N 6 D P, O P 0 P, O R 0 L, una accanto all'altra sullo stesso P C.
+12-03|Funziona nei due sensi: i nuovi Q S O del P C vanno online, e i Q S O fatti altrove arrivano in un file ADIF, importato in Swisslog.
+12-04|Anche le conferme seguono: le caselle Q S L, L O T W, e Q S L e Club Log, con le loro date, le regioni e i diplomi.
+12-05|Per installarla: aprite il registro, cliccate su «Nuova chiave più scarica il programma», decomprimete lo zip in C, Swisslog 5, e avviate «Installer synchro automatique». Poi parte con Windows.
 13-01|Capitolo 12: importare, esportare e fare il backup.
 13-02|File, Importa Q S O, file ADIF. I Q S O già presenti nel registro non vengono reimportati.
 13-03|L'esportazione si fa in ADIF, in C S V e in altri formati, per tutto il registro o solo per le righe selezionate.
@@ -82,4 +82,24 @@
 14-03|I desktop tengono le vostre finestre al loro posto. Una finestra può anche uscire dal browser, verso un altro schermo.
 14-04|Aiuto, Novità, mostra tutto ciò che cambia a ogni versione.
 14-05|Aiuto, Guida per l'utente, apre la guida completa, capitolo per capitolo, nelle sette lingue.
-15-01|Swisslog Web: il registro Swisslog ovunque, sul P C, sul tablet e sul telefono. Con il ricetrasmettitore, il cluster, W S J T X, le statistiche e i diplomi. L O T W, e Q S L, Club Log, Hamlog punto online e Q R Z automatici. E sincronizzato con Swisslog sul vostro P C. 73 da O N 6 D P.
+15-01|Capitolo 14: più registri, e i log online.
+15-02|Un registro per nominativo: O N 6 D P, O P 0 P, O R 0 L. File, Apri il database, cambia registro. Il registro aperto è sempre indicato nella barra del titolo.
+15-03|Opzioni, Registri online: una scheda per servizio. Ogni registro ha i propri account: i Q S O di O R 0 L non partono mai con gli account di O N 6 D P.
+15-04|Per Club Log, incollate il token creato sul sito di Club Log, indicate il nominativo dell'account, spuntate l'invio automatico, poi O K. Senza O K non viene salvato nulla.
+15-05|Hamlog punto online non chiede password: cliccate su «Associa», poi approvate con l'app W W Pass.
+15-06|Per Q R Z e Hamlog punto E U, una riga per nominativo. Il pulsante Prova verifica la chiave o la password prima dell'invio.
+15-07|Il pulsante «Aiuto passo per passo» apre la guida: ogni servizio passo per passo, e gli errori più frequenti, con la loro soluzione.
+15-08|Per L O T W: l'utente, la password e i luoghi di stazione di T Q S L. Sul log online, T Q S L gira sul server, con una copia dei vostri certificati.
+16-01|Capitolo 15: il log online e i vostri P C.
+16-02|Swisslog Web esiste anche come applicazione Windows. Il log online è al centro: invia ogni Q S O a Club Log, L O T W, e Q S L, Q R Z e Hamlog, e ogni P C riceve i Q S O degli altri in pochi secondi.
+16-03|Sul log online, File, Programmi esterni: create una chiave per ogni P C. È mostrata una sola volta.
+16-04|Sul P C, File, Sincronizza con uno Swisslog Web online: l'indirizzo del log, la chiave, e una riga per registro. Spuntate la sincronizzazione automatica.
+16-05|Per non riscrivere tutto: sul log online cliccate su «Autorizza il P C». Poi, sul P C, entro dieci minuti, «Riprendi le impostazioni dal server», registro per registro.
+16-06|Fuori casa, inserite i Q S O sul log online, da un telefono o da un tablet. Partono subito verso i log online e arrivano sui vostri P C, o al loro prossimo avvio se sono spenti.
+17-01|Capitolo 16: i contest.
+17-02|Il menu Contest funziona come N 1 M M: un log separato per ogni contest, con più di quaranta contest e il loro regolamento.
+17-03|Nuovo log di contest: il nominativo, le categorie Cabrillo e lo scambio inviato. Spuntate «Copia anche ogni Q S O nel registro aperto» per ritrovarli subito nel vostro registro.
+17-04|La finestra di inserimento numera i Q S O da sola, segnala i doppioni e i nuovi moltiplicatori. Il tasto Invio salva.
+17-05|Il punteggio è calcolato in diretta, banda per banda. Alla fine, generate il file Cabrillo, o E D I, per l'organizzatore.
+17-06|Se la copia automatica non era spuntata: Contest, Copia i Q S O del contest nel registro. I doppioni vengono saltati. Aprite prima il registro del nominativo del contest.
+18-01|Swisslog Web: il registro Swisslog ovunque, sul P C, sul tablet e sul telefono, e come applicazione Windows. Più registri, i contest, il ricetrasmettitore, il cluster e W S J T X. L O T W, e Q S L, Club Log, Q R Z e Hamlog automatici. Sincronizzato con Swisslog 5 e tra tutti i vostri P C. 73 da O N 6 D P.

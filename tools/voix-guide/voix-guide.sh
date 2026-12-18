@@ -4,6 +4,8 @@
 #   bash tools/voix-guide/voix-guide.sh <voix> [<voix>…]             → tout le commentaire, une langue par voix
 #      ex. fr-BE-GerardNeural (commentaire-fr.txt), es-ES-AlvaroNeural (commentaire-es.txt)
 #   bash tools/voix-guide/voix-guide.sh tous                         → anglais, allemand, néerlandais et italien d'un coup
+#   bash tools/voix-guide/voix-guide.sh nouveautes                   → seulement les passages nouveaux (v3.99), dans les 6 langues
+#   Seulement certains passages : SEULEMENT="01-02 12 15" bash tools/voix-guide/voix-guide.sh …  (un n° de scène = tous ses passages)
 #   Vitesse : VITESSE=-10% bash tools/voix-guide/voix-guide.sh …
 # Résultat : ~/voix-guide/voix-<langue>.zip, ou ~/voix-guide/voix-langues.zip pour plusieurs voix (à envoyer à Claude)
 set -e
@@ -31,6 +33,9 @@ if [ "${1:-essai}" = "essai" ]; then
 fi
 # voix par défaut pour « tous » : homme, comme le français (Gérard) et l'espagnol (Alvaro)
 [ "$1" = "tous" ] && set -- en-GB-RyanNeural de-DE-ConradNeural nl-BE-ArnaudNeural it-IT-DiegoNeural
+# passages nouveaux de la version 3.99 (sommaire, chapitre 11 refait, chapitres 14 à 16, fin), dans les 6 langues des vidéos
+if [ "$1" = "nouveautes" ]; then SEULEMENT="${SEULEMENT:-01-02 12 15 16 17 18}"; set -- fr-BE-GerardNeural es-ES-AlvaroNeural en-GB-RyanNeural de-DE-ConradNeural nl-BE-ArnaudNeural it-IT-DiegoNeural; fi
+garde() { [ -z "$SEULEMENT" ] && return 0; for s in $SEULEMENT; do [[ "$1" == "$s"* ]] && return 0; done; return 1; }
 DIRS=()
 for V in "$@"; do
   LG="${V%%-*}"; TXT="$HERE/commentaire-$LG.txt"
@@ -38,6 +43,7 @@ for V in "$@"; do
   O="$D/voix-$LG"; rm -rf "$O"; mkdir -p "$O"; n=0; echo "== $V"
   while IFS='|' read -r id txt; do
     [[ "$id" =~ ^[0-9]{2}-[0-9]{2}$ ]] || continue
+    garde "$id" || continue
     for essai in 1 2 3; do "$TTS" --voice "$V" --rate="$R" --text "$txt" --write-media "$O/$id.mp3" </dev/null && break || { echo "  $id : nouvel essai…"; sleep 5; }; done
     n=$((n+1)); printf '  %s' "$id"; [ $((n % 10)) -eq 0 ] && echo
   done < "$TXT"

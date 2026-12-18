@@ -1,5 +1,5 @@
 01-01|Swisslog Web: your Swisslog 5 logbook, in the browser. This is the complete video guide, by O N 6 D P.
-01-02|Contents: signing in, the main screen, the logbook, logging and editing Q S Os, the transceiver, the D X cluster, W S J T X, statistics, Q S L, synchronisation with Swisslog on the P C, import and backup, and finally help.
+01-02|Contents: signing in, the main screen, the logbook, logging Q S Os, the transceiver, the D X cluster, W S J T X, statistics, Q S L, Swisslog on the P C, import and backup, help, then what is new: several logbooks and the online logbooks, the online log with your P Cs, and contests.
 02-01|Chapter 1: sign-in and language.
 02-02|Open the address of your Swisslog Web, in Chrome or Edge on the P C, or in the browser of a tablet or a phone.
 02-03|Choose the language. There are seven: the whole screen, the menus and the guide change language.
@@ -68,11 +68,11 @@
 11-06|Online logbooks: Club Log, e Q S L, Hamlog dot online, Ham Q T H and Q R Z. Each Q S O can be sent as soon as it is saved.
 11-07|In the logbook, the L O T W, Club Log and e Q S L columns, sent and received, are ticked automatically.
 11-08|To print Q S L cards, choose the Q S Os by date, mode, band or Q S L received, then print cards or labels.
-12-01|Chapter 11: synchronisation with Swisslog on your P C.
-12-02|In File, Synchronise with Swisslog, a small Windows program links your Swisslog and Swisslog Web, every five minutes.
-12-03|It works both ways: new Q S Os from the P C go online, and Q S Os made online arrive in an ADIF file to import into Swisslog.
-12-04|And also: the Q S L, L O T W and e Q S L boxes are copied over, L O T W uploads go through T Q S L, and the program updates itself.
-12-05|To install it: click “New key plus download the program”. Unzip it into C, Swisslog 5. Run “Installer synchro automatique”. That's all: the synchronisation starts with Windows.
+12-01|Chapter 11: synchronisation with Swisslog 5 on your P C.
+12-02|In File, Synchronise with Swisslog, a small Windows program links your Swisslog 5 and Swisslog Web. There is one synchronisation per logbook: O N 6 D P, O P 0 P, O R 0 L, side by side on the same P C.
+12-03|It works both ways: new Q S Os from the P C go online, and Q S Os made elsewhere arrive in an ADIF file, imported into Swisslog.
+12-04|Confirmations follow too: the Q S L, L O T W, e Q S L and Club Log boxes, with their dates, the regions and the awards.
+12-05|To install it: open the logbook, click “New key plus download the program”, unzip it into C, Swisslog 5, and run “Installer synchro automatique”. It then starts with Windows.
 13-01|Chapter 12: import, export and backup.
 13-02|File, Import Q S Os, ADIF file. Q S Os already in the logbook are not imported again.
 13-03|Export works in ADIF, C S V and other formats, for the whole logbook or only the selected lines.
@@ -82,4 +82,24 @@
 14-03|Desktops keep your windows in place. A window can also leave the browser, for another screen.
 14-04|Help, What's new, shows everything that changes in each version.
 14-05|Help, User guide, opens the complete guide, chapter by chapter, in all seven languages.
-15-01|Swisslog Web: the Swisslog logbook everywhere, on the P C, the tablet and the phone. With the transceiver, the cluster, W S J T X, statistics and awards. L O T W, e Q S L, Club Log, Hamlog dot online and Q R Z, automatically. And synchronised with Swisslog on your P C. 73 from O N 6 D P.
+15-01|Chapter 14: several logbooks, and the online logbooks.
+15-02|One logbook per callsign: O N 6 D P, O P 0 P, O R 0 L. File, Open the database, switches logbook. The open logbook is always shown in the title bar.
+15-03|Options, Online logbooks: one tab per service. Each logbook has its own accounts: O R 0 L's Q S Os never go out with O N 6 D P's accounts.
+15-04|For Club Log, paste the token created on the Club Log website, enter the account callsign, tick automatic upload, then O K. Without O K, nothing is saved.
+15-05|Hamlog dot online needs no password: click “Link”, then approve with the W W Pass app.
+15-06|For Q R Z and Hamlog dot E U, one line per callsign. The Test button checks the key or the password before uploading.
+15-07|The “Step-by-step help” button opens the guide: each service step by step, and the most common mistakes, with how to fix them.
+15-08|For L O T W: the user, the password and the T Q S L station locations. On the online log, T Q S L runs on the server, with a copy of your certificates.
+16-01|Chapter 15: the online log and your P Cs.
+16-02|Swisslog Web also exists as a Windows application. The online log is at the centre: it sends each Q S O to Club Log, L O T W, e Q S L, Q R Z and Hamlog, and each P C receives the others' Q S Os within seconds.
+16-03|On the online log, File, External programs: create one key for each P C. It is shown only once.
+16-04|On the P C, File, Synchronise with an online Swisslog Web: the log address, the key, and one line per logbook. Tick automatic synchronisation.
+16-05|To avoid typing everything again: on the online log, click “Allow the P C”. Then, on the P C, within ten minutes, “Take settings from the server”, logbook by logbook.
+16-06|Away from home, enter your Q S Os on the online log, from a phone or a tablet. They go to the online logbooks at once, and reach your P Cs, or at their next start if they are switched off.
+17-01|Chapter 16: contests.
+17-02|The Contest menu works like N 1 M M: a separate log for each contest, with more than forty contests and their rules.
+17-03|New contest log: the callsign, the Cabrillo categories and the exchange sent. Tick “Also copy each Q S O to the open logbook” to find them straight away in your logbook.
+17-04|The entry window numbers the Q S Os by itself, flags duplicates and new multipliers. The Enter key saves.
+17-05|The score is calculated live, band by band. At the end, create the Cabrillo file, or E D I, for the organiser.
+17-06|If automatic copy was not ticked: Contest, Copy the contest Q S Os to the logbook. Duplicates are skipped. Open the logbook of the contest callsign first.
+18-01|Swisslog Web: the Swisslog logbook everywhere, on the P C, the tablet and the phone, and as a Windows application. Several logbooks, contests, the transceiver, the cluster and W S J T X. L O T W, e Q S L, Club Log, Q R Z and Hamlog automatically. Synchronised with Swisslog 5 and between all your P Cs. 73 from O N 6 D P.

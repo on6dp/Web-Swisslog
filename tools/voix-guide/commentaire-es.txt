@@ -1,5 +1,5 @@
 01-01|Swisslog Web: su libro de guardia Swisslog 5, en el navegador. Esta es la guía en vídeo completa, por O N 6 D P.
-01-02|Contenido: el inicio de sesión, la pantalla principal, el libro de guardia, cómo registrar y modificar un Q S O, el transceptor, el D X cluster, W S J T X, las estadísticas, las Q S L, la sincronización con Swisslog en el P C, la importación y la copia de seguridad, y por último la ayuda.
+01-02|Contenido: el inicio de sesión, la pantalla principal, el libro de guardia, registrar los Q S O, el transceptor, el D X cluster, W S J T X, las estadísticas, las Q S L, Swisslog en el P C, la importación y la copia de seguridad, la ayuda, y luego las novedades: varios libros y los logs en línea, el log en línea con sus P C, y los concursos.
 02-01|Capítulo 1: inicio de sesión e idioma.
 02-02|Abra la dirección de su Swisslog Web, en Chrome o Edge en el P C, o en el navegador de una tableta o de un teléfono.
 02-03|Elija el idioma. Hay siete: toda la pantalla, los menús y la guía cambian de idioma.
@@ -68,11 +68,11 @@
 11-06|Los libros en línea: Club Log, e Q S L, Hamlog punto online, Ham Q T H y Q R Z. Cada Q S O puede salir en cuanto se guarda.
 11-07|En el libro, las columnas de L O T W, Club Log y e Q S L, enviado y recibido, se marcan solas.
 11-08|Para imprimir las tarjetas Q S L, elija los Q S O por fecha, modo, banda o Q S L recibida, y luego imprima tarjetas o etiquetas.
-12-01|Capítulo 11: la sincronización con Swisslog en su P C.
-12-02|En Archivo, Sincronizar con Swisslog, un pequeño programa de Windows une su Swisslog y Swisslog Web, cada cinco minutos.
-12-03|La sincronización funciona en ambos sentidos: los Q S O nuevos del P C pasan a línea, y los Q S O hechos en línea llegan en un archivo ADIF para importar en Swisslog.
-12-04|Y además: las casillas Q S L, L O T W y e Q S L se copian, el envío a L O T W pasa por T Q S L, y el programa se actualiza solo.
-12-05|Para instalarla: haga clic en «Nueva clave más descargar el programa». Descomprima el zip en C, Swisslog 5. Ejecute «Installer synchro automatique». Eso es todo: la sincronización arranca con Windows.
+12-01|Capítulo 11: la sincronización con Swisslog 5 en su P C.
+12-02|En Archivo, Sincronizar con Swisslog, un pequeño programa de Windows une su Swisslog 5 y Swisslog Web. Hay una sincronización por libro: O N 6 D P, O P 0 P, O R 0 L, una al lado de otra en el mismo P C.
+12-03|Funciona en ambos sentidos: los Q S O nuevos del P C pasan a línea, y los Q S O hechos en otro lugar llegan en un archivo ADIF, importado en Swisslog.
+12-04|Las confirmaciones también siguen: las casillas Q S L, L O T W, e Q S L y Club Log, con sus fechas, las regiones y los diplomas.
+12-05|Para instalarla: abra el libro, haga clic en «Nueva clave más descargar el programa», descomprima el zip en C, Swisslog 5, y ejecute «Installer synchro automatique». Después arranca con Windows.
 13-01|Capítulo 12: importar, exportar y hacer copias de seguridad.
 13-02|Archivo, Importar Q S O, archivo ADIF. Los Q S O que ya están en el libro no se vuelven a importar.
 13-03|La exportación se hace en ADIF, en C S V y otros formatos, para todo el libro o solo para las líneas seleccionadas.
@@ -82,4 +82,24 @@
 14-03|Los escritorios mantienen sus ventanas en su sitio. Una ventana también puede salir del navegador, hacia otra pantalla.
 14-04|Ayuda, Novedades, muestra todo lo que cambia en cada versión.
 14-05|Ayuda, Guía, abre la guía completa, capítulo a capítulo, en los siete idiomas.
-15-01|Swisslog Web: el libro Swisslog en todas partes, en el P C, la tableta y el teléfono. Con el transceptor, el cluster, W S J T X, las estadísticas y los diplomas. L O T W, e Q S L, Club Log, Hamlog punto online y Q R Z automáticos. Y sincronizado con Swisslog en su P C. 73 de O N 6 D P.
+15-01|Capítulo 14: varios libros, y los logs en línea.
+15-02|Un libro por indicativo: O N 6 D P, O P 0 P, O R 0 L. Archivo, Abrir la base de datos, cambia de libro. El libro abierto se muestra siempre en la barra de título.
+15-03|Opciones, Libros de guardia en línea: una pestaña por servicio. Cada libro tiene sus propias cuentas: los Q S O de O R 0 L nunca salen con las cuentas de O N 6 D P.
+15-04|Para Club Log, pegue el token creado en el sitio de Club Log, indique el indicativo de la cuenta, marque el envío automático y luego O K. Sin O K no se guarda nada.
+15-05|Hamlog punto online no pide contraseña: haga clic en «Asociar» y apruebe con la aplicación W W Pass.
+15-06|Para Q R Z y Hamlog punto E U, una línea por indicativo. El botón Probar comprueba la clave o la contraseña antes del envío.
+15-07|El botón «Ayuda paso a paso» abre la guía: cada servicio paso a paso, y los errores más frecuentes, con su solución.
+15-08|Para L O T W: el usuario, la contraseña y las ubicaciones de estación de T Q S L. En el log en línea, T Q S L funciona en el servidor, con una copia de sus certificados.
+16-01|Capítulo 15: el log en línea y sus P C.
+16-02|Swisslog Web existe también como aplicación de Windows. El log en línea está en el centro: envía cada Q S O a Club Log, L O T W, e Q S L, Q R Z y Hamlog, y cada P C recibe los Q S O de los demás en unos segundos.
+16-03|En el log en línea, Archivo, Programas externos: cree una clave para cada P C. Solo se muestra una vez.
+16-04|En el P C, Archivo, Sincronizar con un Swisslog Web en línea: la dirección del log, la clave, y una línea por libro. Marque la sincronización automática.
+16-05|Para no volver a escribirlo todo: en el log en línea, haga clic en «Autorizar el P C». Luego, en el P C, dentro de los diez minutos, «Tomar los ajustes del servidor», libro por libro.
+16-06|Fuera de casa, introduzca sus Q S O en el log en línea, desde un teléfono o una tableta. Salen enseguida hacia los logs en línea y llegan a sus P C, o en su próximo arranque si están apagados.
+17-01|Capítulo 16: los concursos.
+17-02|El menú Concurso funciona como N 1 M M: un log separado para cada concurso, con más de cuarenta concursos y su reglamento.
+17-03|Nuevo log de concurso: el indicativo, las categorías Cabrillo y el intercambio enviado. Marque «Copiar también cada Q S O al libro abierto» para encontrarlos enseguida en su libro.
+17-04|La ventana de entrada numera los Q S O sola, señala los duplicados y los nuevos multiplicadores. La tecla Intro guarda.
+17-05|La puntuación se calcula en directo, banda por banda. Al final, genere el archivo Cabrillo, o E D I, para el organizador.
+17-06|Si la copia automática no estaba marcada: Concurso, Copiar los Q S O del concurso al libro. Los duplicados se omiten. Abra antes el libro del indicativo del concurso.
+18-01|Swisslog Web: el libro Swisslog en todas partes, en el P C, la tableta y el teléfono, y como aplicación de Windows. Varios libros, los concursos, el transceptor, el cluster y W S J T X. L O T W, e Q S L, Club Log, Q R Z y Hamlog automáticos. Sincronizado con Swisslog 5 y entre todos sus P C. 73 de O N 6 D P.
