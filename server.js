@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '3.91'; // à augmenter à chaque mise à jour publiée
+const VERSION = '3.92'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-17'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1226,7 +1226,9 @@ function bulkUpload(svc, o) {
         }
         for (let i = 0; i < list.length && !j.stop; i += 50) {
           const part = list.slice(i, i + 50); let r = null;
-          for (let k = 0; k < 4; k++) { r = await olog.hloSend(st, part.map((q) => rowToAdif(q)), tm); if ((r.status === 429 || r.status === 503) && !(r.j.results || []).length && !j.stop) { const w = Math.min(120, r.retry || 10 * (k + 1)); j.say(`HAMLOG.ONLINE occupé (HTTP ${r.status}), attente ${w} s…`); await new Promise((x) => setTimeout(x, w * 1000)); continue; } break; }
+          // HAMLOG.ONLINE refuse tout le paquet dès qu'un QSO contient un accent (é, ö, ł…) : ces QSO-là partent directement sans accents
+          const ad = part.map((q) => { const a0 = rowToAdif(q); return /[^\x00-\x7F]/.test(a0) ? [rowToAdif(q, { ascii: true }), true] : [a0, false]; });
+          for (let k = 0; k < 4; k++) { r = await olog.hloSend(st, ad.map((x) => x[0]), tm); if ((r.status === 429 || r.status === 503) && !(r.j.results || []).length && !j.stop) { const w = Math.min(120, r.retry || 10 * (k + 1)); j.say(`HAMLOG.ONLINE occupé (HTTP ${r.status}), attente ${w} s…`); await new Promise((x) => setTimeout(x, w * 1000)); continue; } break; }
           let res = r.j.results || [];
           if (!res.length && r.status >= 400 && r.status < 500 && r.status !== 401 && r.status !== 403) {
             // paquet refusé en bloc (ex. HTTP 422 « Malformed ADIF ») : QSO par QSO, puis en texte sans accents, pour envoyer les bons et nommer le fautif
@@ -1240,7 +1242,7 @@ function bulkUpload(svc, o) {
               res.push({ ...e, record: k + 1 }); await new Promise((w) => setTimeout(w, 300)); }
           }
           if (!res.length) throw new Error(olog.hloErr(r));
-          part.forEach((q, k) => { const e = res.find((x) => +x.record === k + 1) || {}; if (e.status === 'saved') { ok++; markUploaded(q.id, [{ svc: 'HAMLOG.ONLINE', ok: true }]); if (e.note) j.say(`  ${q.call} ${q.qso_date} : ${e.note} (caractère refusé par HAMLOG.ONLINE dans le nom, le QTH ou le commentaire)`); }
+          part.forEach((q, k) => { const e = res.find((x) => +x.record === k + 1) || {}; if (e.status === 'saved' && ad[k][1] && !e.note) e.note = 'envoyé sans accents'; if (e.status === 'saved') { ok++; markUploaded(q.id, [{ svc: 'HAMLOG.ONLINE', ok: true }]); if (e.note) j.say(`  ${q.call} ${q.qso_date} : ${e.note} (caractère refusé par HAMLOG.ONLINE dans le nom, le QTH ou le commentaire)`); }
             else { bad++; j.errors.push({ call: q.call, date: q.qso_date, time: q.time_on, band: q.band, mode: q.mode, msg: `${e.message || e.status || 'pas de réponse'}${e.http_status ? ' (HTTP ' + e.http_status + ')' : ''}${e.retryable ? ' — à réessayer' : ''}` }); } });
           done += part.length; j.pct = Math.round(done / rows.length * 100); j.say(`HAMLOG.ONLINE (${st}) : ${done} / ${rows.length} — ${ok} enregistrés, ${bad} refusés`);
           if (i + 50 < list.length) await new Promise((x) => setTimeout(x, 500));
