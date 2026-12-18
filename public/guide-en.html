@@ -429,7 +429,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li>On the <b>online log</b>: <b>File › External programs (API)…</b>, a name (e.g. “PC OP0P-2”), <b>🔑 Create a key</b>, <b>Copy</b>. It is shown only once: one key per PC.</li>
 <li>On the <b>PC</b>: <b>File › Synchronise with an online SWISSLOG Web…</b>: <b>Address</b> (e.g. https://swisslog.on6dp.be), paste the <b>key</b>, one line per logbook (ON6DP ↔ ON6DP, OP0P ↔ OP0P, OR0L ↔ OR0L…), tick <b>Automatic synchronisation on</b>, <b>🧪 Test</b>, <b>✔ OK</b>. The first pass of a large log takes a few minutes.</li>
 <li>On the <b>online log</b>: <b>Options › Online logbooks › 🔓 Allow the PC (10 min)</b>.</li>
-<li>Within the 10 minutes, on the <b>PC</b>, for each logbook: open it (<b>File › Open the database</b>), <b>Options › Online logbooks › ⬇ Take settings from the server › Yes</b>. Passwords, keys, LoTW and eQSL settings and the HAMLOG.ONLINE link are copied; the PC’s TQSL path is kept.</li>
+<li>Within the 10 minutes, on the <b>PC</b>, for each logbook: open it (<b>File › Open the database</b>), <b>Options › Online logbooks › ⬇ Take settings from the server › Yes</b>. Passwords, keys, LoTW and eQSL settings are copied; the PC’s TQSL path is kept. The HAMLOG.ONLINE link stays on the online log: do not make it again on the PC.</li>
 <li>On the PC, automatic uploads stay <b>unticked</b>: the online log sends the QSOs, once. Do not tick them again.</li>
 <li>Make a test QSO on the PC: it appears on the online log, then on the other PCs within seconds, and is sent to the online logbooks.</li>
 </ol>
@@ -632,6 +632,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li>Version 4.00: eQSL — after a successful automatic upload, the “eQSL sent” box is ticked (before, nothing showed it); Options › Online logbooks › 📜 Upload log: each upload, service by service (successful, refused with the reason, or automatic upload unticked)</li>
 <li>Version 4.01: Options › Online logbooks › DX CLUSTER — a “DX frequency callsign comment” spot sent to the DX Cluster (e.g. op0p.be port 8000) after each recent QSO</li>
 <li>Version 4.02: QSO edit › “Member of:” — clubs (EPC, AGCW, UBA…) on a fluorescent yellow background, easy to see</li>
+<li>Version 4.03: HAMLOG.ONLINE — the link is no longer copied to the PCs: renewed on a PC, it was revoked on the online log (“the link has expired”); copies already made are set aside on the PC. Do “🔗 Link” once more on the online log</li>
 </ul>
 <h3>Saved passwords (👁)</h3>
 <p>A saved password or key is never sent to the browser. The <b>👁</b> button on an empty “(saved)” field asks for your <b>SWISSLOG Web login password</b>, then shows the saved value. 5 errors: 15 minutes wait.</p>

@@ -429,7 +429,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li>Sur le <b>log en ligne</b> : <b>Fichier › Programmes externes (API)…</b>, un nom (ex. « PC OP0P-2 »), <b>🔑 Créer une clé</b>, <b>Copier</b>. Elle n’est affichée qu’une fois : une clé par PC.</li>
 <li>Sur le <b>PC</b> : <b>Fichier › Synchroniser avec un SWISSLOG Web en ligne…</b> : <b>Adresse</b> (ex. https://swisslog.on6dp.be), collez la <b>clé</b>, une ligne par carnet (ON6DP ↔ ON6DP, OP0P ↔ OP0P, OR0L ↔ OR0L…), cochez <b>Synchronisation automatique active</b>, <b>🧪 Tester</b>, <b>✔ OK</b>. Le premier passage d’un gros log prend quelques minutes.</li>
 <li>Sur le <b>log en ligne</b> : <b>Options › Carnets de trafic en ligne › 🔓 Autoriser le PC (10 min)</b>.</li>
-<li>Dans les 10 minutes, sur le <b>PC</b>, pour chaque carnet : ouvrez-le (<b>Fichier › Ouvre la base de données</b>), <b>Options › Carnets de trafic en ligne › ⬇ Reprendre les réglages du serveur › Oui</b>. Mots de passe, clés, réglages LoTW et eQSL et association HAMLOG.ONLINE sont recopiés ; le chemin de TQSL du PC est gardé.</li>
+<li>Dans les 10 minutes, sur le <b>PC</b>, pour chaque carnet : ouvrez-le (<b>Fichier › Ouvre la base de données</b>), <b>Options › Carnets de trafic en ligne › ⬇ Reprendre les réglages du serveur › Oui</b>. Mots de passe, clés, réglages LoTW et eQSL sont recopiés ; le chemin de TQSL du PC est gardé. L’association HAMLOG.ONLINE reste sur le log en ligne : ne la refaites pas sur le PC.</li>
 <li>Sur le PC, les envois automatiques restent <b>décochés</b> : c’est le log en ligne qui envoie les QSO, une seule fois. Ne les recochez pas.</li>
 <li>Faites un QSO d’essai sur le PC : il apparaît sur le log en ligne puis sur les autres PC en quelques secondes, et part vers les carnets en ligne.</li>
 </ol>
@@ -633,6 +633,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li>Version 4.00 : eQSL — après un envoi automatique réussi, la case « eQSL envoyé » est cochée (avant, rien ne le montrait) ; Options › Carnets de trafic en ligne › 📜 Journal des envois : chaque envoi, service par service (réussi, refusé avec la raison, ou envoi automatique décoché)</li>
 <li>Version 4.01 : Options › Carnets de trafic en ligne › DX CLUSTER — un spot « DX fréquence indicatif commentaire » envoyé au DX Cluster (ex. op0p.be port 8000) après chaque QSO récent</li>
 <li>Version 4.02 : Edition de QSO › « Membre de : » — clubs (EPC, AGCW, UBA…) sur fond jaune fluo, bien visibles</li>
+<li>Version 4.03 : HAMLOG.ONLINE — l’association n’est plus recopiée sur les PC : renouvelée sur un PC, elle était révoquée sur le log en ligne (« l’association a expiré ») ; les copies déjà faites sont mises de côté sur le PC. Refaites « 🔗 Associer » une fois sur le log en ligne</li>
 </ul>
 <h3>Mots de passe enregistrés (👁)</h3>
 <p>Un mot de passe ou une clé déjà enregistré(e) n’est jamais envoyé(e) au navigateur. Le bouton <b>👁</b> sur un champ vide « (enregistré) » demande votre <b>mot de passe de connexion à SWISSLOG Web</b>, puis affiche la valeur enregistrée. 5 erreurs : 15 minutes d’attente.</p>

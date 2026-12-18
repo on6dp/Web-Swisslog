@@ -429,7 +429,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li>Op de <b>online log</b>: <b>Bestand › Externe programma's (API)…</b>, een naam (bv. „PC OP0P-2”), <b>🔑 Sleutel maken</b>, <b>Kopiëren</b>. Hij wordt maar één keer getoond: één sleutel per pc.</li>
 <li>Op de <b>pc</b>: <b>Bestand › Synchroniseren met een online SWISSLOG Web…</b>: <b>Adres</b> (bv. https://swisslog.on6dp.be), plak de <b>sleutel</b>, één regel per logboek (ON6DP ↔ ON6DP, OP0P ↔ OP0P, OR0L ↔ OR0L…), vink <b>Automatische synchronisatie aan</b> aan, <b>🧪 Testen</b>, <b>✔ OK</b>. De eerste doorgang van een grote log duurt enkele minuten.</li>
 <li>Op de <b>online log</b>: <b>Opties › Online logboeken › 🔓 Pc toestaan (10 min)</b>.</li>
-<li>Binnen de 10 minuten, op de <b>pc</b>, voor elk logboek: open het (<b>Bestand › Database openen</b>), <b>Opties › Online logboeken › ⬇ Instellingen van de server overnemen › Ja</b>. Wachtwoorden, sleutels, LoTW- en eQSL-instellingen en de HAMLOG.ONLINE-koppeling worden gekopieerd; het TQSL-pad van de pc blijft.</li>
+<li>Binnen de 10 minuten, op de <b>pc</b>, voor elk logboek: open het (<b>Bestand › Database openen</b>), <b>Opties › Online logboeken › ⬇ Instellingen van de server overnemen › Ja</b>. Wachtwoorden, sleutels en LoTW- en eQSL-instellingen worden gekopieerd; het TQSL-pad van de pc blijft. De HAMLOG.ONLINE-koppeling blijft op de online log: maak ze niet opnieuw op de pc.</li>
 <li>Op de pc blijven de automatische uploads <b>uitgevinkt</b>: de online log verzendt de QSO's, één keer. Vink ze niet opnieuw aan.</li>
 <li>Maak een test-QSO op de pc: het verschijnt op de online log, daarna binnen enkele seconden op de andere pc's, en gaat naar de online logboeken.</li>
 </ol>
@@ -632,6 +632,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li>Versie 4.00: eQSL — na een geslaagde automatische upload wordt „eQSL verzonden” aangevinkt (vroeger toonde niets het); Opties › Online logboeken › 📜 Uploadlogboek: elke upload, dienst per dienst (geslaagd, geweigerd met de reden, of automatisch uploaden uitgevinkt)</li>
 <li>Versie 4.01: Opties › Online logboeken › DX CLUSTER — een spot „DX frequentie roepnaam commentaar” naar de DX-cluster (bv. op0p.be poort 8000) na elk recent QSO</li>
 <li>Versie 4.02: QSO bewerken › „Lid van:” — clubs (EPC, AGCW, UBA…) op fluogele achtergrond, goed zichtbaar</li>
+<li>Versie 4.03: HAMLOG.ONLINE — de koppeling wordt niet meer naar de pc’s gekopieerd: vernieuwd op een pc, werd ze op de online log ingetrokken („koppeling verlopen”); al gemaakte kopieën worden op de pc opzijgezet. Koppel één keer opnieuw („🔗 Koppelen”) op de online log</li>
 </ul>
 <h3>Opgeslagen wachtwoorden (👁)</h3>
 <p>Een opgeslagen wachtwoord of sleutel wordt nooit naar de browser gestuurd. De knop <b>👁</b> op een leeg veld „(opgeslagen)” vraagt uw <b>SWISSLOG Web-aanmeldwachtwoord</b> en toont daarna de opgeslagen waarde. 5 fouten: 15 minuten wachten.</p>

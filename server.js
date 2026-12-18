@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '4.02'; // à augmenter à chaque mise à jour publiée
+const VERSION = '4.03'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-18'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -793,7 +793,7 @@ const olFileIn = (dir, n, main) => path.join(dir, !n || !main || n === main ? 'o
 const olFile = (n) => olFileIn(DATA, n, olMain());
 const OLS = new Map();
 function carnetCall(n) { if (n === dbName) return stationCall(); try { const d = new DatabaseSync(dbFile(n), { readOnly: true }); try { const r = d.prepare("SELECT v FROM meta WHERE k='station_call'").get(); return (r && r.v) || MY_CALL; } finally { d.close(); } } catch (_) { return MY_CALL; } }
-function OL(n = dbName) { const f = olFile(n); let o = OLS.get(f); if (!o) { o = new OnlineLogs(f); o.product = `SWISSLOG-Web/${VERSION}`; OLS.set(f, o); } o.carnet = n; o.myCall = carnetCall(n); o.myGrid = stationGrid(); return o; }
+function OL(n = dbName) { const f = olFile(n); let o = OLS.get(f); if (!o) { o = new OnlineLogs(f); o.product = `SWISSLOG-Web/${VERSION}`; OLS.set(f, o); } o.carnet = n; o.mirrored = (() => { try { return !!WINPC && (mirrorConf().pairs || []).some((x) => x.local === n); } catch (_) { return false; } })(); o.myCall = carnetCall(n); o.myGrid = stationGrid(); return o; }
 // « olog » = les réglages du carnet ouvert (les fenêtres et outils travaillent sur le carnet ouvert)
 // réglages repris d'ailleurs (autre carnet, serveur en ligne) : envois automatiques décochés, dates de dernier passage effacées
 function olQuiet(c) { for (const k of Object.keys(c || {})) if (c[k] && typeof c[k] === 'object') { if ('auto' in c[k]) c[k].auto = false; if ('autoGet' in c[k]) c[k].autoGet = false; if ('pcSign' in c[k]) c[k].pcSign = false; for (const f of ['last', 'lastsync', 'lastAuto', 'from']) delete c[k][f]; } return c; }
@@ -1773,6 +1773,9 @@ async function mirrorPair(c, P) {
   finally { try { D.close(); } catch (_) {} }
   return st;
 }
+// PC relié au log en ligne : une association HAMLOG.ONLINE recopiée du serveur (3.91 à 4.02) est mise de côté — renouvelée ici, elle révoquait celle du log en ligne
+setTimeout(() => { try { if (!WINPC) return; for (const pr of mirrorConf().pairs || []) { if (!NAME_RE.test(pr.local || '')) continue; const f = OL(pr.local).hloFile();
+  if (fs.existsSync(f)) { fs.renameSync(f, f + '.copie-du-serveur'); console.log('HAMLOG.ONLINE : association du PC mise de côté pour', pr.local); } } } catch (e) { console.error('HAMLOG.ONLINE (PC) :', e.message); } }, 5000).unref?.();
 function mirrorSchedule() { clearInterval(mirrorTimer); const c = mirrorConf(); if (c.active && c.url && c.key) { mirrorTimer = setInterval(() => mirrorRun('auto'), Math.max(1, +c.minutes || 1) * 60000); mirrorTimer.unref?.(); setTimeout(() => mirrorRun('start'), 5000).unref?.(); } mirrorWatch(); }
 // synchronisation en direct : un QSO arrivé dans le log en ligne (JTDX-ON, autre PC…) est relevé dans les secondes qui suivent, un QSO fait ici est envoyé aussitôt
 var mirrorKickT = null, mirrorWatchGen = 0;
@@ -2365,7 +2368,7 @@ const server = http.createServer(async (req, res) => {
         if (Date.now() > olShareUntil()) return send(res, 403, { error: 'non autorisé : Options › Carnets de trafic en ligne › « Autoriser le PC (10 min) » sur le log en ligne' });
         const n = want || dbName; if (!n || !fs.existsSync(dbFile(n))) return send(res, 404, { error: `carnet ${n} introuvable` });
         const f = olFile(n); if (!fs.existsSync(f)) return send(res, 404, { error: `le carnet ${n} n’a pas de réglages de carnets en ligne sur le log en ligne` });
-        let hlo = null; try { hlo = readJson(OL(n).hloFile()); } catch (_) {} // association HAMLOG.ONLINE (WWPass) du carnet
+        const hlo = null; // association HAMLOG.ONLINE : plus jamais copiée sur un PC (4.03) — un même jeton renouvelé à deux endroits révoque celui du log en ligne
         return send(res, 200, { conf: readJson(f) || {}, carnet: n, hlo }); }
       if (p === '/api/ext/statreps' && req.method === 'GET') { if (!openX()) return; let v = null; try { const r = XD.prepare("SELECT v FROM meta WHERE k='cfg_statreps'").get(); v = r ? JSON.parse(r.v) : null; } catch (_) {} return send(res, 200, { statreps: v }); }
       if (p === '/api/ext/changes' && req.method === 'GET') {
@@ -3731,7 +3734,7 @@ const server = http.createServer(async (req, res) => {
         if (j.error || !j.conf || typeof j.conf !== 'object') return send(res, 400, { error: j.error || 'réponse inattendue du log en ligne' });
         const c = olQuiet(j.conf), cur = readJson(olFile(dbName)) || {};
         if (cur.lotw && cur.lotw.tqsl) { c.lotw = c.lotw || {}; c.lotw.tqsl = cur.lotw.tqsl; } else if (c.lotw && !/^[A-Z]:\\/i.test(String(c.lotw.tqsl || ''))) delete c.lotw.tqsl; // chemin de TQSL : celui du PC
-        olMain(); OL().writeRaw(c); let hlo = false; if (j.hlo && typeof j.hlo === 'object') { try { fs.writeFileSync(OL().hloFile(), JSON.stringify(j.hlo), { mode: 0o600 }); hlo = true; } catch (_) {} }
+        olMain(); OL().writeRaw(c); const hlo = false; // HAMLOG.ONLINE : c'est le log en ligne qui envoie ; son association n'est pas copiée (jeton partagé = révoqué)
         return send(res, 200, { ok: true, from: pr.remote || dbName, n: Object.keys(c).length, hlo }); }
       catch (e) { return send(res, 400, { error: /HTTP 403/.test(e.message) ? 'le log en ligne refuse : cliquez d’abord sur « 🔓 Autoriser le PC (10 min) » dans Options › Carnets de trafic en ligne, sur le log en ligne' : e.message }); } }
     // reprendre les réglages d'un autre carnet (mots de passe compris, côté serveur) — envois automatiques décochés : à recocher après avoir adapté indicatif, pseudo, clé…

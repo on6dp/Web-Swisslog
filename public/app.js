@@ -7829,6 +7829,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.03'),
+    el('ul', {}, ['HAMLOG.ONLINE : l’association n’est plus recopiée sur les PC par « Reprendre les réglages du serveur ». Le même jeton renouvelé sur un PC était révoqué sur le log en ligne (« l’association a expiré ou a été révoquée ») : plus aucun QSO ne partait', 'Sur un PC relié au log en ligne, une association déjà recopiée est mise de côté au démarrage (fichier .copie-du-serveur) ; c’est le log en ligne qui envoie à HAMLOG.ONLINE', 'À faire une fois : sur le log en ligne, « 🔗 Associer » dans chaque carnet (ON6DP, OP0P, OR0L…)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.02'),
     el('ul', {}, ['Édition d’un QSO › onglet QTH › « Membre de : » : les clubs (EPC, AGCW, UBA…) sur fond jaune fluo, bien visibles'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.01'),

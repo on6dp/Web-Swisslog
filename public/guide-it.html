@@ -429,7 +429,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li>Sul <b>log online</b>: <b>File › Programmi esterni (API)…</b>, un nome (es. «PC OP0P-2»), <b>🔑 Crea una chiave</b>, <b>Copia</b>. È mostrata una sola volta: una chiave per PC.</li>
 <li>Sul <b>PC</b>: <b>File › Sincronizza con uno SWISSLOG Web online…</b>: <b>Indirizzo</b> (es. https://swisslog.on6dp.be), incollate la <b>chiave</b>, una riga per registro (ON6DP ↔ ON6DP, OP0P ↔ OP0P, OR0L ↔ OR0L…), spuntate <b>Sincronizzazione automatica attiva</b>, <b>🧪 Prova</b>, <b>✔ OK</b>. Il primo passaggio di un grande log richiede qualche minuto.</li>
 <li>Sul <b>log online</b>: <b>Opzioni › Registri online › 🔓 Autorizza il PC (10 min)</b>.</li>
-<li>Entro i 10 minuti, sul <b>PC</b>, per ogni registro: apritelo (<b>File › Apri il database</b>), <b>Opzioni › Registri online › ⬇ Riprendi le impostazioni dal server › Sì</b>. Password, chiavi, impostazioni LoTW ed eQSL e associazione HAMLOG.ONLINE vengono copiate; il percorso TQSL del PC resta.</li>
+<li>Entro i 10 minuti, sul <b>PC</b>, per ogni registro: apritelo (<b>File › Apri il database</b>), <b>Opzioni › Registri online › ⬇ Riprendi le impostazioni dal server › Sì</b>. Password, chiavi e impostazioni LoTW ed eQSL vengono copiate; il percorso TQSL del PC resta. L’associazione HAMLOG.ONLINE resta sul log online: non rifatela sul PC.</li>
 <li>Sul PC gli invii automatici restano <b>tolti</b>: è il log online che invia i QSO, una sola volta. Non rimetteteli.</li>
 <li>Fate un QSO di prova sul PC: appare sul log online, poi sugli altri PC in pochi secondi, e parte verso i log online.</li>
 </ol>
@@ -632,6 +632,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li>Versione 4.00: eQSL — dopo un invio automatico riuscito viene spuntato «eQSL inviato» (prima nulla lo indicava); Opzioni › Registri online › 📜 Registro degli invii: ogni invio, servizio per servizio (riuscito, rifiutato con il motivo, o invio automatico non spuntato)</li>
 <li>Versione 4.01: Opzioni › Registri online › DX CLUSTER — uno spot «DX frequenza nominativo commento» inviato al DX Cluster (es. op0p.be porta 8000) dopo ogni QSO recente</li>
 <li>Versione 4.02: Modifica QSO › «Membro di:» — club (EPC, AGCW, UBA…) su sfondo giallo fluo, ben visibili</li>
+<li>Versione 4.03: HAMLOG.ONLINE — l’associazione non viene più copiata sui PC: rinnovata su un PC, veniva revocata sul log online («associazione scaduta»); le copie già fatte vengono messe da parte sul PC. Rifate «🔗 Associa» una volta sul log online</li>
 </ul>
 <h3>Password salvate (👁)</h3>
 <p>Una password o una chiave salvata non viene mai inviata al browser. Il pulsante <b>👁</b> su un campo vuoto «(salvata)» chiede la <b>password di accesso a SWISSLOG Web</b>, poi mostra il valore salvato. 5 errori: 15 minuti di attesa.</p>
