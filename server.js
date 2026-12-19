@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '4.15'; // à augmenter à chaque mise à jour publiée
+const VERSION = '4.16'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-18'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1538,6 +1538,20 @@ udplog.on('adif', (t, k) => { for (const r of parseAdif(t)) logRealtime(adifToRo
 udplog.on('row', (q, k) => logRealtime(adifToRow(q), k));
 const wsjtx = new Wsjtx();
 const enrichDecode = (d) => { const o = enrichSpot({ call: d.call, qrg: (d.dial + d.df) / 1000, comment: d.mode, de: '', time: '', id: 0 }); return { ...d, st: o.st, bst: o.bst, lotw: o.lotw, eqsl: o.eqsl, country: o.country, dxcc: o.dxcc, band: o.band }; };
+// début et fin de QSO dans WSJT-X / JTDX / JTDX-ON / MSHV (comme Swisslog 5) : la fenêtre Ajout de QSOs s'ouvre avec la station appelée (wsjtxqso),
+// et la fin du QSO (RR73 / 73 reçu de lui, ou notre 73 / RR73 émis) est signalée (wsjtxend) pour sauver le QSO si le programme ne l'a pas enregistré lui-même
+const WQ = new Map();   // instance → { call, end }
+const wqBase = (c) => String(c || '').toUpperCase().replace(/[<>]/g, '').split('/').reduce((a, b) => (b.length > a.length ? b : a), '');
+function wqEnd(I, call, how) { const q = WQ.get(I.id); if (!q || q.call !== call || q.end) return; q.end = how; sse('wsjtxend', { id: I.id, call, how }); }
+wsjtx.on('status', (I) => { try { const call = String(I.dxCall || '').toUpperCase().trim(), q = WQ.get(I.id);
+  if (call && (!q || q.call !== call)) { WQ.set(I.id, { call, end: '' }); // QRG en kHz comme dans le carnet : FI QO-100 (432,540…) ou descente 10 489,5 MHz → montée 2400,xxx MHz
+    let fk = I.dial ? (I.dial + (I.txDf || 0)) / 1000 : 0; if (fk >= 10489500 && fk <= 10490000) fk -= 8089500; else if (fk) { const qq = { freq: fk }; if (qoIfFix(qq)) fk = qq.freq; }
+    sse('wsjtxqso', { id: I.id, call, grid: String(I.dxGrid || '').toUpperCase(), dial: I.dial, txDf: I.txDf, freq: Math.round(fk * 100) / 100, mode: I.mode, report: I.report || '' }); }
+  else if (!call && q) WQ.delete(I.id);
+  // notre dernier message émis : « DXCALL MYCALL 73 » ou « … RR73 »
+  const t = String(I.txMsg || '').toUpperCase().trim().split(/\s+/); if (call && t.length >= 3 && wqBase(t[0]) === wqBase(call) && /^(73|RR73)$/.test(t[t.length - 1])) wqEnd(I, call, 'tx ' + t[t.length - 1]); } catch (_) {} });
+wsjtx.on('decode', (d) => { try { const I = wsjtx.inst.get(d.id), q = I && WQ.get(d.id); if (!q || !I) return; const w = String(d.msg || '').toUpperCase().trim().split(/\s+/);
+  if (w.length >= 3 && wqBase(w[1]) === wqBase(q.call) && (!I.deCall || wqBase(w[0]) === wqBase(I.deCall)) && /^(RR73|RRR|73)$/.test(w[w.length - 1])) wqEnd(I, q.call, 'rx ' + w[w.length - 1]); } catch (_) {} });
 wsjtx.on('decode', (d) => sse('wsjtx', enrichDecode(d)));
 wsjtx.on('status', () => sse('wsjtxst', wsjtx.list()));
 wsjtx.on('clear', (i) => sse('wsjtxclr', i.id));

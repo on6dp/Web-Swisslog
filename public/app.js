@@ -2294,7 +2294,7 @@ function winWsjtExport() {
 }
 const qslActions = () => (CONFIG && Array.isArray(CONFIG.qslactions) && CONFIG.qslactions.length ? CONFIG.qslactions : QSL_ACTIONS_DEF);
 // Options pour l'ajout de QSO's (comme Swisslog)
-const AO_DEF = { realtime: true, utc: true, special: true, incRst: false, autoMap: false, dupe: false, dupeHow: 'color', dupeMode: false, noModeFromTx: true, modeFromQrg: false, newQthMsg: false, callCheck: false, cbImage: false,
+const AO_DEF = { wsjtOpen: true, wsjtSave: true, realtime: true, utc: true, special: true, incRst: false, autoMap: false, dupe: false, dupeHow: 'color', dupeMode: false, noModeFromTx: true, modeFromQrg: false, newQthMsg: false, callCheck: false, cbImage: false,
   firstColor: '#000000', rstS: '599', rstR: '599', qslPerQth: true, qslMember: true, rules: { first: ['', ''], band: ['', ''], modeband: ['', ''], other: ['', ''] }, seq: [], members: {} };
 const AO = () => ({ ...AO_DEF, ...((CONFIG && CONFIG.addopts) || {}), rules: { ...AO_DEF.rules, ...(((CONFIG && CONFIG.addopts) || {}).rules || {}) } });
 const SEQ_FIELDS = [['call', 'Indicatif :'], ['rst_sent', 'RST_E:'], ['x:stx', 'RST_E:-N°'], ['rst_rcvd', 'RST_R:'], ['x:srx', 'RST_R: -N°'], ['time_on', 'Début:'], ['time_off', 'Fin:'], ['mode', 'Mode:'], ['band', 'Bande:'],
@@ -2313,6 +2313,7 @@ async function winAddOptions() {
     cb('incRst', 'Incrémente automatiquement le N° du RST envoyé'), cb('autoMap', 'Affiche la carte automatiquement'), cb('dupe', 'Signale les QSOs en double'), dupeBox, cb('noModeFromTx', 'Ne pas sélectionner le mode à partir du TX'),
     cb('modeFromQrg', 'Définir le mode basé sur QRG'), cb('newQthMsg', 'Afficher un message si un nouveau QTH est nécessaire'), cb('callCheck', 'Afficher un message si l’indicatif compte trop de chiffres ou si le suffixe est trop long'),
     cb('cbImage', 'Show Callbook profile image automatically (if available)'),
+    cb('wsjtOpen', 'WSJT-X / JTDX / MSHV : ouvrir Ajout de QSOs avec la station dès le début du QSO'), cb('wsjtSave', 'WSJT-X / JTDX / MSHV : sauver le QSO à la réception de RR73 / 73 ou à l’envoi de 73, si le programme ne l’enregistre pas lui-même'),
     el('div', { class: 'aorow' }, el('span', {}, 'Couleur de l’indicatif si 1er QSO avec la station'), col), el('div', { class: 'aorow' }, el('span', {}, 'RST Standard :'), el('span', {}, 'Envoyé :'), rs, el('span', {}, 'Reçu :'), rr));
   // Règles QSL
   const actSel = (st, i) => { const s = el('select', { 'aria-label': `${st} ${i ? 'avec' : 'sans'} QSL-Mgr` }, el('option', { value: '' }, ''), ...acts.map((v) => el('option', { value: v, selected: o.rules[st][i] === v }, v)));
@@ -2795,7 +2796,7 @@ let clusterES = null; const clusterSubs = new Set();
 function clusterStream() {
   if (clusterES) return clusterES;
   clusterES = new EventSource('/api/cluster/stream');
-  for (const ev of ['spot', 'line', 'state', 'wsjtx', 'wsjtxst', 'wsjtxclr', 'udplog', 'olog', 'qslsync', 'refdata', 'carnet', 'pending', 'contest', 'callmismatch']) clusterES.addEventListener(ev, (e) => { const d = JSON.parse(e.data); for (const f of clusterSubs) f(ev, d); });
+  for (const ev of ['spot', 'line', 'state', 'wsjtx', 'wsjtxst', 'wsjtxclr', 'udplog', 'olog', 'qslsync', 'refdata', 'carnet', 'pending', 'contest', 'callmismatch', 'wsjtxqso', 'wsjtxend']) clusterES.addEventListener(ev, (e) => { const d = JSON.parse(e.data); for (const f of clusterSubs) f(ev, d); });
   return clusterES;
 }
 // enregistrement en temps réel (WSJT-X, JTDX, MSHV, JS8Call, DM780 / N1MM) : le carnet se recharge quand un QSO arrive
@@ -2818,6 +2819,9 @@ const udplogSub = (ev, d) => {
   // LoTW / eQSL (fenêtre, automatique, ou envoi par TQSL du PC) : le carnet se rafraîchit tout seul
   if (ev === 'qslsync' && d.done && d.kind === 'pcstatus' && wins.has && wins.has('pcsync')) { clearTimeout(udplogSub.w); udplogSub.w = setTimeout(() => { try { winPcSync(); } catch (_) {} }, 1500); }
   if (ev === 'qslsync' && d.done) { clearTimeout(udplogSub.q); udplogSub.q = setTimeout(async () => { try { await load(); } catch (_) {} upRefresh(); const s = document.getElementById('st-right'); const nm = { eqsl: 'eQSL', lotw: 'LoTW', clmatch: 'Club Log (confirmations)', cldxcc: 'Club Log (DXCC)', up_clublog: 'Club Log', up_qo100: 'QO-100 Dx Club', pcstatus: 'des statuts avec Swisslog (PC)' }[d.kind]; if (s && (nm || d.kind === 'lotwpc')) s.textContent = d.kind === 'lotwpc' ? `LoTW : ${d.marked || 0} QSO marqués « LOTW envoyé »` : d.kind === 'pcstatus' ? `${t('Statuts repris de Swisslog (PC)')} : ${d.marked || 0} ${t('QSO mis à jour')} — ${t('carnet rafraîchi')}` : `Synchronisation ${nm} terminée : carnet mis à jour`; }, 600); return; }
+  if (ev === 'wsjtxqso') { if (!WINONLY) wsjtQso(d); return; }
+  if (ev === 'wsjtxend') { if (!WINONLY) wsjtEnd(d); return; }
+  if (ev === 'udplog' && d.src !== 'callbook' && !WINONLY) wsjtLogged(d);
   if (ev !== 'udplog') return; clearTimeout(udplogSub.t); udplogSub.t = setTimeout(() => load(), 400); const s = document.getElementById('st-right'); if (s) s.textContent = d.src === 'callbook' ? `${d.call} : QTH / nom complétés par le CallBook` : `QSO enregistré en temps réel : ${d.call}`; };
 setTimeout(() => { clusterSubs.add(udplogSub); clusterStream(); }, 1500);
 // ---------------------------------------------------------------- Options › Carnets de trafic en ligne (CLUBLOG, eQSL, HAMLOG, HAMQTH, HRDLOG, QRZ, UDP)
@@ -3313,7 +3317,9 @@ const WINBUS = 'BroadcastChannel' in window ? new BroadcastChannel('on6dp-win') 
 let ADD_DETACHED = false;   // fenêtre principale : « Ajout de QSOs » est ouverte en fenêtre autonome
 if (WINBUS) WINBUS.onmessage = (e) => { const d = e.data || {};
   if (WINONLY === 'add') {
-    if (d.t === 'add') { winAdd(d.pre); try { window.focus(); } catch (_) {} }
+    if (d.t === 'add') { winAdd(d.pre); const w = wins.get('add'); if (w && d.pre && d.pre.ws) { clearTimeout(w.wsT); w.wsCall = d.pre.call; } try { window.focus(); } catch (_) {} }
+    else if (d.t === 'wsend') wsjtEnd(d.d);
+    else if (d.t === 'wslogged') wsjtLogged(d.d);
     else if (d.t === 'trx') { REMOTE_TRX = d; trxFollow(); }
     else if (d.t === 'ping-add') WINBUS.postMessage({ t: 'add-open' });
     return; }
@@ -4227,9 +4233,11 @@ function qsoBody(Q, buttons, menuItems) {
 }
 function winAdd(pre) {
   // « Ajout de QSOs » ouverte en fenêtre autonome : le spot / l'indicatif lui est envoyé ; une autre fenêtre autonome (cluster, bandmap…) l'envoie à la fenêtre qui l'a
-  if (WINBUS && WINONLY !== 'add' && (WINONLY || ADD_DETACHED)) { WINBUS.postMessage({ t: 'add', pre: pre ? { call: pre.call, name: pre.name, freq: pre.freq, mode: pre.mode } : null }); return; }
+  if (WINBUS && WINONLY !== 'add' && (WINONLY || ADD_DETACHED)) { WINBUS.postMessage({ t: 'add', pre: pre ? { call: pre.call, name: pre.name, freq: pre.freq, mode: pre.mode, grid: pre.grid, rst: pre.rst, ws: pre.ws } : null }); return; }
   const fillPre = (w) => { if (!pre || !w) return; const c = w.querySelector('.callin'); if (c && pre.call) { c.value = pre.call; c.dispatchEvent(new Event('input', { bubbles: true })); }
     const n = w.querySelector('input[aria-label="Opérateur"]'); if (n && pre.name && !n.value) n.value = pre.name;
+    if (pre.grid) { const g = w.querySelector('input[aria-label="QTH-Locator"]'); if (g && !g.value) { g.value = pre.grid; g.dispatchEvent(new Event('change', { bubbles: true })); } }
+    if (pre.rst) { const r = w.querySelector('input[aria-label="RST envoyé"]'); if (r) { r.value = pre.rst; r.dispatchEvent(new Event('change', { bubbles: true })); } }
     // QRG et mode venus d'un spot ou du TRX (aussi d'une autre fenêtre : cluster autonome, fenêtre principale…)
     if (pre.freq) setTimeout(() => { const f = w.querySelector('input[aria-label="QRG en kHz"]'); if (f) { f.value = String(pre.freq); f.dispatchEvent(new Event('input', { bubbles: true })); f.dispatchEvent(new Event('change', { bubbles: true })); }
       const m = w.querySelector('[aria-label="Mode"]'); if (m && pre.mode && [...(m.options || [])].some((o) => o.value === pre.mode)) { m.value = pre.mode; m.dispatchEvent(new Event('change', { bubbles: true })); } }, 60); };
@@ -4265,12 +4273,25 @@ function winAdd(pre) {
       ['Recherche QRZ.com', () => callbook('qrz')], ['Recherche HamQTH', () => callbook('hamqth')], SEP, ['Ferme la fenêtre', () => closeWin('add')]]);
   const { win } = makeWin('add', `${TR_('Ajout de QSOs')}   ${TR_('Cond.tr.')}: ${S.info.myCall || 'ON6DP'} Home/${S.info.myCall || 'ON6DP'} - HomeQTH/HomeQTH`, body, { w: 900, x: Math.max(0, $('#desk').clientWidth - 920), y: 40 });
   win.applyOpts = Q.applyOpts; // Options modifiées : saisie en temps réel, séquence d'entrée… appliquées tout de suite
+  win.saveNow = save; win.doneBy = (t) => { clearTimeout(win.wsT); win.wsCall = ''; Q.reset(); msg.textContent = t; };
   body.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'TEXTAREA') { e.preventDefault(); save(); } if (e.key === 'Escape') abandon(); });
   const t = setInterval(() => { Q.clock.textContent = utcNow().slice(11, 19) + ' GMT'; }, 1000);
   win.onclose = () => clearInterval(t);
   fillPre(win);
   Q.f.call.focus();
 }
+// WSJT-X / JTDX / MSHV (UDP), comme Swisslog 5 : début de QSO → Ajout de QSOs remplie (indicatif, locator, QRG, mode, report envoyé) ;
+// fin (RR73 / 73) → si le programme n'a pas enregistré le QSO dans les 10 s (il l'envoie lui-même quand son « log automatique » est coché), on le sauve
+function wsjtQso(d) { if (!AO().wsjtOpen) return; const md = ({ FT8: 'FT8', FT4: 'FT4', FT2: 'FT2', JT65: 'JT65', JT9: 'JT9', MSK144: 'MSK144', Q65: 'Q65', FST4: 'FST4' })[String(d.mode || '').toUpperCase()] || d.mode;
+  const pre = { call: d.call, grid: d.grid, freq: d.freq || (d.dial ? Math.round((d.dial + (d.txDf || 0)) / 10) / 100 : 0), mode: md, rst: d.report || '', ws: 1 };
+  if (WINBUS && !WINONLY && ADD_DETACHED) return winAdd(pre);
+  const w0 = wins.get('add'); if (w0) { const c = w0.querySelector('.callin'); if (c && c.value.trim() && c.value.trim().toUpperCase() !== d.call && !w0.wsCall) return; } // une saisie à la main en cours n'est pas écrasée
+  winAdd(pre); const w = wins.get('add'); if (w) { clearTimeout(w.wsT); w.wsCall = d.call; } }
+function wsjtEnd(d) { if (WINBUS && !WINONLY && ADD_DETACHED) return WINBUS.postMessage({ t: 'wsend', d }); const w = wins.get('add'); if (!w || !AO().wsjtSave || w.wsCall !== d.call) return;
+  const c = w.querySelector('.callin'); if (!c || c.value.trim().toUpperCase() !== d.call) return;
+  clearTimeout(w.wsT); w.wsT = setTimeout(() => { if (w.wsCall !== d.call || !wins.has('add')) return; w.wsCall = ''; w.saveNow(); }, 10000); }
+function wsjtLogged(d) { if (WINBUS && !WINONLY && ADD_DETACHED) return WINBUS.postMessage({ t: 'wslogged', d }); const w = wins.get('add'); if (!w || !w.wsCall || w.wsCall !== String(d.call || '').toUpperCase()) return;
+  w.doneBy(`QSO avec ${d.call} enregistré par le programme (n° ${d.id}).`); }
 // fenêtres d'édition ouvertes : id du QSO → mise à jour de leurs cases « Envoyé » après un envoi aux carnets en ligne
 const UP_HOOKS = new Map();
 function upRefresh(ids) { for (const [id, h] of UP_HOOKS) { if (!h.alive()) { UP_HOOKS.delete(id); continue; } if (ids && !ids.includes(id)) continue;
@@ -7896,6 +7917,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.16'),
+    el('ul', {}, ['WSJT-X, JTDX, JTDX-ON, MSHV (UDP), comme Swisslog 5 : au début d’un QSO, Ajout de QSOs s’ouvre avec l’indicatif, le locator, la QRG (QO-100 : montée 2400,xxx MHz), le mode et le report envoyé ; à RR73 / 73 reçu ou 73 envoyé, le QSO est sauvé si le programme ne l’a pas enregistré lui-même dans les 10 s — sinon la fenêtre se vide simplement (pas de doublon). Une saisie à la main en cours n’est pas écrasée. Options : Ajout de QSOs › Options (2 cases WSJT-X / JTDX / MSHV).'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.15'),
     el('ul', {}, ['PC relié au log en ligne : Outils › HAMLOG.ONLINE › Télécharger le log ne s’arrête plus sur une erreur — le PC demande au log en ligne de faire l’envoi pour le même carnet (avec l’association faite sur le log en ligne) et affiche son journal ; les cases « envoyé » reviennent par la synchronisation. Le log en ligne doit être en 4.15 au moins.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.14'),
