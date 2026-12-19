@@ -996,3 +996,4 @@ table.inflk tbody tr{cursor:pointer}table.inflk tbody tr.sel td{background:#1d4e
 .memchips{grid-column:span 3;display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;min-height:24px;max-height:64px;overflow:auto}.memchip{background:#e6ff00;color:#111;border:2px solid #9aa800;border-radius:12px;padding:1px 9px;font-size:13px;font-weight:800;white-space:nowrap;box-shadow:0 0 6px rgba(200,230,0,.8)}.memchip b{font-weight:900}
 .clqo{font-weight:800}.clqo.on{background:#16a34a;color:#fff;border-color:#15803d}
 .clwin .sttools button{white-space:nowrap}
+.flagck.nouser{background:#fecaca;border-color:#dc2626}.flagck.nouser:hover{border-color:#b91c1c;box-shadow:0 0 0 2px #fecaca}

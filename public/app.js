@@ -1121,6 +1121,12 @@ function xflagBox(q, k) {
 }
 function flagBox(q, ff) {
   const on = q[ff] === 'Y';
+  // case rouge : le correspondant n'est pas dans la liste officielle des utilisateurs LoTW / eQSL (AG) — inutile d'attendre sa confirmation
+  const nu = !on && ((ff === 'lotw_rcvd' && q._lu === 0) || (ff === 'eqsl_rcvd' && q._eu === 0)) && pref('noUserRed') !== false;
+  if (nu) { const b = flagBox0(q, ff, on); b.classList.add('nouser'); b.title = `${q.call} ${TR_(ff === 'lotw_rcvd' ? 'n’utilise pas LoTW (absent de la liste des utilisateurs LoTW)' : 'n’est pas membre AG d’eQSL (absent de la liste AG)')} — ${b.title}`; return b; }
+  return flagBox0(q, ff, on);
+}
+function flagBox0(q, ff, on) {
   return el('button', { class: 'flagck' + (on ? ' on' : ''), role: 'checkbox', 'aria-checked': on ? 'true' : 'false', 'aria-label': `${FLAG_LABEL[ff]} ${q.call}`,
     title: `${FLAG_LABEL[ff]} : clic pour ${on ? 'démarquer' : 'marquer'}`, ondblclick: (e) => e.stopPropagation(),
     onclick: async (e) => {
@@ -7917,6 +7923,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.17'),
+    el('ul', {}, ['Carnet, colonnes LOTW_RX et eQSL_RX : case rouge quand le correspondant n’est pas dans la liste officielle des utilisateurs LoTW (lotw-user-activity.csv) ou des membres AG d’eQSL (AGMemberList.txt), mises à jour chaque jour ; l’info-bulle l’explique ; une case confirmée reste verte et un clic marque toujours la case. CLUBLOG_RX : Club Log ne publie pas de liste de ses utilisateurs.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.16'),
     el('ul', {}, ['WSJT-X, JTDX, JTDX-ON, MSHV (UDP), comme Swisslog 5 : au début d’un QSO, Ajout de QSOs s’ouvre avec l’indicatif, le locator, la QRG (QO-100 : montée 2400,xxx MHz), le mode et le report envoyé ; à RR73 / 73 reçu ou 73 envoyé, le QSO est sauvé si le programme ne l’a pas enregistré lui-même dans les 10 s — sinon la fenêtre se vide simplement (pas de doublon). Une saisie à la main en cours n’est pas écrasée. Options : Ajout de QSOs › Options (2 cases WSJT-X / JTDX / MSHV).'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.15'),
