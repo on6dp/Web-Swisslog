@@ -7896,6 +7896,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.15'),
+    el('ul', {}, ['PC relié au log en ligne : Outils › HAMLOG.ONLINE › Télécharger le log ne s’arrête plus sur une erreur — le PC demande au log en ligne de faire l’envoi pour le même carnet (avec l’association faite sur le log en ligne) et affiche son journal ; les cases « envoyé » reviennent par la synchronisation. Le log en ligne doit être en 4.15 au moins.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.14'),
     el('ul', {}, ['Messages DX DXCluster : bouton « 🛰 QO-100 » — les stations entendues sur QO-100 par le skimmer de OK1CDJ (qo100.ok1cdj.com : FT8, FT4, CW) s’affichent dans la liste, mises à jour toutes les 30 s par le serveur, avec LoTW, eQSL et état DXCC ; QRG en fréquence montante (2400,xxx MHz) ; double-clic → Ajout de QSOs ; les filtres Modes / Bandes restent actifs ; un 2e clic revient aux spots du DX Cluster (ceux arrivés entre-temps sont gardés).'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.13'),
