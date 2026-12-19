@@ -3007,6 +3007,7 @@ async function winCluster() {
   clusterSubs.add(sub); clusterStream();
 }
 function clusterToQso(s) {
+  if (WINBUS && WINONLY !== 'add' && (WINONLY || ADD_DETACHED)) return winAdd({ call: s.call, freq: s.qrg, mode: s.mode });
   winAdd({ call: s.call });
   setTimeout(() => { const w = wins.get('add'); if (!w) return; const f = w.querySelector('input[aria-label="QRG en kHz"]'); if (f) { f.value = String(s.qrg); f.dispatchEvent(new Event('input', { bubbles: true })); f.dispatchEvent(new Event('change', { bubbles: true })); }
     const m = w.querySelector('[aria-label="Mode"]'); if (m && s.mode) { m.value = s.mode; m.dispatchEvent(new Event('change', { bubbles: true })); } }, 60);
@@ -3292,8 +3293,28 @@ let soloId = null;
 const DETACH = {
   statshow: (a) => winStatShow(a.stat, a.rep, a.opt || {}), cluster: () => winCluster(), telnet: () => winTelnet(), cbtable: () => winCbTable(),
   quickinfo: () => winQuickInfo(), prop: () => winProp(), agenda: () => winAgenda(), net: () => winNet(), qslmgr: () => winQslMgr(), bandmap: () => winBandMap(), jtmap: () => winJtMap(), worldmap: () => winWorldMap(),
+  add: async (a) => { try { await loadInfo(); } catch (_) {} document.title = TR_('Ajout de QSOs'); winAdd(a && a.pre); },
 };
-const DETACH_ID = { worldmap: 'worldmap', jtmap: 'jtmap', bandmap: 'bandmap', cluster: 'cluster', telnet: 'telnet', cbtable: 'cbtable', quickinfo: 'quickinfo', prop: 'prop' };
+const DETACH_ID = { worldmap: 'worldmap', jtmap: 'jtmap', bandmap: 'bandmap', cluster: 'cluster', telnet: 'telnet', cbtable: 'cbtable', quickinfo: 'quickinfo', prop: 'prop', add: 'add', agenda: 'agenda', net: 'net', qslmgr: 'qslmgr' };
+// fenêtres autonomes ↔ fenêtre principale : TRX (QRG, mode) vers « Ajout de QSOs » autonome, double-clic d'un spot (cluster, bandmap autonomes ou non)
+// vers la fenêtre « Ajout de QSOs » où qu'elle soit, QSO sauvé dans une fenêtre autonome → carnet relu dans la principale
+const WINBUS = 'BroadcastChannel' in window ? new BroadcastChannel('on6dp-win') : null;
+let ADD_DETACHED = false;   // fenêtre principale : « Ajout de QSOs » est ouverte en fenêtre autonome
+if (WINBUS) WINBUS.onmessage = (e) => { const d = e.data || {};
+  if (WINONLY === 'add') {
+    if (d.t === 'add') { winAdd(d.pre); try { window.focus(); } catch (_) {} }
+    else if (d.t === 'trx') { REMOTE_TRX = d; trxFollow(); }
+    else if (d.t === 'ping-add') WINBUS.postMessage({ t: 'add-open' });
+    return; }
+  if (!WINONLY) {
+    if (d.t === 'add-open') { ADD_DETACHED = true; try { if (TRX.ok) { const C = trxCur(); if (C.freq) WINBUS.postMessage({ t: 'trx', freq: C.freq, mode: C.mode }); } } catch (_) {} }
+    else if (d.t === 'add-closed') ADD_DETACHED = false;
+    else if (d.t === 'add' && !ADD_DETACHED) winAdd(d.pre);
+    else if (d.t === 'saved') { if (pref('autoRefresh')) { S.page = 0; load(); } }
+  } };
+let REMOTE_TRX = null;      // fenêtre « Ajout de QSOs » autonome : dernière QRG / mode du TRX de la fenêtre principale
+if (WINBUS && WINONLY === 'add') { WINBUS.postMessage({ t: 'add-open' }); addEventListener('pagehide', () => WINBUS.postMessage({ t: 'add-closed' })); }
+else if (WINBUS && !WINONLY) WINBUS.postMessage({ t: 'ping-add' });
 function detachWin(id) {
   const w = wins.get(id); if (!w || !w.detach) return;
   const r = w.getBoundingClientRect(), { k, a } = w.detach;
@@ -4194,8 +4215,13 @@ function qsoBody(Q, buttons, menuItems) {
   return el('div', { class: 'qsobody' }, Q.fmenu(menuItems), Q.head, Q.prop, Q.pane, Q.tabs, el('div', { class: 'wbtns qbtns' }, ...buttons));
 }
 function winAdd(pre) {
+  // « Ajout de QSOs » ouverte en fenêtre autonome : le spot / l'indicatif lui est envoyé ; une autre fenêtre autonome (cluster, bandmap…) l'envoie à la fenêtre qui l'a
+  if (WINBUS && WINONLY !== 'add' && (WINONLY || ADD_DETACHED)) { WINBUS.postMessage({ t: 'add', pre: pre ? { call: pre.call, name: pre.name, freq: pre.freq, mode: pre.mode } : null }); return; }
   const fillPre = (w) => { if (!pre || !w) return; const c = w.querySelector('.callin'); if (c && pre.call) { c.value = pre.call; c.dispatchEvent(new Event('input', { bubbles: true })); }
-    const n = w.querySelector('input[aria-label="Opérateur"]'); if (n && pre.name && !n.value) n.value = pre.name; };
+    const n = w.querySelector('input[aria-label="Opérateur"]'); if (n && pre.name && !n.value) n.value = pre.name;
+    // QRG et mode venus d'un spot ou du TRX (aussi d'une autre fenêtre : cluster autonome, fenêtre principale…)
+    if (pre.freq) setTimeout(() => { const f = w.querySelector('input[aria-label="QRG en kHz"]'); if (f) { f.value = String(pre.freq); f.dispatchEvent(new Event('input', { bubbles: true })); f.dispatchEvent(new Event('change', { bubbles: true })); }
+      const m = w.querySelector('[aria-label="Mode"]'); if (m && pre.mode && [...(m.options || [])].some((o) => o.value === pre.mode)) { m.value = pre.mode; m.dispatchEvent(new Event('change', { bubbles: true })); } }, 60); };
   if (wins.has('add')) { makeWin('add'); const w = wins.get('add'); fillPre(w); w.querySelector('.callin')?.focus(); return; }
   const Q = qsoForm('add');
   const msg = el('span', { class: 'savemsg', 'aria-live': 'polite' });
@@ -4215,7 +4241,8 @@ function winAdd(pre) {
       const stx = Q.f['x:stx'].value.trim();
       store.set('lastMode', q.mode); store.set('lastFreq', q.freq); store.set('lastProp', q.prop_mode || ''); store.set('lastSat', q.sat_name || '');
       msg.textContent = `QSO n° ${r.id} avec ${q.call} sauvé.`;
-      $('#lcd-f').textContent = lcdFreq(q.freq); $('#lcd-m').textContent = q.mode || '';
+      { const lf = $('#lcd-f'), lm = $('#lcd-m'); if (lf) lf.textContent = lcdFreq(q.freq); if (lm) lm.textContent = q.mode || ''; }
+      if (WINBUS && WINONLY) WINBUS.postMessage({ t: 'saved', id: r.id });
       S.info.qsos = (S.info.qsos || 0) + 1;
       Q.reset(); if (AO().incRst && /^\d+$/.test(stx)) Q.f['x:stx'].value = String(+stx + 1).padStart(stx.length, '0'); if (pref('autoRefresh')) { S.page = 0; load(); }
     } catch (e) { msg.textContent = 'Erreur : ' + e.message; }
@@ -7858,6 +7885,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.13'),
+    el('ul', {}, ['Fenêtres autonomes (bouton ⧉ de la barre de titre) : aussi Ajout de QSOs, Agenda, Réseau et QSL Manager (DX Cluster, Bandmap, Telnet, cartes… l’avaient déjà). Ajout de QSOs autonome : QRG et mode suivent le TRX de la fenêtre principale, un double-clic sur un spot (DX Cluster, Bandmap, eux-mêmes autonomes ou non) la remplit, et le carnet est relu après chaque QSO sauvé.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.12'),
     el('ul', {}, ['Outils › Export de log vers WSJT-X/JTDX dans l’application Windows : SWISSLOG Web écrit lui-même wsjtx_log.adi dans les répertoires indiqués (C:\\Users\\…\\AppData\\Local\\JTDX… : les dossiers de WSJT-X, JTDX et JTDX-ON sont trouvés tout seuls), sans boîte « Enregistrer sous » ; l’ancien wsjtx_log.adi est gardé sous wsjtx_log_avant-swisslog.adi ; si rien n’est à exporter, le fichier n’est pas touché. Sur le web, rien ne change (📁 ou téléchargement).'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.11'),
@@ -9119,7 +9148,8 @@ function trxSelVfo(v) { if (!TRX.ok) return; if (v && !trxTwo()) v = 0; trxSend(
 function trxSetTx(v) { if (!TRX.ok) return; trxSend('FT' + (v ? 3 : 2) + ';'); }
 function trxFollow() {
   if (TRX.freq) { const l = $('#lcd-f'); if (l) l.textContent = lcdFreq(TRX.freq); const lm = $('#lcd-m'); if (lm) lm.textContent = trxLogMode(TRX.mode) || TRX.mode; }
-  const C = trxCur(); if (!C.freq) return; store.set('lastFreq', C.freq);
+  const C = WINONLY === 'add' ? (REMOTE_TRX || {}) : trxCur(); if (!C.freq) return; store.set('lastFreq', C.freq);
+  if (WINBUS && !WINONLY && ADD_DETACHED) WINBUS.postMessage({ t: 'trx', freq: C.freq, mode: C.mode });
   const w = wins.get('add'); if (!w || !trxConf().follow) return; const call = w.querySelector('.callin'); if (call && call.value.trim()) return;
   const fq = w.querySelector('input[aria-label="QRG en kHz"]'); if (fq && fq.value !== String(C.freq)) { fq.value = String(C.freq); fq.dispatchEvent(new Event('change', { bubbles: true })); }
   const md = w.querySelector('[aria-label="Mode"]'), lm2 = trxLogMode(C.mode); if (md && lm2 && md.value !== lm2 && [...md.options].some((o) => o.value === lm2)) { md.value = lm2; md.dispatchEvent(new Event('change', { bubbles: true })); }
@@ -9167,7 +9197,7 @@ function winTrx() {
   const band = el('select', { 'aria-label': 'Bande', title: 'Aller sur la bande (fréquence d’appel FT8 si connue, sinon début de bande)' }, el('option', { value: '' }, 'Bande…'), ...(CONFIG ? CONFIG.bands : []).map((b) => el('option', { value: b[0] }, b[0])));
   const FT8 = TRX_FT8;
   band.addEventListener('change', () => { const b = CONFIG.bands.find((x) => x[0] === band.value); if (b) trxTune(FT8[b[0]] || +b[1], ''); band.value = ''; });
-  const toLog = el('button', { class: 'trxdown', title: 'Reporter la QRG et le mode du TRX dans la fenêtre Ajout de QSO', onclick: () => { if (!TRX.freq) return; winAdd(); setTimeout(() => { const w = wins.get('add'); const fq = w && w.querySelector('input[aria-label="QRG en kHz"]'); if (fq) { fq.value = String(TRX.freq); fq.dispatchEvent(new Event('change', { bubbles: true })); } const lm = trxLogMode(TRX.mode), mm = w && w.querySelector('[aria-label="Mode"]'); if (mm && lm) { mm.value = lm; mm.dispatchEvent(new Event('change', { bubbles: true })); } }, 80); } }, '⬇');
+  const toLog = el('button', { class: 'trxdown', title: 'Reporter la QRG et le mode du TRX dans la fenêtre Ajout de QSO', onclick: () => { if (!TRX.freq) return; if (ADD_DETACHED) return winAdd({ freq: TRX.freq, mode: trxLogMode(TRX.mode) }); winAdd(); setTimeout(() => { const w = wins.get('add'); const fq = w && w.querySelector('input[aria-label="QRG en kHz"]'); if (fq) { fq.value = String(TRX.freq); fq.dispatchEvent(new Event('change', { bubbles: true })); } const lm = trxLogMode(TRX.mode), mm = w && w.querySelector('[aria-label="Mode"]'); if (mm && lm) { mm.value = lm; mm.dispatchEvent(new Event('change', { bubbles: true })); } }, 80); } }, '⬇');
   const p1 = el('div', { class: 'trxpane trxp1', title: 'VFO A / MAIN — clic : choisir ce VFO', onclick: () => trxSelVfo(0) }, nr, fr, el('span', { class: 'trxmw' }, md, l1t), sm);
   l2.title = 'VFO B / SUB — clic : choisir ce VFO'; l2.classList.add('trxpane'); l2.addEventListener('click', () => trxSelVfo(1));
   const tx1 = el('button', { class: 'trxmb', title: 'Émettre sur le VFO A / MAIN', onclick: () => trxSetTx(0) }, 'TX 1'), tx2 = el('button', { class: 'trxmb', title: 'Émettre sur le VFO B / SUB (split)', onclick: () => trxSetTx(1) }, 'TX 2');
