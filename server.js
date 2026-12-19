@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '4.10'; // à augmenter à chaque mise à jour publiée
+const VERSION = '4.11'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-18'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1487,7 +1487,7 @@ function logRealtime(q, src, o = {}) {
     // avertissement : QSO fait avec un autre indicatif que celui du carnet (ex. QSO d'OR0L arrivé dans le carnet ON6DP) — /P, /M… ignorés
     if (src !== 'mirror' && !o.mark) { try { const base = (c) => String(c || '').toUpperCase().trim().split('/').reduce((a, b) => (b.length > a.length ? b : a), ''), cn = o.carnet || dbName;
       const sc = base(q.station_callsign), cb = base(D === db ? stationCall() : carnetCall(cn));
-      if (sc && cb && sc !== cb) sse('callmismatch', { id, call: q.call, station: String(q.station_callsign).toUpperCase(), carnet: cn, carnetCall: cb, to: sc !== cn.toUpperCase() && NAME_RE.test(sc) && fs.existsSync(dbFile(sc)) ? sc : '' }); } catch (_) {} } if (!o.noUpload && D === db) { onlineUpload(id, undefined, 0, dbName, src === 'mirror'); cbFillLater(id); } else if (!o.noUpload && o.carnet) setImmediate(() => onlineUpload(id, undefined, 0, o.carnet, src === 'mirror')); // après la fin de la transaction de l'appelant
+      if (sc && cb && sc !== cb) sse('callmismatch', { id, call: q.call, station: String(q.station_callsign).toUpperCase(), carnet: cn, carnetCall: cb, to: sc !== cn.toUpperCase() && NAME_RE.test(sc) && fs.existsSync(dbFile(sc)) ? sc : '' }); } catch (_) {} } if (!o.noUpload && D === db) { onlineUpload(id, undefined, 0, dbName, src === 'mirror'); cbFillLater(id); } else if (!o.noUpload && o.carnet) setImmediate(() => { onlineUpload(id, undefined, 0, o.carnet, src === 'mirror'); cbFillLater(id, o.carnet); }); // après la fin de la transaction de l'appelant
     return { id };
   } catch (e) { console.error('enregistrement temps réel :', e.message); return { error: e.message }; }
 }
@@ -1495,14 +1495,20 @@ function logRealtime(q, src, o = {}) {
 // (QRZ.com, QRZCQ ou HamQTH) remplit les champs VIDES choisis dans Options › Callbook (Instruction de copie des champs) : nom, QTH, état, comté, IOTA, QSL-Manager.
 // Le locator transmis n'est remplacé que par un locator plus précis qui le prolonge (KO84 → KO84UF). Un indicatif à la fois (file d'attente), sans bloquer l'enregistrement.
 const cbQueue = []; let cbBusy = false;
-function cbFillLater(id) { if (!id || !qrz.ok) return; const C = qrz.conf().copy || {}; if (!C.auto) return; cbQueue.push(id); if (cbQueue.length > 500) cbQueue.shift(); if (!cbBusy) cbRun(); }
+// carnet : celui où le QSO a été enregistré (un QSO d'OP0P arrive dans le carnet OP0P même si ON6DP est ouvert)
+function cbFillLater(id, carnet) { if (!id || !qrz.ok) return; const C = qrz.conf().copy || {}; if (!C.auto) return; cbQueue.push({ id, carnet: carnet || dbName }); if (cbQueue.length > 500) cbQueue.shift(); if (!cbBusy) cbRun(); }
 async function cbRun() {
   cbBusy = true;
   try {
     while (cbQueue.length) {
-      const id = cbQueue.shift(), q = db.prepare('SELECT id, call, name, qth, iota, qsl_via, gridsquare, extra FROM qso WHERE id = ?').get(id); if (!q) continue;
+      const it = cbQueue.shift(), id = it.id, open = it.carnet === dbName; let D = db;
+      if (!open) { if (!it.carnet || !fs.existsSync(dbFile(it.carnet))) continue; try { D = new DatabaseSync(dbFile(it.carnet)); D.exec('PRAGMA busy_timeout = 10000'); } catch (e) { console.error('CallBook (carnet ' + it.carnet + ') :', e.message); continue; } }
+      try {
+      const q = D.prepare('SELECT id, call, name, qth, iota, qsl_via, gridsquare, extra FROM qso WHERE id = ?').get(id); if (!q) continue;
       let c = null; try { c = await qrz.lookup(String(q.call).split('/').sort((a, b) => b.length - a.length)[0]); } catch (e) { console.error('CallBook (QSO ' + id + ') :', e.message); continue; }
       if (!c) continue;
+      // carnet fermé ou changé pendant la recherche : on rouvre son fichier
+      if (open && D !== db) { try { D = new DatabaseSync(dbFile(it.carnet)); D.exec('PRAGMA busy_timeout = 10000'); } catch (_) { continue; } }
       const C = qrz.conf().copy || {}, emp = (v) => v === null || v === undefined || String(v).trim() === '';
       let x = {}; try { x = q.extra ? JSON.parse(q.extra) : {}; } catch (_) { x = {}; }
       const before = JSON.stringify([q.name, q.qth, q.iota, q.qsl_via, q.gridsquare, x]);
@@ -1516,8 +1522,9 @@ async function cbRun() {
       if (C.iota && emp(q.iota) && c.iota) q.iota = c.iota;
       if (C.qslmgr && emp(q.qsl_via) && c.qslmgr && c.qslmgr.length <= 15 && /^[A-Z0-9/]+$/i.test(c.qslmgr)) q.qsl_via = c.qslmgr.toUpperCase();
       if (JSON.stringify([q.name, q.qth, q.iota, q.qsl_via, q.gridsquare, x]) === before) continue;
-      db.prepare('UPDATE qso SET name = ?, qth = ?, iota = ?, qsl_via = ?, gridsquare = ?, extra = ? WHERE id = ?').run(q.name ?? null, q.qth ?? null, q.iota ?? null, q.qsl_via ?? null, q.gridsquare || null, Object.keys(x).length ? JSON.stringify(x) : null, id);
-      sse('udplog', { id, call: q.call, src: 'callbook' });
+      D.prepare('UPDATE qso SET name = ?, qth = ?, iota = ?, qsl_via = ?, gridsquare = ?, extra = ? WHERE id = ?').run(q.name ?? null, q.qth ?? null, q.iota ?? null, q.qsl_via ?? null, q.gridsquare || null, Object.keys(x).length ? JSON.stringify(x) : null, id);
+      if (open && it.carnet === dbName) sse('udplog', { id, call: q.call, src: 'callbook' });
+      } finally { if (D !== db) try { D.close(); } catch (_) {} }
     }
   } finally { cbBusy = false; }
 }
@@ -4027,6 +4034,11 @@ const server = http.createServer(async (req, res) => {
         job.say(`${n} fiche(s) Callbook mise(s) à jour sur ${rows.length}.`); job.result = `${n} fiche(s) Callbook mise(s) à jour sur ${rows.length.toLocaleString('fr-BE')}.`;
       }); return send(res, 200, { id: j.id }); } catch (e) { return send(res, 409, { error: e.message }); }
     }
+    // Outils › Compléter nom et QTH par le CallBook : QSO récents du carnet ouvert sans nom ou sans QTH, mis dans la file du complément automatique
+    if (p === '/api/cb-fill-recent' && req.method === 'POST') { if (!db) return send(res, 409, { error: 'Ouvrez d’abord un carnet' }); if (!qrz.ok) return send(res, 409, { error: 'CallBook : réglez d’abord QRZ.com, QRZCQ ou HamQTH dans Options › Callbook' });
+      if (!(qrz.conf().copy || {}).auto) return send(res, 409, { error: 'Cochez d’abord la copie automatique des champs dans Options › Callbook (Instruction de copie des champs)' });
+      const d = new Date(Date.now() - 30 * 86400e3).toISOString().slice(0, 10), ids = db.prepare("SELECT id FROM qso WHERE qso_date >= ? AND (IFNULL(name, '') = '' OR IFNULL(qth, '') = '') ORDER BY id DESC LIMIT 500").all(d).map((r) => r.id);
+      for (const id of ids) cbFillLater(id, dbName); return send(res, 200, { n: ids.length, carnet: dbName }); }
     if (p === '/api/cb-qslmgr' && req.method === 'POST') {
       try { const j = qsync.run('cbqslmgr', async (job) => {
         const mg = db.prepare("SELECT DISTINCT UPPER(TRIM(qsl_via)) v FROM qso WHERE IFNULL(TRIM(qsl_via), '') <> ''").all().map((r) => r.v).filter((x) => /^[A-Z0-9]{1,4}\d[A-Z0-9]{0,4}[A-Z](\/[A-Z0-9]+)?$/.test(x));

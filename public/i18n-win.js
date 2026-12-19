@@ -2450,6 +2450,10 @@ Object.assign(I18N_WIN, {
 Object.assign(I18N_WIN, {
   "Reprendre automatiquement les confirmations Club Log une fois par jour (CLUBLOG_RX)": ["Get Club Log confirmations automatically once a day (CLUBLOG_RX)", "Club-Log-Bestätigungen einmal täglich automatisch holen (CLUBLOG_RX)", "Obtener automáticamente las confirmaciones Club Log una vez al día (CLUBLOG_RX)", "Ottieni automaticamente le conferme Club Log una volta al giorno (CLUBLOG_RX)", "Obter automaticamente as confirmações Club Log uma vez por dia (CLUBLOG_RX)", "Club Log-bevestigingen automatisch eenmaal per dag ophalen (CLUBLOG_RX)"],
 });
+Object.assign(I18N_WIN, {
+  "Compléter nom et QTH par le CallBook (QSO des 30 derniers jours)": ["Fill in name and QTH from the CallBook (QSOs of the last 30 days)", "Name und QTH aus dem CallBook ergänzen (QSOs der letzten 30 Tage)", "Completar nombre y QTH con el CallBook (QSO de los últimos 30 días)", "Completa nome e QTH dal CallBook (QSO degli ultimi 30 giorni)", "Completar nome e QTH pelo CallBook (QSO dos últimos 30 dias)", "Naam en QTH aanvullen uit het CallBook (QSO’s van de laatste 30 dagen)"],
+  "QSO sans nom ou sans QTH vont être complétés par le CallBook, un indicatif à la fois (quelques secondes chacun).": ["QSOs without name or QTH will be completed from the CallBook, one callsign at a time (a few seconds each).", "QSOs ohne Name oder QTH werden aus dem CallBook ergänzt, ein Rufzeichen nach dem anderen (je einige Sekunden).", "QSO sin nombre o sin QTH se completarán con el CallBook, un indicativo a la vez (unos segundos cada uno).", "QSO senza nome o senza QTH verranno completati dal CallBook, un nominativo alla volta (qualche secondo ciascuno).", "QSO sem nome ou sem QTH vão ser completados pelo CallBook, um indicativo de cada vez (alguns segundos cada).", "QSO’s zonder naam of QTH worden aangevuld uit het CallBook, één roepnaam tegelijk (enkele seconden per stuk)."],
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire

@@ -340,6 +340,7 @@ const MENUS = () => ({
     ['QRZ', null, { sub: [['Télécharger le log', () => winUploadLog('qrz')]] }], SEP,
     ['Export de log vers WSJT-X/JTDX', () => winWsjtExport()], SEP,
     ['Compléter les QSO QO-100 (QRG ≥ 2 400 000 : SAT / QO-100)', () => fixQo100()],
+    ['Compléter nom et QTH par le CallBook (QSO des 30 derniers jours)', async () => { try { const r = await jpost('/api/cb-fill-recent', {}); infoWin(`${r.carnet} : ${r.n} ${TR_('QSO sans nom ou sans QTH vont être complétés par le CallBook, un indicatif à la fois (quelques secondes chacun).')}`); } catch (e) { alertWin(e.message); } }],
     ['QO-100 : fréquence IF du transverter → fréquence montante…', () => winQoIf()],
     ['QO-100 Dx Club', null, { sub: [['Télécharger le log', () => winUploadLog('qo100')], ['Exporter un fichier ADIF pour QO-100 Dx Club…', () => winQo100Export()]] }], SEP,
     ['Définit les groupes de QSOs', () => winGroups('define')], SEP,
@@ -7844,6 +7845,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.11'),
+    el('ul', {}, ['CallBook : les QSO arrivés de MSDP, JTDX-ON, WSJT-X… dans un carnet qui n’est pas ouvert (OP0P, OR0L pendant qu’ON6DP est ouvert) sont aussi complétés par QRZ.com (nom, QTH, locator) ; avant, seuls ceux du carnet ouvert l’étaient. Nouvel outil : Outils › Compléter nom et QTH par le CallBook (QSO des 30 derniers jours), pour rattraper ceux qui sont restés vides.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.10'),
     el('ul', {}, ['Options › Carnets de trafic en ligne › CLUBLOG : case « Reprendre automatiquement les confirmations Club Log une fois par jour (CLUBLOG_RX) », à cocher dans chaque carnet (ON6DP, OP0P, OR0L…). C’est le log en ligne qui le fait, même pour un carnet qui n’est pas ouvert ; en cas d’échec, nouvel essai une heure plus tard. Les PC reçoivent les cases cochées par la synchronisation.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.09'),
