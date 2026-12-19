@@ -2243,6 +2243,7 @@ function winWsjtExport() {
   const call = el('select', { 'aria-label': 'Indicatif à exporter' }, el('option', { value: '' }, ''), ...[...new Set([...(CONFIG.myCalls || []), S.info.myCall].filter(Boolean))].map((x) => el('option', { selected: O.call === x }, x)));
   const cb = modes.map((m) => [m, el('input', { type: 'checkbox', checked: O.modes.includes(m) })]), res = el('div', { class: 'wjres' });
   const H = [null, null, null, null];
+  let hintP = null;
   const dirs = ['Répertoire WSJT-X Log', 'Répertoire JTDX Log', 'Repértoire personnalisé 1', 'Repértoire personnalisé 2'].map((l, i) => {
     const inp = el('input', { value: (O.dirs || [])[i] || ['C:\\Users\\…\\AppData\\Local\\WSJT-X\\', 'C:\\Users\\…\\AppData\\Local\\JTDX\\', '', ''][i], 'aria-label': l, style: 'flex:1' });
     const st = el('span', { class: 'hint', style: 'min-width:150px' });
@@ -2253,8 +2254,20 @@ function winWsjtExport() {
     const forget = el('button', { title: TR_('Ne plus écrire dans ce dossier'), style: 'display:none', onclick: async () => { H[i] = null; await idbKV.set('wsjtdir' + i, undefined); show(); } }, '✖');
     idbKV.get('wsjtdir' + i).then((h) => { if (h) { H[i] = h; show(); } }).catch(() => {});
     return [l, inp, pick, st, forget]; });
+  // application Windows : le programme écrit lui-même dans les répertoires tapés (le navigateur ne peut pas écrire dans AppData)
+  let LOCAL = false; api('/api/wsjt-dirs').then((r) => { if (!r || !r.local) return; LOCAL = true;
+    for (const [, inp, pick] of dirs) pick.style.display = 'none';
+    const fill = (i, d) => { const e = dirs[i][1]; if (!e.value.trim() || /…/.test(e.value)) e.value = d; };
+    const f = r.found || [], by = (n) => f.find((d) => new RegExp('\\\\' + n + '$', 'i').test(d.replace(/\\$/, '')));
+    if (by('WSJT-X')) fill(0, by('WSJT-X')); if (by('JTDX')) fill(1, by('JTDX')); if (by('JTDX-ON') && !dirs.slice(2).some(([, e]) => /JTDX-ON/i.test(e.value))) { const k = dirs[2][1].value.trim() ? 3 : 2; if (!dirs[k][1].value.trim()) dirs[k][1].value = by('JTDX-ON'); }
+    hintP.textContent = TR_('Application Windows : « Exporter » écrit wsjtx_log.adi directement dans chaque répertoire rempli ci-dessus (l’ancien fichier est gardé une fois sous le nom wsjtx_log_avant-swisslog.adi). Videz une ligne pour ne pas y écrire.'); }).catch(() => {});
   const exp = async () => {
     const ms = cb.filter(([, c]) => c.checked).map(([m]) => m); store.set('wsjtExp', { call: call.value, modes: ms, dirs: dirs.map(([, e]) => e.value) });
+    if (LOCAL) { const ds = dirs.map(([, e]) => e.value.trim()).filter(Boolean); if (!ds.length) { alertWin(TR_('Indiquez au moins un répertoire.')); return; }
+      res.replaceChildren(el('p', {}, 'Export en cours…'));
+      try { const r = await jpost('/api/wsjt-write', { dirs: ds, modes: ms, stcall: call.value });
+        res.replaceChildren(el('p', {}, `${r.n} QSO exportés — wsjtx_log.adi :`), ...r.out.map((o) => el('div', { style: 'color:' + (o.ok ? '#15803d' : '#b91c1c') }, (o.ok ? '✔ ' : '✖ ') + o.dir + (o.msg ? ' : ' + TR_(o.msg) : ''))), el('p', { class: 'hint' }, 'Redémarrez WSJT-X / JTDX pour qu\u2019il relise wsjtx_log.adi.')); }
+      catch (e) { res.replaceChildren(el('p', {}, 'Erreur : ' + e.message)); } return; }
     // permissions et boîte « Enregistrer » d'abord, tant que le clic compte encore (le navigateur les refuse après un long export)
     const targets = [];
     for (const h of H.filter(Boolean)) { try { let p = await h.queryPermission({ mode: 'readwrite' }); if (p !== 'granted') p = await h.requestPermission({ mode: 'readwrite' }); if (p === 'granted') targets.push(h); } catch (_) {} }
@@ -2275,7 +2288,7 @@ function winWsjtExport() {
     el('div', { class: 'wjcols' }, el('fieldset', { class: 'uplf' }, el('legend', {}, 'Sélection Mode'), el('div', { class: 'qplist', style: 'max-height:180px' }, ...cb.map(([m, c]) => el('label', { class: 'chk' }, c, ' ' + m)))),
       el('fieldset', { class: 'uplf' }, el('legend', {}, 'Résultats d\u2019exportation'), res)),
     ...dirs.map(([l, e, pick, st, forget]) => el('div', { class: 'olr' }, el('b', { style: 'min-width:210px' }, l + ' :'), e, pick, forget, st)),
-    el('p', { class: 'hint' }, FSA ? 'Cliquez une fois sur 📁 à côté d’un répertoire et choisissez ce dossier (par ex. C:\\Users\\<vous>\\AppData\\Local\\JTDX) : ensuite, « Exporter » y écrit wsjtx_log.adi directement, dans tous les dossiers choisis (le navigateur peut redemander l’autorisation une fois par session). Sans dossier choisi, « Exporter » demande où enregistrer le fichier.'
+    hintP = el('p', { class: 'hint' }, FSA ? 'Cliquez une fois sur 📁 à côté d’un répertoire et choisissez ce dossier (par ex. C:\\Users\\<vous>\\AppData\\Local\\JTDX) : ensuite, « Exporter » y écrit wsjtx_log.adi directement, dans tous les dossiers choisis (le navigateur peut redemander l’autorisation une fois par session). Sans dossier choisi, « Exporter » demande où enregistrer le fichier.'
       : 'Ce navigateur ne permet pas d’écrire dans un dossier : le fichier est téléchargé. Avec Chrome ou Edge, il peut être écrit directement dans le dossier de WSJT-X / JTDX.'),
     el('div', { class: 'wbtns', style: 'justify-content:center' }, el('button', { class: 'ok', onclick: exp }, '✔ Exporter'))), { w: 760, x: 260, y: 40 });
 }
@@ -7845,6 +7858,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.12'),
+    el('ul', {}, ['Outils › Export de log vers WSJT-X/JTDX dans l’application Windows : SWISSLOG Web écrit lui-même wsjtx_log.adi dans les répertoires indiqués (C:\\Users\\…\\AppData\\Local\\JTDX… : les dossiers de WSJT-X, JTDX et JTDX-ON sont trouvés tout seuls), sans boîte « Enregistrer sous » ; l’ancien wsjtx_log.adi est gardé sous wsjtx_log_avant-swisslog.adi ; si rien n’est à exporter, le fichier n’est pas touché. Sur le web, rien ne change (📁 ou téléchargement).'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.11'),
     el('ul', {}, ['CallBook : les QSO arrivés de MSDP, JTDX-ON, WSJT-X… dans un carnet qui n’est pas ouvert (OP0P, OR0L pendant qu’ON6DP est ouvert) sont aussi complétés par QRZ.com (nom, QTH, locator) ; avant, seuls ceux du carnet ouvert l’étaient. Nouvel outil : Outils › Compléter nom et QTH par le CallBook (QSO des 30 derniers jours), pour rattraper ceux qui sont restés vides.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.10'),

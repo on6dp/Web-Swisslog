@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '4.11'; // à augmenter à chaque mise à jour publiée
+const VERSION = '4.12'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-18'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -2222,6 +2222,15 @@ document.getElementById('f').onsubmit=async(ev)=>{ev.preventDefault();const e=do
 try{const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user:document.getElementById('u').value,password:document.getElementById('p').value,keep:document.getElementById('k').checked})});
 const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||r.statusText);location.reload();}catch(x){e.textContent=x.message;document.getElementById('p').select();}};</script></body></html>`;
 }
+// répertoire tapé dans l'export WSJT-X/JTDX → répertoires existants ; « C:\Users\…\ » ou « %LOCALAPPDATA% » = chaque utilisateur de ce PC
+function wsjtResolve(raw) {
+  let s = String(raw || '').trim().replace(/[\\/]+$/, ''); if (!s) return [];
+  const users = () => { try { return fs.readdirSync('C:\\Users').filter((u) => !/^(Public|Default|Default User|All Users|desktop\.ini)$/i.test(u)).map((u) => 'C:\\Users\\' + u); } catch (_) { return []; } };
+  let cands = [s];
+  if (/%LOCALAPPDATA%/i.test(s)) cands = users().map((u) => s.replace(/%LOCALAPPDATA%/i, u + '\\AppData\\Local'));
+  else if (/^C:\\Users\\(…|\.\.\.|<[^>]*>)\\/i.test(s)) cands = users().map((u) => s.replace(/^C:\\Users\\(…|\.\.\.|<[^>]*>)/i, u));
+  return cands.filter((d) => { try { return fs.statSync(d).isDirectory(); } catch (_) { return false; } });
+}
 const PRES = require('./lib/presentation'); let PRES_DL = null;
 const server = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
@@ -3197,6 +3206,28 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/reconnect' && req.method === 'POST') { openDb(dbName); cfgCache = null; sdbClose(); try { swlctry.close(); } catch (_) {} const n = db.prepare('SELECT COUNT(*) n FROM qso').get().n; return send(res, 200, { ok: true, n }); }
 
     // ---------- export (Fonctions > Exporte les données, Outils > Export vers WSJT-X/JTDX)
+    // Outils › Export de log vers WSJT-X/JTDX, application Windows : le programme (sur ce PC) écrit lui-même wsjtx_log.adi dans les répertoires tapés,
+    // sans boîte « Enregistrer sous » (le navigateur, lui, ne peut pas écrire dans AppData). « C:\Users\…\ » = le dossier de chaque utilisateur du PC.
+    if (p === '/api/wsjt-dirs' && req.method === 'GET') {
+      const local = WINPC && /^(::1|127\.|::ffff:127\.)/.test(String(req.socket.remoteAddress || '')) && !req.headers['x-real-ip'];
+      if (!local) return send(res, 200, { local: false });
+      const found = []; for (const n of ['WSJT-X', 'JTDX', 'JTDX-ON']) for (const d of wsjtResolve('C:\\Users\\…\\AppData\\Local\\' + n + '\\')) found.push(d);
+      return send(res, 200, { local: true, found }); }
+    if (p === '/api/wsjt-write' && req.method === 'POST') {
+      const local = WINPC && /^(::1|127\.|::ffff:127\.)/.test(String(req.socket.remoteAddress || '')) && !req.headers['x-real-ip'];
+      if (!local) return send(res, 403, { error: 'Écriture directe possible seulement dans l’application Windows, sur ce PC' });
+      const b = JSON.parse((await readBody(req, 20000)).toString('utf8') || '{}'), q = new URLSearchParams({ fmt: 'adif', filename: 'wsjtx_log.adi' });
+      if (b.modes && b.modes.length) q.set('modes', b.modes.join(',')); if (b.stcall) q.set('stcall', b.stcall);
+      const r = await fetch(`http://127.0.0.1:${PORT}/api/export?${q}`, { headers: { cookie: req.headers.cookie || '' } }); if (!r.ok) return send(res, 500, { error: 'Export : HTTP ' + r.status });
+      const txt = await r.text(), n = (txt.match(/<eor>/gi) || []).length, out = [];
+      if (!n) return send(res, 409, { error: 'Aucun QSO à exporter (carnet ouvert, indicatif et modes choisis) : wsjtx_log.adi n’a pas été modifié.' });
+      for (const raw of (b.dirs || []).map((x) => String(x || '').trim()).filter(Boolean)) {
+        const ds = wsjtResolve(raw); if (!ds.length) { out.push({ ok: false, dir: raw, msg: 'répertoire introuvable' }); continue; }
+        for (const d of ds) { try { const f = path.join(d, 'wsjtx_log.adi');
+          // l'ancien journal est gardé une fois à côté (wsjtx_log_avant-swisslog.adi), au cas où
+          if (fs.existsSync(f)) fs.copyFileSync(f, path.join(d, 'wsjtx_log_avant-swisslog.adi'));
+          fs.writeFileSync(f + '.tmp', txt); fs.renameSync(f + '.tmp', f); out.push({ ok: true, dir: d }); } catch (e) { out.push({ ok: false, dir: d, msg: e.message }); } } }
+      return send(res, 200, { n, out }); }
     if ((p === '/api/export' || p === '/api/export-adif') && req.method === 'GET') {
       const fmt = u.searchParams.get('fmt') || 'adif';
       const { w, args } = buildWhere(paramsObj(u));
