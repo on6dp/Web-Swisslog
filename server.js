@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '4.13'; // à augmenter à chaque mise à jour publiée
+const VERSION = '4.14'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-18'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -2231,7 +2231,7 @@ function wsjtResolve(raw) {
   else if (/^C:\\Users\\(…|\.\.\.|<[^>]*>)\\/i.test(s)) cands = users().map((u) => s.replace(/^C:\\Users\\(…|\.\.\.|<[^>]*>)/i, u));
   return cands.filter((d) => { try { return fs.statSync(d).isDirectory(); } catch (_) { return false; } });
 }
-const PRES = require('./lib/presentation'); let PRES_DL = null;
+const PRES = require('./lib/presentation'); let PRES_DL = null, QO100SK = { at: 0, list: [] };
 const server = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
   const p = u.pathname;
@@ -3703,6 +3703,20 @@ const server = http.createServer(async (req, res) => {
       // version PC : plus aucune page ouverte pendant 2 minutes (fenêtre fermée) = programme quitté → carnet fermé
       req.on('close', () => { clearInterval(ping); sseClients.delete(res); if (WINPC && !sseClients.size) { clearTimeout(autoClose); autoClose = setTimeout(() => { if (!sseClients.size && dbName) closeDb(); }, 120e3); autoClose.unref?.(); } }); return;
     }
+    // fenêtre Messages DX DXCluster, bouton « 🛰 QO-100 » : spots du skimmer QO-100 de OK1CDJ (qo100.ok1cdj.com, FT8 / FT4 / CW décodés sur le transpondeur),
+    // lus par le serveur (une fois par 30 s au plus, quel que soit le nombre de fenêtres) ; QRG = montée en kHz (descente − 8 089 500 kHz), comme dans le carnet
+    if (p === '/api/qo100/spots' && req.method === 'GET') {
+      try { if (!QO100SK.at || Date.now() - QO100SK.at > 30000) {
+          const r = await fetch('https://qo100.ok1cdj.com/api/spots?limit=250', { headers: { 'User-Agent': `SWISSLOG-Web/${VERSION} (ON6DP)`, Accept: 'application/json' }, signal: AbortSignal.timeout(10000) });
+          if (!r.ok) throw new Error('qo100.ok1cdj.com : HTTP ' + r.status); const j = await r.json(); if (!Array.isArray(j)) throw new Error('qo100.ok1cdj.com : réponse inattendue');
+          // la même station est décodée toutes les 15 s : on garde son dernier décodage par mode
+          const seen = new Set(), out = []; for (const x of j.sort((a, b) => (b.ts || 0) - (a.ts || 0))) { if (!x || !x.call) continue; const k = x.call + '|' + x.mode; if (seen.has(k)) continue; seen.add(k); out.push(x); }
+          QO100SK = { at: Date.now(), list: out.reverse() }; }
+        let n = 0; const spots = QO100SK.list.map((x) => { const d = new Date(x.ts || Date.now()), up = (Number(x.rfHz) || 10489540000) / 1000 - 8089500, snr = Number(x.snr);
+          return enrichSpot({ id: 900000000 + (++n), de: 'QO-100 SK', qrg: Math.round(up * 100) / 100, call: String(x.call).toUpperCase(), comment: `${x.mode || ''} ${isFinite(snr) ? (snr >= 0 ? '+' : '') + snr + ' dB' : ''}  ${x.msg || ''}`.replace(/\s+$/, ''),
+            time: d.toISOString().slice(11, 13) + d.toISOString().slice(14, 16), grid: x.grid || '' }); });
+        return send(res, 200, { at: QO100SK.at, spots, source: 'qo100.ok1cdj.com' }); }
+      catch (e) { return send(res, 502, { error: e.message }); } }
     if (p === '/api/cluster/spots' && req.method === 'GET') { const n = Math.min(2000, +(u.searchParams.get('n') || 300)); return send(res, 200, { state: cluster.state, spots: cluster.spots.slice(-n).map(enrichSpot), lists: { lotw: userLists.lotw.size, eqsl: userLists.eqsl.size } }); }
     if (p === '/api/cluster/lines' && req.method === 'GET') return send(res, 200, { state: cluster.state, lines: cluster.lines.slice(-500) });
     if (p === '/api/wsjtx' && req.method === 'GET') {

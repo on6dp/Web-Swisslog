@@ -2459,6 +2459,12 @@ Object.assign(I18N_WIN, {
   "Indiquez au moins un répertoire.": ["Enter at least one folder.", "Geben Sie mindestens ein Verzeichnis an.", "Indique al menos una carpeta.", "Indicate almeno una cartella.", "Indique pelo menos uma pasta.", "Geef minstens één map op."],
   "répertoire introuvable": ["folder not found", "Verzeichnis nicht gefunden", "carpeta no encontrada", "cartella non trovata", "pasta não encontrada", "map niet gevonden"],
 });
+Object.assign(I18N_WIN, {
+  "Skimmer QO-100": ["QO-100 skimmer", "QO-100-Skimmer", "Skimmer QO-100", "Skimmer QO-100", "Skimmer QO-100", "QO-100-skimmer"],
+  "stations": ["stations", "Stationen", "estaciones", "stazioni", "estações", "stations"],
+  "mis à jour à": ["updated at", "aktualisiert um", "actualizado a las", "aggiornato alle", "atualizado às", "bijgewerkt om"],
+  "Spots QO-100 du skimmer de OK1CDJ (qo100.ok1cdj.com) : FT8, FT4 et CW décodés sur le transpondeur, mis à jour toutes les 30 s. QRG = fréquence montante (2400,xxx MHz). Recliquer pour revenir au DX Cluster.": ["QO-100 spots from OK1CDJ’s skimmer (qo100.ok1cdj.com): FT8, FT4 and CW decoded on the transponder, refreshed every 30 s. QRG = uplink frequency (2400.xxx MHz). Click again to go back to the DX Cluster.", "QO-100-Spots vom Skimmer von OK1CDJ (qo100.ok1cdj.com): FT8, FT4 und CW auf dem Transponder dekodiert, alle 30 s aktualisiert. QRG = Uplink-Frequenz (2400,xxx MHz). Erneut klicken, um zum DX-Cluster zurückzukehren.", "Spots QO-100 del skimmer de OK1CDJ (qo100.ok1cdj.com): FT8, FT4 y CW decodificados en el transpondedor, actualizados cada 30 s. QRG = frecuencia de subida (2400,xxx MHz). Vuelva a pulsar para volver al DX Cluster.", "Spot QO-100 dello skimmer di OK1CDJ (qo100.ok1cdj.com): FT8, FT4 e CW decodificati sul transponder, aggiornati ogni 30 s. QRG = frequenza di salita (2400,xxx MHz). Cliccate di nuovo per tornare al DX Cluster.", "Spots QO-100 do skimmer de OK1CDJ (qo100.ok1cdj.com): FT8, FT4 e CW descodificados no transponder, atualizados a cada 30 s. QRG = frequência de subida (2400,xxx MHz). Clique de novo para voltar ao DX Cluster.", "QO-100-spots van de skimmer van OK1CDJ (qo100.ok1cdj.com): FT8, FT4 en CW gedecodeerd op de transponder, elke 30 s bijgewerkt. QRG = uplinkfrequentie (2400,xxx MHz). Klik opnieuw om terug te gaan naar de DX-cluster."],
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire

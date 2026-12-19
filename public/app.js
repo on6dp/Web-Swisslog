@@ -2985,6 +2985,7 @@ async function winCluster() {
   const sub = (ev, d) => {
     if (ev === 'state') { st.textContent = d; return; }
     if (ev !== 'spot') return;
+    if (qo) { if (clSaved) { clSaved.push(d); const mx = conf.maxRows || 300; if (clSaved.length > mx) clSaved.splice(0, clSaved.length - mx); } return; }
     if (paused) { queue.push(d); st.textContent = `En pause — ${queue.length} message(s) en attente`; return; }
     const g = tb.closest('.clgrid'), atEnd = !sk && (!g || g.scrollTop + g.clientHeight >= g.scrollHeight - 30);
     add(d); if (sk) { draw(); } else { if (ok(d)) tb.append(row(d)); const first = spots.length ? spots[0].id : 0; while (tb.firstChild && +tb.firstChild.dataset.id < first) tb.firstChild.remove(); showN(); }
@@ -2992,18 +2993,28 @@ async function winCluster() {
   };
   const bPause = el('button', { title: 'Pause / reprise de l\'affichage', class: 'clpause', onclick: () => { paused = !paused; bPause.classList.toggle('on', paused); if (!paused) { queue.forEach(add); queue = []; draw(); scrollEnd(); st.textContent = ''; } } }, '❚❚');
   const bMute = el('button', { title: 'Son pour un nouveau DXCC', class: mute ? 'on' : '', onclick: () => { mute = !mute; bMute.classList.toggle('on', mute); bMute.textContent = mute ? '🔇' : '🔊'; } }, mute ? '🔇' : '🔊');
+  // 🛰 QO-100 : la liste montre les spots du skimmer QO-100 de OK1CDJ (lus par le serveur toutes les 30 s), sans quitter la fenêtre ; un 2e clic revient au DX Cluster
+  let qo = store.get('clQo100', false), qoT = null, clSaved = null;
+  const qoLoad = async () => { try { const r = await api('/api/qo100/spots'); spots = r.spots; draw(); if (!sk) scrollEnd();
+      st.textContent = `🛰 ${TR_('Skimmer QO-100')} (qo100.ok1cdj.com) — ${r.spots.length} ${TR_('stations')}, ${TR_('mis à jour à')} ${new Date(r.at).toISOString().slice(11, 19)} UTC`; }
+    catch (e) { st.textContent = '🛰 QO-100 : ' + e.message; } };
+  const qoSet = (on) => { qo = on; store.set('clQo100', on); bQo.classList.toggle('on', on); clearInterval(qoT); qoT = null;
+    if (on) { if (!clSaved) clSaved = spots; spots = []; draw(); st.textContent = '🛰 …'; qoLoad(); qoT = setInterval(qoLoad, 30000); }
+    else { spots = clSaved || []; clSaved = null; draw(); scrollEnd(); st.textContent = ''; } };
+  const bQo = el('button', { class: 'clqo', title: TR_('Spots QO-100 du skimmer de OK1CDJ (qo100.ok1cdj.com) : FT8, FT4 et CW décodés sur le transpondeur, mis à jour toutes les 30 s. QRG = fréquence montante (2400,xxx MHz). Recliquer pour revenir au DX Cluster.'), onclick: () => qoSet(!qo) }, '🛰 QO-100');
   makeWin(id, 'Messages DX DXCluster', el('div', { class: 'clwin' },
     el('div', { class: 'sttools' },
       el('button', { title: 'Paramètres du DX-Cluster', onclick: () => winClusterConf() }, '⚙'),
       el('button', { title: 'Fenêtre de contrôle Telnet', onclick: () => winTelnet() }, '🖥'),
-      el('button', { title: 'Efface la liste', onclick: () => { spots = []; draw(); } }, '🧹'),
-      el('button', { title: 'Ajout de QSO avec le spot sélectionné', onclick: () => cur && clusterToQso(cur) }, '➕ QSO'), bPause, bMute, st), fbar,
-    el('div', { class: 'clgrid swgrid' }, el('table', {}, el('colgroup', {}, ...[92, 76, 100, 0, 44, 20, 20, 20].map((w) => el('col', { style: w ? `width:${w}px` : '' }))), el('thead', {}, el('tr', {}, TH('de', 'DX de'), TH('qrg', 'QRG'), TH('call', 'Station DX'), TH('mode', 'Commentaires', 'Trier par mode (FT8, CW…) puis QRG — croissant, décroissant, ordre d\'arrivée'), TH('time', 'Heure'), ...['LoTW', 'eQSL', 'DXCC'].map((t) => el('th', { class: 'vt' }, el('span', {}, t))))), tb)),
+      el('button', { title: 'Efface la liste', onclick: () => { spots = []; if (qo) clSaved = []; draw(); } }, '🧹'),
+      el('button', { title: 'Ajout de QSO avec le spot sélectionné', onclick: () => cur && clusterToQso(cur) }, '➕ QSO'), bPause, bMute, bQo, st), fbar,
+    el('div', { class: 'clgrid swgrid' }, el('table', {}, el('colgroup', {}, ...[92, 90, 100, 0, 44, 20, 20, 20].map((w) => el('col', { style: w ? `width:${w}px` : '' }))), el('thead', {}, el('tr', {}, TH('de', 'DX de'), TH('qrg', 'QRG'), TH('call', 'Station DX'), TH('mode', 'Commentaires', 'Trier par mode (FT8, CW…) puis QRG — croissant, décroissant, ordre d\'arrivée'), TH('time', 'Heure'), ...['LoTW', 'eQSL', 'DXCC'].map((t) => el('th', { class: 'vt' }, el('span', {}, t))))), tb)),
     el('div', { class: 'cllegend' }, el('span', { class: 'fl l' }, 'L'), ' utilisateur LoTW  ', el('span', { class: 'fl e' }, 'E'), ' membre eQSL AG  ', el('span', { class: 'fl dxC' }, 'C'), ' DXCC confirmé  ', el('span', { class: 'fl dxW' }, 'W'), ' contacté  ', el('span', { class: 'fl dxN' }, '\u00a0\u00a0'), ' nouveau DXCC')),
     { w: 760, h: Math.min(820, $('#desk').clientHeight - 20), x: 40, y: 6 });
   head(); drawF();
-  wins.get(id).onclose = () => clusterUnsub(sub);
+  wins.get(id).onclose = () => { clusterUnsub(sub); clearInterval(qoT); };
   try { const r = await api('/api/cluster/spots?n=' + (conf.maxRows || 300)); r.spots.forEach(add); draw(); scrollEnd(); st.textContent = r.state; if (!conf.enabled || !conf.call) st.textContent = TR_('Cluster non configuré : cliquez sur ⚙'); } catch (e) { st.textContent = 'Erreur : ' + e.message; }
+  if (qo) qoSet(true);
   clusterSubs.add(sub); clusterStream();
 }
 function clusterToQso(s) {
@@ -7885,6 +7896,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.14'),
+    el('ul', {}, ['Messages DX DXCluster : bouton « 🛰 QO-100 » — les stations entendues sur QO-100 par le skimmer de OK1CDJ (qo100.ok1cdj.com : FT8, FT4, CW) s’affichent dans la liste, mises à jour toutes les 30 s par le serveur, avec LoTW, eQSL et état DXCC ; QRG en fréquence montante (2400,xxx MHz) ; double-clic → Ajout de QSOs ; les filtres Modes / Bandes restent actifs ; un 2e clic revient aux spots du DX Cluster (ceux arrivés entre-temps sont gardés).'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.13'),
     el('ul', {}, ['Fenêtres autonomes (bouton ⧉ de la barre de titre) : aussi Ajout de QSOs, Agenda, Réseau et QSL Manager (DX Cluster, Bandmap, Telnet, cartes… l’avaient déjà). Ajout de QSOs autonome : QRG et mode suivent le TRX de la fenêtre principale, un double-clic sur un spot (DX Cluster, Bandmap, eux-mêmes autonomes ou non) la remplit, et le carnet est relu après chaque QSO sauvé.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.12'),
