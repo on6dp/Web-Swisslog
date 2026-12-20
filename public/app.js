@@ -8014,6 +8014,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.30'),
+    el('ul', {}, ['Synchronisation avec Swisslog (PC) : les fichiers ADIF à importer dans Swisslog 5 n’ont plus le champ APP_SWISSLOG_LOTW_STATUS, que Swisslog ne connaît pas (il ouvrait la fenêtre « Attribue les champs-Import »).'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.29'),
     el('ul', {}, ['Indicatifs avec préfixe (MM/DL7AAA, M/LX1NO, JA/DL7AAA, ON/DL7AA, PJ4/DL7AAA, DL7AAA/EA8) : le pays DXCC est celui du préfixe, plus celui de l’indicatif (MM devant l’indicatif = Écosse ; /MM derrière = maritime mobile, ignoré).', 'Outils › Corriger le pays des indicatifs avec préfixe : liste des QSO du carnet qui avaient reçu le pays de l’indicatif de base, puis correction (pays, DXCC, continent, zones).', 'Fenêtre QSO : les champs Pays et DXCC se changent à la main, avec la liste des pays DXCC ; le numéro DXCC du QSO suit (statistiques et diplômes).', 'Nom QTH : une station qui opère depuis un autre pays (TF/DL7MDX) reçoit le nom « TF » par défaut au lieu de HomeQTH (DL7AAA/EA8 → EA8, /P → Portable, /M → Mobile) ; vous pouvez toujours taper un autre nom.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.28'),

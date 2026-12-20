@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '4.29'; // à augmenter à chaque mise à jour publiée
+const VERSION = '4.30'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-18'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -249,7 +249,8 @@ function rowToAdif(q, opt = {}) {
     f('WWFF_REF', q.wwff) + f('QSL_SENT', q.qsl_sent) + f('QSL_RCVD', q.qsl_rcvd) + f('LOTW_QSL_SENT', q.lotw_sent) +
     f('LOTW_QSL_RCVD', q.lotw_rcvd) + f('EQSL_QSL_SENT', q.eqsl_sent) + f('EQSL_QSL_RCVD', q.eqsl_rcvd) + f('QSL_VIA', q.qsl_via) +
     f('COMMENT', q.comment) + f('STATION_CALLSIGN', q.station_callsign) + f('MY_GRIDSQUARE', q.my_grid || stationGrid());
-  if (opt.swl) { s += f('APP_SWISSLOG_LOTW_STATUS', q.lotw_status) + f('APP_SWISSLOG_EQSL_STATUS', q.eqsl_status); if (q.extra) { try { for (const [k, v] of Object.entries(JSON.parse(q.extra))) { const t = swlAdifTag(k); if (t) s += f(t, /DATE$/.test(t) ? adifDay(v) : v); } } catch (_) {} } }
+  // fichiers pour Swisslog 5 (synchro PC) : pas de APP_SWISSLOG_LOTW_STATUS / EQSL_STATUS, que Swisslog ne connaît pas (fenêtre « Attribue les champs-Import ») ; LOTW_QSL_SENT/RCVD suffisent
+  if (opt.swl) { if (!opt.swl5) s += f('APP_SWISSLOG_LOTW_STATUS', q.lotw_status) + f('APP_SWISSLOG_EQSL_STATUS', q.eqsl_status); if (q.extra) { try { for (const [k, v] of Object.entries(JSON.parse(q.extra))) { const t = swlAdifTag(k); if (t) s += f(t, /DATE$/.test(t) ? adifDay(v) : v); } } catch (_) {} } }
   else if (q.extra) { try { for (const [k, v] of Object.entries(JSON.parse(q.extra))) s += f(k.toUpperCase(), v); } catch (_) {} }
   return s + '<EOR>\n';
 }
@@ -2727,7 +2728,7 @@ const server = http.createServer(async (req, res) => {
         const { d, own } = syncDb(c);
         try { const rows = d.prepare(`SELECT * FROM qso WHERE id > ? AND (extra IS NULL OR extra NOT LIKE ?) ORDER BY id LIMIT 5000`).all(c.lastPullId || 0, PC_MARK);
           const upto = rows.length ? rows[rows.length - 1].id : (c.lastPullId || 0);
-          const adif = rows.length ? `SWISSLOG Web ${VERSION} — synchronisation\n<ADIF_VER:5>3.1.4 <PROGRAMID:12>SWISSLOG Web <EOH>\n` + rows.map((q) => rowToAdif(q, { swl: true })).join('') : ''; // tous les champs, au format de Swisslog 5
+          const adif = rows.length ? `SWISSLOG Web ${VERSION} — synchronisation\n<ADIF_VER:5>3.1.4 <PROGRAMID:12>SWISSLOG Web <EOH>\n` + rows.map((q) => rowToAdif(q, { swl: true, swl5: true })).join('') : ''; // tous les champs, au format de Swisslog 5
           syncSave({ ...syncConf(), lastPull: new Date().toISOString() });
           return send(res, 200, { n: rows.length, upto, adif, agent: agentVersion() }); } finally { if (own) d.close(); }
       }
