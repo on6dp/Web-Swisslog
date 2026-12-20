@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '4.32'; // à augmenter à chaque mise à jour publiée
+const VERSION = '4.33'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-18'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -241,7 +241,9 @@ const SWL5_OK = new Set(['QSLSDATE', 'QSLRDATE', 'LOTW_QSLSDATE', 'LOTW_QSLRDATE
 const adifDay = (v) => { const x = String(v ?? '').replace(/\D/g, ''); return x.length >= 8 ? x.slice(0, 8) : String(v ?? ''); };
 function rowToAdif(q, opt = {}) {
   const f = (k, v) => { if (v === null || v === undefined || v === '' || !/^[A-Z][A-Z0-9_]*$/.test(k)) return ''; // nom de champ ADIF valide seulement
-    v = typeof v === 'object' ? JSON.stringify(v) : String(v); if (opt.ascii) v = toAscii(v.replace(/[\r\n]+/g, ' ')).trim();
+    v = typeof v === 'object' ? JSON.stringify(v) : String(v);
+    if (opt.swl5) v = v.replace(/[^\x00-\xFF€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]/gu, '?'); // fichier écrit en Windows-1252 : 1 caractère = 1 octet, sinon Swisslog 5 décale les champs
+    if (opt.ascii) v = toAscii(v.replace(/[\r\n]+/g, ' ')).trim();
     return v === '' ? '' : `<${k}:${v.length}>${v} `; };
   const d = (q.qso_date || '').replace(/-/g, ''), t = (q.time_on || '').replace(/:/g, ''), te = (q.time_off || '').replace(/:/g, '');
   let s = f('CALL', q.call) + f('QSO_DATE', d) + f('TIME_ON', t) + f('TIME_OFF', te) + f('BAND', q.band) +

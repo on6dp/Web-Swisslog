@@ -8014,6 +8014,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.33'),
+    el('ul', {}, ['Synchronisation avec Swisslog (PC) : dans les fichiers pour Swisslog 5 (Windows-1252), un caractère impossible dans cet alphabet (émoji, chinois…) devient « ? » ; la longueur de chaque champ reste juste et Swisslog ne décale plus les champs (_MODE, E…).'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.32'),
     el('ul', {}, ['Synchronisation avec Swisslog (PC) : les fichiers pour Swisslog 5 ne gardent plus que les champs qu’il connaît (aussi plus de SAT_MODE, statuts d’envoi aux logs en ligne, DISTANCE…).'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.31'),
