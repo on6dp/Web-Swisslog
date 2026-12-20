@@ -1445,10 +1445,21 @@ async function winQslSync(kind) {
     el('label', { class: 'chk' }, aGet, ' Télécharger et importer les confirmations LoTW toutes les ', aH, ' heures'),
     el('div', { class: 'olr' }, el('b', {}, 'Confirmations depuis le :'), aLast, el('span', { class: 'hint' }, 'avancé tout seul après chaque téléchargement')), aSt] : [];
   pcState();
+  // dossier TrustedQSL de l'utilisateur sur le log en ligne (comptes inscrits : chacun le sien, jamais celui du serveur)
+  const tqSt = el('div', { class: 'hint' }), tqIn = el('input', { type: 'file', accept: '.zip', style: 'display:none' });
+  const tqState = async () => { const r = await api('/api/lotw/tqsl').catch(() => null); if (!r || r.winpc) { tqBox.style.display = 'none'; return; }
+    tqSt.textContent = r.exists ? `✔ ${TR_('Dossier TrustedQSL sur le log en ligne')} — ${TR_('lieux de station')} : ${r.locations.join(', ') || TR_('aucun')} ; ${r.keys} ${TR_('clé(s)')}` : '✖ ' + TR_('Pas encore de dossier TrustedQSL sur le log en ligne : la signature LoTW ne peut pas se faire ici.'); };
+  tqIn.onchange = async () => { const f = tqIn.files[0]; if (!f) return; tqSt.textContent = '…';
+    try { const r = await fetch('/api/lotw/tqsl', { method: 'POST', body: f, headers: { 'Content-Type': 'application/zip' } }); const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); infoWin(`✔ ${TR_('Dossier TrustedQSL reçu')} : ${j.files} ${TR_('fichiers')} — ${TR_('lieux de station')} : ${j.locations.join(', ')}`); }
+    catch (e) { alertWin(TR_('Erreur : ') + e.message); } tqIn.value = ''; tqState(); };
+  const tqBox = L ? el('div', { class: 'olr', style: 'align-items:flex-start;flex-direction:column;gap:4px' }, el('b', {}, TR_('Dossier TrustedQSL sur le log en ligne :')), tqSt,
+    el('div', {}, el('button', { onclick: () => tqIn.click() }, '📤 ' + TR_('Envoyer mon dossier TrustedQSL (.zip)')), tqIn),
+    el('p', { class: 'hint' }, TR_('Sur votre PC : Windows+R, tapez %APPDATA%\\TrustedQSL, Entrée ; sélectionnez tout (Ctrl+A), clic droit › Compresser (zip) ; envoyez ce .zip ici. Il contient votre certificat et sa clé : il est gardé seulement dans vos données sur le serveur et n’est jamais renvoyé au navigateur. Si votre certificat a un mot de passe, indiquez-le ci-dessus.'))) : '';
+  if (L) tqState();
   const confP = el('div', { class: 'qsopt' }, el('div', { class: 'olf', style: 'align-items:flex-start;margin:0' },
     el('div', { class: 'olr' }, el('b', {}, L ? 'Utilisateur LoTW (indicatif) :' : 'Utilisateur eQSL :'), cu), el('div', { class: 'olr' }, el('b', {}, 'Mot de passe :'), cp),
     ...(L ? [el('div', { class: 'olr' }, el('b', {}, S.info && S.info.winpc ? 'TQSL :' : 'TQSL sur le serveur :'), ct), el('div', { class: 'olr' }, el('b', {}, TR_('Mot de passe du certificat TQSL :')), ctp, el('span', { class: 'hint' }, TR_('seulement si votre certificat LoTW est protégé par un mot de passe'))), el('div', { class: 'olr', style: 'align-items:flex-start' }, el('b', {}, 'Lieux de station LoTW :'), cst),
-      el('p', { class: 'hint' }, 'Un lieu par ligne, tel que dans TQSL (ex. ON6DP_HOMEQTH, OP0P_HOMEQTH). L’indicatif avant « _ » choisit les QSO de ce lieu.'), ...autoP] : [el('div', { class: 'olr' }, el('b', {}, 'QTH Nickname :'), cn)]),
+      el('p', { class: 'hint' }, 'Un lieu par ligne, tel que dans TQSL (ex. ON6DP_HOMEQTH, OP0P_HOMEQTH). L’indicatif avant « _ » choisit les QSO de ce lieu.'), tqBox, ...autoP] : [el('div', { class: 'olr' }, el('b', {}, 'QTH Nickname :'), cn)]),
     el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: async () => { const b = L ? { lotw: { user: cu.value, password: cp.value, tqsl: ct.value, tqslPass: ctp.value, stations: cst.value, pcSign: aPc.checked, from: aFrom.value, autoGet: aGet.checked, autoHours: +aH.value || 6, last: aLast.value } } : { eqsl: { user: cu.value, password: cp.value, nick: cn.value } };
       try { await jpost('/api/onlinelogs', b, 'PUT'); cp.value = '';
         if (L && aPc.checked && !aFrom.value) cmsg.textContent = 'Enregistré. Choisissez aussi « Envoyer les QSO à partir du » : sans date, rien n’est envoyé.';
@@ -7939,6 +7950,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.19'),
+    el('ul', {}, ['LoTW pour les comptes inscrits : Outils › Synchronisation LOTW › Configuration › « 📤 Envoyer mon dossier TrustedQSL (.zip) » — chacun envoie son dossier TrustedQSL (certificat, clé, lieux de station), gardé seulement dans ses données (mode 600) et jamais renvoyé ; l’état (lieux de station trouvés) s’affiche. Sécurité : un compte sans son dossier n’utilise plus jamais le TQSL du service (message clair au lieu de « The selected station location could not be found »).'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.18'),
     el('ul', {}, ['Outils › Compléter les DOK (stations allemandes) depuis un carnet… : pour les QSO allemands sans DOK du carnet ouvert, le DOK connu pour le même indicatif dans le carnet choisi (ex. ON6DP repris de Swisslog 5) est recopié ; aperçu (nombre et exemples) avant de compléter ; les QSO qui ont déjà un DOK ne sont pas touchés ; la synchronisation reporte les DOK sur les PC.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.17'),

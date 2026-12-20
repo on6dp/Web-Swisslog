@@ -2547,6 +2547,88 @@ Object.assign(I18N_WIN, {
   "Voor elk Duits QSO van het geopende logboek zonder DOK wordt de DOK die voor dezelfde roepnaam in het gekozen logboek bekend is overgenomen (de recentste; „DL”, „NM”, „0” en DOK’s die niet in de DOK-lijst staan worden genegeerd). QSO’s die al een DOK hebben blijven ongewijzigd. Daarna: Toon › Statistiek › DOK."
  ]
 });
+Object.assign(I18N_WIN, {
+ "Dossier TrustedQSL sur le log en ligne": [
+  "TrustedQSL folder on the online log",
+  "TrustedQSL-Ordner im Online-Log",
+  "Carpeta TrustedQSL en el log en línea",
+  "Cartella TrustedQSL sul log online",
+  "Pasta TrustedQSL no log online",
+  "TrustedQSL-map op de online log"
+ ],
+ "Dossier TrustedQSL sur le log en ligne :": [
+  "TrustedQSL folder on the online log:",
+  "TrustedQSL-Ordner im Online-Log:",
+  "Carpeta TrustedQSL en el log en línea:",
+  "Cartella TrustedQSL sul log online:",
+  "Pasta TrustedQSL no log online:",
+  "TrustedQSL-map op de online log:"
+ ],
+ "lieux de station": [
+  "station locations",
+  "Stationsstandorte",
+  "ubicaciones de estación",
+  "luoghi di stazione",
+  "locais de estação",
+  "stationslocaties"
+ ],
+ "aucun": [
+  "none",
+  "keine",
+  "ninguna",
+  "nessuno",
+  "nenhum",
+  "geen"
+ ],
+ "clé(s)": [
+  "key(s)",
+  "Schlüssel",
+  "clave(s)",
+  "chiave/i",
+  "chave(s)",
+  "sleutel(s)"
+ ],
+ "Pas encore de dossier TrustedQSL sur le log en ligne : la signature LoTW ne peut pas se faire ici.": [
+  "No TrustedQSL folder on the online log yet: LoTW signing cannot be done here.",
+  "Noch kein TrustedQSL-Ordner im Online-Log: LoTW-Signatur hier nicht möglich.",
+  "Aún no hay carpeta TrustedQSL en el log en línea: la firma LoTW no puede hacerse aquí.",
+  "Ancora nessuna cartella TrustedQSL sul log online: la firma LoTW non può essere fatta qui.",
+  "Ainda não há pasta TrustedQSL no log online: a assinatura LoTW não pode ser feita aqui.",
+  "Nog geen TrustedQSL-map op de online log: LoTW-ondertekening kan hier niet."
+ ],
+ "Dossier TrustedQSL reçu": [
+  "TrustedQSL folder received",
+  "TrustedQSL-Ordner erhalten",
+  "Carpeta TrustedQSL recibida",
+  "Cartella TrustedQSL ricevuta",
+  "Pasta TrustedQSL recebida",
+  "TrustedQSL-map ontvangen"
+ ],
+ "fichiers": [
+  "files",
+  "Dateien",
+  "archivos",
+  "file",
+  "ficheiros",
+  "bestanden"
+ ],
+ "Envoyer mon dossier TrustedQSL (.zip)": [
+  "Send my TrustedQSL folder (.zip)",
+  "Meinen TrustedQSL-Ordner senden (.zip)",
+  "Enviar mi carpeta TrustedQSL (.zip)",
+  "Invia la mia cartella TrustedQSL (.zip)",
+  "Enviar a minha pasta TrustedQSL (.zip)",
+  "Mijn TrustedQSL-map verzenden (.zip)"
+ ],
+ "Sur votre PC : Windows+R, tapez %APPDATA%\\TrustedQSL, Entrée ; sélectionnez tout (Ctrl+A), clic droit › Compresser (zip) ; envoyez ce .zip ici. Il contient votre certificat et sa clé : il est gardé seulement dans vos données sur le serveur et n’est jamais renvoyé au navigateur. Si votre certificat a un mot de passe, indiquez-le ci-dessus.": [
+  "On your PC: Windows+R, type %APPDATA%\\TrustedQSL, Enter; select all (Ctrl+A), right-click › Compress (zip); send that .zip here. It holds your certificate and its key: it is kept only in your data on the server and is never sent back to the browser. If your certificate has a password, enter it above.",
+  "Auf Ihrem PC: Windows+R, %APPDATA%\\TrustedQSL eingeben, Enter; alles markieren (Strg+A), Rechtsklick › Komprimieren (zip); diese .zip hier senden. Sie enthält Ihr Zertifikat und dessen Schlüssel: sie wird nur in Ihren Daten auf dem Server aufbewahrt und nie an den Browser zurückgeschickt. Hat Ihr Zertifikat ein Passwort, tragen Sie es oben ein.",
+  "En su PC: Windows+R, escriba %APPDATA%\\TrustedQSL, Intro; seleccione todo (Ctrl+A), clic derecho › Comprimir (zip); envíe ese .zip aquí. Contiene su certificado y su clave: se guarda solo en sus datos del servidor y nunca se devuelve al navegador. Si su certificado tiene contraseña, indíquela arriba.",
+  "Sul vostro PC: Windows+R, digitate %APPDATA%\\TrustedQSL, Invio; selezionate tutto (Ctrl+A), clic destro › Comprimi (zip); inviate qui quel .zip. Contiene il vostro certificato e la sua chiave: è conservato solo nei vostri dati sul server e non viene mai rinviato al browser. Se il certificato ha una password, indicatela sopra.",
+  "No seu PC: Windows+R, escreva %APPDATA%\\TrustedQSL, Enter; selecione tudo (Ctrl+A), clique direito › Comprimir (zip); envie esse .zip aqui. Contém o seu certificado e a sua chave: fica guardado apenas nos seus dados no servidor e nunca é devolvido ao navegador. Se o certificado tiver palavra-passe, indique-a acima.",
+  "Op uw pc: Windows+R, typ %APPDATA%\\TrustedQSL, Enter; alles selecteren (Ctrl+A), rechtsklik › Comprimeren (zip); stuur die .zip hier. Hij bevat uw certificaat en de sleutel: hij wordt alleen in uw gegevens op de server bewaard en nooit naar de browser teruggestuurd. Heeft uw certificaat een wachtwoord, vul het hierboven in."
+ ]
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire
