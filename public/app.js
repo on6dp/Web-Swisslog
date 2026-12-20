@@ -8014,6 +8014,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.31'),
+    el('ul', {}, ['Synchronisation avec Swisslog (PC) : les fichiers à importer dans Swisslog 5 n’ont plus les champs que Swisslog ne connaît pas (HAMLOGONLINE_…, HAMLOGEU_…, HAMQTH_…, APP_…) : plus de fenêtre « Attribue les champs-Import » à l’import.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.30'),
     el('ul', {}, ['Synchronisation avec Swisslog (PC) : les fichiers ADIF à importer dans Swisslog 5 n’ont plus le champ APP_SWISSLOG_LOTW_STATUS, que Swisslog ne connaît pas (il ouvrait la fenêtre « Attribue les champs-Import »).'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.29'),

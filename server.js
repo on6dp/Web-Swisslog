@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '4.30'; // à augmenter à chaque mise à jour publiée
+const VERSION = '4.31'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-18'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -250,7 +250,8 @@ function rowToAdif(q, opt = {}) {
     f('LOTW_QSL_RCVD', q.lotw_rcvd) + f('EQSL_QSL_SENT', q.eqsl_sent) + f('EQSL_QSL_RCVD', q.eqsl_rcvd) + f('QSL_VIA', q.qsl_via) +
     f('COMMENT', q.comment) + f('STATION_CALLSIGN', q.station_callsign) + f('MY_GRIDSQUARE', q.my_grid || stationGrid());
   // fichiers pour Swisslog 5 (synchro PC) : pas de APP_SWISSLOG_LOTW_STATUS / EQSL_STATUS, que Swisslog ne connaît pas (fenêtre « Attribue les champs-Import ») ; LOTW_QSL_SENT/RCVD suffisent
-  if (opt.swl) { if (!opt.swl5) s += f('APP_SWISSLOG_LOTW_STATUS', q.lotw_status) + f('APP_SWISSLOG_EQSL_STATUS', q.eqsl_status); if (q.extra) { try { for (const [k, v] of Object.entries(JSON.parse(q.extra))) { const t = swlAdifTag(k); if (t) s += f(t, /DATE$/.test(t) ? adifDay(v) : v); } } catch (_) {} } }
+  //  ni les champs inconnus de Swisslog 5 : HAMLOGONLINE_*, HAMLOGEU_*, HAMQTH_* (statuts d'envoi aux logs en ligne) et APP_* d'autres programmes
+  if (opt.swl) { if (!opt.swl5) s += f('APP_SWISSLOG_LOTW_STATUS', q.lotw_status) + f('APP_SWISSLOG_EQSL_STATUS', q.eqsl_status); if (q.extra) { try { for (const [k, v] of Object.entries(JSON.parse(q.extra))) { const t = swlAdifTag(k); if (t && !(opt.swl5 && /^(APP_|HAMLOGONLINE_|HAMLOGEU_|HAMQTH_)/.test(t))) s += f(t, /DATE$/.test(t) ? adifDay(v) : v); } } catch (_) {} } }
   else if (q.extra) { try { for (const [k, v] of Object.entries(JSON.parse(q.extra))) s += f(k.toUpperCase(), v); } catch (_) {} }
   return s + '<EOR>\n';
 }
