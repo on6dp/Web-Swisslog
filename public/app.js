@@ -341,6 +341,7 @@ const MENUS = () => ({
     ['QRZ', null, { sub: [['Télécharger le log', () => winUploadLog('qrz')]] }], SEP,
     ['Export de log vers WSJT-X/JTDX', () => winWsjtExport()], SEP,
     ['Compléter les QSO QO-100 (QRG ≥ 2 400 000 : SAT / QO-100)', () => fixQo100()],
+    ['Corriger le pays des indicatifs avec préfixe (MM/DL7AAA = Écosse…)', () => fixPrefixDxcc()],
     ['Compléter nom et QTH par le CallBook (QSO des 30 derniers jours)', async () => { try { const r = await jpost('/api/cb-fill-recent', {}); infoWin(`${r.carnet} : ${r.n} ${TR_('QSO sans nom ou sans QTH vont être complétés par le CallBook, un indicatif à la fois (quelques secondes chacun).')}`); } catch (e) { alertWin(e.message); } }],
     ['Reprendre DOK / JCC / JCG / DME / DCI / DLI / DFCF / ARLHS (Swisslog 5 ou autre carnet)…', () => winRefFill()],
     ['QO-100 : fréquence IF du transverter → fréquence montante…', () => winQoIf()],
@@ -926,6 +927,13 @@ async function winQoIf() {
     el('p', { class: 'hint' }, TR_('Réglage de ce serveur, pour tous les carnets : faites-le là où le programme enregistre ses QSO (log en ligne ou PC).')), info, msg,
     el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: async () => { try { show(await jpost('/api/qo100if', body(), 'PUT')); msg.textContent = '✔ ' + TR_('Enregistré'); } catch (e) { msg.textContent = TR_('Erreur') + ' : ' + TR_(e.message); } } }, '💾 ' + TR_('Enregistrer')), fixB, el('button', { onclick: () => closeWin(id) }, 'Ferme'))), { w: 720, x: 340, y: 90 });
   show(r);
+}
+// Outils › Corriger le pays des indicatifs avec préfixe : MM/DL7AAA = Écosse, M/LX1NO = Angleterre, PJ4/DL7AAA = Bonaire, DL7AAA/EA8 = Canaries
+async function fixPrefixDxcc() {
+  let r; try { r = await jpost('/api/fix-prefix-dxcc', { dry: true }); } catch (e) { return alertWin(e.message); }
+  if (!r.n) return infoWin(`${TR_('Carnet')} ${r.carnet} : ${TR_('aucun QSO à corriger — le pays de chaque indicatif avec préfixe (MM/, M/, JA/, PJ4/…) est déjà celui du préfixe.')}`);
+  confirmWin(`${TR_('Carnet')} ${r.carnet} : ${r.n} ${TR_('QSO ont reçu le pays de l’indicatif de base au lieu de celui du préfixe :')}\n\n${r.list.join('\n')}${r.n > r.list.length ? '\n…' : ''}\n\n${TR_('Corriger le pays, le DXCC, le continent et les zones de ces QSO ?')}`, TR_('Oui, corriger'), async () => {
+    try { const x = await jpost('/api/fix-prefix-dxcc', {}); infoWin(`✔ ${x.n} ${TR_('QSO corrigés')} (${x.carnet}).`); load(); } catch (e) { alertWin(e.message); } });
 }
 // Outils › QSO via QO-100 : SAT_MODE = SAT et SAT_NAME = QO-100 pour toute QRG ≥ 2 400 000 kHz
 async function fixQo100() {
@@ -2747,6 +2755,11 @@ async function winN1mm() {
       if (on.checked && busy(port.value)) return alertWin(`Vous avez activé l’enregistrement en temps réel via UDP sur le port ${port.value}, ce qui entre en conflit avec cette fonction.\nAvant d’activer cette fonction, vous devrez changer le port UDP de la configuration de l’enregistrement en temps réel en un autre port.`, 'Avertissement');
       try { await jpost('/api/n1mm', { enabled: on.checked, port: +port.value }, 'PUT'); closeWin(id); } catch (e) { msg.textContent = 'Erreur : ' + e.message; } } }, '✔ OK'), el('button', { onclick: () => closeWin(id) }, '✖ Annuler'))), { w: 520, x: 320, y: 90 });
 }
+// nom QTH par défaut (comme le serveur) : TF/DL7MDX → TF, DL7AAA/EA8 → EA8, /P → Portable, /M → Mobile, /MM → Maritime, sinon HomeQTH
+const qthDefName = (call) => { const p = String(call || '').toUpperCase().split('/').filter(Boolean); if (p.length < 2) return 'HomeQTH'; const base = p.slice().sort((a, b) => b.length - a.length)[0], bi = p.indexOf(base);
+  if (bi > 0) return p[0]; const s = p.slice(bi + 1), cty = s.find((x) => /\d/.test(x) && !/^\d$/.test(x) && (x.length <= 3 || /\d$/.test(x))); if (cty) return cty;
+  return s.includes('MM') ? 'Maritime' : s.includes('AM') ? 'Aeronautical' : s.includes('M') ? 'Mobile' : s.includes('P') ? 'Portable' : 'HomeQTH'; };
+let CTRYN = null; const ctryNames = () => (CTRYN || (CTRYN = api('/api/ctry-names').catch((e) => { CTRYN = null; throw e; })));
 // Affiche › Carte de bande : spots du DX-Cluster sur l'échelle des fréquences de la bande (comme Swisslog)
 const BM_BTNS = [['1.8', '160m'], ['3.5', '80m'], ['5,3', '60m'], ['7', '40m'], ['10', '30m'], ['14', '20m'], ['18', '17m'], ['21', '15m'], ['24', '12m'], ['28', '10m'], ['50', '6m'], ['144', '2m'], ['432', '70cm'], ['QO-100', 'QO100']];
 // QO-100 : transpondeur à bande étroite, échelle de la fréquence MONTANTE 2 400 000 – 2 400 500 kHz (spots reçus en 10 489 xxx convertis)
@@ -3816,12 +3829,12 @@ function qsoForm(mode, data = {}) {
   const inc = (f['x:app_on6dplog_incomplete'] = el('input', { type: 'checkbox', checked: extra.app_on6dplog_incomplete === 'Y', 'aria-label': 'Incomplet' }));
   let memBox;
   const qthL = el('div', { class: 'qthgrid2' },
-    L('Nom QTH:'), el('span', { class: 'qthnw' }, (f['x:qth_name'] = el('input', { 'aria-label': 'Nom QTH', list: 'qthn-' + mode, value: extra.qth_name || '', placeholder: 'HomeQTH', title: 'Nom du QTH de la station (HomeQTH, portable…) : choisir dans la liste ou taper un nouveau nom' })), qthList), el('span'), clock,
-    L('Pays:'), inp('country', { 'aria-label': 'Pays' }), L('Continent:'), sel('cont', ['', 'EU', 'NA', 'SA', 'AF', 'AS', 'OC', 'AN'], data.cont || '', { 'aria-label': 'Continent' }),
+    L('Nom QTH:'), el('span', { class: 'qthnw' }, (f['x:qth_name'] = el('input', { 'aria-label': 'Nom QTH', list: 'qthn-' + mode, value: extra.qth_name || '', placeholder: 'HomeQTH', title: TR_('Nom du QTH de la station (HomeQTH, Portable, TF…) : choisir dans la liste ou taper un autre nom ; TF/DL7MDX reçoit « TF » par défaut, pas HomeQTH') })), qthList), el('span'), clock,
+    L('Pays:'), inp('country', { 'aria-label': 'Pays', list: 'dxln-' + mode, title: TR_('Pays DXCC : il se met tout seul d’après l’indicatif ; vous pouvez le changer (liste des pays DXCC)') }), L('Continent:'), sel('cont', ['', 'EU', 'NA', 'SA', 'AF', 'AS', 'OC', 'AN'], data.cont || '', { 'aria-label': 'Continent' }),
     L('Longitude:'), ro('lon', { 'aria-label': 'Longitude' }), L('Latitude:'), ro('lat', { 'aria-label': 'Latitude' }),
     L('Distance:'), el('div', { class: 'pair' }, ro('km', { 'aria-label': 'Distance' }), L('L.P'), ro('kmLp', { 'aria-label': 'Distance long path' })),
     L('Azimut:'), el('div', { class: 'pair' }, ro('az', { 'aria-label': 'Azimut' }), L('L.P'), ro('azLp', { 'aria-label': 'Azimut long path' })),
-    L('Dif. Heure:'), ro('utc', { 'aria-label': 'Différence horaire' }), L('DXCC:'), ro('dxcc', { 'aria-label': 'Préfixe DXCC' }),
+    L('Dif. Heure:'), ro('utc', { 'aria-label': 'Différence horaire' }), L('DXCC:'), ro('dxcc', { 'aria-label': 'Préfixe DXCC', list: 'dxla-' + mode, title: TR_('Préfixe DXCC : vous pouvez le changer (MM = Écosse, M = Angleterre…) ; le pays suit') }),
     (rgLab = L('Région:')), rgField(), (subLab = L('S/Région:')), subRg(),
     L('IOTA:'), inp('iota', { class: 'up', 'aria-label': 'IOTA' }), L('WWFF:'), inp('wwff', { class: 'up', 'aria-label': 'WWFF' }),
     L('ITU:'), el('div', { class: 'pair' }, inp('ituz', { class: 'num', 'aria-label': 'Zone ITU' }), L('WAZ:'), inp('cqz', { class: 'num', 'aria-label': 'Zone WAZ' })),
@@ -4085,7 +4098,18 @@ function qsoForm(mode, data = {}) {
   tabs.addEventListener('click', () => mode === 'add' && store.set('addTab', curTab));
   // --- recherche de l'indicatif
   let tmr = null, started = false;
-  const clearOut = () => { for (const k of Object.keys(out)) out[k].value = ''; };
+  const clearOut = () => { for (const k of Object.keys(out)) if (k !== 'dxcc' || !ctryMan) out[k].value = ''; };
+  // Pays et DXCC modifiables : choisis dans la liste des pays DXCC de Swisslog, le numéro DXCC du QSO suit (statistiques, diplômes)
+  let ctryMan = false; f.dxcc = el('input', { type: 'hidden', value: data.dxcc ?? '' });
+  out.dxcc.readOnly = false; out.dxcc.classList.remove('ro'); out.dxcc.classList.add('up');
+  const dlN = el('datalist', { id: 'dxln-' + mode }), dlA = el('datalist', { id: 'dxla-' + mode }); f.country.after(dlN); out.dxcc.after(dlA);
+  ctryNames().then((L) => { dlN.replaceChildren(...L.filter((x) => !x.del).map((x) => el('option', { value: x.name }, x.abbr))); dlA.replaceChildren(...L.filter((x) => !x.del).map((x) => el('option', { value: x.abbr }, x.name)));
+    if (data.dxcc) { const x = L.find((y) => +y.code === +data.dxcc); if (x) { out.dxcc.value = x.abbr; ctryMan = true; } } }).catch(() => {});
+  const ctryPick = async (by) => { const L = await ctryNames().catch(() => []), v = (by === 'abbr' ? out.dxcc.value : f.country.value).trim().toUpperCase();
+    const x = L.find((y) => (by === 'abbr' ? y.abbr.toUpperCase() : y.name.toUpperCase()) === v && !y.del) || L.find((y) => (by === 'abbr' ? y.abbr.toUpperCase() : y.name.toUpperCase()) === v);
+    ctryMan = true; if (!x) { if (by === 'name') f.dxcc.value = ''; return; } f.dxcc.value = x.code; out.dxcc.value = x.abbr; f.country.value = x.name; };
+  f.country.addEventListener('change', () => ctryPick('name')); out.dxcc.addEventListener('change', () => ctryPick('abbr'));
+  f.call.addEventListener('input', () => { if (mode === 'add' || ctryMan) { ctryMan = false; f.dxcc.value = ''; } });
   const lookup = async () => {
     const call = f.call.value.trim().toUpperCase();
     if (call.length < 3) { clearOut(); return; }
@@ -4094,11 +4118,11 @@ function qsoForm(mode, data = {}) {
       const r = await api('/api/lookup?' + new URLSearchParams({ call, grid: f.gridsquare.value.trim() }));
       if (r.entity) {
         const e = r.entity, force = mode === 'add';
-        if (force || !f.country.value) f.country.value = e.country;
+        if (!ctryMan && (force || !f.country.value)) f.country.value = e.country;
         if (force || !f.cont.value) f.cont.value = e.cont;
         if (force || !f.cqz.value) f.cqz.value = e.cqz;
         if (force || !f.ituz.value) f.ituz.value = e.ituz;
-        out.utc.value = (e.utc - 1).toFixed(1); out.dxcc.value = e.pfx; out.wae.value = e.pfx;
+        out.utc.value = (e.utc - 1).toFixed(1); if (!ctryMan) out.dxcc.value = e.pfx; out.wae.value = e.pfx;
         { const lb = RG_LABELS[String(e.pfx || '').toUpperCase()] || []; if (rgLab) rgLab.textContent = (lb[0] || 'Région') + ':'; if (subLab) subLab.textContent = (lb[1] || 'S/Région') + ':'; }
       }
       rgItems = r.regions || [];
@@ -4155,6 +4179,7 @@ function qsoForm(mode, data = {}) {
     return '';
   };
   f['x:qth_name'].addEventListener('input', () => { qthAuto = false; });
+  f.call.addEventListener('input', () => { f['x:qth_name'].placeholder = qthDefName(f.call.value); });
   f['x:qth_name'].addEventListener('change', () => { const x = qths.find((y) => y.name.toUpperCase() === f['x:qth_name'].value.trim().toUpperCase()); if (x) { f['x:qth_name'].value = x.name; if (x.qth) f.qth.value = x.qth; if (x.grid) { f.gridsquare.value = x.grid; lookup(); } } });
   f.gridsquare.addEventListener('change', lookup);
   f.band.addEventListener('change', lookup); f.mode.addEventListener('change', lookup);
@@ -4173,7 +4198,7 @@ function qsoForm(mode, data = {}) {
     q.qso_date = toIsoDate(normDate(q.qso_date).v || q.qso_date);
     for (const k of ['time_on', 'time_off']) { const r = normTime(q[k]); if (r.ok && r.v) q[k] = r.v.length === 5 ? r.v + ':00' : r.v; } // enregistré en hh:mm:ss
     q.freq = q.freq ? parseFloat(q.freq.replace(/\s/g, '').replace(',', '.')) : null;
-    for (const k of ['cqz', 'ituz']) q[k] = q[k] ? parseInt(q[k], 10) : null;
+    for (const k of ['cqz', 'ituz', 'dxcc']) q[k] = q[k] ? parseInt(q[k], 10) : null;
     for (const k of Object.keys(q)) if (q[k] === '') q[k] = null;
     q.extra = Object.keys(x).length ? JSON.stringify(x) : null;
     return q;
@@ -4182,7 +4207,7 @@ function qsoForm(mode, data = {}) {
     for (const k of ['call', 'rst_sent', 'rst_rcvd', 'name', 'qth', 'gridsquare', 'time_on', 'time_off', 'country', 'cqz', 'ituz', 'iota', 'wwff', 'qsl_via', 'comment']) f[k].value = '';
     f.cont.value = '';
     for (const k of Object.keys(f)) if (k.startsWith('x:')) { if (f[k].type === 'checkbox') f[k].checked = false; else if (k !== 'x:operator' && k !== 'x:my_qth') f[k].value = ''; }
-    clearOut(); out.status.textContent = ''; out.status.className = 'qstatus'; extra = {}; qths = []; qthAuto = false; qthList.replaceChildren(); qslResets.forEach((fn) => fn()); drawQslInfo(null); mgrSt.textContent = ''; cbCall = ''; cbRow = null; cbX = {}; lists = {}; fillStation(); cbFor = ''; cbData = null; cbShow(null); if (!cbStop) cbMsg.textContent = '';
+    ctryMan = false; f.dxcc.value = ''; clearOut(); out.status.textContent = ''; out.status.className = 'qstatus'; extra = {}; qths = []; qthAuto = false; qthList.replaceChildren(); qslResets.forEach((fn) => fn()); drawQslInfo(null); mgrSt.textContent = ''; cbCall = ''; cbRow = null; cbX = {}; lists = {}; fillStation(); cbFor = ''; cbData = null; cbShow(null); if (!cbStop) cbMsg.textContent = '';
     tabs.querySelector('[data-t="Préc.QSOs"]').classList.remove('hot');
     prevBox.replaceChildren(el('div', { class: 'msg' }, 'Tapez un indicatif pour voir les QSO précédents.'));
     f.id.placeholder = String((S.info.qsos ?? 0) + 1);
@@ -4204,7 +4229,7 @@ function qsoForm(mode, data = {}) {
     const setName = (n) => { x.qth_name = n; q.extra = JSON.stringify(x); f['x:qth_name'].value = n; };
     const put = (name) => jpost('/api/callqth', { call: q.call, name, qth: q.qth, grid: q.gridsquare }, 'PUT');
     const keep = async (v) => { for (const y of list.filter((z) => z.virtual)) await jpost('/api/callqth', { call: q.call, name: y.name, qth: y.qth, grid: y.grid }, 'PUT'); return v; };
-    if (!list.length) { const n = typed || 'HomeQTH'; await put(n); setName(n); return true; }
+    if (!list.length) { const n = typed || qthDefName(q.call); await put(n); setName(n); return true; }
     const cur = list.find((y) => y.name.toUpperCase() === typed.toUpperCase());
     if (typed && !cur) { await keep(); await put(typed); setName(typed); return true; } // nouveau nom tapé par l'opérateur
     const norm = (s) => String(s || '').trim().toLowerCase().replace(/\s+/g, ' '), g1 = String(q.gridsquare || '').toUpperCase();
@@ -7989,6 +8014,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.29'),
+    el('ul', {}, ['Indicatifs avec préfixe (MM/DL7AAA, M/LX1NO, JA/DL7AAA, ON/DL7AA, PJ4/DL7AAA, DL7AAA/EA8) : le pays DXCC est celui du préfixe, plus celui de l’indicatif (MM devant l’indicatif = Écosse ; /MM derrière = maritime mobile, ignoré).', 'Outils › Corriger le pays des indicatifs avec préfixe : liste des QSO du carnet qui avaient reçu le pays de l’indicatif de base, puis correction (pays, DXCC, continent, zones).', 'Fenêtre QSO : les champs Pays et DXCC se changent à la main, avec la liste des pays DXCC ; le numéro DXCC du QSO suit (statistiques et diplômes).', 'Nom QTH : une station qui opère depuis un autre pays (TF/DL7MDX) reçoit le nom « TF » par défaut au lieu de HomeQTH (DL7AAA/EA8 → EA8, /P → Portable, /M → Mobile) ; vous pouvez toujours taper un autre nom.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.28'),
     el('ul', {}, ['Carte de bande : bouton QO-100 — échelle de la fréquence montante 2400,000–2400,500 MHz, spots du DX-Cluster (ceux donnés en 10 489 MHz sont convertis) et du skimmer QO-100 de OK1CDJ (relu toutes les 30 s). Quand le poste est sur l’IF de la montée (432,500–433,000 MHz, ou la plage cochée dans Outils › QO-100 : fréquence IF), la QRG est montrée en 2400 MHz (432,540 → 2400,040) et la carte s’ouvre directement sur QO-100.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.27'),

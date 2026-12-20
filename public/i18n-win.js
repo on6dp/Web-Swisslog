@@ -2955,6 +2955,90 @@ Object.assign(I18N_WIN, {
   "QO-100: uplinkfrequentie 2400,000–2400,500 MHz; spots van de DX-Cluster en van de skimmer van OK1CDJ; met een transverter (Extra › QO-100: MF-frequentie) wordt de MF-QRG van de set (432,540) getoond als 2400,040"
  ]
 });
+Object.assign(I18N_WIN, {
+ "Pays DXCC : il se met tout seul d’après l’indicatif ; vous pouvez le changer (liste des pays DXCC)": [
+  "DXCC country: set automatically from the callsign; you can change it (list of DXCC countries)",
+  "DXCC-Land: wird automatisch aus dem Rufzeichen gesetzt; Sie können es ändern (Liste der DXCC-Länder)",
+  "País DXCC: se pone solo según el indicativo; puede cambiarlo (lista de países DXCC)",
+  "Paese DXCC: impostato automaticamente dal nominativo; può cambiarlo (lista dei paesi DXCC)",
+  "País DXCC: definido automaticamente pelo indicativo; pode alterá-lo (lista de países DXCC)",
+  "DXCC-land: automatisch uit de roepnaam; u kunt het wijzigen (lijst van DXCC-landen)"
+ ],
+ "Préfixe DXCC : vous pouvez le changer (MM = Écosse, M = Angleterre…) ; le pays suit": [
+  "DXCC prefix: you can change it (MM = Scotland, M = England…); the country follows",
+  "DXCC-Präfix: Sie können es ändern (MM = Schottland, M = England…); das Land folgt",
+  "Prefijo DXCC: puede cambiarlo (MM = Escocia, M = Inglaterra…); el país sigue",
+  "Prefisso DXCC: può cambiarlo (MM = Scozia, M = Inghilterra…); il paese segue",
+  "Prefixo DXCC: pode alterá-lo (MM = Escócia, M = Inglaterra…); o país acompanha",
+  "DXCC-prefix: u kunt het wijzigen (MM = Schotland, M = Engeland…); het land volgt"
+ ],
+ "Corriger le pays des indicatifs avec préfixe (MM/DL7AAA = Écosse…)": [
+  "Fix the country of prefixed callsigns (MM/DL7AAA = Scotland…)",
+  "Land von Rufzeichen mit Präfix korrigieren (MM/DL7AAA = Schottland…)",
+  "Corregir el país de indicativos con prefijo (MM/DL7AAA = Escocia…)",
+  "Correggi il paese dei nominativi con prefisso (MM/DL7AAA = Scozia…)",
+  "Corrigir o país dos indicativos com prefixo (MM/DL7AAA = Escócia…)",
+  "Land van roepnamen met prefix corrigeren (MM/DL7AAA = Schotland…)"
+ ],
+ "Carnet": [
+  "Logbook",
+  "Logbuch",
+  "Libro",
+  "Registro",
+  "Diário",
+  "Logboek"
+ ],
+ "aucun QSO à corriger — le pays de chaque indicatif avec préfixe (MM/, M/, JA/, PJ4/…) est déjà celui du préfixe.": [
+  "no QSO to fix — the country of every prefixed callsign (MM/, M/, JA/, PJ4/…) is already the prefix’s.",
+  "kein QSO zu korrigieren — das Land jedes Rufzeichens mit Präfix (MM/, M/, JA/, PJ4/…) ist bereits das des Präfixes.",
+  "ningún QSO que corregir: el país de cada indicativo con prefijo (MM/, M/, JA/, PJ4/…) ya es el del prefijo.",
+  "nessun QSO da correggere: il paese di ogni nominativo con prefisso (MM/, M/, JA/, PJ4/…) è già quello del prefisso.",
+  "nenhum QSO a corrigir — o país de cada indicativo com prefixo (MM/, M/, JA/, PJ4/…) já é o do prefixo.",
+  "geen QSO te corrigeren — het land van elke roepnaam met prefix (MM/, M/, JA/, PJ4/…) is al dat van het prefix."
+ ],
+ "QSO ont reçu le pays de l’indicatif de base au lieu de celui du préfixe :": [
+  "QSOs got the country of the base callsign instead of the prefix’s:",
+  "QSOs haben das Land des Grundrufzeichens statt das des Präfixes erhalten:",
+  "QSO recibieron el país del indicativo base en lugar del del prefijo:",
+  "QSO hanno ricevuto il paese del nominativo base invece di quello del prefisso:",
+  "QSO receberam o país do indicativo base em vez do do prefixo:",
+  "QSO's kregen het land van de basisroepnaam in plaats van dat van het prefix:"
+ ],
+ "Corriger le pays, le DXCC, le continent et les zones de ces QSO ?": [
+  "Fix the country, DXCC, continent and zones of these QSOs?",
+  "Land, DXCC, Kontinent und Zonen dieser QSOs korrigieren?",
+  "¿Corregir el país, DXCC, continente y zonas de estos QSO?",
+  "Correggere paese, DXCC, continente e zone di questi QSO?",
+  "Corrigir o país, DXCC, continente e zonas destes QSO?",
+  "Land, DXCC, continent en zones van deze QSO's corrigeren?"
+ ],
+ "Oui, corriger": [
+  "Yes, fix",
+  "Ja, korrigieren",
+  "Sí, corregir",
+  "Sì, correggi",
+  "Sim, corrigir",
+  "Ja, corrigeren"
+ ],
+ "QSO corrigés": [
+  "QSOs fixed",
+  "QSOs korrigiert",
+  "QSO corregidos",
+  "QSO corretti",
+  "QSO corrigidos",
+  "QSO's gecorrigeerd"
+ ]
+});
+Object.assign(I18N_WIN, {
+ "Nom du QTH de la station (HomeQTH, Portable, TF…) : choisir dans la liste ou taper un autre nom ; TF/DL7MDX reçoit « TF » par défaut, pas HomeQTH": [
+  "Station QTH name (HomeQTH, Portable, TF…): pick from the list or type another name; TF/DL7MDX gets “TF” by default, not HomeQTH",
+  "QTH-Name der Station (HomeQTH, Portable, TF…): aus der Liste wählen oder anderen Namen eingeben; TF/DL7MDX erhält standardmäßig „TF“, nicht HomeQTH",
+  "Nombre del QTH de la estación (HomeQTH, Portable, TF…): elegir de la lista o escribir otro nombre; TF/DL7MDX recibe «TF» por defecto, no HomeQTH",
+  "Nome del QTH della stazione (HomeQTH, Portable, TF…): scegliere dalla lista o digitare un altro nome; TF/DL7MDX riceve «TF» per default, non HomeQTH",
+  "Nome do QTH da estação (HomeQTH, Portable, TF…): escolher na lista ou digitar outro nome; TF/DL7MDX recebe «TF» por padrão, não HomeQTH",
+  "QTH-naam van het station (HomeQTH, Portable, TF…): kies uit de lijst of typ een andere naam; TF/DL7MDX krijgt standaard „TF”, niet HomeQTH"
+ ]
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire

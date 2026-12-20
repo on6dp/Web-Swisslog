@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '4.28'; // à augmenter à chaque mise à jour publiée
+const VERSION = '4.29'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-18'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -893,6 +893,15 @@ function dxccName(code, fb) { try { if (swlctry.ok) { const r = swlctry.db().pre
   return String(fb || '').toLowerCase().replace(/(^|[\s(&/-])([a-z])/g, (m, a, b) => a + b.toUpperCase()); }
 // nom de pays comparable entre cty.dat (« Fed. Rep. of Germany », « Asiatic Russia »), Swisslog (« Russia AS ») et Club Log (« FEDERAL REPUBLIC OF GERMANY »)
 const CTRY_ALIAS = { asiaticrussia: 'russiaas', europeanrussia: 'russiaeu', kaliningrad: 'russiakaliningrad', usa: 'unitedstates', unitedstatesamerica: 'unitedstates', england: 'england', bosniaherzegovina: 'bosniaandherzegovina' };
+// nom QTH par défaut d'une station : TF/DL7MDX → « TF » (opère depuis l'Islande, pas de chez lui), DL7AAA/EA8 → « EA8 », /P → Portable, /M → Mobile, /MM → Maritime, sinon HomeQTH
+function qthDefName(call) { const p = String(call || '').toUpperCase().split('/').filter(Boolean); if (p.length < 2) return 'HomeQTH'; const base = p.slice().sort((a, b) => b.length - a.length)[0], bi = p.indexOf(base);
+  if (bi > 0) return p[0]; const s = p.slice(bi + 1), cty = s.find((x) => /\d/.test(x) && !/^\d$/.test(x) && (x.length <= 3 || /\d$/.test(x))); if (cty) return cty;
+  if (s.includes('MM')) return 'Maritime'; if (s.includes('AM')) return 'Aeronautical'; if (s.includes('M')) return 'Mobile'; if (s.includes('P')) return 'Portable'; return 'HomeQTH'; }
+// numéro DXCC d'un nom de pays (noms de Swisslog dans toutes les langues, noms de cty.dat : « Fed. Rep. of Germany » = « Fed. Rep. Germany »)
+let CTRYCODE = null;
+function ctryCode(name) { const n = (t) => String(t || '').replace(/\([^)]*\)/g, ' ').toLowerCase().replace(/\bof\b|\bthe\b|[^a-z0-9]/g, ''), k = n(name); if (!k) return 0;
+  if (!CTRYCODE) { CTRYCODE = new Map(); try { for (const r of swlctry.db().prepare("SELECT d.DXCC_CODE code, s.STR name FROM DXCC_TAB d JOIN CTRY_STR_TAB s ON s.STRID IN (d.DXCC_NAME, d.COUNTRY_NAME) WHERE IFNULL(d.DXCC_CODE, 0) > 0 ORDER BY d.DELETED = 'D'").all()) { const x = n(r.name); if (x && !CTRYCODE.has(x)) CTRYCODE.set(x, +r.code); } } catch (_) {} }
+  return CTRYCODE.get(k) || 0; }
 function ctryNorm(s) { let t = String(s || '').replace(/\([^)]*\)/g, ' ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ')
     .replace(/\b(islands?|isl?|the|of|republic|rep|fed|federal|federation|dem|democratic|peoples?)\b\.?/g, ' ').replace(/\bst\b\.?/g, 'saint').replace(/[^a-z]/g, '');
   return CTRY_ALIAS[t] || t; }
@@ -3671,6 +3680,22 @@ const server = http.createServer(async (req, res) => {
         if (todo.length) mirrorKick('qso'); }
       return send(res, 200, { conf: c, n: req.method === 'POST' ? 0 : todo.length, fixed: req.method === 'POST' ? todo.length : 0, dups: dups.map((r) => ({ id: r.id, call: r.call, date: r.qso_date, time: r.time_on, freq: r.freq })) });
     }
+    // Outils › Corriger le pays des indicatifs avec préfixe : MM/DL7AAA = Écosse, M/LX1NO = Angleterre, DL7AAA/EA8 = Canaries…
+    //  seulement les QSO qui avaient reçu le pays de l'indicatif de base (DL7AAA) ; pas les /1…/9, /P, /A
+    if (p === '/api/fix-prefix-dxcc' && req.method === 'POST') { if (!db) return send(res, 409, { error: 'Ouvrez d’abord un carnet' }); if (!swlctry.ok) return send(res, 409, { error: 'table des pays de Swisslog absente' });
+      const b = JSON.parse((await readBody(req, 2000)).toString('utf8') || '{}'), todo = [];
+      for (const q of db.prepare("SELECT id, call, qso_date, country, dxcc FROM qso WHERE call LIKE '%/%'").all()) {
+        const parts = String(q.call).toUpperCase().split('/').filter(Boolean), base = parts.slice().sort((a, c) => c.length - a.length)[0], bi = parts.indexOf(base);
+        const pre = bi > 0, sufp = parts.some((x, i) => i > bi && /\d/.test(x) && !/^\d$/.test(x) && (x.length <= 3 || /\d$/.test(x))); if (!pre && !sufp) continue;
+        const sw = swlctry.lookup(q.call, q.qso_date), bc = swlctry.lookup(base, q.qso_date); if (!sw || !bc || +sw.code === +bc.code) continue;
+        const cur = +q.dxcc || ctryCode(q.country); if (cur !== +bc.code) continue;
+        todo.push({ id: q.id, call: q.call, date: q.qso_date, from: q.country, to: dxccName(sw.code, sw.name) || sw.name, code: +sw.code, cont: sw.cont || null, cqz: sw.waz || null, ituz: sw.itu || null }); }
+      if (!b.dry && todo.length) { const up = db.prepare('UPDATE qso SET country = :to, dxcc = :code, cont = COALESCE(:cont, cont), cqz = COALESCE(:cqz, cqz), ituz = COALESCE(:ituz, ituz) WHERE id = :id'); db.exec('BEGIN');
+        try { for (const t of todo) up.run({ id: t.id, to: t.to, code: t.code, cont: t.cont, cqz: t.cqz, ituz: t.ituz }); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); return send(res, 500, { error: e.message }); } mirrorKick('qso'); }
+      return send(res, 200, { carnet: dbName, n: todo.length, done: !b.dry, list: todo.slice(0, 200).map((t) => `${t.call} ${t.date} : ${t.from || '?'} → ${t.to}`) }); }
+    // liste des pays DXCC (noms anglais de Swisslog, comme dans les carnets) : listes Pays et DXCC de la fenêtre QSO
+    if (p === '/api/ctry-names' && req.method === 'GET') { if (!swlctry.ok) return send(res, 200, []);
+      return send(res, 200, swlctry.db().prepare("SELECT d.DXCC_ABBR abbr, s.STR name, d.DXCC_CODE code, d.DELETED del FROM DXCC_TAB d LEFT JOIN CTRY_STR_TAB s ON s.STRID = d.DXCC_NAME AND s.LANGUAGEID = 2 WHERE IFNULL(d.DXCC_CODE, 0) > 0 ORDER BY d.DELETED = 'D', d.DXCC_ABBR").all().map((r) => ({ abbr: r.abbr, name: r.name || '', code: r.code, del: r.del === 'D' }))); }
     if (p === '/api/fix-qo100' && req.method === 'POST') {
       const b = JSON.parse((await readBody(req)).toString('utf8') || '{}');
       const W = "WHERE freq >= 2400000 AND (IFNULL(prop_mode, '') <> 'SAT' OR IFNULL(sat_name, '') <> 'QO-100')";
@@ -3685,7 +3710,7 @@ const server = http.createServer(async (req, res) => {
       const rows = db.prepare('SELECT name, qth, grid, updated FROM call_qth WHERE call = ? ORDER BY updated DESC').all(call);
       // QTH du dernier QSO (nom QTH enregistré dans le QSO, sinon HomeQTH)
       const lq = db.prepare("SELECT qth, gridsquare grid, json_extract(CASE WHEN json_valid(extra) THEN extra END, '$.qth_name') qn FROM qso WHERE call = ? AND id <> ? AND (IFNULL(qth, '') <> '' OR IFNULL(gridsquare, '') <> '') ORDER BY qso_date DESC, time_on DESC LIMIT 1").get(call, ex);
-      if (!rows.length && lq) rows.push({ name: lq.qn || 'HomeQTH', qth: lq.qth, grid: lq.grid, virtual: true });
+      if (!rows.length && lq) rows.push({ name: lq.qn || qthDefName(call), qth: lq.qth, grid: lq.grid, virtual: true });
       return send(res, 200, { rows, last: lq ? lq.qn || (rows[0] && rows[0].name) : null });
     }
     if (p === '/api/callqth' && req.method === 'PUT') {
