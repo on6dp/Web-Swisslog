@@ -1434,12 +1434,14 @@ async function winQslSync(kind) {
   const ct = el('input', { value: C.tqsl || '/usr/bin/tqsl', 'aria-label': 'TQSL' }), cst = el('textarea', { rows: 4, 'aria-label': 'Lieux de station LoTW' }, C.stations || ''), cn = el('input', { value: C.nick || '', 'aria-label': 'QTH Nickname' });
   const cmsg = el('span', { class: 'gmsg' });
   // LoTW automatique : signature / envoi par TQSL du PC (programme de synchronisation) et confirmations toutes les X heures
-  const aPc = el('input', { type: 'checkbox', checked: !!C.pcSign }), aFrom = el('input', { type: 'date', value: C.from || '' }), aGet = el('input', { type: 'checkbox', checked: !!C.autoGet });
+  const aSend = el('input', { type: 'checkbox', checked: !!C.autoSend }), aPc = el('input', { type: 'checkbox', checked: !!C.pcSign }), aFrom = el('input', { type: 'date', value: C.from || '' }), aGet = el('input', { type: 'checkbox', checked: !!C.autoGet });
   const aH = el('input', { type: 'number', min: 1, max: 72, value: C.autoHours || 6, style: 'width:64px', 'aria-label': 'heures' }), aLast = el('input', { type: 'date', value: C.last || '' }), aSt = el('div', { class: 'hint' });
   const pcState = async () => { if (!L) return; const r = await api('/api/sync/lotwpc').catch(() => null); if (!r) return; const fd = (d) => new Date(d).toLocaleString('fr-BE');
     aSt.replaceChildren(r.last ? `Dernier envoi par le PC : ${fd(r.last.t)} — ${r.last.station || ''} ${r.last.n} QSO — TQSL ${r.last.code} : ${r.last.msg}${r.last.marked ? ` (${r.last.marked} marqués « LOTW envoyé »)` : ''}` : 'Le programme du PC n’a encore rien envoyé.',
       r.pending ? ` — ${r.pending} QSO en cours chez le PC.` : '', r.fails >= 3 ? el('button', { style: 'margin-left:8px', onclick: async () => { await jpost('/api/sync/lotwpc/reset', {}); pcState(); } }, '↻ Réessayer maintenant') : ''); };
   const autoP = L ? [el('h4', { style: 'margin:10px 0 4px' }, 'Automatique'),
+    ...(S.info && S.info.winpc ? [] : [el('label', { class: 'chk' }, aSend, ' ' + TR_('Signer et envoyer les nouveaux QSO à LoTW automatiquement (log en ligne, toutes les 30 minutes, avec le dossier TrustedQSL ci-dessus)')),
+      el('div', { class: 'hint' }, C.sendLast ? `${TR_('Dernier envoi automatique')} : ${new Date(C.sendLast.t).toLocaleString('fr-BE')} — ${C.sendLast.ok ? '✔' : '✖'} ${C.sendLast.msg}` : '')]),
     el('label', { class: 'chk' }, aPc, ' Signer et envoyer à LoTW avec TQSL de mon PC (programme « Synchroniser avec Swisslog (PC) », toutes les X minutes)'),
     el('div', { class: 'olr' }, el('b', {}, 'Envoyer les QSO à partir du :'), aFrom, el('span', { class: 'hint' }, 'seulement les QSO pas encore « LOTW envoyé » ; les plus anciens ne sont pas touchés')),
     el('label', { class: 'chk' }, aGet, ' Télécharger et importer les confirmations LoTW toutes les ', aH, ' heures'),
@@ -1460,7 +1462,7 @@ async function winQslSync(kind) {
     el('div', { class: 'olr' }, el('b', {}, L ? 'Utilisateur LoTW (indicatif) :' : 'Utilisateur eQSL :'), cu), el('div', { class: 'olr' }, el('b', {}, 'Mot de passe :'), cp),
     ...(L ? [el('div', { class: 'olr' }, el('b', {}, S.info && S.info.winpc ? 'TQSL :' : 'TQSL sur le serveur :'), ct), el('div', { class: 'olr' }, el('b', {}, TR_('Mot de passe du certificat TQSL :')), ctp, el('span', { class: 'hint' }, TR_('seulement si votre certificat LoTW est protégé par un mot de passe'))), el('div', { class: 'olr', style: 'align-items:flex-start' }, el('b', {}, 'Lieux de station LoTW :'), cst),
       el('p', { class: 'hint' }, 'Un lieu par ligne, tel que dans TQSL (ex. ON6DP_HOMEQTH, OP0P_HOMEQTH). L’indicatif avant « _ » choisit les QSO de ce lieu.'), tqBox, ...autoP] : [el('div', { class: 'olr' }, el('b', {}, 'QTH Nickname :'), cn)]),
-    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: async () => { const b = L ? { lotw: { user: cu.value, password: cp.value, tqsl: ct.value, tqslPass: ctp.value, stations: cst.value, pcSign: aPc.checked, from: aFrom.value, autoGet: aGet.checked, autoHours: +aH.value || 6, last: aLast.value } } : { eqsl: { user: cu.value, password: cp.value, nick: cn.value } };
+    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: async () => { const b = L ? { lotw: { user: cu.value, password: cp.value, tqsl: ct.value, tqslPass: ctp.value, stations: cst.value, autoSend: aSend.checked, pcSign: aPc.checked, from: aFrom.value, autoGet: aGet.checked, autoHours: +aH.value || 6, last: aLast.value } } : { eqsl: { user: cu.value, password: cp.value, nick: cn.value } };
       try { await jpost('/api/onlinelogs', b, 'PUT'); cp.value = '';
         if (L && aPc.checked && !aFrom.value) cmsg.textContent = 'Enregistré. Choisissez aussi « Envoyer les QSO à partir du » : sans date, rien n’est envoyé.';
         else if (L && cst.value.trim() !== String(C.stations || '').trim()) { closeWin(id); await winQslSync(kind); } // nouveaux lieux de station : fenêtre refaite tout de suite (onglet Traitement)
@@ -7950,6 +7952,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.20'),
+    el('ul', {}, ['LoTW automatique sur le log en ligne : Outils › Synchronisation LOTW › Configuration › case « Signer et envoyer les nouveaux QSO à LoTW automatiquement » — toutes les 30 minutes, les QSO pas encore « LOTW envoyé » (à partir de « Envoyer les QSO à partir du ») sont signés par TQSL avec le dossier TrustedQSL du compte et envoyés, carnet par carnet, même s’il n’est pas ouvert ; le dernier envoi (réussi ou non) s’affiche sous la case ; erreur → nouvel essai 6 h plus tard. Pas fait si « TQSL de mon PC » est coché.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.19'),
     el('ul', {}, ['LoTW pour les comptes inscrits : Outils › Synchronisation LOTW › Configuration › « 📤 Envoyer mon dossier TrustedQSL (.zip) » — chacun envoie son dossier TrustedQSL (certificat, clé, lieux de station), gardé seulement dans ses données (mode 600) et jamais renvoyé ; l’état (lieux de station trouvés) s’affiche. Sécurité : un compte sans son dossier n’utilise plus jamais le TQSL du service (message clair au lieu de « The selected station location could not be found »).'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.18'),

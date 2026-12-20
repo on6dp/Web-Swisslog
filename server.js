@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '4.19'; // à augmenter à chaque mise à jour publiée
+const VERSION = '4.20'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-18'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -813,7 +813,7 @@ function carnetCall(n) { if (n === dbName) return stationCall(); try { const d =
 function OL(n = dbName) { const f = olFile(n); let o = OLS.get(f); if (!o) { o = new OnlineLogs(f); o.product = `SWISSLOG-Web/${VERSION}`; OLS.set(f, o); } o.carnet = n; o.mirrored = (() => { try { return !!WINPC && (mirrorConf().pairs || []).some((x) => x.local === n); } catch (_) { return false; } })(); o.myCall = carnetCall(n); o.myGrid = stationGrid(); return o; }
 // « olog » = les réglages du carnet ouvert (les fenêtres et outils travaillent sur le carnet ouvert)
 // réglages repris d'ailleurs (autre carnet, serveur en ligne) : envois automatiques décochés, dates de dernier passage effacées
-function olQuiet(c) { for (const k of Object.keys(c || {})) if (c[k] && typeof c[k] === 'object') { if ('auto' in c[k]) c[k].auto = false; if ('autoGet' in c[k]) c[k].autoGet = false; if ('pcSign' in c[k]) c[k].pcSign = false; for (const f of ['last', 'lastsync', 'lastAuto', 'from']) delete c[k][f]; } return c; }
+function olQuiet(c) { for (const k of Object.keys(c || {})) if (c[k] && typeof c[k] === 'object') { if ('auto' in c[k]) c[k].auto = false; if ('autoGet' in c[k]) c[k].autoGet = false; if ('pcSign' in c[k]) c[k].pcSign = false; if ('autoSend' in c[k]) c[k].autoSend = false; for (const f of ['last', 'lastsync', 'lastAuto', 'from', 'sendAuto', 'sendLast']) delete c[k][f]; } return c; }
 // partage des réglages avec un SWISSLOG Web du PC : autorisé seulement 10 minutes après un clic sur le log en ligne (olshare.json)
 const OLSHARE = () => path.join(DATA, 'olshare.json'), olShareUntil = () => { const j = readJson(OLSHARE()) || {}; return +j.until || 0; };
 const olog = new Proxy({}, { get: (_, k) => { const o = OL(); const v = o[k]; return typeof v === 'function' ? v.bind(o) : v; }, set: (_, k, v) => { OL()[k] = v; return true; } });
@@ -826,6 +826,27 @@ setInterval(() => { try { const c = olog.conf(), L = c.lotw; if (!L.autoGet || !
   // échec (LoTW occupé, réseau…) : nouvel essai dans 30 minutes au lieu d'attendre X heures
   const w = setInterval(() => { if (!j.done) return; clearInterval(w); if (j.errors.some((e) => !e.call)) { const c2 = olog.conf(); c2.lotw.lastAuto = new Date(Date.now() - Math.max(1, +c2.lotw.autoHours || 6) * 3600e3 + 30 * 60e3).toISOString(); olog.writeRaw(c2); } }, 30000); w.unref();
   } catch (_) {} }, 10 * 60e3).unref();
+// LoTW automatique (envoi) : toutes les 30 minutes, pour chaque carnet dont la case « Signer et envoyer les nouveaux QSO à LoTW automatiquement » est cochée
+// (Outils › Synchronisation LOTW › Configuration), les QSO pas encore « LOTW envoyé » (à partir de la date choisie) sont signés par TQSL et envoyés,
+// carnet ouvert ou non. Pas si « TQSL de mon PC » est coché (le PC le fait) ni sur un PC relié au log en ligne. Échec : nouvel essai 6 h plus tard, message gardé.
+let LOTW_AUTO_BUSY = false;
+setInterval(() => { if (LOTW_AUTO_BUSY || qsync.running('lotw')) return; try {
+  const names = fs.readdirSync(DATA).filter((f) => f.endsWith('.db')).map((f) => f.slice(0, -3)).filter((n) => NAME_RE.test(n) && !/^swl(ctry|stat)$/i.test(n));
+  for (const n of names) { const O = OL(n); if (O.mirrored) continue; const c = O.conf(), L = c.lotw || {}; if (!L.autoSend || L.pcSign) continue;
+    if (L.sendAuto && Date.now() - Date.parse(L.sendAuto) < 30 * 60e3) continue;
+    const own = n !== dbName, D = own ? new DatabaseSync(dbFile(n)) : db; if (own) D.exec('PRAGMA busy_timeout = 10000');
+    let pend = 0; try { pend = D.prepare("SELECT COUNT(*) n FROM qso WHERE IFNULL(lotw_sent, '') <> 'Y'" + (L.from ? ' AND qso_date >= ?' : '')).get(...(L.from ? [String(L.from).slice(0, 10)] : [])).n; } catch (_) {}
+    c.lotw.sendAuto = new Date().toISOString(); O.writeRaw(c);
+    if (!pend) { if (own) try { D.close(); } catch (_) {} continue; }
+    LOTW_AUTO_BUSY = true; const Q = new QslSync({ db: () => D, dataDir: DATA, conf: () => OL(n).conf(), saveConf: (x) => OL(n).writeRaw(x), parseAdif, rowToAdif, bandOf: (khz) => bandOf(khz), sse: () => {} });
+    const j = Q.start('lotw', ['export', 'sign', 'upload', 'status'], { from: L.from || '' });
+    const w = setInterval(() => { if (!j.done) return; clearInterval(w); LOTW_AUTO_BUSY = false; if (own) try { D.close(); } catch (_) {}
+      const c2 = OL(n).conf(), err = j.errors.find((e) => !e.call), sent = j.log.filter((l) => /marqué\(s\) « LOTW envoyé »/.test(l)).pop();
+      c2.lotw.sendLast = { t: new Date().toISOString(), ok: !err, msg: err ? err.msg : (sent ? sent.replace(/^\d\d:\d\d:\d\d\s+/, '') : 'rien de nouveau') };
+      if (err) c2.lotw.sendAuto = new Date(Date.now() + 5.5 * 3600e3).toISOString(); OL(n).writeRaw(c2);
+      console.log(`LoTW automatique (${n}) : ${c2.lotw.sendLast.msg}`); if (!own) S_LOAD_HINT(); }, 5000); w.unref();
+    return; } } catch (e) { LOTW_AUTO_BUSY = false; console.error('LoTW automatique :', e.message); } }, 5 * 60e3).unref();
+function S_LOAD_HINT() { try { sse('qslsync', { kind: 'lotw', done: true, auto: true }); } catch (_) {} }
 // Club Log automatique : une fois par jour, pour chaque carnet dont la case « Reprendre les confirmations automatiquement » est cochée (onglet CLUBLOG),
 // les nouvelles confirmations sont reprises (CLUBLOG_RX). Un carnet à la fois ; sur un PC relié au log en ligne, c'est le log en ligne qui le fait (la synchronisation recopie les cases).
 setInterval(() => { try { if (qsync.running('clmatch')) return;

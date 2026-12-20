@@ -2629,6 +2629,24 @@ Object.assign(I18N_WIN, {
   "Op uw pc: Windows+R, typ %APPDATA%\\TrustedQSL, Enter; alles selecteren (Ctrl+A), rechtsklik › Comprimeren (zip); stuur die .zip hier. Hij bevat uw certificaat en de sleutel: hij wordt alleen in uw gegevens op de server bewaard en nooit naar de browser teruggestuurd. Heeft uw certificaat een wachtwoord, vul het hierboven in."
  ]
 });
+Object.assign(I18N_WIN, {
+ "Signer et envoyer les nouveaux QSO à LoTW automatiquement (log en ligne, toutes les 30 minutes, avec le dossier TrustedQSL ci-dessus)": [
+  "Sign and upload new QSOs to LoTW automatically (online log, every 30 minutes, with the TrustedQSL folder above)",
+  "Neue QSOs automatisch signieren und an LoTW senden (Online-Log, alle 30 Minuten, mit dem TrustedQSL-Ordner oben)",
+  "Firmar y enviar los nuevos QSO a LoTW automáticamente (log en línea, cada 30 minutos, con la carpeta TrustedQSL de arriba)",
+  "Firmare e inviare automaticamente i nuovi QSO a LoTW (log online, ogni 30 minuti, con la cartella TrustedQSL qui sopra)",
+  "Assinar e enviar automaticamente os novos QSO para o LoTW (log online, a cada 30 minutos, com a pasta TrustedQSL acima)",
+  "Nieuwe QSO’s automatisch ondertekenen en naar LoTW sturen (online log, elke 30 minuten, met de TrustedQSL-map hierboven)"
+ ],
+ "Dernier envoi automatique": [
+  "Last automatic upload",
+  "Letzter automatischer Upload",
+  "Último envío automático",
+  "Ultimo invio automatico",
+  "Último envio automático",
+  "Laatste automatische upload"
+ ]
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire
