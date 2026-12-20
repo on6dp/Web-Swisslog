@@ -2473,6 +2473,80 @@ Object.assign(I18N_WIN, {
   "n’utilise pas LoTW (absent de la liste des utilisateurs LoTW)": ["does not use LoTW (not in the LoTW user list)", "nutzt LoTW nicht (nicht in der LoTW-Nutzerliste)", "no usa LoTW (no está en la lista de usuarios LoTW)", "non usa LoTW (assente dall’elenco utenti LoTW)", "não usa o LoTW (ausente da lista de utilizadores LoTW)", "gebruikt LoTW niet (niet in de LoTW-gebruikerslijst)"],
   "n’est pas membre AG d’eQSL (absent de la liste AG)": ["is not an eQSL AG member (not in the AG list)", "ist kein eQSL-AG-Mitglied (nicht in der AG-Liste)", "no es miembro AG de eQSL (no está en la lista AG)", "non è membro AG di eQSL (assente dall’elenco AG)", "não é membro AG do eQSL (ausente da lista AG)", "is geen eQSL AG-lid (niet in de AG-lijst)"],
 });
+Object.assign(I18N_WIN, {
+ "Compléter les DOK (stations allemandes) depuis un carnet…": [
+  "Fill in DOKs (German stations) from a logbook…",
+  "DOKs (deutsche Stationen) aus einem Logbuch ergänzen…",
+  "Completar los DOK (estaciones alemanas) desde un libro…",
+  "Completa i DOK (stazioni tedesche) da un registro…",
+  "Completar os DOK (estações alemãs) a partir de um diário…",
+  "DOK’s (Duitse stations) aanvullen uit een logboek…"
+ ],
+ "Compléter les DOK (stations allemandes)": [
+  "Fill in DOKs (German stations)",
+  "DOKs ergänzen (deutsche Stationen)",
+  "Completar los DOK (estaciones alemanas)",
+  "Completa i DOK (stazioni tedesche)",
+  "Completar os DOK (estações alemãs)",
+  "DOK’s aanvullen (Duitse stations)"
+ ],
+ "Compléter": [
+  "Fill in",
+  "Ergänzen",
+  "Completar",
+  "Completa",
+  "Completar",
+  "Aanvullen"
+ ],
+ "Carnet ouvert": [
+  "Open logbook",
+  "Geöffnetes Logbuch",
+  "Libro abierto",
+  "Registro aperto",
+  "Diário aberto",
+  "Geopend logboek"
+ ],
+ "Indicatifs allemands avec un DOK dans": [
+  "German callsigns with a DOK in",
+  "Deutsche Rufzeichen mit DOK in",
+  "Indicativos alemanes con DOK en",
+  "Nominativi tedeschi con DOK in",
+  "Indicativos alemães com DOK em",
+  "Duitse roepnamen met een DOK in"
+ ],
+ "QSO sans DOK qui peuvent être complétés": [
+  "QSOs without DOK that can be filled in",
+  "QSOs ohne DOK, die ergänzt werden können",
+  "QSO sin DOK que se pueden completar",
+  "QSO senza DOK che si possono completare",
+  "QSO sem DOK que podem ser completados",
+  "QSO’s zonder DOK die aangevuld kunnen worden"
+ ],
+ "QSO complétés avec leur DOK dans le carnet": [
+  "QSOs filled in with their DOK in logbook",
+  "QSOs mit ihrem DOK ergänzt im Logbuch",
+  "QSO completados con su DOK en el libro",
+  "QSO completati con il loro DOK nel registro",
+  "QSO completados com o seu DOK no diário",
+  "QSO’s aangevuld met hun DOK in logboek"
+ ],
+ "Reprendre les DOK du carnet": [
+  "Take the DOKs from logbook",
+  "DOKs übernehmen aus Logbuch",
+  "Tomar los DOK del libro",
+  "Prendi i DOK dal registro",
+  "Retomar os DOK do diário",
+  "DOK’s overnemen uit logboek"
+ ],
+ "Pour chaque QSO allemand du carnet ouvert qui n’a pas de DOK, le DOK connu pour le même indicatif dans le carnet choisi est recopié (le plus récent ; « DL », « NM », « 0 » et les DOK absents de la liste DOK sont ignorés). Les QSO qui ont déjà un DOK ne sont pas touchés. Ensuite : Affiche › Statistique › DOK.": [
+  "For each German QSO of the open logbook without a DOK, the DOK known for the same callsign in the chosen logbook is copied (the most recent; “DL”, “NM”, “0” and DOKs missing from the DOK list are ignored). QSOs that already have a DOK are not touched. Then: View › Statistics › DOK.",
+  "Für jedes deutsche QSO des geöffneten Logbuchs ohne DOK wird der für dasselbe Rufzeichen im gewählten Logbuch bekannte DOK übernommen (der neueste; „DL“, „NM“, „0“ und DOKs, die nicht in der DOK-Liste stehen, werden ignoriert). QSOs mit DOK bleiben unverändert. Danach: Anzeige › Statistik › DOK.",
+  "Para cada QSO alemán del libro abierto sin DOK, se copia el DOK conocido para el mismo indicativo en el libro elegido (el más reciente; «DL», «NM», «0» y los DOK ausentes de la lista DOK se ignoran). Los QSO que ya tienen DOK no se tocan. Después: Ver › Estadística › DOK.",
+  "Per ogni QSO tedesco del registro aperto senza DOK viene copiato il DOK noto per lo stesso nominativo nel registro scelto (il più recente; «DL», «NM», «0» e i DOK assenti dall’elenco DOK sono ignorati). I QSO che hanno già un DOK non vengono toccati. Poi: Mostra › Statistica › DOK.",
+  "Para cada QSO alemão do diário aberto sem DOK, é copiado o DOK conhecido para o mesmo indicativo no diário escolhido (o mais recente; «DL», «NM», «0» e os DOK ausentes da lista DOK são ignorados). Os QSO que já têm DOK não são alterados. Depois: Mostrar › Estatística › DOK.",
+  "Voor elk Duits QSO van het geopende logboek zonder DOK wordt de DOK die voor dezelfde roepnaam in het gekozen logboek bekend is overgenomen (de recentste; „DL”, „NM”, „0” en DOK’s die niet in de DOK-lijst staan worden genegeerd). QSO’s die al een DOK hebben blijven ongewijzigd. Daarna: Toon › Statistiek › DOK."
+ ]
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire

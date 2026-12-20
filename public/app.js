@@ -341,6 +341,7 @@ const MENUS = () => ({
     ['Export de log vers WSJT-X/JTDX', () => winWsjtExport()], SEP,
     ['Compléter les QSO QO-100 (QRG ≥ 2 400 000 : SAT / QO-100)', () => fixQo100()],
     ['Compléter nom et QTH par le CallBook (QSO des 30 derniers jours)', async () => { try { const r = await jpost('/api/cb-fill-recent', {}); infoWin(`${r.carnet} : ${r.n} ${TR_('QSO sans nom ou sans QTH vont être complétés par le CallBook, un indicatif à la fois (quelques secondes chacun).')}`); } catch (e) { alertWin(e.message); } }],
+    ['Compléter les DOK (stations allemandes) depuis un carnet…', () => winDokFill()],
     ['QO-100 : fréquence IF du transverter → fréquence montante…', () => winQoIf()],
     ['QO-100 Dx Club', null, { sub: [['Télécharger le log', () => winUploadLog('qo100')], ['Exporter un fichier ADIF pour QO-100 Dx Club…', () => winQo100Export()]] }], SEP,
     ['Définit les groupes de QSOs', () => winGroups('define')], SEP,
@@ -4237,6 +4238,21 @@ function qsoForm(mode, data = {}) {
 function qsoBody(Q, buttons, menuItems) {
   return el('div', { class: 'qsobody' }, Q.fmenu(menuItems), Q.head, Q.prop, Q.pane, Q.tabs, el('div', { class: 'wbtns qbtns' }, ...buttons));
 }
+// Outils › Compléter les DOK : DOK repris, indicatif par indicatif, d'un carnet (ex. le log ON6DP de Swisslog 5) pour les QSO allemands qui n'en ont pas
+async function winDokFill() {
+  const id = 'dokfill'; if (wins.has(id)) return; let L = []; try { L = (await api('/api/dbs')).list.map((x) => x.name); } catch (_) {}
+  const cur = S.info && S.info.db, sel = el('select', {}, ...L.map((n) => el('option', { value: n, selected: n === (L.includes('ON6DP') ? 'ON6DP' : cur) }, n)));
+  const res = el('div', { class: 'gmsg', style: 'white-space:pre-wrap;min-height:60px' }), go = el('button', { class: 'ok', disabled: true }, '✓ ' + TR_('Compléter'));
+  const look = async () => { res.textContent = '…'; go.disabled = true;
+    try { const r = await jpost('/api/dok-fill', { from: sel.value, dry: true }); res.textContent = `${TR_('Carnet ouvert')} : ${r.carnet}\n${TR_('Indicatifs allemands avec un DOK dans')} ${r.from} : ${r.known}\n${TR_('QSO sans DOK qui peuvent être complétés')} : ${r.n}` + (r.sample.length ? '\n\n' + r.sample.join('\n') + (r.n > r.sample.length ? '\n…' : '') : ''); go.disabled = !r.n; }
+    catch (e) { res.textContent = 'Erreur : ' + e.message; } };
+  go.onclick = async () => { go.disabled = true; try { const r = await jpost('/api/dok-fill', { from: sel.value }); res.textContent = `✔ ${r.n} ${TR_('QSO complétés avec leur DOK dans le carnet')} ${r.carnet}.`; S.page = 0; load(); } catch (e) { res.textContent = 'Erreur : ' + e.message; } };
+  sel.onchange = look;
+  makeWin(id, TR_('Compléter les DOK (stations allemandes)'), el('div', { class: 'qsw' },
+    el('p', { class: 'hint' }, TR_('Pour chaque QSO allemand du carnet ouvert qui n’a pas de DOK, le DOK connu pour le même indicatif dans le carnet choisi est recopié (le plus récent ; « DL », « NM », « 0 » et les DOK absents de la liste DOK sont ignorés). Les QSO qui ont déjà un DOK ne sont pas touchés. Ensuite : Affiche › Statistique › DOK.')),
+    el('label', { class: 'fld' }, el('b', {}, TR_('Reprendre les DOK du carnet') + ' : '), sel), res, el('div', { class: 'wbtns' }, go, el('button', { onclick: () => closeWin(id) }, TR_('Fermer')))), { w: 620, x: 260, y: 120 });
+  look();
+}
 function winAdd(pre) {
   // « Ajout de QSOs » ouverte en fenêtre autonome : le spot / l'indicatif lui est envoyé ; une autre fenêtre autonome (cluster, bandmap…) l'envoie à la fenêtre qui l'a
   if (WINBUS && WINONLY !== 'add' && (WINONLY || ADD_DETACHED)) { WINBUS.postMessage({ t: 'add', pre: pre ? { call: pre.call, name: pre.name, freq: pre.freq, mode: pre.mode, grid: pre.grid, rst: pre.rst, ws: pre.ws } : null }); return; }
@@ -7923,6 +7939,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.18'),
+    el('ul', {}, ['Outils › Compléter les DOK (stations allemandes) depuis un carnet… : pour les QSO allemands sans DOK du carnet ouvert, le DOK connu pour le même indicatif dans le carnet choisi (ex. ON6DP repris de Swisslog 5) est recopié ; aperçu (nombre et exemples) avant de compléter ; les QSO qui ont déjà un DOK ne sont pas touchés ; la synchronisation reporte les DOK sur les PC.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.17'),
     el('ul', {}, ['Carnet, colonnes LOTW_RX et eQSL_RX : case rouge quand le correspondant n’est pas dans la liste officielle des utilisateurs LoTW (lotw-user-activity.csv) ou des membres AG d’eQSL (AGMemberList.txt), mises à jour chaque jour ; l’info-bulle l’explique ; une case confirmée reste verte et un clic marque toujours la case. CLUBLOG_RX : Club Log ne publie pas de liste de ses utilisateurs.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.16'),

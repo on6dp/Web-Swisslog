@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '4.17'; // à augmenter à chaque mise à jour publiée
+const VERSION = '4.18'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-18'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -4124,6 +4124,21 @@ const server = http.createServer(async (req, res) => {
       }); return send(res, 200, { id: j.id }); } catch (e) { return send(res, 409, { error: e.message }); }
     }
     // Outils › Compléter nom et QTH par le CallBook : QSO récents du carnet ouvert sans nom ou sans QTH, mis dans la file du complément automatique
+    // Outils › Compléter les DOK : QSO allemands du carnet ouvert sans DOK (sous-région, statistique DOK) ← DOK connu pour le même indicatif
+    // dans un autre carnet (ex. le log ON6DP repris de Swisslog 5) ou dans ce carnet ; dry = compte seulement
+    if (p === '/api/dok-fill' && req.method === 'POST') { if (!db) return send(res, 409, { error: 'Ouvrez d’abord un carnet' });
+      const b = JSON.parse((await readBody(req, 2000)).toString('utf8') || '{}'), from = String(b.from || dbName);
+      if (!NAME_RE.test(from) || !fs.existsSync(dbFile(from))) return send(res, 404, { error: 'carnet introuvable : ' + from });
+      let valid = null; try { const t = sdbOpen().prepare('SELECT DOK FROM INF_DOK').all(); if (t.length > 100) valid = new Set(t.map((r) => String(r.DOK || '').trim().toUpperCase())); } catch (_) {}
+      const okDok = (v) => { v = String(v || '').trim().toUpperCase(); if (!v || /^(DL|NM|0|-|\?)$/.test(v) || !/^[A-Z0-9]{1,10}$/.test(v)) return ''; return !valid || valid.has(v) ? v : ''; };
+      const isDL = (q) => { if (+q.dxcc === 230) return true; if (q.dxcc) return false; if (/german/i.test(q.country || '')) return true; const e = lookupCty(q.call); return !!(e && e.pfx === 'DL'); };
+      // DOK le plus récent par indicatif dans le carnet source
+      const S = from === dbName ? db : new DatabaseSync(dbFile(from), { readOnly: true }), known = new Map();
+      try { for (const r of S.prepare("SELECT call, dxcc, country, json_extract(extra, '$.cnty') d FROM qso WHERE IFNULL(json_extract(extra, '$.cnty'), '') <> '' ORDER BY qso_date, time_on").all()) { const d = okDok(r.d); if (d && isDL(r)) known.set(String(r.call).toUpperCase(), d); } }
+      finally { if (S !== db) try { S.close(); } catch (_) {} }
+      const todo = []; for (const q of db.prepare("SELECT id, call, dxcc, country, extra FROM qso WHERE IFNULL(json_extract(extra, '$.cnty'), '') = ''").all()) { if (!isDL(q)) continue; const d = known.get(String(q.call).toUpperCase()); if (d) todo.push([q.id, d, q.extra]); }
+      if (!b.dry && todo.length) { const up = db.prepare('UPDATE qso SET extra = ? WHERE id = ?'); db.exec('BEGIN'); try { for (const [id, d, ex] of todo) { let x = {}; try { x = JSON.parse(ex || '{}') || {}; } catch (_) {} x.cnty = d; up.run(JSON.stringify(x), id); } db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); return send(res, 500, { error: e.message }); } }
+      return send(res, 200, { from, carnet: dbName, known: known.size, n: todo.length, done: !b.dry, sample: todo.slice(0, 8).map(([id, d]) => { const q = db.prepare('SELECT call, qso_date FROM qso WHERE id = ?').get(id); return `${q.call} ${q.qso_date} → ${d}`; }) }); }
     if (p === '/api/cb-fill-recent' && req.method === 'POST') { if (!db) return send(res, 409, { error: 'Ouvrez d’abord un carnet' }); if (!qrz.ok) return send(res, 409, { error: 'CallBook : réglez d’abord QRZ.com, QRZCQ ou HamQTH dans Options › Callbook' });
       if (!(qrz.conf().copy || {}).auto) return send(res, 409, { error: 'Cochez d’abord la copie automatique des champs dans Options › Callbook (Instruction de copie des champs)' });
       const d = new Date(Date.now() - 30 * 86400e3).toISOString().slice(0, 10), ids = db.prepare("SELECT id FROM qso WHERE qso_date >= ? AND (IFNULL(name, '') = '' OR IFNULL(qth, '') = '') ORDER BY id DESC LIMIT 500").all(d).map((r) => r.id);
