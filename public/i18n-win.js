@@ -2937,6 +2937,24 @@ Object.assign(I18N_WIN, {
   "Onbekend in de lijst (ongewijzigd gelaten)"
  ]
 });
+Object.assign(I18N_WIN, {
+ "montante": [
+  "uplink",
+  "Uplink",
+  "subida",
+  "uplink",
+  "subida",
+  "uplink"
+ ],
+ "QO-100 : fréquence montante 2400,000–2400,500 MHz ; spots du DX-Cluster et du skimmer de OK1CDJ ; avec un transverter (Outils › QO-100 : fréquence IF), la QRG IF du poste (432,540) est montrée en 2400,040": [
+  "QO-100: uplink frequency 2400.000–2400.500 MHz; spots from the DX Cluster and OK1CDJ's skimmer; with a transverter (Tools › QO-100: IF frequency), the rig's IF QRG (432.540) is shown as 2400.040",
+  "QO-100: Uplink-Frequenz 2400,000–2400,500 MHz; Spots vom DX-Cluster und vom Skimmer von OK1CDJ; mit Transverter (Werkzeuge › QO-100: ZF-Frequenz) wird die ZF-QRG des Geräts (432,540) als 2400,040 angezeigt",
+  "QO-100: frecuencia de subida 2400,000–2400,500 MHz; spots del DX-Cluster y del skimmer de OK1CDJ; con un transverter (Herramientas › QO-100: frecuencia FI), la QRG FI del equipo (432,540) se muestra como 2400,040",
+  "QO-100: frequenza di uplink 2400,000–2400,500 MHz; spot dal DX-Cluster e dallo skimmer di OK1CDJ; con un transverter (Strumenti › QO-100: frequenza IF), la QRG IF dell’apparato (432,540) è mostrata come 2400,040",
+  "QO-100: frequência de subida 2400,000–2400,500 MHz; spots do DX-Cluster e do skimmer de OK1CDJ; com um transverter (Ferramentas › QO-100: frequência FI), a QRG FI do rádio (432,540) aparece como 2400,040",
+  "QO-100: uplinkfrequentie 2400,000–2400,500 MHz; spots van de DX-Cluster en van de skimmer van OK1CDJ; met een transverter (Extra › QO-100: MF-frequentie) wordt de MF-QRG van de set (432,540) getoond als 2400,040"
+ ]
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire

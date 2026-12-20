@@ -2748,16 +2748,24 @@ async function winN1mm() {
       try { await jpost('/api/n1mm', { enabled: on.checked, port: +port.value }, 'PUT'); closeWin(id); } catch (e) { msg.textContent = 'Erreur : ' + e.message; } } }, '✔ OK'), el('button', { onclick: () => closeWin(id) }, '✖ Annuler'))), { w: 520, x: 320, y: 90 });
 }
 // Affiche › Carte de bande : spots du DX-Cluster sur l'échelle des fréquences de la bande (comme Swisslog)
-const BM_BTNS = [['1.8', '160m'], ['3.5', '80m'], ['5,3', '60m'], ['7', '40m'], ['10', '30m'], ['14', '20m'], ['18', '17m'], ['21', '15m'], ['24', '12m'], ['28', '10m'], ['50', '6m'], ['144', '2m'], ['432', '70cm']];
+const BM_BTNS = [['1.8', '160m'], ['3.5', '80m'], ['5,3', '60m'], ['7', '40m'], ['10', '30m'], ['14', '20m'], ['18', '17m'], ['21', '15m'], ['24', '12m'], ['28', '10m'], ['50', '6m'], ['144', '2m'], ['432', '70cm'], ['QO-100', 'QO100']];
+// QO-100 : transpondeur à bande étroite, échelle de la fréquence MONTANTE 2 400 000 – 2 400 500 kHz (spots reçus en 10 489 xxx convertis)
+const QO_BM = ['QO100', 2400000, 2400500], qoUp = (f) => (f >= 10489000 && f <= 10490500 ? Math.round((f - 8089500) * 100) / 100 : f);
 async function winBandMap() {
   const id = 'bandmap'; if (wins.has(id)) return makeWin(id);
-  const bandRow = (b) => (CONFIG && CONFIG.bands.find((x) => x[0] === b)) || null;
-  const curQrg = () => { const t = parseFloat(String($('#lcd-f')?.textContent || '').replace(/\s/g, '').replace(',', '.')); return Number.isFinite(t) && t > 0 ? t : +store.get('lastFreq', 7077); };
-  let band = store.get('bmBand', bandOf(curQrg()) || '40m'), ppk = store.get('bmZoom.' + band, 4), maxAge = store.get('bmAge', 30);
-  let spots = [];
+  const bandRow = (b) => (b === 'QO100' ? QO_BM : (CONFIG && CONFIG.bands.find((x) => x[0] === b)) || null);
+  // QRG du poste ; avec un transverter QO-100 (Outils › QO-100 : fréquence IF), l'IF 432 540 devient la montante 2 400 040
+  // sans conversion cochée dans Outils › QO-100 : fréquence IF, l'IF habituelle 432 500 – 433 000 kHz est prise (432 540 → 2 400 040)
+  let qoIf = []; try { qoIf = ((await api('/api/qo100if')).conf.rules || []).filter((r) => r.on); } catch (_) {}
+  if (!qoIf.length) qoIf = [{ from: 432500, to: 433000, off: 1967500 }];
+  const curQrg0 = () => { const t = parseFloat(String($('#lcd-f')?.textContent || '').replace(/\s/g, '').replace(',', '.')); return Number.isFinite(t) && t > 0 ? t : +store.get('lastFreq', 7077); };
+  const curQrg = () => { const f = curQrg0(), r = qoIf.find((x) => f >= x.from && f <= x.to); return r ? Math.round((f + r.off) * 100) / 100 : qoUp(f); };
+  const bandOfBm = (f) => (f >= QO_BM[1] - 1000 && f <= QO_BM[2] + 1000 ? 'QO100' : bandOf(f));
+  let band = bandOfBm(curQrg()) === 'QO100' ? 'QO100' : store.get('bmBand', bandOf(curQrg()) || '40m'), ppk = store.get('bmZoom.' + band, 4), maxAge = store.get('bmAge', 30);
+  let spots = [], qoSpots = [], qoT = null;
   const svgNS = 'http://www.w3.org/2000/svg', S2 = (t, at = {}, ...k) => { const e = document.createElementNS(svgNS, t); for (const [x, v] of Object.entries(at)) e.setAttribute(x, v); e.append(...k); return e; };
   const box = el('div', { class: 'bmscroll' }), st = el('span', { class: 'gmsg' });
-  const btns = BM_BTNS.map(([t, b]) => el('button', { class: 'bmb', 'data-b': b, disabled: !bandRow(b), onclick: () => setBand(b, true) }, t));
+  const btns = BM_BTNS.map(([t, b]) => el('button', { class: 'bmb', 'data-b': b, disabled: !bandRow(b), title: b === 'QO100' ? TR_('QO-100 : fréquence montante 2400,000–2400,500 MHz ; spots du DX-Cluster et du skimmer de OK1CDJ ; avec un transverter (Outils › QO-100 : fréquence IF), la QRG IF du poste (432,540) est montrée en 2400,040') : undefined, onclick: () => setBand(b, true) }, t));
   // CAT : un clic sur un indicatif règle l'émetteur sur sa QRG (et sa bande) ; sans interface transceiver, la QRG du log (Ajout de QSO) est réglée
   let cat = store.get('bmCat', false);
   const bCat = el('button', { class: 'bmb' + (cat ? ' on' : ''), title: 'CAT : un clic sur un indicatif règle le transceiver sur sa fréquence', onclick: () => { cat = !cat; store.set('bmCat', cat); bCat.classList.toggle('on', cat); st.textContent = cat ? 'CAT actif : cliquez un indicatif pour régler la QRG' : 'CAT arrêté'; } }, 'CAT');
@@ -2768,13 +2776,16 @@ async function winBandMap() {
   age.addEventListener('change', () => { maxAge = +age.value; store.set('bmAge', maxAge); draw(false); });
   const COLOR = (s) => (s.st === 'N' ? '#dc2626' : s.bst === 'N' ? '#c2410c' : s.st === 'W' || s.bst === 'W' ? '#1d4ed8' : '#111827');
   const TIP = (s) => `${s.call} — ${s.qrg.toFixed(2)} kHz ${s.mode || ''}\n${s.country || ''}${s.st === 'N' ? ' — NOUVEAU DXCC' : s.bst === 'N' ? ' — nouvelle bande' : s.st === 'W' ? ' — pas encore confirmé' : ''}\nDX de ${s.de} à ${s.time}Z : ${s.comment}\nClic : infos · double-clic : Ajout de QSO`;
-  function setBand(b, scroll) { if (!bandRow(b)) return; band = b; store.set('bmBand', b); ppk = store.get('bmZoom.' + b, b === '2m' || b === '70cm' ? 0.5 : b === '6m' ? 1 : 4); draw(scroll); }
+  // QO-100 : spots du DX-Cluster (montante, ou descendante 10 489 convertie) + skimmer QO-100 de OK1CDJ, relu toutes les 30 s
+  const qoLoad = async () => { try { qoSpots = (await api('/api/qo100/spots')).spots.map((x) => ({ ...x, at: Date.now() })); } catch (_) { qoSpots = []; } if (band === 'QO100') draw(false); };
+  const qoRun = () => { clearInterval(qoT); qoT = null; if (band === 'QO100') { qoLoad(); qoT = setInterval(qoLoad, 30e3); } };
+  function setBand(b, scroll) { if (!bandRow(b)) return; band = b; store.set('bmBand', b); ppk = store.get('bmZoom.' + b, b === '2m' || b === '70cm' ? 0.5 : b === '6m' ? 1 : b === 'QO100' ? 2 : 4); qoRun(); draw(scroll); }
   function draw(scroll) {
     btns.forEach((x) => x.classList.toggle('on', x.dataset.b === band));
     const r = bandRow(band); if (!r) { box.replaceChildren(el('div', { class: 'hint', style: 'padding:10px' }, 'Bande inconnue.')); return; }
     const lo = +r[1], hi = +r[2], now = Date.now(), q = curQrg();
     // le dernier spot de chaque indicatif dans la bande et l'âge choisi
-    const m = new Map(); for (const s of spots) if (s.qrg >= lo && s.qrg <= hi && now - (s.at || now) <= maxAge * 60e3) m.set(s.call, s);
+    const m = new Map(); for (const s0 of band === 'QO100' ? [...qoSpots, ...spots] : spots) { const s = band === 'QO100' && s0.qrg > 10000000 ? { ...s0, qrg: qoUp(s0.qrg) } : s0; if (s.qrg >= lo && s.qrg <= hi && now - (s.at || now) <= maxAge * 60e3) m.set(s.call, s); }
     const list = [...m.values()].sort((x, y) => x.qrg - y.qrg);
     const TOP = 12, H = Math.max(200, Math.round((hi - lo) * ppk)) + TOP * 2, yOf = (f) => TOP + (f - lo) * ppk, X0 = 62, LBL = 92, LH = 15;
     // étiquettes : à la hauteur de leur fréquence, poussées vers le bas si elles se chevauchent (trait de rappel)
@@ -2795,9 +2806,9 @@ async function winBandMap() {
     if (q >= lo && q <= hi) { const y = yOf(q); svg.append(S2('path', { d: `M${X0 - 30},${y - 5} L${X0 - 18},${y - 5} L${X0 - 18},${y - 9} L${X0 - 8},${y} L${X0 - 18},${y + 9} L${X0 - 18},${y + 5} L${X0 - 30},${y + 5} Z`, class: 'bmarrow' }, S2('title', {}, `QRG courante : ${q} kHz`))); }
     svg.append(S2('text', { x: 6, y: Hall - 6, class: 'bmkhz' }, 'kHz'));
     const keep = box.scrollTop; box.replaceChildren(svg);
-    const w = wins.get(id); if (w) w.setTitle(`${String(q.toFixed ? q.toFixed(2) : q).replace('.', ',')} DXCC — Carte de bande ${band}`);
+    const w = wins.get(id); if (w) w.setTitle(`${String(q.toFixed ? q.toFixed(2) : q).replace('.', ',')} DXCC — Carte de bande ${band === 'QO100' ? 'QO-100' : band}`);
     if (scroll) box.scrollTop = Math.max(0, (q >= lo && q <= hi ? yOf(q) : TOP) - box.clientHeight / 3); else box.scrollTop = keep;
-    st.textContent = `${list.length} spot${list.length > 1 ? 's' : ''} sur ${band} (${maxAge} min)`;
+    st.textContent = `${list.length} spot${list.length > 1 ? 's' : ''} sur ${band === 'QO100' ? 'QO-100 (' + TR_('montante') + ' 2400,000–2400,500 MHz, DX-Cluster + skimmer OK1CDJ)' : band} (${maxAge} min)`;
   }
   const zoom = (k) => { const r = bandRow(band); if (!r) return; const center = (box.scrollTop + box.clientHeight / 2 - 12) / ppk + +r[1];
     ppk = Math.min(40, Math.max(0.02, ppk * k)); store.set('bmZoom.' + band, ppk); draw(false); box.scrollTop = Math.max(0, (center - r[1]) * ppk + 12 - box.clientHeight / 2); };
@@ -2806,11 +2817,11 @@ async function winBandMap() {
       el('button', { title: 'Paramètres du DX-Cluster', onclick: () => winClusterConf() }, '⚙')), box, st), { w: 330, h: Math.min(760, $('#desk').clientHeight - 20), x: Math.max(0, $('#desk').clientWidth - 350), y: 4 });
   { let rt = null; new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => draw(false), 80); }).observe(box); }
   box.addEventListener('wheel', (e) => { if (e.ctrlKey) { e.preventDefault(); zoom(e.deltaY < 0 ? 1.25 : 0.8); } }, { passive: false });
-  const sub = (ev, d) => { if (ev === 'spot') { spots.push(d); if (spots.length > 3000) spots.splice(0, spots.length - 3000); if (d.band === band || (bandRow(band) && d.qrg >= bandRow(band)[1] && d.qrg <= bandRow(band)[2])) draw(false); } };
+  const sub = (ev, d) => { if (ev === 'spot') { spots.push(d); if (spots.length > 3000) spots.splice(0, spots.length - 3000); if (d.band === band || (bandRow(band) && qoUp(d.qrg) >= bandRow(band)[1] && qoUp(d.qrg) <= bandRow(band)[2])) draw(false); } };
   const tick = setInterval(() => draw(false), 60e3);
-  wins.get(id).onclose = () => { clusterUnsub(sub); clearInterval(tick); };
+  wins.get(id).onclose = () => { clusterUnsub(sub); clearInterval(tick); clearInterval(qoT); };
   try { const r = await api('/api/cluster/spots?n=2000'); spots = r.spots; if (!r.spots.length) st.textContent = 'Aucun spot : le DX-Cluster est-il configuré (⚙) ?'; } catch (_) {}
-  draw(true); clusterSubs.add(sub); clusterStream();
+  qoRun(); draw(true); clusterSubs.add(sub); clusterStream();
 }
 // Affiche › Messages DX-Cluster (Ctrl+D) : « Messages DX DXCluster »
 let clusterES = null; const clusterSubs = new Set();
@@ -7978,6 +7989,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.28'),
+    el('ul', {}, ['Carte de bande : bouton QO-100 — échelle de la fréquence montante 2400,000–2400,500 MHz, spots du DX-Cluster (ceux donnés en 10 489 MHz sont convertis) et du skimmer QO-100 de OK1CDJ (relu toutes les 30 s). Quand le poste est sur l’IF de la montée (432,500–433,000 MHz, ou la plage cochée dans Outils › QO-100 : fréquence IF), la QRG est montrée en 2400 MHz (432,540 → 2400,040) et la carte s’ouvre directement sur QO-100.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.27'),
     el('ul', {}, ['Statistiques de membres (DIG, AGCW, 10-10…) : un QSO sans numéro de membre enregistré prend celui de son indicatif dans la liste des membres (aussi DL3JR/P → DL3JR), comme Swisslog 5 — les nouveaux membres d’une liste mise à jour sont donc comptés.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.26'),
