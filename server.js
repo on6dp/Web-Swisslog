@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '4.21'; // à augmenter à chaque mise à jour publiée
+const VERSION = '4.22'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-18'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -2276,13 +2276,18 @@ function wsjtResolve(raw) {
   else if (/^C:\\Users\\(…|\.\.\.|<[^>]*>)\\/i.test(s)) cands = users().map((u) => s.replace(/^C:\\Users\\(…|\.\.\.|<[^>]*>)/i, u));
   return cands.filter((d) => { try { return fs.statSync(d).isDirectory(); } catch (_) { return false; } });
 }
-// DOK : valeurs acceptées (liste INF_DOK de la base de statistiques ; « DL », « NM », « 0 »… refusés) et stations allemandes
-const DOKMDB = new Map();
-let DOKSET = null, DOKSET_AT = 0;
-function dokOk(v) { v = String(v || '').trim().toUpperCase(); if (!v || /^(DL|NM|0|-|\?)$/.test(v) || !/^[A-Z0-9]{1,10}$/.test(v)) return '';
-  if (!DOKSET || Date.now() - DOKSET_AT > 3600e3) { DOKSET_AT = Date.now(); try { const t = sdbOpen().prepare('SELECT DOK FROM INF_DOK').all(); DOKSET = t.length > 100 ? new Set(t.map((r) => String(r.DOK || '').trim().toUpperCase())) : null; } catch (_) { DOKSET = null; } }
-  return !DOKSET || DOKSET.has(v) ? v : ''; }
-function dokIsDL(q) { if (+q.dxcc === 230) return true; if (q.dxcc) return false; if (/german/i.test(q.country || '')) return true; const e = lookupCty(q.call); return !!(e && e.pfx === 'DL'); }
+// références de diplômes reprises d'une base Swisslog 5 ou d'un autre carnet (Outils › Reprendre DOK / JCC / JCG) :
+// champ du carnet, champ Swisslog (PQTH), liste officielle (base de statistiques) et pays concernés
+const REFK = {
+  dok: { label: 'DOK', x: 'cnty', mdb: 'P_SUB_REGION', inf: ['INF_DOK', 'DOK'], dxcc: [230], pfx: ['DL'], re: /german/i, bad: /^(DL|NM|0|-|\?)$/ },
+  jcc: { label: 'JCC', x: 'cnty', mdb: 'P_SUB_REGION', inf: ['INF_JCC', 'JCC'], dxcc: [339], pfx: ['JA'], re: /^japan/i, bad: /^(JA|0|-|\?)$/ },
+  jcg: { label: 'JCG', x: 'app_swisslog_p_dipl_2', mdb: 'P_DIPL_2', inf: ['INF_JCG', 'JCG'], dxcc: [339, 192, 177], pfx: ['JA', 'JD1/O', 'JD1/M', 'JD/O', 'JD/M'], re: /^japan|ogasawara|minami/i, bad: /^(JA|0|-|\?)$/ },
+};
+const REFMDB = new Map(), REFSET = new Map();
+function refOk(k, v) { const K = REFK[k]; v = String(v || '').trim().toUpperCase(); if (!v || K.bad.test(v) || !/^[A-Z0-9]{1,10}$/.test(v)) return '';
+  let c = REFSET.get(k); if (!c || Date.now() - c.at > 3600e3) { c = { at: Date.now(), set: null }; try { const t = sdbOpen().prepare(`SELECT [${K.inf[1]}] v FROM [${K.inf[0]}]`).all(); if (t.length > 100) c.set = new Set(t.map((r) => String(r.v || '').trim().toUpperCase())); } catch (_) {} REFSET.set(k, c); }
+  return !c.set || c.set.has(v) ? v : ''; }
+function refCountry(k, q) { const K = REFK[k]; if (q.dxcc && K.dxcc.includes(+q.dxcc)) return true; if (q.dxcc) return false; if (K.re.test(q.country || '')) return true; const e = lookupCty(q.call); return !!(e && K.pfx.includes(e.pfx)); }
 const PRES = require('./lib/presentation'); let PRES_DL = null, QO100SK = { at: 0, list: [] };
 const server = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
@@ -4152,53 +4157,35 @@ const server = http.createServer(async (req, res) => {
       }); return send(res, 200, { id: j.id }); } catch (e) { return send(res, 409, { error: e.message }); }
     }
     // Outils › Compléter nom et QTH par le CallBook : QSO récents du carnet ouvert sans nom ou sans QTH, mis dans la file du complément automatique
-    // Outils › Compléter les DOK : QSO allemands du carnet ouvert sans DOK (sous-région, statistique DOK) ← DOK connu pour le même indicatif
-    // dans un autre carnet (ex. le log ON6DP repris de Swisslog 5) ou dans ce carnet ; dry = compte seulement
-    // Outils › Synchronisation LOTW › Configuration : dossier TrustedQSL de l'utilisateur sur le log en ligne (certificats, clés, lieux de station),
-    // envoyé en .zip depuis son PC (%APPDATA%\TrustedQSL) ; gardé dans ses données (mode 700 / 600), jamais renvoyé au navigateur
-    if (p === '/api/lotw/tqsl' && req.method === 'GET') { const d = path.join(DATA, 'tqsl'); let loc = [], certs = 0, ex = fs.existsSync(d);
-      if (ex) { try { loc = [...fs.readFileSync(path.join(d, 'station_data'), 'utf8').matchAll(/<StationData\s+name="([^"]*)"/gi)].map((m) => m[1]); } catch (_) {} try { certs = fs.readdirSync(path.join(d, 'keys')).length; } catch (_) {} }
-      return send(res, 200, { exists: ex, locations: loc, keys: certs, winpc: !!WINPC }); }
-    if (p === '/api/lotw/tqsl' && req.method === 'POST') { if (WINPC) return send(res, 400, { error: 'Sur le PC, TQSL utilise directement son dossier TrustedQSL.' });
-      const buf = await readBody(req, 20e6); let files; try { files = require('./lib/zip').unzipAll(buf, 50e6); } catch (e) { return send(res, 400, { error: e.message }); }
-      // dossier racine éventuel (« TrustedQSL/… ») retiré ; seuls les fichiers de TQSL sont gardés
-      const sd = files.find((f) => /(^|\/)station_data$/i.test(f.name)); if (!sd) return send(res, 400, { error: 'Ce .zip ne contient pas station_data : zippez le contenu du dossier TrustedQSL de votre PC (%APPDATA%\\TrustedQSL).' });
-      const root = sd.name.slice(0, sd.name.length - 'station_data'.length), keep = [];
-      for (const f of files) { if (!f.name.startsWith(root)) continue; const rel = f.name.slice(root.length); if (!rel || rel.split('/').some((x) => x === '..' || x === '' || x.startsWith('.'))) continue;
-        if (!/^(station_data|config\.xml|tqslconfig\.xml|tqsl\.ini|(certs|keys)\/[^/]+(\/[^/]+)?)$/i.test(rel)) continue; keep.push([rel, f.data]); }
-      if (!keep.some(([r]) => /^keys\//i.test(r))) return send(res, 400, { error: 'Ce .zip ne contient pas le dossier keys (clé privée de votre certificat LoTW) : zippez tout le contenu de TrustedQSL.' });
-      const d = path.join(DATA, 'tqsl'), tmp = d + '.new-' + Date.now(); fs.mkdirSync(tmp, { recursive: true, mode: 0o700 });
-      for (const [rel, data] of keep) { const f = path.join(tmp, ...rel.split('/')); fs.mkdirSync(path.dirname(f), { recursive: true, mode: 0o700 }); fs.writeFileSync(f, data, { mode: 0o600 }); }
-      if (fs.existsSync(d)) fs.renameSync(d, d + '.ancien-' + new Date().toISOString().slice(0, 10) + '-' + Date.now()); fs.renameSync(tmp, d);
-      const loc = [...sd.data.toString('utf8').matchAll(/<StationData\s+name="([^"]*)"/gi)].map((m) => m[1]);
-      return send(res, 200, { ok: true, files: keep.length, locations: loc }); }
-    // Outils › Compléter les DOK : QSO allemands du carnet ouvert sans DOK (sous-région, statistique DOK) ← DOK connu pour le même indicatif
-    // dans un autre carnet (ex. le log ON6DP repris de Swisslog 5), dans ce carnet, ou dans une base Swisslog 5 (.mdb, P_SUB_REGION) envoyée ; dry = compte seulement
-    if (p === '/api/dok-fill' && req.method === 'POST') { if (!db) return send(res, 409, { error: 'Ouvrez d’abord un carnet' });
-      const b = JSON.parse((await readBody(req, 2000)).toString('utf8') || '{}');
+    // Outils › Reprendre DOK / JCC / JCG : QSO (allemands ou japonais) du carnet ouvert sans cette référence ← valeur connue pour le même indicatif
+    // dans un autre carnet, dans ce carnet, ou dans une base Swisslog 5 (.mdb) envoyée (au même jour si possible) ; dry = compte seulement
+    if (p === '/api/ref-fill' && req.method === 'POST') { if (!db) return send(res, 409, { error: 'Ouvrez d’abord un carnet' });
+      const b = JSON.parse((await readBody(req, 2000)).toString('utf8') || '{}'), k = REFK[b.kind] ? b.kind : 'dok', K = REFK[k], J = `$.${K.x}`;
       let src;
-      if (b.mdb) { const m = DOKMDB.get(String(b.mdb)); if (!m) return send(res, 404, { error: 'base Swisslog expirée : renvoyez le fichier .mdb' }); src = m; }
+      if (b.mdb) { const m = REFMDB.get(String(b.mdb)); if (!m) return send(res, 404, { error: 'base Swisslog expirée : renvoyez le fichier .mdb' }); src = { name: m.name, call: m.call[k], exact: m.exact[k] }; }
       else { const from = String(b.from || dbName); if (!NAME_RE.test(from) || !fs.existsSync(dbFile(from))) return send(res, 404, { error: 'carnet introuvable : ' + from });
         const S = from === dbName ? db : new DatabaseSync(dbFile(from), { readOnly: true }), call = new Map(), exact = new Map();
-        try { for (const r of S.prepare("SELECT call, qso_date, dxcc, country, json_extract(extra, '$.cnty') d FROM qso WHERE IFNULL(json_extract(extra, '$.cnty'), '') <> '' ORDER BY qso_date, time_on").all()) { const d = dokOk(r.d); if (d && dokIsDL(r)) { const c = String(r.call).toUpperCase(); call.set(c, d); exact.set(c + '|' + String(r.qso_date).slice(0, 10), d); } } }
+        try { for (const r of S.prepare(`SELECT call, qso_date, dxcc, country, json_extract(extra, '${J}') d FROM qso WHERE IFNULL(json_extract(extra, '${J}'), '') <> '' ORDER BY qso_date, time_on`).all()) { const d = refOk(k, r.d); if (d && refCountry(k, r)) { const c = String(r.call).toUpperCase(); call.set(c, d); exact.set(c + '|' + String(r.qso_date).slice(0, 10), d); } } }
         finally { if (S !== db) try { S.close(); } catch (_) {} }
         src = { name: from, call, exact }; }
       const todo = []; let byDate = 0;
-      for (const q of db.prepare("SELECT id, call, qso_date, dxcc, country, extra FROM qso WHERE IFNULL(json_extract(extra, '$.cnty'), '') = ''").all()) { if (!dokIsDL(q)) continue; const c = String(q.call).toUpperCase();
+      for (const q of db.prepare(`SELECT id, call, qso_date, dxcc, country, extra FROM qso WHERE IFNULL(json_extract(extra, '${J}'), '') = ''`).all()) { if (!refCountry(k, q)) continue; const c = String(q.call).toUpperCase();
         const e = src.exact.get(c + '|' + String(q.qso_date).slice(0, 10)), d = e || src.call.get(c); if (d) { if (e) byDate++; todo.push([q.id, d, q.extra]); } }
-      if (!b.dry && todo.length) { const up = db.prepare('UPDATE qso SET extra = ? WHERE id = ?'); db.exec('BEGIN'); try { for (const [id, d, ex] of todo) { let x = {}; try { x = JSON.parse(ex || '{}') || {}; } catch (_) {} x.cnty = d; up.run(JSON.stringify(x), id); } db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); return send(res, 500, { error: e.message }); } }
-      return send(res, 200, { from: src.name, carnet: dbName, known: src.call.size, n: todo.length, byDate, done: !b.dry, sample: todo.slice(0, 8).map(([id, d]) => { const q = db.prepare('SELECT call, qso_date FROM qso WHERE id = ?').get(id); return `${q.call} ${q.qso_date} → ${d}`; }) }); }
-    // base Swisslog 5 (.mdb) envoyée pour ses DOK : convertie avec mdbtools (tables LOGBOOK + PQTH), gardée 1 heure en mémoire (indicatif → DOK)
-    if (p === '/api/dok-fill/mdb' && req.method === 'POST') { if (!mdbAvailable()) return send(res, 400, { error: MDB_MSG });
-      const buf = await readBody(req, 400 * 1024 * 1024), tmp = path.join(require('node:os').tmpdir(), 'swl-dok-' + Date.now()), f = tmp + '.mdb', o = tmp + '.sqlite';
+      if (!b.dry && todo.length) { const up = db.prepare('UPDATE qso SET extra = ? WHERE id = ?'); db.exec('BEGIN'); try { for (const [id, d, ex] of todo) { let x = {}; try { x = JSON.parse(ex || '{}') || {}; } catch (_) {} x[K.x] = d; up.run(JSON.stringify(x), id); } db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); return send(res, 500, { error: e.message }); } }
+      return send(res, 200, { kind: K.label, from: src.name, carnet: dbName, known: src.call.size, n: todo.length, byDate, done: !b.dry, sample: todo.slice(0, 8).map(([id, d]) => { const q = db.prepare('SELECT call, qso_date FROM qso WHERE id = ?').get(id); return `${q.call} ${q.qso_date} → ${d}`; }) }); }
+    // base Swisslog 5 (.mdb) envoyée : convertie avec mdbtools (LOGBOOK + PQTH), DOK / JCC / JCG gardés 1 heure en mémoire
+    if (p === '/api/ref-fill/mdb' && req.method === 'POST') { if (!mdbAvailable()) return send(res, 400, { error: MDB_MSG });
+      const buf = await readBody(req, 400 * 1024 * 1024), tmp = path.join(require('node:os').tmpdir(), 'swl-ref-' + Date.now()), f = tmp + '.mdb', o = tmp + '.sqlite';
       try { fs.writeFileSync(f, buf); await convertMdb(f, o, ['LOGBOOK', 'PQTH']); const S = new DatabaseSync(o, { readOnly: true });
         const T = new Map(S.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map((r) => [r.name.toUpperCase(), r.name])); if (!T.get('LOGBOOK') || !T.get('PQTH')) throw new Error('ce fichier n’est pas un carnet Swisslog (tables LOGBOOK / PQTH absentes)');
-        const pq = new Map(); for (const r of S.prepare(`SELECT P_QTHID, P_SUB_REGION FROM [${T.get('PQTH')}] WHERE IFNULL(P_SUB_REGION, '') <> ''`).iterate()) pq.set(r.P_QTHID, r.P_SUB_REGION);
-        const call = new Map(), exact = new Map(); let n = 0;
-        for (const r of S.prepare(`SELECT L_CALL, L_DATE, L_QTHID FROM [${T.get('LOGBOOK')}] ORDER BY L_DATE`).iterate()) { const d = dokOk(pq.get(r.L_QTHID)); if (!d) continue; const c = String(r.L_CALL || '').toUpperCase().trim(); if (!c || !dokIsDL({ call: c })) continue; n++; call.set(c, d); exact.set(c + '|' + String(r.L_DATE || '').slice(0, 10), d); }
+        const pc = new Set(S.prepare(`PRAGMA table_info([${T.get('PQTH')}])`).all().map((c) => c.name.toUpperCase())), pq = new Map();
+        const sel = ['P_QTHID', 'P_SUB_REGION', 'P_DIPL_2'].filter((c) => pc.has(c)); for (const r of S.prepare(`SELECT ${sel.join(', ')} FROM [${T.get('PQTH')}]`).iterate()) pq.set(r.P_QTHID, r);
+        const call = { dok: new Map(), jcc: new Map(), jcg: new Map() }, exact = { dok: new Map(), jcc: new Map(), jcg: new Map() }, cnt = { dok: 0, jcc: 0, jcg: 0 };
+        for (const r of S.prepare(`SELECT L_CALL, L_DATE, L_QTHID FROM [${T.get('LOGBOOK')}] ORDER BY L_DATE`).iterate()) { const p0 = pq.get(r.L_QTHID); if (!p0) continue; const c = String(r.L_CALL || '').toUpperCase().trim(); if (!c) continue;
+          for (const k of Object.keys(REFK)) { const d = refOk(k, p0[REFK[k].mdb]); if (!d || !refCountry(k, { call: c })) continue; cnt[k]++; call[k].set(c, d); exact[k].set(c + '|' + String(r.L_DATE || '').slice(0, 10), d); } }
         S.close(); const id = Math.random().toString(36).slice(2, 10), name = String(u.searchParams.get('name') || 'Swisslog .mdb').slice(0, 80);
-        DOKMDB.set(id, { name, call, exact }); setTimeout(() => DOKMDB.delete(id), 3600e3).unref();
-        return send(res, 200, { id, name, qsos: n, calls: call.size }); }
+        REFMDB.set(id, { name, call, exact }); setTimeout(() => REFMDB.delete(id), 3600e3).unref();
+        return send(res, 200, { id, name, qsos: cnt, calls: { dok: call.dok.size, jcc: call.jcc.size, jcg: call.jcg.size } }); }
       catch (e) { return send(res, 400, { error: e.message }); } finally { for (const x of [f, o]) try { fs.unlinkSync(x); } catch (_) {} } }
     if (p === '/api/cb-fill-recent' && req.method === 'POST') { if (!db) return send(res, 409, { error: 'Ouvrez d’abord un carnet' }); if (!qrz.ok) return send(res, 409, { error: 'CallBook : réglez d’abord QRZ.com, QRZCQ ou HamQTH dans Options › Callbook' });
       if (!(qrz.conf().copy || {}).auto) return send(res, 409, { error: 'Cochez d’abord la copie automatique des champs dans Options › Callbook (Instruction de copie des champs)' });

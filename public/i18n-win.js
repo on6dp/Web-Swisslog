@@ -2681,6 +2681,128 @@ Object.assign(I18N_WIN, {
   "op dezelfde dag gevonden"
  ]
 });
+Object.assign(I18N_WIN, {
+ "Reprendre DOK / JCC / JCG (Swisslog 5 ou autre carnet)…": [
+  "Take DOK / JCC / JCG (Swisslog 5 or another logbook)…",
+  "DOK / JCC / JCG übernehmen (Swisslog 5 oder anderes Logbuch)…",
+  "Tomar DOK / JCC / JCG (Swisslog 5 u otro libro)…",
+  "Riprendi DOK / JCC / JCG (Swisslog 5 o altro registro)…",
+  "Retomar DOK / JCC / JCG (Swisslog 5 ou outro diário)…",
+  "DOK / JCC / JCG overnemen (Swisslog 5 of ander logboek)…"
+ ],
+ "Reprendre DOK / JCC / JCG": [
+  "Take DOK / JCC / JCG",
+  "DOK / JCC / JCG übernehmen",
+  "Tomar DOK / JCC / JCG",
+  "Riprendi DOK / JCC / JCG",
+  "Retomar DOK / JCC / JCG",
+  "DOK / JCC / JCG overnemen"
+ ],
+ "stations allemandes": [
+  "German stations",
+  "deutsche Stationen",
+  "estaciones alemanas",
+  "stazioni tedesche",
+  "estações alemãs",
+  "Duitse stations"
+ ],
+ "stations japonaises (villes)": [
+  "Japanese stations (cities)",
+  "japanische Stationen (Städte)",
+  "estaciones japonesas (ciudades)",
+  "stazioni giapponesi (città)",
+  "estações japonesas (cidades)",
+  "Japanse stations (steden)"
+ ],
+ "stations japonaises (districts)": [
+  "Japanese stations (districts)",
+  "japanische Stationen (Bezirke)",
+  "estaciones japonesas (distritos)",
+  "stazioni giapponesi (distretti)",
+  "estações japonesas (distritos)",
+  "Japanse stations (districten)"
+ ],
+ "Indicatifs avec un": [
+  "Callsigns with a",
+  "Rufzeichen mit",
+  "Indicativos con",
+  "Nominativi con",
+  "Indicativos com",
+  "Roepnamen met een"
+ ],
+ "dans": [
+  "in",
+  "in",
+  "en",
+  "in",
+  "em",
+  "in"
+ ],
+ "QSO sans": [
+  "QSOs without",
+  "QSOs ohne",
+  "QSO sin",
+  "QSO senza",
+  "QSO sem",
+  "QSO’s zonder"
+ ],
+ "qui peuvent être complétés": [
+  "that can be filled in",
+  "die ergänzt werden können",
+  "que se pueden completar",
+  "che si possono completare",
+  "que podem ser completados",
+  "die aangevuld kunnen worden"
+ ],
+ "complétés avec leur": [
+  "filled in with their",
+  "ergänzt mit ihrem",
+  "completados con su",
+  "completati con il loro",
+  "completados com o seu",
+  "aangevuld met hun"
+ ],
+ "dans le carnet": [
+  "in logbook",
+  "im Logbuch",
+  "en el libro",
+  "nel registro",
+  "no diário",
+  "in logboek"
+ ],
+ "Référence": [
+  "Reference",
+  "Referenz",
+  "Referencia",
+  "Riferimento",
+  "Referência",
+  "Referentie"
+ ],
+ "Reprendre depuis": [
+  "Take from",
+  "Übernehmen aus",
+  "Tomar de",
+  "Riprendi da",
+  "Retomar de",
+  "Overnemen uit"
+ ],
+ "Prendre les références dans une base Swisslog 5 (.mdb), ex. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB": [
+  "Take the references from a Swisslog 5 database (.mdb), e.g. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB",
+  "Referenzen aus einer Swisslog-5-Datenbank (.mdb) nehmen, z. B. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB",
+  "Tomar las referencias de una base Swisslog 5 (.mdb), p. ej. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB",
+  "Prendere i riferimenti da un database Swisslog 5 (.mdb), es. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB",
+  "Tirar as referências de uma base Swisslog 5 (.mdb), ex. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB",
+  "Referenties nemen uit een Swisslog 5-database (.mdb), bv. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB"
+ ],
+ "Pour chaque QSO du carnet ouvert qui n’a pas la référence choisie, la valeur connue pour le même indicatif est recopiée depuis la base Swisslog 5 (même jour si possible) ou depuis le carnet choisi. Seules les valeurs de la liste officielle (DOK, JCC, JCG) sont reprises ; les QSO qui en ont déjà une ne sont pas touchés. Ensuite : Affiche › Statistique.": [
+  "For each QSO of the open logbook without the chosen reference, the value known for the same callsign is copied from the Swisslog 5 database (same day when possible) or from the chosen logbook. Only values from the official list (DOK, JCC, JCG) are taken; QSOs that already have one are not touched. Then: View › Statistics.",
+  "Für jedes QSO des geöffneten Logbuchs ohne die gewählte Referenz wird der für dasselbe Rufzeichen bekannte Wert aus der Swisslog-5-Datenbank (möglichst vom selben Tag) oder aus dem gewählten Logbuch übernommen. Nur Werte der offiziellen Liste (DOK, JCC, JCG); QSOs mit Wert bleiben unverändert. Danach: Anzeige › Statistik.",
+  "Para cada QSO del libro abierto sin la referencia elegida, se copia el valor conocido para el mismo indicativo desde la base Swisslog 5 (mismo día si es posible) o desde el libro elegido. Solo se toman valores de la lista oficial (DOK, JCC, JCG); los QSO que ya tienen uno no se tocan. Después: Ver › Estadística.",
+  "Per ogni QSO del registro aperto senza il riferimento scelto, il valore noto per lo stesso nominativo viene copiato dal database Swisslog 5 (stesso giorno se possibile) o dal registro scelto. Solo i valori dell’elenco ufficiale (DOK, JCC, JCG); i QSO che ne hanno già uno non vengono toccati. Poi: Mostra › Statistica.",
+  "Para cada QSO do diário aberto sem a referência escolhida, o valor conhecido para o mesmo indicativo é copiado da base Swisslog 5 (mesmo dia se possível) ou do diário escolhido. Só valores da lista oficial (DOK, JCC, JCG); os QSO que já têm um não são alterados. Depois: Mostrar › Estatística.",
+  "Voor elk QSO van het geopende logboek zonder de gekozen referentie wordt de waarde die voor dezelfde roepnaam bekend is overgenomen uit de Swisslog 5-database (zelfde dag indien mogelijk) of uit het gekozen logboek. Alleen waarden uit de officiële lijst (DOK, JCC, JCG); QSO’s die er al een hebben blijven ongewijzigd. Daarna: Toon › Statistiek."
+ ]
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire

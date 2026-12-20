@@ -342,7 +342,7 @@ const MENUS = () => ({
     ['Export de log vers WSJT-X/JTDX', () => winWsjtExport()], SEP,
     ['Compléter les QSO QO-100 (QRG ≥ 2 400 000 : SAT / QO-100)', () => fixQo100()],
     ['Compléter nom et QTH par le CallBook (QSO des 30 derniers jours)', async () => { try { const r = await jpost('/api/cb-fill-recent', {}); infoWin(`${r.carnet} : ${r.n} ${TR_('QSO sans nom ou sans QTH vont être complétés par le CallBook, un indicatif à la fois (quelques secondes chacun).')}`); } catch (e) { alertWin(e.message); } }],
-    ['Compléter les DOK (stations allemandes) depuis un carnet…', () => winDokFill()],
+    ['Reprendre DOK / JCC / JCG (Swisslog 5 ou autre carnet)…', () => winRefFill()],
     ['QO-100 : fréquence IF du transverter → fréquence montante…', () => winQoIf()],
     ['QO-100 Dx Club', null, { sub: [['Télécharger le log', () => winUploadLog('qo100')], ['Exporter un fichier ADIF pour QO-100 Dx Club…', () => winQo100Export()]] }], SEP,
     ['Définit les groupes de QSOs', () => winGroups('define')], SEP,
@@ -4252,25 +4252,29 @@ function qsoForm(mode, data = {}) {
 function qsoBody(Q, buttons, menuItems) {
   return el('div', { class: 'qsobody' }, Q.fmenu(menuItems), Q.head, Q.prop, Q.pane, Q.tabs, el('div', { class: 'wbtns qbtns' }, ...buttons));
 }
-// Outils › Compléter les DOK : DOK repris, indicatif par indicatif, d'un carnet (ex. le log ON6DP de Swisslog 5) pour les QSO allemands qui n'en ont pas
-async function winDokFill() {
-  const id = 'dokfill'; if (wins.has(id)) return; let L = []; try { L = (await api('/api/dbs')).list.map((x) => x.name); } catch (_) {}
+// Outils › Reprendre DOK / JCC / JCG : références de diplômes (allemandes, japonaises) reprises, indicatif par indicatif, d'une base Swisslog 5 (.mdb)
+// ou d'un carnet (ex. ON6DP), pour les QSO du carnet ouvert qui ne les ont pas
+async function winRefFill() {
+  const id = 'reffill'; if (wins.has(id)) return; let L = []; try { L = (await api('/api/dbs')).list.map((x) => x.name); } catch (_) {}
   const cur = S.info && S.info.db, sel = el('select', {}, ...L.map((n) => el('option', { value: n, selected: n === (L.includes('ON6DP') ? 'ON6DP' : cur) }, n)));
+  const kind = el('select', {}, el('option', { value: 'dok' }, 'DOK — ' + TR_('stations allemandes')), el('option', { value: 'jcc' }, 'JCC — ' + TR_('stations japonaises (villes)')), el('option', { value: 'jcg' }, 'JCG — ' + TR_('stations japonaises (districts)')));
   const res = el('div', { class: 'gmsg', style: 'white-space:pre-wrap;min-height:60px' }), go = el('button', { class: 'ok', disabled: true }, '✓ ' + TR_('Compléter'));
+  const srcB = () => (sel.value.startsWith('mdb:') ? { mdb: sel.value.slice(4) } : { from: sel.value });
   const look = async () => { res.textContent = '…'; go.disabled = true;
-    const srcB = () => (sel.value.startsWith('mdb:') ? { mdb: sel.value.slice(4) } : { from: sel.value });
-    try { const r = await jpost('/api/dok-fill', { ...srcB(), dry: true }); res.textContent = `${TR_('Carnet ouvert')} : ${r.carnet}\n${TR_('Indicatifs allemands avec un DOK dans')} ${r.from} : ${r.known}\n${TR_('QSO sans DOK qui peuvent être complétés')} : ${r.n}${r.byDate ? ` (${r.byDate} ${TR_('retrouvés au même jour')})` : ''}` + (r.sample.length ? '\n\n' + r.sample.join('\n') + (r.n > r.sample.length ? '\n…' : '') : ''); go.disabled = !r.n; }
+    try { const r = await jpost('/api/ref-fill', { kind: kind.value, ...srcB(), dry: true }); res.textContent = `${TR_('Carnet ouvert')} : ${r.carnet}\n${TR_('Indicatifs avec un')} ${r.kind} ${TR_('dans')} ${r.from} : ${r.known}\n${TR_('QSO sans')} ${r.kind} ${TR_('qui peuvent être complétés')} : ${r.n}${r.byDate ? ` (${r.byDate} ${TR_('retrouvés au même jour')})` : ''}` + (r.sample.length ? '\n\n' + r.sample.join('\n') + (r.n > r.sample.length ? '\n…' : '') : ''); go.disabled = !r.n; }
     catch (e) { res.textContent = 'Erreur : ' + e.message; } };
-  go.onclick = async () => { go.disabled = true; try { const r = await jpost('/api/dok-fill', sel.value.startsWith('mdb:') ? { mdb: sel.value.slice(4) } : { from: sel.value }); res.textContent = `✔ ${r.n} ${TR_('QSO complétés avec leur DOK dans le carnet')} ${r.carnet}.`; S.page = 0; load(); } catch (e) { res.textContent = 'Erreur : ' + e.message; } };
-  sel.onchange = look;
-  // base Swisslog 5 (.mdb) comme source : envoyée au serveur, lue avec mdbtools (DOK = P_SUB_REGION du QTH du correspondant)
-  let MDB = null; const mIn = el('input', { type: 'file', accept: '.mdb,.MDB', style: 'display:none' });
+  go.onclick = async () => { go.disabled = true; try { const r = await jpost('/api/ref-fill', { kind: kind.value, ...srcB() }); res.textContent = `✔ ${r.n} QSO ${TR_('complétés avec leur')} ${r.kind} ${TR_('dans le carnet')} ${r.carnet}.`; S.page = 0; load(); } catch (e) { res.textContent = 'Erreur : ' + e.message; } };
+  sel.onchange = look; kind.onchange = look;
+  // base Swisslog 5 (.mdb) : envoyée au serveur, lue avec mdbtools (DOK / JCC = P_SUB_REGION, JCG = P_DIPL_2 du QTH du correspondant)
+  const mIn = el('input', { type: 'file', accept: '.mdb,.MDB', style: 'display:none' });
   mIn.onchange = async () => { const f = mIn.files[0]; if (!f) return; res.textContent = TR_('Envoi et lecture de la base Swisslog…') + ` (${(f.size / 1048576).toFixed(0)} Mo)`; go.disabled = true;
-    try { const r = await fetch('/api/dok-fill/mdb?name=' + encodeURIComponent(f.name), { method: 'POST', body: f }); const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status);
-      MDB = j.id; sel.append(el('option', { value: 'mdb:' + j.id, selected: true }, '📂 ' + f.name)); look(); } catch (e) { res.textContent = TR_('Erreur : ') + e.message; } mIn.value = ''; };
-  makeWin(id, TR_('Compléter les DOK (stations allemandes)'), el('div', { class: 'qsw' },
-    el('p', { class: 'hint' }, TR_('Pour chaque QSO allemand du carnet ouvert qui n’a pas de DOK, le DOK connu pour le même indicatif dans le carnet choisi est recopié (le plus récent ; « DL », « NM », « 0 » et les DOK absents de la liste DOK sont ignorés). Les QSO qui ont déjà un DOK ne sont pas touchés. Ensuite : Affiche › Statistique › DOK.')),
-    el('label', { class: 'fld' }, el('b', {}, TR_('Reprendre les DOK du carnet') + ' : '), sel, ' ', el('button', { title: TR_('Prendre les DOK dans une base Swisslog 5 (.mdb), ex. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB'), onclick: () => mIn.click() }, '📂 ' + TR_('Base Swisslog 5 (.mdb)…')), mIn), res, el('div', { class: 'wbtns' }, go, el('button', { onclick: () => closeWin(id) }, TR_('Fermer')))), { w: 620, x: 260, y: 120 });
+    try { const r = await fetch('/api/ref-fill/mdb?name=' + encodeURIComponent(f.name), { method: 'POST', body: f }); const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status);
+      sel.append(el('option', { value: 'mdb:' + j.id, selected: true }, '📂 ' + f.name)); look(); } catch (e) { res.textContent = TR_('Erreur : ') + e.message; } mIn.value = ''; };
+  makeWin(id, TR_('Reprendre DOK / JCC / JCG'), el('div', { class: 'qsw' },
+    el('p', { class: 'hint' }, TR_('Pour chaque QSO du carnet ouvert qui n’a pas la référence choisie, la valeur connue pour le même indicatif est recopiée depuis la base Swisslog 5 (même jour si possible) ou depuis le carnet choisi. Seules les valeurs de la liste officielle (DOK, JCC, JCG) sont reprises ; les QSO qui en ont déjà une ne sont pas touchés. Ensuite : Affiche › Statistique.')),
+    el('label', { class: 'fld' }, el('b', {}, TR_('Référence') + ' : '), kind),
+    el('label', { class: 'fld' }, el('b', {}, TR_('Reprendre depuis') + ' : '), sel, ' ', el('button', { title: TR_('Prendre les références dans une base Swisslog 5 (.mdb), ex. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB'), onclick: () => mIn.click() }, '📂 ' + TR_('Base Swisslog 5 (.mdb)…')), mIn), res,
+    el('div', { class: 'wbtns' }, go, el('button', { onclick: () => closeWin(id) }, TR_('Fermer')))), { w: 660, x: 260, y: 120 });
   look();
 }
 function winAdd(pre) {
@@ -7959,6 +7963,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.22'),
+    el('ul', {}, ['Outils › Reprendre DOK / JCC / JCG (Swisslog 5 ou autre carnet)… remplace « Compléter les DOK » : choix de la référence (DOK allemands, JCC villes japonaises, JCG districts japonais) et de la source (base Swisslog 5 .mdb ou carnet) ; QSO du même jour d’abord, sinon par indicatif ; seules les valeurs des listes officielles INF_DOK / INF_JCC / INF_JCG ; aperçu avant de compléter.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.21'),
     el('ul', {}, ['Outils › Compléter les DOK : bouton « 📂 Base Swisslog 5 (.mdb)… » — la base Swisslog (ex. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB) est lue sur le log en ligne (mdbtools) et ses DOK repris : d’abord le QSO du même jour, sinon le DOK de l’indicatif ; aperçu avant de compléter. Carnet : LOTW_Statut affiche « Not Used » quand la case LOTW_RX est rouge (correspondant absent de la liste LoTW) ; rien n’est enregistré : dès que la station apparaît dans la liste LoTW (mise à jour chaque jour), la case et le statut redeviennent normaux.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.20'),
