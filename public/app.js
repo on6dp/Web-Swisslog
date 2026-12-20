@@ -7978,6 +7978,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.27'),
+    el('ul', {}, ['Statistiques de membres (DIG, AGCW, 10-10…) : un QSO sans numéro de membre enregistré prend celui de son indicatif dans la liste des membres (aussi DL3JR/P → DL3JR), comme Swisslog 5 — les nouveaux membres d’une liste mise à jour sont donc comptés.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.26'),
     el('ul', {}, ['Affiche › Statistique : une seule liste « Standard » ; les statistiques privées (DAI, DCS, DLI, DMI, ITA) y sont rangées par ordre alphabétique avec les autres (plus de groupe « Privé »).'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.25'),
