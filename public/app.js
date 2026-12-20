@@ -4265,7 +4265,17 @@ async function winRefFill() {
     try { const r = await jpost('/api/ref-fill', { kind: kind.value, ...srcB(), dry: true }); res.textContent = `${TR_('Carnet ouvert')} : ${r.carnet}\n${TR_('Indicatifs avec un')} ${r.kind} ${TR_('dans')} ${r.from} : ${r.known}\n${TR_('QSO sans')} ${r.kind} ${TR_('qui peuvent être complétés')} : ${r.n}${r.byDate ? ` (${r.byDate} ${TR_('retrouvés au même jour')})` : ''}` + (r.sample.length ? '\n\n' + r.sample.join('\n') + (r.n > r.sample.length ? '\n…' : '') : ''); go.disabled = !r.n; }
     catch (e) { res.textContent = 'Erreur : ' + e.message; } };
   go.onclick = async () => { go.disabled = true; try { const r = await jpost('/api/ref-fill', { kind: kind.value, ...srcB() }); res.textContent = `✔ ${r.n} QSO ${TR_('complétés avec leur')} ${r.kind} ${TR_('dans le carnet')} ${r.carnet}.`; S.page = 0; load(); } catch (e) { res.textContent = 'Erreur : ' + e.message; } };
-  sel.onchange = look; kind.onchange = look;
+  // uniformiser l'écriture (CO108 → DCI-CO108) : 1er clic = aperçu, 2e clic = appliquer
+  const NORMK = new Set(['dok', 'jcc', 'jcg', 'dme', 'dci', 'dfcf', 'arlhs']); let normArmed = false;
+  const norm = el('button', { title: TR_('Réécrit les références du carnet ouvert comme dans la liste officielle, ex. CO108 → DCI-CO108') }, '⇄ ' + TR_('Uniformiser l’écriture'));
+  const normReset = () => { normArmed = false; norm.textContent = '⇄ ' + TR_('Uniformiser l’écriture'); norm.disabled = !NORMK.has(kind.value); };
+  norm.onclick = async () => { norm.disabled = true;
+    try { const r = await jpost('/api/ref-norm', { kind: kind.value, dry: !normArmed });
+      if (r.done) { res.textContent = `✔ ${r.n} QSO : ${r.kind} ${TR_('réécrits comme dans la liste officielle')} (${r.carnet}).`; normReset(); S.page = 0; load(); return; }
+      res.textContent = `${TR_('Carnet ouvert')} : ${r.carnet}\n${r.kind} : ${r.n} ${TR_('QSO à réécrire comme dans la liste officielle')}` + (r.sample.length ? '\n\n' + r.sample.join('\n') + (r.n > r.sample.length ? '\n…' : '') : '') + (r.nUnknown ? `\n\n${TR_('Inconnues de la liste (laissées telles quelles)')} : ${r.nUnknown}\n${r.unknown.join(', ')}` : '');
+      if (r.n) { normArmed = true; norm.textContent = `✓ ${TR_('Uniformiser')} ${r.n} QSO`; } norm.disabled = !r.n; }
+    catch (e) { res.textContent = 'Erreur : ' + e.message; normReset(); } };
+  sel.onchange = look; kind.onchange = () => { normReset(); look(); };
   // base Swisslog 5 (.mdb) : envoyée au serveur, lue avec mdbtools (DOK / JCC = P_SUB_REGION, JCG = P_DIPL_2 du QTH du correspondant)
   const mIn = el('input', { type: 'file', accept: '.mdb,.MDB', style: 'display:none' });
   mIn.onchange = async () => { const f = mIn.files[0]; if (!f) return; res.textContent = TR_('Envoi et lecture de la base Swisslog…') + ` (${(f.size / 1048576).toFixed(0)} Mo)`; go.disabled = true;
@@ -4277,8 +4287,8 @@ async function winRefFill() {
     el('p', { class: 'hint' }, TR_('DCI, DLI, DFCF, ARLHS : la référence dépend du lieu d’activation, elle n’est donc reprise que pour le même QSO (même indicatif, même jour), jamais d’un autre QSO de la même station.')),
     el('label', { class: 'fld' }, el('b', {}, TR_('Référence') + ' : '), kind),
     el('label', { class: 'fld' }, el('b', {}, TR_('Reprendre depuis') + ' : '), sel, ' ', el('button', { title: TR_('Prendre les références dans une base Swisslog 5 (.mdb), ex. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB'), onclick: () => mIn.click() }, '📂 ' + TR_('Base Swisslog 5 (.mdb)…')), mIn), res,
-    el('div', { class: 'wbtns' }, go, el('button', { onclick: () => closeWin(id) }, TR_('Fermer')))), { w: 660, x: 260, y: 120 });
-  look();
+    el('div', { class: 'wbtns' }, go, norm, el('button', { onclick: () => closeWin(id) }, TR_('Fermer')))), { w: 660, x: 260, y: 120 });
+  normReset(); look();
 }
 function winAdd(pre) {
   // « Ajout de QSOs » ouverte en fenêtre autonome : le spot / l'indicatif lui est envoyé ; une autre fenêtre autonome (cluster, bandmap…) l'envoie à la fenêtre qui l'a
@@ -7966,6 +7976,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.25'),
+    el('ul', {}, ['Outils › Reprendre des références : bouton « ⇄ Uniformiser l’écriture » — réécrit les références du carnet comme dans la liste officielle (CO108 → DCI-CO108, ancienne référence AG-001 → DCI-AG001). Un 1er clic montre l’aperçu, un 2e clic applique. Swisslog 5 comptait CO108 et DCI-CO108 comme deux châteaux différents.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.24'),
     el('ul', {}, ['Outils › Reprendre des références : ajout du DME (communes espagnoles, code INE à 5 chiffres, champ P_DIPL_4 de Swisslog 5). Repris du même QSO d’abord, sinon de la même station fixe ; jamais par indicatif pour un /P ou /M.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.23'),

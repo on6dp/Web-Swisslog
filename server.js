@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '4.24'; // à augmenter à chaque mise à jour publiée
+const VERSION = '4.25'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-18'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -2285,10 +2285,10 @@ const REFK = {
   // DME : code INE à 5 chiffres de la commune espagnole ; par indicatif seulement pour une station fixe (sans « / »), un /P ou /M peut changer de commune
   dme: { label: 'DME', x: 'app_swisslog_p_dipl_4', mdb: 'P_DIPL_4', inf: ['INF_DME', 'REFERENCIA'], dxcc: [281, 21, 29, 32], pfx: ['EA', 'EA6', 'EA8', 'EA9'], re: /^spain|balearic|canary|ceuta/i, bad: /^(EA|0|-|\?)$/, fixe: true },
   // références d'activation (château, phare…) : propres à chaque QSO — reprises seulement pour le même QSO (indicatif + jour), jamais « par indicatif »
-  dci: { label: 'DCI', x: 'app_swisslog_p_dipl_2', mdb: 'P_DIPL_2', dxcc: [248, 225], pfx: ['I', 'IS'], re: /^italy|sardinia/i, bad: /^(I|IS|0|-|\?)$/, qso: true },
+  dci: { label: 'DCI', x: 'app_swisslog_p_dipl_2', mdb: 'P_DIPL_2', inf: ['INF_DCI', 'DCI'], dxcc: [248, 225], pfx: ['I', 'IS'], re: /^italy|sardinia/i, bad: /^(I|IS|0|-|\?)$/, qso: true },
   dli: { label: 'DLI', x: 'app_swisslog_p_dipl_13', mdb: 'P_DIPL_13', dxcc: [248], pfx: ['I'], re: /^italy/i, bad: /^(I|0|-|\?)$/, qso: true },
-  dfcf: { label: 'DFCF', x: 'app_swisslog_p_dipl_2', mdb: 'P_DIPL_2', dxcc: [227, 63, 79, 214], pfx: ['F', 'FY', 'FG', 'TK'], re: /^france|french guiana|guadeloupe|corsica/i, bad: /^(F|0|-|\?)$/, qso: true },
-  arlhs: { label: 'ARLHS', x: 'app_swisslog_p_dipl_11', mdb: 'P_DIPL_11', any: true, bad: /^(0|-|\?)$/, qso: true },
+  dfcf: { label: 'DFCF', x: 'app_swisslog_p_dipl_2', mdb: 'P_DIPL_2', inf: ['INF_DFCF', 'DFCF'], dxcc: [227, 63, 79, 214], pfx: ['F', 'FY', 'FG', 'TK'], re: /^france|french guiana|guadeloupe|corsica/i, bad: /^(F|0|-|\?)$/, qso: true },
+  arlhs: { label: 'ARLHS', x: 'app_swisslog_p_dipl_11', mdb: 'P_DIPL_11', inf: ['INF_ARLHS', 'ARLHSreference'], any: true, bad: /^(0|-|\?)$/, qso: true },
 };
 const REFMDB = new Map(), REFSET = new Map();
 function refOk(k, v) { const K = REFK[k]; v = String(v || '').trim().toUpperCase(); if (!v || K.bad.test(v)) return '';
@@ -4182,6 +4182,21 @@ const server = http.createServer(async (req, res) => {
         const e = src.exact.get(c + '|' + String(q.qso_date).slice(0, 10)), d = e || (K.qso || (K.fixe && c.includes('/')) ? '' : src.call.get(c)); if (d) { if (e) byDate++; todo.push([q.id, d, q.extra]); } }
       if (!b.dry && todo.length) { const up = db.prepare('UPDATE qso SET extra = ? WHERE id = ?'); db.exec('BEGIN'); try { for (const [id, d, ex] of todo) { let x = {}; try { x = JSON.parse(ex || '{}') || {}; } catch (_) {} x[K.x] = d; up.run(JSON.stringify(x), id); } db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); return send(res, 500, { error: e.message }); } }
       return send(res, 200, { kind: K.label, from: src.name, carnet: dbName, known: src.call.size, n: todo.length, byDate, done: !b.dry, sample: todo.slice(0, 8).map(([id, d]) => { const q = db.prepare('SELECT call, qso_date FROM qso WHERE id = ?').get(id); return `${q.call} ${q.qso_date} → ${d}`; }) }); }
+    // uniformiser l'écriture d'une référence d'après la liste officielle : CO108 → DCI-CO108, AG-001 (ancienne) → DCI-AG001, ala000 → ALA-000
+    if (p === '/api/ref-norm' && req.method === 'POST') { if (!db) return send(res, 409, { error: 'Ouvrez d’abord un carnet' });
+      const b = JSON.parse((await readBody(req, 2000)).toString('utf8') || '{}'), K = REFK[b.kind]; if (!K || !K.inf) return send(res, 400, { error: 'pas de liste officielle pour cette référence' });
+      const nz = (v) => String(v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, ''), z0 = (v) => '0:' + nz(v).replace(/(^|[A-Z])0+(?=\d)/g, '$1'), keys = new Set(), map = new Map();
+      const put1 = (a, k) => { if (!a || a === '0:') return; if (map.has(a) && map.get(a) !== k) map.set(a, null); else map.set(a, k); }, put = (a, k) => { put1(nz(a), k); put1(z0(a), k); }; // ITA-0174 ↔ ITA-174
+      let rows = []; try { rows = sdbOpen().prepare(`SELECT * FROM [${K.inf[0]}]`).all(); } catch (e) { return send(res, 400, { error: 'liste ' + K.inf[0] + ' introuvable' }); }
+      for (const r of rows) { const k = String(r[K.inf[1]] ?? '').trim().toUpperCase(); if (!k) continue; keys.add(k); }
+      for (const r of rows) { const k = String(r[K.inf[1]] ?? '').trim().toUpperCase(); if (!k) continue; put(k, k); const m = k.match(/^[A-Z]{2,6}[- ](.+)$/); if (m && !keys.has(m[1])) put(m[1], k);
+        for (const c of Object.keys(r)) if (/^(OLD|ANTIGUA|ALT|PREV|ANCIEN)/i.test(c) && r[c] !== null && String(r[c]).trim() && !keys.has(String(r[c]).trim().toUpperCase())) put(r[c], k); }
+      const J = `$.${K.x}`, todo = [], left = new Map();
+      for (const q of db.prepare(`SELECT id, call, qso_date, dxcc, country, extra, json_extract(extra, '${J}') v FROM qso WHERE IFNULL(json_extract(extra, '${J}'), '') <> ''`).all()) {
+        const v = String(q.v).trim(); if (keys.has(v)) continue; if (!refCountry(b.kind, q)) continue;
+        const k = map.get(nz(v)) || map.get(z0(v)); if (k) todo.push([q.id, k, q.extra, v, q.call, q.qso_date]); else left.set(v, (left.get(v) || 0) + 1); }
+      if (!b.dry && todo.length) { const up = db.prepare('UPDATE qso SET extra = ? WHERE id = ?'); db.exec('BEGIN'); try { for (const [id, k, ex] of todo) { let x = {}; try { x = JSON.parse(ex || '{}') || {}; } catch (_) {} x[K.x] = k; up.run(JSON.stringify(x), id); } db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); return send(res, 500, { error: e.message }); } }
+      return send(res, 200, { kind: K.label, carnet: dbName, n: todo.length, done: !b.dry, sample: todo.slice(0, 10).map((t) => `${t[4]} ${t[5]} : ${t[3]} → ${t[1]}`), unknown: [...left.keys()].slice(0, 15), nUnknown: left.size }); }
     // base Swisslog 5 (.mdb) envoyée : convertie avec mdbtools (LOGBOOK + PQTH), DOK / JCC / JCG gardés 1 heure en mémoire
     if (p === '/api/ref-fill/mdb' && req.method === 'POST') { if (!mdbAvailable()) return send(res, 400, { error: MDB_MSG });
       const buf = await readBody(req, 400 * 1024 * 1024), tmp = path.join(require('node:os').tmpdir(), 'swl-ref-' + Date.now()), f = tmp + '.mdb', o = tmp + '.sqlite';

@@ -2887,6 +2887,56 @@ Object.assign(I18N_WIN, {
   "DME: code van de Spaanse gemeente; per roepnaam alleen overgenomen voor een vast station (zonder /P, /M…)."
  ]
 });
+Object.assign(I18N_WIN, {
+ "Réécrit les références du carnet ouvert comme dans la liste officielle, ex. CO108 → DCI-CO108": [
+  "Rewrites the open logbook's references as in the official list, e.g. CO108 → DCI-CO108",
+  "Schreibt die Referenzen des offenen Logbuchs wie in der offiziellen Liste, z. B. CO108 → DCI-CO108",
+  "Reescribe las referencias del libro abierto como en la lista oficial, p. ej. CO108 → DCI-CO108",
+  "Riscrive i riferimenti del registro aperto come nella lista ufficiale, es. CO108 → DCI-CO108",
+  "Reescreve as referências do diário aberto como na lista oficial, ex. CO108 → DCI-CO108",
+  "Herschrijft de referenties van het open logboek zoals in de officiële lijst, bv. CO108 → DCI-CO108"
+ ],
+ "Uniformiser l’écriture": [
+  "Standardise spelling",
+  "Schreibweise vereinheitlichen",
+  "Unificar la escritura",
+  "Uniformare la scrittura",
+  "Uniformizar a escrita",
+  "Schrijfwijze gelijktrekken"
+ ],
+ "Uniformiser": [
+  "Standardise",
+  "Vereinheitlichen",
+  "Unificar",
+  "Uniformare",
+  "Uniformizar",
+  "Gelijktrekken"
+ ],
+ "réécrits comme dans la liste officielle": [
+  "rewritten as in the official list",
+  "wie in der offiziellen Liste umgeschrieben",
+  "reescritos como en la lista oficial",
+  "riscritti come nella lista ufficiale",
+  "reescritos como na lista oficial",
+  "herschreven zoals in de officiële lijst"
+ ],
+ "QSO à réécrire comme dans la liste officielle": [
+  "QSOs to rewrite as in the official list",
+  "QSOs, die wie in der offiziellen Liste umzuschreiben sind",
+  "QSO a reescribir como en la lista oficial",
+  "QSO da riscrivere come nella lista ufficiale",
+  "QSO a reescrever como na lista oficial",
+  "QSO's te herschrijven zoals in de officiële lijst"
+ ],
+ "Inconnues de la liste (laissées telles quelles)": [
+  "Not in the list (left as they are)",
+  "Nicht in der Liste (unverändert gelassen)",
+  "Desconocidas en la lista (se dejan igual)",
+  "Sconosciuti nella lista (lasciati così)",
+  "Desconhecidas na lista (deixadas como estão)",
+  "Onbekend in de lijst (ongewijzigd gelaten)"
+ ]
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire
