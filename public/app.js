@@ -6065,8 +6065,10 @@ async function winStatNew(classic) {
   const open = store.get('statOpen', { P: false, S: true });
   const item = (s) => el('div', { class: 'sti' + (s.name === curStat ? ' cur' : ''), role: 'option', tabindex: 0, onclick: () => { curStat = s.name; drawStats(); }, ondblclick: () => ok() },
     el('div', { class: 'stn' }, s.name), s.description ? el('div', { class: 'std' }, s.description) : '');
-  const grp = (k, t) => { const l = stats.filter((s) => (s.type === 'P' ? 'P' : 'S') === k); return [el('div', { class: 'stgrp', role: 'button', tabindex: 0, onclick: () => { open[k] = !open[k]; store.set('statOpen', open); drawStats(); } }, `${open[k] ? '⊟' : '⊞'} ${t} (${l.length})`), ...(open[k] ? l.map(item) : [])]; };
-  const drawStats = () => statList.replaceChildren(...grp('P', 'Privé'), ...grp('S', 'Standard'));
+  const grp = (k, t) => { const l = k === '*' ? stats : stats.filter((s) => (s.type === 'P' ? 'P' : 'S') === k); return [el('div', { class: 'stgrp', role: 'button', tabindex: 0, onclick: () => { open[k] = !open[k]; store.set('statOpen', open); drawStats(); } }, `${open[k] ? '⊟' : '⊞'} ${t} (${l.length})`), ...(open[k] ? l.map(item) : [])]; };
+  // une seule liste : les statistiques privées (DAI, DLI, ITA…) sont rangées avec les standard, par ordre alphabétique
+  if (open['*'] === undefined) open['*'] = true;
+  const drawStats = () => statList.replaceChildren(...grp('*', 'Standard'));
   const repList = el('div', { class: 'stlist small', role: 'listbox', 'aria-label': 'Sélectionner le rapport' });
   // les définitions de diplômes (avec une statistique : DIG, DFCF, IOTA, DXCC Full…) appartiennent à la fenêtre Diplômes, pas aux rapports de statistiques
   const drawReps = () => repList.replaceChildren(el('div', { class: 'stgrp' }, '⊟ Privé'), ...[...reps].filter((r) => !(r.repid && r.statid)).sort((x, y) => x.name.localeCompare(y.name, 'fr', { numeric: true })).map((r) => el('div', { class: 'sti' + (r === cur ? ' cur' : ''), role: 'option', tabindex: 0, onclick: () => { takeForm(); if (cur && !cur.name) reps = reps.filter((x) => x !== cur); cur = r; fill(); drawReps(); } }, r.name || '(sans nom)')));
@@ -7976,6 +7978,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.26'),
+    el('ul', {}, ['Affiche › Statistique : une seule liste « Standard » ; les statistiques privées (DAI, DCS, DLI, DMI, ITA) y sont rangées par ordre alphabétique avec les autres (plus de groupe « Privé »).'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.25'),
     el('ul', {}, ['Outils › Reprendre des références : bouton « ⇄ Uniformiser l’écriture » — réécrit les références du carnet comme dans la liste officielle (CO108 → DCI-CO108, ancienne référence AG-001 → DCI-AG001). Un 1er clic montre l’aperçu, un 2e clic applique. Swisslog 5 comptait CO108 et DCI-CO108 comme deux châteaux différents.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.24'),
