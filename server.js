@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '4.22'; // à augmenter à chaque mise à jour publiée
+const VERSION = '4.23'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-18'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -2282,12 +2282,19 @@ const REFK = {
   dok: { label: 'DOK', x: 'cnty', mdb: 'P_SUB_REGION', inf: ['INF_DOK', 'DOK'], dxcc: [230], pfx: ['DL'], re: /german/i, bad: /^(DL|NM|0|-|\?)$/ },
   jcc: { label: 'JCC', x: 'cnty', mdb: 'P_SUB_REGION', inf: ['INF_JCC', 'JCC'], dxcc: [339], pfx: ['JA'], re: /^japan/i, bad: /^(JA|0|-|\?)$/ },
   jcg: { label: 'JCG', x: 'app_swisslog_p_dipl_2', mdb: 'P_DIPL_2', inf: ['INF_JCG', 'JCG'], dxcc: [339, 192, 177], pfx: ['JA', 'JD1/O', 'JD1/M', 'JD/O', 'JD/M'], re: /^japan|ogasawara|minami/i, bad: /^(JA|0|-|\?)$/ },
+  // références d'activation (château, phare…) : propres à chaque QSO — reprises seulement pour le même QSO (indicatif + jour), jamais « par indicatif »
+  dci: { label: 'DCI', x: 'app_swisslog_p_dipl_2', mdb: 'P_DIPL_2', dxcc: [248, 225], pfx: ['I', 'IS'], re: /^italy|sardinia/i, bad: /^(I|IS|0|-|\?)$/, qso: true },
+  dli: { label: 'DLI', x: 'app_swisslog_p_dipl_13', mdb: 'P_DIPL_13', dxcc: [248], pfx: ['I'], re: /^italy/i, bad: /^(I|0|-|\?)$/, qso: true },
+  dfcf: { label: 'DFCF', x: 'app_swisslog_p_dipl_2', mdb: 'P_DIPL_2', dxcc: [227, 63, 79, 214], pfx: ['F', 'FY', 'FG', 'TK'], re: /^france|french guiana|guadeloupe|corsica/i, bad: /^(F|0|-|\?)$/, qso: true },
+  arlhs: { label: 'ARLHS', x: 'app_swisslog_p_dipl_11', mdb: 'P_DIPL_11', any: true, bad: /^(0|-|\?)$/, qso: true },
 };
 const REFMDB = new Map(), REFSET = new Map();
-function refOk(k, v) { const K = REFK[k]; v = String(v || '').trim().toUpperCase(); if (!v || K.bad.test(v) || !/^[A-Z0-9]{1,10}$/.test(v)) return '';
+function refOk(k, v) { const K = REFK[k]; v = String(v || '').trim().toUpperCase(); if (!v || K.bad.test(v)) return '';
+  if (K.qso) return /^[A-Z0-9][A-Z0-9 /._-]{0,29}$/.test(v) ? v : ''; // valeur du même QSO : recopiée telle quelle
+  if (!/^[A-Z0-9]{1,10}$/.test(v)) return '';
   let c = REFSET.get(k); if (!c || Date.now() - c.at > 3600e3) { c = { at: Date.now(), set: null }; try { const t = sdbOpen().prepare(`SELECT [${K.inf[1]}] v FROM [${K.inf[0]}]`).all(); if (t.length > 100) c.set = new Set(t.map((r) => String(r.v || '').trim().toUpperCase())); } catch (_) {} REFSET.set(k, c); }
   return !c.set || c.set.has(v) ? v : ''; }
-function refCountry(k, q) { const K = REFK[k]; if (q.dxcc && K.dxcc.includes(+q.dxcc)) return true; if (q.dxcc) return false; if (K.re.test(q.country || '')) return true; const e = lookupCty(q.call); return !!(e && K.pfx.includes(e.pfx)); }
+function refCountry(k, q) { const K = REFK[k]; if (K.any) return true; if (q.dxcc && K.dxcc.includes(+q.dxcc)) return true; if (q.dxcc) return false; if (K.re.test(q.country || '')) return true; const e = lookupCty(q.call); return !!(e && K.pfx.includes(e.pfx)); }
 const PRES = require('./lib/presentation'); let PRES_DL = null, QO100SK = { at: 0, list: [] };
 const server = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
@@ -4170,7 +4177,7 @@ const server = http.createServer(async (req, res) => {
         src = { name: from, call, exact }; }
       const todo = []; let byDate = 0;
       for (const q of db.prepare(`SELECT id, call, qso_date, dxcc, country, extra FROM qso WHERE IFNULL(json_extract(extra, '${J}'), '') = ''`).all()) { if (!refCountry(k, q)) continue; const c = String(q.call).toUpperCase();
-        const e = src.exact.get(c + '|' + String(q.qso_date).slice(0, 10)), d = e || src.call.get(c); if (d) { if (e) byDate++; todo.push([q.id, d, q.extra]); } }
+        const e = src.exact.get(c + '|' + String(q.qso_date).slice(0, 10)), d = e || (K.qso ? '' : src.call.get(c)); if (d) { if (e) byDate++; todo.push([q.id, d, q.extra]); } }
       if (!b.dry && todo.length) { const up = db.prepare('UPDATE qso SET extra = ? WHERE id = ?'); db.exec('BEGIN'); try { for (const [id, d, ex] of todo) { let x = {}; try { x = JSON.parse(ex || '{}') || {}; } catch (_) {} x[K.x] = d; up.run(JSON.stringify(x), id); } db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); return send(res, 500, { error: e.message }); } }
       return send(res, 200, { kind: K.label, from: src.name, carnet: dbName, known: src.call.size, n: todo.length, byDate, done: !b.dry, sample: todo.slice(0, 8).map(([id, d]) => { const q = db.prepare('SELECT call, qso_date FROM qso WHERE id = ?').get(id); return `${q.call} ${q.qso_date} → ${d}`; }) }); }
     // base Swisslog 5 (.mdb) envoyée : convertie avec mdbtools (LOGBOOK + PQTH), DOK / JCC / JCG gardés 1 heure en mémoire
@@ -4179,13 +4186,13 @@ const server = http.createServer(async (req, res) => {
       try { fs.writeFileSync(f, buf); await convertMdb(f, o, ['LOGBOOK', 'PQTH']); const S = new DatabaseSync(o, { readOnly: true });
         const T = new Map(S.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map((r) => [r.name.toUpperCase(), r.name])); if (!T.get('LOGBOOK') || !T.get('PQTH')) throw new Error('ce fichier n’est pas un carnet Swisslog (tables LOGBOOK / PQTH absentes)');
         const pc = new Set(S.prepare(`PRAGMA table_info([${T.get('PQTH')}])`).all().map((c) => c.name.toUpperCase())), pq = new Map();
-        const sel = ['P_QTHID', 'P_SUB_REGION', 'P_DIPL_2'].filter((c) => pc.has(c)); for (const r of S.prepare(`SELECT ${sel.join(', ')} FROM [${T.get('PQTH')}]`).iterate()) pq.set(r.P_QTHID, r);
-        const call = { dok: new Map(), jcc: new Map(), jcg: new Map() }, exact = { dok: new Map(), jcc: new Map(), jcg: new Map() }, cnt = { dok: 0, jcc: 0, jcg: 0 };
+        const sel = ['P_QTHID', ...new Set(Object.values(REFK).map((K) => K.mdb))].filter((c) => pc.has(c)); for (const r of S.prepare(`SELECT ${sel.join(', ')} FROM [${T.get('PQTH')}]`).iterate()) pq.set(r.P_QTHID, r);
+        const call = {}, exact = {}, cnt = {}; for (const k of Object.keys(REFK)) { call[k] = new Map(); exact[k] = new Map(); cnt[k] = 0; }
         for (const r of S.prepare(`SELECT L_CALL, L_DATE, L_QTHID FROM [${T.get('LOGBOOK')}] ORDER BY L_DATE`).iterate()) { const p0 = pq.get(r.L_QTHID); if (!p0) continue; const c = String(r.L_CALL || '').toUpperCase().trim(); if (!c) continue;
           for (const k of Object.keys(REFK)) { const d = refOk(k, p0[REFK[k].mdb]); if (!d || !refCountry(k, { call: c })) continue; cnt[k]++; call[k].set(c, d); exact[k].set(c + '|' + String(r.L_DATE || '').slice(0, 10), d); } }
         S.close(); const id = Math.random().toString(36).slice(2, 10), name = String(u.searchParams.get('name') || 'Swisslog .mdb').slice(0, 80);
         REFMDB.set(id, { name, call, exact }); setTimeout(() => REFMDB.delete(id), 3600e3).unref();
-        return send(res, 200, { id, name, qsos: cnt, calls: { dok: call.dok.size, jcc: call.jcc.size, jcg: call.jcg.size } }); }
+        return send(res, 200, { id, name, qsos: cnt }); }
       catch (e) { return send(res, 400, { error: e.message }); } finally { for (const x of [f, o]) try { fs.unlinkSync(x); } catch (_) {} } }
     if (p === '/api/cb-fill-recent' && req.method === 'POST') { if (!db) return send(res, 409, { error: 'Ouvrez d’abord un carnet' }); if (!qrz.ok) return send(res, 409, { error: 'CallBook : réglez d’abord QRZ.com, QRZCQ ou HamQTH dans Options › Callbook' });
       if (!(qrz.conf().copy || {}).auto) return send(res, 409, { error: 'Cochez d’abord la copie automatique des champs dans Options › Callbook (Instruction de copie des champs)' });

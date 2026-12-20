@@ -2803,6 +2803,64 @@ Object.assign(I18N_WIN, {
   "Voor elk QSO van het geopende logboek zonder de gekozen referentie wordt de waarde die voor dezelfde roepnaam bekend is overgenomen uit de Swisslog 5-database (zelfde dag indien mogelijk) of uit het gekozen logboek. Alleen waarden uit de officiële lijst (DOK, JCC, JCG); QSO’s die er al een hebben blijven ongewijzigd. Daarna: Toon › Statistiek."
  ]
 });
+Object.assign(I18N_WIN, {
+ "châteaux italiens": [
+  "Italian castles",
+  "italienische Burgen",
+  "castillos italianos",
+  "castelli italiani",
+  "castelos italianos",
+  "Italiaanse kastelen"
+ ],
+ "phares italiens": [
+  "Italian lighthouses",
+  "italienische Leuchttürme",
+  "faros italianos",
+  "fari italiani",
+  "faróis italianos",
+  "Italiaanse vuurtorens"
+ ],
+ "châteaux français": [
+  "French castles",
+  "französische Schlösser",
+  "castillos franceses",
+  "castelli francesi",
+  "castelos franceses",
+  "Franse kastelen"
+ ],
+ "phares du monde": [
+  "lighthouses of the world",
+  "Leuchttürme der Welt",
+  "faros del mundo",
+  "fari del mondo",
+  "faróis do mundo",
+  "vuurtorens van de wereld"
+ ],
+ "Reprendre DOK / JCC / JCG / DCI / DLI / DFCF / ARLHS (Swisslog 5 ou autre carnet)…": [
+  "Take DOK / JCC / JCG / DCI / DLI / DFCF / ARLHS (Swisslog 5 or another logbook)…",
+  "DOK / JCC / JCG / DCI / DLI / DFCF / ARLHS übernehmen (Swisslog 5 oder anderes Logbuch)…",
+  "Tomar DOK / JCC / JCG / DCI / DLI / DFCF / ARLHS (Swisslog 5 u otro libro)…",
+  "Riprendi DOK / JCC / JCG / DCI / DLI / DFCF / ARLHS (Swisslog 5 o altro registro)…",
+  "Retomar DOK / JCC / JCG / DCI / DLI / DFCF / ARLHS (Swisslog 5 ou outro diário)…",
+  "DOK / JCC / JCG / DCI / DLI / DFCF / ARLHS overnemen (Swisslog 5 of ander logboek)…"
+ ],
+ "Reprendre des références de diplômes": [
+  "Take award references",
+  "Diplomreferenzen übernehmen",
+  "Tomar referencias de diplomas",
+  "Riprendi riferimenti di diplomi",
+  "Retomar referências de diplomas",
+  "Diplomareferenties overnemen"
+ ],
+ "DCI, DLI, DFCF, ARLHS : la référence dépend du lieu d’activation, elle n’est donc reprise que pour le même QSO (même indicatif, même jour), jamais d’un autre QSO de la même station.": [
+  "DCI, DLI, DFCF, ARLHS: the reference depends on the activation site, so it is only taken for the same QSO (same callsign, same day), never from another QSO of the same station.",
+  "DCI, DLI, DFCF, ARLHS: die Referenz hängt vom Aktivierungsort ab, sie wird daher nur für dasselbe QSO übernommen (gleiches Rufzeichen, gleicher Tag), nie aus einem anderen QSO derselben Station.",
+  "DCI, DLI, DFCF, ARLHS: la referencia depende del lugar de activación, así que solo se toma para el mismo QSO (mismo indicativo, mismo día), nunca de otro QSO de la misma estación.",
+  "DCI, DLI, DFCF, ARLHS: il riferimento dipende dal luogo di attivazione, quindi viene ripreso solo per lo stesso QSO (stesso nominativo, stesso giorno), mai da un altro QSO della stessa stazione.",
+  "DCI, DLI, DFCF, ARLHS: a referência depende do local de ativação, por isso só é retomada para o mesmo QSO (mesmo indicativo, mesmo dia), nunca de outro QSO da mesma estação.",
+  "DCI, DLI, DFCF, ARLHS: de referentie hangt af van de activeringsplaats, dus wordt ze alleen overgenomen voor hetzelfde QSO (zelfde roepnaam, zelfde dag), nooit uit een ander QSO van hetzelfde station."
+ ]
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire
