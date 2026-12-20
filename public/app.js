@@ -154,7 +154,8 @@ const COLS = [
   ['qsl_rcvd', 'QSL-R', (q) => yn(q.qsl_rcvd), 'c'],
   ['lotw_sent', 'LOTW_TX', (q) => yn(q.lotw_sent), 'c'],
   ['lotw_rcvd', 'LOTW_RX', (q) => yn(q.lotw_rcvd), 'c'],
-  ['lotw_status', 'LOTW_Statut', (q) => q.lotw_status, 't'],
+  // correspondant absent de la liste des utilisateurs LoTW (case LOTW_RX rouge) : « Not Used » affiché (la valeur enregistrée ne change pas)
+  ['lotw_status', 'LOTW_Statut', (q) => (q._lu === 0 && q.lotw_rcvd !== 'Y' && pref('noUserRed') !== false ? 'Not Used' : q.lotw_status), 't'],
   ['clublog_sent', 'CLUBLOG_TX', (q) => yn(xf(q, 'clublog_qso_upload_status')), 'c'],
   ['clublog_rcvd', 'CLUBLOG_RX', (q) => yn(xf(q, 'clublog_qsl_rcvd')), 'c'],
   ['eqsl_sent', 'eQSL_TX', (q) => yn(q.eqsl_sent), 'c'],
@@ -4257,13 +4258,19 @@ async function winDokFill() {
   const cur = S.info && S.info.db, sel = el('select', {}, ...L.map((n) => el('option', { value: n, selected: n === (L.includes('ON6DP') ? 'ON6DP' : cur) }, n)));
   const res = el('div', { class: 'gmsg', style: 'white-space:pre-wrap;min-height:60px' }), go = el('button', { class: 'ok', disabled: true }, '✓ ' + TR_('Compléter'));
   const look = async () => { res.textContent = '…'; go.disabled = true;
-    try { const r = await jpost('/api/dok-fill', { from: sel.value, dry: true }); res.textContent = `${TR_('Carnet ouvert')} : ${r.carnet}\n${TR_('Indicatifs allemands avec un DOK dans')} ${r.from} : ${r.known}\n${TR_('QSO sans DOK qui peuvent être complétés')} : ${r.n}` + (r.sample.length ? '\n\n' + r.sample.join('\n') + (r.n > r.sample.length ? '\n…' : '') : ''); go.disabled = !r.n; }
+    const srcB = () => (sel.value.startsWith('mdb:') ? { mdb: sel.value.slice(4) } : { from: sel.value });
+    try { const r = await jpost('/api/dok-fill', { ...srcB(), dry: true }); res.textContent = `${TR_('Carnet ouvert')} : ${r.carnet}\n${TR_('Indicatifs allemands avec un DOK dans')} ${r.from} : ${r.known}\n${TR_('QSO sans DOK qui peuvent être complétés')} : ${r.n}${r.byDate ? ` (${r.byDate} ${TR_('retrouvés au même jour')})` : ''}` + (r.sample.length ? '\n\n' + r.sample.join('\n') + (r.n > r.sample.length ? '\n…' : '') : ''); go.disabled = !r.n; }
     catch (e) { res.textContent = 'Erreur : ' + e.message; } };
-  go.onclick = async () => { go.disabled = true; try { const r = await jpost('/api/dok-fill', { from: sel.value }); res.textContent = `✔ ${r.n} ${TR_('QSO complétés avec leur DOK dans le carnet')} ${r.carnet}.`; S.page = 0; load(); } catch (e) { res.textContent = 'Erreur : ' + e.message; } };
+  go.onclick = async () => { go.disabled = true; try { const r = await jpost('/api/dok-fill', sel.value.startsWith('mdb:') ? { mdb: sel.value.slice(4) } : { from: sel.value }); res.textContent = `✔ ${r.n} ${TR_('QSO complétés avec leur DOK dans le carnet')} ${r.carnet}.`; S.page = 0; load(); } catch (e) { res.textContent = 'Erreur : ' + e.message; } };
   sel.onchange = look;
+  // base Swisslog 5 (.mdb) comme source : envoyée au serveur, lue avec mdbtools (DOK = P_SUB_REGION du QTH du correspondant)
+  let MDB = null; const mIn = el('input', { type: 'file', accept: '.mdb,.MDB', style: 'display:none' });
+  mIn.onchange = async () => { const f = mIn.files[0]; if (!f) return; res.textContent = TR_('Envoi et lecture de la base Swisslog…') + ` (${(f.size / 1048576).toFixed(0)} Mo)`; go.disabled = true;
+    try { const r = await fetch('/api/dok-fill/mdb?name=' + encodeURIComponent(f.name), { method: 'POST', body: f }); const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status);
+      MDB = j.id; sel.append(el('option', { value: 'mdb:' + j.id, selected: true }, '📂 ' + f.name)); look(); } catch (e) { res.textContent = TR_('Erreur : ') + e.message; } mIn.value = ''; };
   makeWin(id, TR_('Compléter les DOK (stations allemandes)'), el('div', { class: 'qsw' },
     el('p', { class: 'hint' }, TR_('Pour chaque QSO allemand du carnet ouvert qui n’a pas de DOK, le DOK connu pour le même indicatif dans le carnet choisi est recopié (le plus récent ; « DL », « NM », « 0 » et les DOK absents de la liste DOK sont ignorés). Les QSO qui ont déjà un DOK ne sont pas touchés. Ensuite : Affiche › Statistique › DOK.')),
-    el('label', { class: 'fld' }, el('b', {}, TR_('Reprendre les DOK du carnet') + ' : '), sel), res, el('div', { class: 'wbtns' }, go, el('button', { onclick: () => closeWin(id) }, TR_('Fermer')))), { w: 620, x: 260, y: 120 });
+    el('label', { class: 'fld' }, el('b', {}, TR_('Reprendre les DOK du carnet') + ' : '), sel, ' ', el('button', { title: TR_('Prendre les DOK dans une base Swisslog 5 (.mdb), ex. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB'), onclick: () => mIn.click() }, '📂 ' + TR_('Base Swisslog 5 (.mdb)…')), mIn), res, el('div', { class: 'wbtns' }, go, el('button', { onclick: () => closeWin(id) }, TR_('Fermer')))), { w: 620, x: 260, y: 120 });
   look();
 }
 function winAdd(pre) {
@@ -7952,6 +7959,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.21'),
+    el('ul', {}, ['Outils › Compléter les DOK : bouton « 📂 Base Swisslog 5 (.mdb)… » — la base Swisslog (ex. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB) est lue sur le log en ligne (mdbtools) et ses DOK repris : d’abord le QSO du même jour, sinon le DOK de l’indicatif ; aperçu avant de compléter. Carnet : LOTW_Statut affiche « Not Used » quand la case LOTW_RX est rouge (correspondant absent de la liste LoTW) ; rien n’est enregistré : dès que la station apparaît dans la liste LoTW (mise à jour chaque jour), la case et le statut redeviennent normaux.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.20'),
     el('ul', {}, ['LoTW automatique sur le log en ligne : Outils › Synchronisation LOTW › Configuration › case « Signer et envoyer les nouveaux QSO à LoTW automatiquement » — toutes les 30 minutes, les QSO pas encore « LOTW envoyé » (à partir de « Envoyer les QSO à partir du ») sont signés par TQSL avec le dossier TrustedQSL du compte et envoyés, carnet par carnet, même s’il n’est pas ouvert ; le dernier envoi (réussi ou non) s’affiche sous la case ; erreur → nouvel essai 6 h plus tard. Pas fait si « TQSL de mon PC » est coché.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.19'),

@@ -2647,6 +2647,40 @@ Object.assign(I18N_WIN, {
   "Laatste automatische upload"
  ]
 });
+Object.assign(I18N_WIN, {
+ "Envoi et lecture de la base Swisslog…": [
+  "Sending and reading the Swisslog database…",
+  "Swisslog-Datenbank wird gesendet und gelesen…",
+  "Enviando y leyendo la base Swisslog…",
+  "Invio e lettura del database Swisslog…",
+  "A enviar e ler a base Swisslog…",
+  "Swisslog-database wordt verzonden en gelezen…"
+ ],
+ "Base Swisslog 5 (.mdb)…": [
+  "Swisslog 5 database (.mdb)…",
+  "Swisslog-5-Datenbank (.mdb)…",
+  "Base Swisslog 5 (.mdb)…",
+  "Database Swisslog 5 (.mdb)…",
+  "Base Swisslog 5 (.mdb)…",
+  "Swisslog 5-database (.mdb)…"
+ ],
+ "Prendre les DOK dans une base Swisslog 5 (.mdb), ex. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB": [
+  "Take the DOKs from a Swisslog 5 database (.mdb), e.g. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB",
+  "DOKs aus einer Swisslog-5-Datenbank (.mdb) nehmen, z. B. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB",
+  "Tomar los DOK de una base Swisslog 5 (.mdb), p. ej. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB",
+  "Prendere i DOK da un database Swisslog 5 (.mdb), es. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB",
+  "Tirar os DOK de uma base Swisslog 5 (.mdb), ex. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB",
+  "DOK’s nemen uit een Swisslog 5-database (.mdb), bv. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB"
+ ],
+ "retrouvés au même jour": [
+  "matched on the same day",
+  "am selben Tag gefunden",
+  "encontrados el mismo día",
+  "trovati nello stesso giorno",
+  "encontrados no mesmo dia",
+  "op dezelfde dag gevonden"
+ ]
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire
