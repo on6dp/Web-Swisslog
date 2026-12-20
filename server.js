@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '4.31'; // à augmenter à chaque mise à jour publiée
+const VERSION = '4.32'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-18'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -235,6 +235,9 @@ function swlAdifTag(k) { k = String(k || '').toLowerCase();
   if ((m = /^app_swisslog_[lp]_(.+)$/.exec(k))) return 'APP_SWISSLOG_' + m[1].toUpperCase();
   if (k === 'qslsdate' || k === 'qslrdate' || /_qsl[sr]date$/.test(k)) return k.toUpperCase().replace(/^QSL([SR])DATE$/, 'QSL$1DATE');
   return k.toUpperCase(); }
+// champs « en plus » gardés dans les fichiers pour Swisslog 5 : seulement ceux qu'il connaît (sinon fenêtre « Attribue les champs-Import » :
+//  APP_…, HAMLOGONLINE_…, SAT_MODE, …_QSO_UPLOAD_…, DISTANCE… sont laissés de côté)
+const SWL5_OK = new Set(['QSLSDATE', 'QSLRDATE', 'LOTW_QSLSDATE', 'LOTW_QSLRDATE', 'EQSL_QSLSDATE', 'EQSL_QSLRDATE', 'EMAIL', 'ADDRESS', 'STATE', 'CNTY', 'TX_PWR', 'OPERATOR', 'QSL_SENT_VIA', 'QSL_RCVD_VIA']);
 const adifDay = (v) => { const x = String(v ?? '').replace(/\D/g, ''); return x.length >= 8 ? x.slice(0, 8) : String(v ?? ''); };
 function rowToAdif(q, opt = {}) {
   const f = (k, v) => { if (v === null || v === undefined || v === '' || !/^[A-Z][A-Z0-9_]*$/.test(k)) return ''; // nom de champ ADIF valide seulement
@@ -251,7 +254,7 @@ function rowToAdif(q, opt = {}) {
     f('COMMENT', q.comment) + f('STATION_CALLSIGN', q.station_callsign) + f('MY_GRIDSQUARE', q.my_grid || stationGrid());
   // fichiers pour Swisslog 5 (synchro PC) : pas de APP_SWISSLOG_LOTW_STATUS / EQSL_STATUS, que Swisslog ne connaît pas (fenêtre « Attribue les champs-Import ») ; LOTW_QSL_SENT/RCVD suffisent
   //  ni les champs inconnus de Swisslog 5 : HAMLOGONLINE_*, HAMLOGEU_*, HAMQTH_* (statuts d'envoi aux logs en ligne) et APP_* d'autres programmes
-  if (opt.swl) { if (!opt.swl5) s += f('APP_SWISSLOG_LOTW_STATUS', q.lotw_status) + f('APP_SWISSLOG_EQSL_STATUS', q.eqsl_status); if (q.extra) { try { for (const [k, v] of Object.entries(JSON.parse(q.extra))) { const t = swlAdifTag(k); if (t && !(opt.swl5 && /^(APP_|HAMLOGONLINE_|HAMLOGEU_|HAMQTH_)/.test(t))) s += f(t, /DATE$/.test(t) ? adifDay(v) : v); } } catch (_) {} } }
+  if (opt.swl) { if (!opt.swl5) s += f('APP_SWISSLOG_LOTW_STATUS', q.lotw_status) + f('APP_SWISSLOG_EQSL_STATUS', q.eqsl_status); if (q.extra) { try { for (const [k, v] of Object.entries(JSON.parse(q.extra))) { const t = swlAdifTag(k); if (t && (!opt.swl5 || SWL5_OK.has(t))) s += f(t, /DATE$/.test(t) ? adifDay(v) : v); } } catch (_) {} } }
   else if (q.extra) { try { for (const [k, v] of Object.entries(JSON.parse(q.extra))) s += f(k.toUpperCase(), v); } catch (_) {} }
   return s + '<EOR>\n';
 }
