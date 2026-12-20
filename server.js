@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '4.23'; // à augmenter à chaque mise à jour publiée
+const VERSION = '4.24'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-18'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -2282,6 +2282,8 @@ const REFK = {
   dok: { label: 'DOK', x: 'cnty', mdb: 'P_SUB_REGION', inf: ['INF_DOK', 'DOK'], dxcc: [230], pfx: ['DL'], re: /german/i, bad: /^(DL|NM|0|-|\?)$/ },
   jcc: { label: 'JCC', x: 'cnty', mdb: 'P_SUB_REGION', inf: ['INF_JCC', 'JCC'], dxcc: [339], pfx: ['JA'], re: /^japan/i, bad: /^(JA|0|-|\?)$/ },
   jcg: { label: 'JCG', x: 'app_swisslog_p_dipl_2', mdb: 'P_DIPL_2', inf: ['INF_JCG', 'JCG'], dxcc: [339, 192, 177], pfx: ['JA', 'JD1/O', 'JD1/M', 'JD/O', 'JD/M'], re: /^japan|ogasawara|minami/i, bad: /^(JA|0|-|\?)$/ },
+  // DME : code INE à 5 chiffres de la commune espagnole ; par indicatif seulement pour une station fixe (sans « / »), un /P ou /M peut changer de commune
+  dme: { label: 'DME', x: 'app_swisslog_p_dipl_4', mdb: 'P_DIPL_4', inf: ['INF_DME', 'REFERENCIA'], dxcc: [281, 21, 29, 32], pfx: ['EA', 'EA6', 'EA8', 'EA9'], re: /^spain|balearic|canary|ceuta/i, bad: /^(EA|0|-|\?)$/, fixe: true },
   // références d'activation (château, phare…) : propres à chaque QSO — reprises seulement pour le même QSO (indicatif + jour), jamais « par indicatif »
   dci: { label: 'DCI', x: 'app_swisslog_p_dipl_2', mdb: 'P_DIPL_2', dxcc: [248, 225], pfx: ['I', 'IS'], re: /^italy|sardinia/i, bad: /^(I|IS|0|-|\?)$/, qso: true },
   dli: { label: 'DLI', x: 'app_swisslog_p_dipl_13', mdb: 'P_DIPL_13', dxcc: [248], pfx: ['I'], re: /^italy/i, bad: /^(I|0|-|\?)$/, qso: true },
@@ -4177,7 +4179,7 @@ const server = http.createServer(async (req, res) => {
         src = { name: from, call, exact }; }
       const todo = []; let byDate = 0;
       for (const q of db.prepare(`SELECT id, call, qso_date, dxcc, country, extra FROM qso WHERE IFNULL(json_extract(extra, '${J}'), '') = ''`).all()) { if (!refCountry(k, q)) continue; const c = String(q.call).toUpperCase();
-        const e = src.exact.get(c + '|' + String(q.qso_date).slice(0, 10)), d = e || (K.qso ? '' : src.call.get(c)); if (d) { if (e) byDate++; todo.push([q.id, d, q.extra]); } }
+        const e = src.exact.get(c + '|' + String(q.qso_date).slice(0, 10)), d = e || (K.qso || (K.fixe && c.includes('/')) ? '' : src.call.get(c)); if (d) { if (e) byDate++; todo.push([q.id, d, q.extra]); } }
       if (!b.dry && todo.length) { const up = db.prepare('UPDATE qso SET extra = ? WHERE id = ?'); db.exec('BEGIN'); try { for (const [id, d, ex] of todo) { let x = {}; try { x = JSON.parse(ex || '{}') || {}; } catch (_) {} x[K.x] = d; up.run(JSON.stringify(x), id); } db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); return send(res, 500, { error: e.message }); } }
       return send(res, 200, { kind: K.label, from: src.name, carnet: dbName, known: src.call.size, n: todo.length, byDate, done: !b.dry, sample: todo.slice(0, 8).map(([id, d]) => { const q = db.prepare('SELECT call, qso_date FROM qso WHERE id = ?').get(id); return `${q.call} ${q.qso_date} → ${d}`; }) }); }
     // base Swisslog 5 (.mdb) envoyée : convertie avec mdbtools (LOGBOOK + PQTH), DOK / JCC / JCG gardés 1 heure en mémoire

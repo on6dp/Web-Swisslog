@@ -2861,6 +2861,32 @@ Object.assign(I18N_WIN, {
   "DCI, DLI, DFCF, ARLHS: de referentie hangt af van de activeringsplaats, dus wordt ze alleen overgenomen voor hetzelfde QSO (zelfde roepnaam, zelfde dag), nooit uit een ander QSO van hetzelfde station."
  ]
 });
+Object.assign(I18N_WIN, {
+ "communes espagnoles": [
+  "Spanish municipalities",
+  "spanische Gemeinden",
+  "municipios españoles",
+  "comuni spagnoli",
+  "municípios espanhóis",
+  "Spaanse gemeenten"
+ ],
+ "Reprendre DOK / JCC / JCG / DME / DCI / DLI / DFCF / ARLHS (Swisslog 5 ou autre carnet)…": [
+  "Take DOK / JCC / JCG / DME / DCI / DLI / DFCF / ARLHS (Swisslog 5 or another logbook)…",
+  "DOK / JCC / JCG / DME / DCI / DLI / DFCF / ARLHS übernehmen (Swisslog 5 oder anderes Logbuch)…",
+  "Tomar DOK / JCC / JCG / DME / DCI / DLI / DFCF / ARLHS (Swisslog 5 u otro libro)…",
+  "Riprendi DOK / JCC / JCG / DME / DCI / DLI / DFCF / ARLHS (Swisslog 5 o altro registro)…",
+  "Retomar DOK / JCC / JCG / DME / DCI / DLI / DFCF / ARLHS (Swisslog 5 ou outro diário)…",
+  "DOK / JCC / JCG / DME / DCI / DLI / DFCF / ARLHS overnemen (Swisslog 5 of ander logboek)…"
+ ],
+ "DME : code de la commune espagnole ; repris par indicatif seulement pour une station fixe (sans /P, /M…).": [
+  "DME: code of the Spanish municipality; taken per callsign only for a fixed station (no /P, /M…).",
+  "DME: Code der spanischen Gemeinde; pro Rufzeichen nur für eine feste Station übernommen (ohne /P, /M…).",
+  "DME: código del municipio español; se toma por indicativo solo para una estación fija (sin /P, /M…).",
+  "DME: codice del comune spagnolo; ripreso per nominativo solo per una stazione fissa (senza /P, /M…).",
+  "DME: código do município espanhol; retomado por indicativo só para uma estação fixa (sem /P, /M…).",
+  "DME: code van de Spaanse gemeente; per roepnaam alleen overgenomen voor een vast station (zonder /P, /M…)."
+ ]
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire
