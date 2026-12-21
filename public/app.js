@@ -8021,6 +8021,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.35'),
+    el('ul', {}, ['JTDX-ON (à partir de la version 1.0.0-rc16) : un indicatif choisi pour un QSO est envoyé tout de suite à SWISSLOG Web par Internet ; la fenêtre « Ajout de QSOs » s’ouvre remplie (indicatif, locator, QRG, mode, report), comme dans Swisslog 5 — sur le site web et dans l’application du PC.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.34'),
     el('ul', {}, ['Outils › Export de log vers WSJT-X/JTDX, sur le site web : bouton « Exporter avec l’application SWISSLOG Web de ce PC » — Chrome et Edge interdisent à un site d’écrire dans AppData (WSJT-X, JTDX, MSDP) ; la fenêtre d’export s’ouvre dans l’application du PC, qui écrit wsjtx_log.adi directement dans tous les répertoires.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.33'),

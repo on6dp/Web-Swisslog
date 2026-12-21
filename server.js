@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '4.34'; // à augmenter à chaque mise à jour publiée
+const VERSION = '4.35'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-18'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1580,10 +1580,14 @@ const enrichDecode = (d) => { const o = enrichSpot({ call: d.call, qrg: (d.dial 
 const WQ = new Map();   // instance → { call, end }
 const wqBase = (c) => String(c || '').toUpperCase().replace(/[<>]/g, '').split('/').reduce((a, b) => (b.length > a.length ? b : a), '');
 function wqEnd(I, call, how) { const q = WQ.get(I.id); if (!q || q.call !== call || q.end) return; q.end = how; sse('wsjtxend', { id: I.id, call, how }); }
+// QRG en kHz comme dans le carnet : FI QO-100 (432,540…) ou descente 10 489,5 MHz → montée 2400,xxx MHz
+const wqFreq = (dial, txDf) => { let fk = dial ? (+dial + (+txDf || 0)) / 1000 : 0; if (fk >= 10489500 && fk <= 10490000) fk -= 8089500; else if (fk) { const qq = { freq: fk }; if (qoIfFix(qq)) fk = qq.freq; } return Math.round(fk * 100) / 100; };
+// événements « en direct » (début de QSO de JTDX-ON par Internet) : aussi relayés au SWISSLOG Web du PC qui attend sur /api/ext/wait
+const LIVE = { seq: 0, list: [] };
+function liveEv(ev, d) { sse(ev, d); LIVE.list.push({ seq: ++LIVE.seq, t: Date.now(), ev, d }); if (LIVE.list.length > 30) LIVE.list.shift(); }
 wsjtx.on('status', (I) => { try { const call = String(I.dxCall || '').toUpperCase().trim(), q = WQ.get(I.id);
-  if (call && (!q || q.call !== call)) { WQ.set(I.id, { call, end: '' }); // QRG en kHz comme dans le carnet : FI QO-100 (432,540…) ou descente 10 489,5 MHz → montée 2400,xxx MHz
-    let fk = I.dial ? (I.dial + (I.txDf || 0)) / 1000 : 0; if (fk >= 10489500 && fk <= 10490000) fk -= 8089500; else if (fk) { const qq = { freq: fk }; if (qoIfFix(qq)) fk = qq.freq; }
-    sse('wsjtxqso', { id: I.id, call, grid: String(I.dxGrid || '').toUpperCase(), dial: I.dial, txDf: I.txDf, freq: Math.round(fk * 100) / 100, mode: I.mode, report: I.report || '' }); }
+  if (call && (!q || q.call !== call)) { WQ.set(I.id, { call, end: '' });
+    sse('wsjtxqso', { id: I.id, call, grid: String(I.dxGrid || '').toUpperCase(), dial: I.dial, txDf: I.txDf, freq: wqFreq(I.dial, I.txDf), mode: I.mode, report: I.report || '' }); }
   else if (!call && q) WQ.delete(I.id);
   // notre dernier message émis : « DXCALL MYCALL 73 » ou « … RR73 »
   const t = String(I.txMsg || '').toUpperCase().trim().split(/\s+/); if (call && t.length >= 3 && wqBase(t[0]) === wqBase(call) && /^(73|RR73)$/.test(t[t.length - 1])) wqEnd(I, call, 'tx ' + t[t.length - 1]); } catch (_) {} });
@@ -1911,10 +1915,13 @@ function mirrorWatch() {
   const gen = ++mirrorWatchGen, c = mirrorConf(); if (!c.active || !c.url || !c.key) return;
   const wait = (ms) => new Promise((z) => { const t = setTimeout(z, ms); t.unref?.(); });
   for (const P of (c.pairs || []).filter((x) => NAME_RE.test(x.local || '') && NAME_RE.test(x.remote || ''))) (async () => {
-    let sig = '';
+    let sig = '', ls = '';
     while (gen === mirrorWatchGen) {
-      try { const j = await mirrorFetch(mirrorConf(), `/api/ext/wait?sig=${encodeURIComponent(sig)}`, { headers: { 'X-SWL-Carnet': P.remote } });
+      try { const j = await mirrorFetch(mirrorConf(), `/api/ext/wait?sig=${encodeURIComponent(sig)}&ls=${ls}`, { headers: { 'X-SWL-Carnet': P.remote } });
         if (!j.sig) { await wait(600000); continue; } // log en ligne trop ancien : la synchronisation reste celle des X minutes
+        // début de QSO de JTDX-ON (envoyé au log en ligne) → aussi la fenêtre « Ajout de QSOs » de ce PC
+        if (ls !== '' && Array.isArray(j.live)) for (const e of j.live) if (e && e.ev === 'wsjtxqso' && P.local === dbName) sse(e.ev, e.d);
+        if (j.lseq !== undefined) ls = String(j.lseq);
         if (sig && j.sig !== sig) mirrorKick('direct'); sig = j.sig; }
       catch (e) { await wait(/HTTP 404/.test(e.message) ? 600000 : 30000); }
     }
@@ -2518,9 +2525,9 @@ const server = http.createServer(async (req, res) => {
       // synchronisation en direct : un PC attend ici (45 s au plus) qu'un QSO soit ajouté, modifié ou effacé dans ce carnet, puis lance tout de suite un passage
       if (p === '/api/ext/wait' && req.method === 'GET') {
         const sig = () => { const r = XD.prepare('SELECT IFNULL(MAX(id), 0) a, (SELECT IFNULL(MAX(seq), 0) FROM qso_chg) b, COUNT(*) c FROM qso').get(); return `${r.a}.${r.b}.${r.c}`; };
-        const want = String(u.searchParams.get('sig') || ''), t0 = Date.now(); let s = sig();
-        while (want && s === want && Date.now() - t0 < 45000 && !req.destroyed && !res.destroyed) { await new Promise((z) => setTimeout(z, 1500)); try { s = sig(); } catch (_) { break; } }
-        return send(res, 200, { sig: s, changed: !!want && s !== want });
+        const want = String(u.searchParams.get('sig') || ''), t0 = Date.now(), lw = u.searchParams.has('ls') && u.searchParams.get('ls') !== '' ? +u.searchParams.get('ls') : null; let s = sig();
+        while (want && s === want && !(lw !== null && LIVE.seq > lw) && Date.now() - t0 < 45000 && !req.destroyed && !res.destroyed) { await new Promise((z) => setTimeout(z, 500)); try { s = sig(); } catch (_) { break; } }
+        return send(res, 200, { sig: s, changed: !!want && s !== want, lseq: LIVE.seq, live: lw === null ? [] : LIVE.list.filter((e) => e.seq > lw && Date.now() - e.t < 60000).map(({ ev, d }) => ({ ev, d })) });
       }
       if (p === '/api/ext/ping' && req.method === 'GET') return send(res, 200, { ok: true, call: XCall(), calls: (({ meta, top }) => [...new Set([Xown ? meta : stationCall(), top].filter(Boolean))])(carnetCalls(XD)), carnet: XN, open: dbName, carnets: true, version: VERSION, instance: INSTANCE_ID, reseq: (() => { try { const r = XD.prepare("SELECT v FROM meta WHERE k='reseq_at'").get(); return r ? r.v : null; } catch (_) { return null; } })() });
       // corps : texte ADIF (1 à 1000 enregistrements terminés par <EOR>, en-tête facultatif) ou JSON { "adif": "…" } ; doublon = même indicatif, date et bande à 2 min près
@@ -2577,6 +2584,12 @@ const server = http.createServer(async (req, res) => {
         if (out.applied && !Xown) sse('udplog', { call: `${out.applied} QSO modifiés depuis SWISSLOG Web (PC)`, src: 'mirror' });
         return send(res, 200, out);
       }
+      // JTDX-ON (ou un autre programme) : un indicatif choisi pour un QSO → fenêtre « Ajout de QSOs » remplie, comme par UDP (WSJT-X) ou dans Swisslog 5
+      if (p === '/api/ext/wsjt-start' && req.method === 'POST') { let b = {}; try { b = JSON.parse((await readBody(req, 4000)).toString('utf8') || '{}'); } catch (_) {}
+        const call = String(b.call || '').toUpperCase().replace(/[<>]/g, '').trim(); if (!/^[A-Z0-9/]{3,20}$/.test(call)) return send(res, 400, { error: 'indicatif invalide' });
+        const id = String(b.id || ua.split('/')[0] || 'prog').slice(0, 30); WQ.set(id, { call, end: '' });
+        liveEv('wsjtxqso', { id, call, grid: String(b.grid || '').toUpperCase().slice(0, 8), dial: +b.dial || 0, txDf: +b.txDf || 0, freq: wqFreq(b.dial, b.txDf), mode: String(b.mode || '').slice(0, 10), report: String(b.report || '').slice(0, 6) });
+        return send(res, 200, { ok: true }); }
       if (p === '/api/ext/qso' && req.method === 'POST') {
         const raw = (await readBody(req, 5 * 1024 * 1024)).toString('utf8'); let text = raw; if (!openX()) return;
         if (/json/i.test(String(req.headers['content-type'] || '')) || /^\s*\{/.test(raw)) { try { text = String(JSON.parse(raw).adif || ''); } catch (_) { return send(res, 400, { error: 'JSON invalide : attendu { "adif": "<CALL:…>…<EOR>" }' }); } }
