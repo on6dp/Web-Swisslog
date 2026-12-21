@@ -3039,6 +3039,56 @@ Object.assign(I18N_WIN, {
   "QTH-naam van het station (HomeQTH, Portable, TF…): kies uit de lijst of typ een andere naam; TF/DL7MDX krijgt standaard „TF”, niet HomeQTH"
  ]
 });
+Object.assign(I18N_WIN, {
+ "Exporter avec l’application SWISSLOG Web de ce PC": [
+  "Export with this PC’s SWISSLOG Web application",
+  "Mit der SWISSLOG-Web-Anwendung dieses PCs exportieren",
+  "Exportar con la aplicación SWISSLOG Web de este PC",
+  "Esporta con l’applicazione SWISSLOG Web di questo PC",
+  "Exportar com a aplicação SWISSLOG Web deste PC",
+  "Exporteren met de SWISSLOG Web-toepassing van deze pc"
+ ],
+ "Recommandé : Chrome et Edge refusent qu’un site écrive dans AppData (dossiers de WSJT-X, JTDX, MSDP) ; l’application du PC écrit wsjtx_log.adi directement dans tous les répertoires.": [
+  "Recommended: Chrome and Edge do not let a website write into AppData (WSJT-X, JTDX, MSDP folders); the PC application writes wsjtx_log.adi directly into every folder.",
+  "Empfohlen: Chrome und Edge erlauben einer Website nicht, in AppData zu schreiben (Ordner von WSJT-X, JTDX, MSDP); die PC-Anwendung schreibt wsjtx_log.adi direkt in alle Ordner.",
+  "Recomendado: Chrome y Edge no permiten que un sitio escriba en AppData (carpetas de WSJT-X, JTDX, MSDP); la aplicación del PC escribe wsjtx_log.adi directamente en todas las carpetas.",
+  "Consigliato: Chrome ed Edge non permettono a un sito di scrivere in AppData (cartelle di WSJT-X, JTDX, MSDP); l’applicazione del PC scrive wsjtx_log.adi direttamente in tutte le cartelle.",
+  "Recomendado: o Chrome e o Edge não deixam um site escrever em AppData (pastas do WSJT-X, JTDX, MSDP); a aplicação do PC escreve wsjtx_log.adi diretamente em todas as pastas.",
+  "Aanbevolen: Chrome en Edge laten een website niet schrijven in AppData (mappen van WSJT-X, JTDX, MSDP); de pc-toepassing schrijft wsjtx_log.adi direct in alle mappen."
+ ],
+ "Le navigateur a bloqué la fenêtre : autorisez les fenêtres pop-up pour ce site.": [
+  "The browser blocked the window: allow pop-ups for this site.",
+  "Der Browser hat das Fenster blockiert: erlauben Sie Pop-ups für diese Website.",
+  "El navegador bloqueó la ventana: permita las ventanas emergentes para este sitio.",
+  "Il browser ha bloccato la finestra: consentire i pop-up per questo sito.",
+  "O navegador bloqueou a janela: permita pop-ups para este site.",
+  "De browser heeft het venster geblokkeerd: sta pop-ups toe voor deze site."
+ ],
+ "Annulé.": [
+  "Cancelled.",
+  "Abgebrochen.",
+  "Cancelado.",
+  "Annullato.",
+  "Cancelado.",
+  "Geannuleerd."
+ ],
+ "Depuis le site web, le navigateur ne peut pas écrire dans AppData : utilisez « Exporter avec l’application SWISSLOG Web de ce PC ».": [
+  "From the website, the browser cannot write into AppData: use “Export with this PC’s SWISSLOG Web application”.",
+  "Von der Website aus kann der Browser nicht in AppData schreiben: verwenden Sie „Mit der SWISSLOG-Web-Anwendung dieses PCs exportieren“.",
+  "Desde el sitio web, el navegador no puede escribir en AppData: use «Exportar con la aplicación SWISSLOG Web de este PC».",
+  "Dal sito web, il browser non può scrivere in AppData: usare «Esporta con l’applicazione SWISSLOG Web di questo PC».",
+  "A partir do site, o navegador não pode escrever em AppData: use «Exportar com a aplicação SWISSLOG Web deste PC».",
+  "Vanaf de website kan de browser niet in AppData schrijven: gebruik „Exporteren met de SWISSLOG Web-toepassing van deze pc”."
+ ],
+ "Export de log vers WSJT-X/JTDX": [
+  "Log export to WSJT-X/JTDX",
+  "Log-Export nach WSJT-X/JTDX",
+  "Exportar log a WSJT-X/JTDX",
+  "Esporta log verso WSJT-X/JTDX",
+  "Exportar log para WSJT-X/JTDX",
+  "Log exporteren naar WSJT-X/JTDX"
+ ]
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire

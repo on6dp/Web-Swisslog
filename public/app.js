@@ -2289,7 +2289,12 @@ function winWsjtExport() {
     const fill = (i, d) => { const e = dirs[i][1]; if (!e.value.trim() || /…/.test(e.value)) e.value = d; };
     const f = r.found || [], by = (n) => f.find((d) => new RegExp('\\\\' + n + '$', 'i').test(d.replace(/\\$/, '')));
     if (by('WSJT-X')) fill(0, by('WSJT-X')); if (by('JTDX')) fill(1, by('JTDX')); if (by('JTDX-ON') && !dirs.slice(2).some(([, e]) => /JTDX-ON/i.test(e.value))) { const k = dirs[2][1].value.trim() ? 3 : 2; if (!dirs[k][1].value.trim()) dirs[k][1].value = by('JTDX-ON'); }
-    hintP.textContent = TR_('Application Windows : « Exporter » écrit wsjtx_log.adi directement dans chaque répertoire rempli ci-dessus (l’ancien fichier est gardé une fois sous le nom wsjtx_log_avant-swisslog.adi). Videz une ligne pour ne pas y écrire.'); }).catch(() => {});
+    pcBtn.remove(); hintP.textContent = TR_('Application Windows : « Exporter » écrit wsjtx_log.adi directement dans chaque répertoire rempli ci-dessus (l’ancien fichier est gardé une fois sous le nom wsjtx_log_avant-swisslog.adi). Videz une ligne pour ne pas y écrire.'); }).catch(() => {});
+  // site web sous Windows : Chrome / Edge interdisent d'écrire dans AppData (WSJT-X, JTDX…) → l'application SWISSLOG Web du PC le fait
+  const pcPort = store.get('pcPort', 9100), onWin = /Windows/i.test(navigator.userAgent);
+  const pcBtn = el('div', { class: 'olr', style: onWin && !WINONLY ? '' : 'display:none' }, el('button', { class: 'go', onclick: () => { store.set('wsjtExp', { ...store.get('wsjtExp', {}), call: call.value, modes: cb.filter(([, c]) => c.checked).map(([m]) => m) });
+      const w = window.open(`http://localhost:${pcPort}/?win=wsjtexp`, 'swl-pc-wsjtexp', 'popup,width=780,height=620'); if (!w) alertWin(TR_('Le navigateur a bloqué la fenêtre : autorisez les fenêtres pop-up pour ce site.')); } }, '🖥 ' + TR_('Exporter avec l’application SWISSLOG Web de ce PC')),
+    el('span', { class: 'hint' }, TR_('Recommandé : Chrome et Edge refusent qu’un site écrive dans AppData (dossiers de WSJT-X, JTDX, MSDP) ; l’application du PC écrit wsjtx_log.adi directement dans tous les répertoires.')));
   const exp = async () => {
     const ms = cb.filter(([, c]) => c.checked).map(([m]) => m); store.set('wsjtExp', { call: call.value, modes: ms, dirs: dirs.map(([, e]) => e.value) });
     if (LOCAL) { const ds = dirs.map(([, e]) => e.value.trim()).filter(Boolean); if (!ds.length) { alertWin(TR_('Indiquez au moins un répertoire.')); return; }
@@ -2301,7 +2306,7 @@ function winWsjtExport() {
     const targets = [];
     for (const h of H.filter(Boolean)) { try { let p = await h.queryPermission({ mode: 'readwrite' }); if (p !== 'granted') p = await h.requestPermission({ mode: 'readwrite' }); if (p === 'granted') targets.push(h); } catch (_) {} }
     let save = null;
-    if (!targets.length && window.showSaveFilePicker) { try { save = await showSaveFilePicker({ suggestedName: 'wsjtx_log.adi', types: [{ description: 'ADIF', accept: { 'text/plain': ['.adi'] } }] }); } catch (e) { if (e.name === 'AbortError') { res.replaceChildren(el('p', {}, 'Annulé.')); return; } } }
+    if (!targets.length && window.showSaveFilePicker) { try { save = await showSaveFilePicker({ suggestedName: 'wsjtx_log.adi', types: [{ description: 'ADIF', accept: { 'text/plain': ['.adi'] } }] }); } catch (e) { if (e.name === 'AbortError') { res.replaceChildren(el('p', {}, TR_('Annulé.')), el('p', { class: 'hint' }, TR_('Depuis le site web, le navigateur ne peut pas écrire dans AppData : utilisez « Exporter avec l’application SWISSLOG Web de ce PC ».'))); return; } } }
     const q = new URLSearchParams({ fmt: 'adif', filename: 'wsjtx_log.adi' }); if (ms.length) q.set('modes', ms.join(',')); if (call.value) q.set('stcall', call.value);
     res.replaceChildren(el('p', {}, 'Export en cours…'));
     try { const r = await fetch('/api/export?' + q); if (!r.ok) throw new Error('HTTP ' + r.status); const blob = await r.blob(), txt = await blob.text(), n = (txt.match(/<eor>/gi) || []).length;
@@ -2316,7 +2321,7 @@ function winWsjtExport() {
   makeWin(id, 'Export de log vers WSJT-X/JTDX', el('div', { class: 'qsw' }, el('div', { class: 'olr' }, el('b', {}, 'Sélectionnez l\u2019indicatif à exporter :'), call, el('span', {}, '(laisser vide si vous voulez sélectionner TOUS vos indicatifs)')),
     el('div', { class: 'wjcols' }, el('fieldset', { class: 'uplf' }, el('legend', {}, 'Sélection Mode'), el('div', { class: 'qplist', style: 'max-height:180px' }, ...cb.map(([m, c]) => el('label', { class: 'chk' }, c, ' ' + m)))),
       el('fieldset', { class: 'uplf' }, el('legend', {}, 'Résultats d\u2019exportation'), res)),
-    ...dirs.map(([l, e, pick, st, forget]) => el('div', { class: 'olr' }, el('b', { style: 'min-width:210px' }, l + ' :'), e, pick, forget, st)),
+    ...dirs.map(([l, e, pick, st, forget]) => el('div', { class: 'olr' }, el('b', { style: 'min-width:210px' }, l + ' :'), e, pick, forget, st)), pcBtn,
     hintP = el('p', { class: 'hint' }, FSA ? 'Cliquez une fois sur 📁 à côté d’un répertoire et choisissez ce dossier (par ex. C:\\Users\\<vous>\\AppData\\Local\\JTDX) : ensuite, « Exporter » y écrit wsjtx_log.adi directement, dans tous les dossiers choisis (le navigateur peut redemander l’autorisation une fois par session). Sans dossier choisi, « Exporter » demande où enregistrer le fichier.'
       : 'Ce navigateur ne permet pas d’écrire dans un dossier : le fichier est téléchargé. Avec Chrome ou Edge, il peut être écrit directement dans le dossier de WSJT-X / JTDX.'),
     el('div', { class: 'wbtns', style: 'justify-content:center' }, el('button', { class: 'ok', onclick: exp }, '✔ Exporter'))), { w: 760, x: 260, y: 40 });
@@ -3354,6 +3359,8 @@ const DETACH = {
   statshow: (a) => winStatShow(a.stat, a.rep, a.opt || {}), cluster: () => winCluster(), telnet: () => winTelnet(), cbtable: () => winCbTable(),
   quickinfo: () => winQuickInfo(), prop: () => winProp(), agenda: () => winAgenda(), net: () => winNet(), qslmgr: () => winQslMgr(), bandmap: () => winBandMap(), jtmap: () => winJtMap(), worldmap: () => winWorldMap(),
   add: async (a) => { try { await loadInfo(); } catch (_) {} document.title = TR_('Ajout de QSOs'); winAdd(a && a.pre); },
+  // ouverte depuis le site web par « Exporter avec l'application du PC » (le navigateur ne peut pas écrire dans AppData)
+  wsjtexp: async () => { try { await loadInfo(); } catch (_) {} document.title = TR_('Export de log vers WSJT-X/JTDX'); winWsjtExport(); },
 };
 const DETACH_ID = { worldmap: 'worldmap', jtmap: 'jtmap', bandmap: 'bandmap', cluster: 'cluster', telnet: 'telnet', cbtable: 'cbtable', quickinfo: 'quickinfo', prop: 'prop', add: 'add', agenda: 'agenda', net: 'net', qslmgr: 'qslmgr' };
 // fenêtres autonomes ↔ fenêtre principale : TRX (QRG, mode) vers « Ajout de QSOs » autonome, double-clic d'un spot (cluster, bandmap autonomes ou non)
@@ -8014,6 +8021,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.34'),
+    el('ul', {}, ['Outils › Export de log vers WSJT-X/JTDX, sur le site web : bouton « Exporter avec l’application SWISSLOG Web de ce PC » — Chrome et Edge interdisent à un site d’écrire dans AppData (WSJT-X, JTDX, MSDP) ; la fenêtre d’export s’ouvre dans l’application du PC, qui écrit wsjtx_log.adi directement dans tous les répertoires.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.33'),
     el('ul', {}, ['Synchronisation avec Swisslog (PC) : dans les fichiers pour Swisslog 5 (Windows-1252), un caractère impossible dans cet alphabet (émoji, chinois…) devient « ? » ; la longueur de chaque champ reste juste et Swisslog ne décale plus les champs (_MODE, E…).'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.32'),
