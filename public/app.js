@@ -8050,6 +8050,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.41'),
+    el('ul', {}, ['Options › Carnets de trafic en ligne › DX CLUSTER : quand le cluster coupe la connexion, le message dit pourquoi (ce que le cluster a répondu) ; si l’indicatif y est déjà connecté (fenêtre DX-Cluster, JTDX-ON…), il propose un indicatif avec SSID (ex. ON6DP-5), maintenant accepté. Si la fenêtre DX-Cluster de SWISSLOG Web est connectée au même cluster avec le même indicatif, les spots passent par elle.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.40'),
     el('ul', {}, ['Ajout de QSOs : quand l’indicatif change (JTDX-ON, WSJT-X, spot ou clavier), nom, QTH, locator, IOTA, état, comté et QSL-Manager de la station précédente sont toujours effacés — aussi après « Copie tout » ou une saisie pour elle ; seul ce qui a été tapé avant tout indicatif reste.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.39'),

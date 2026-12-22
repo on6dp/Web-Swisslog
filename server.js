@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '4.40'; // à augmenter à chaque mise à jour publiée
+const VERSION = '4.41'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-18'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -724,6 +724,8 @@ const CLUSTER_DEFAULT = { enabled: false, host: 'op0p.no-ip.org', port: 8000, ca
 const clusterConf = () => { try { return { ...CLUSTER_DEFAULT, ...JSON.parse(fs.readFileSync(CLUSTER_FILE, 'utf8')) }; } catch (_) { return { ...CLUSTER_DEFAULT }; } };
 const cluster = new Cluster();
 // spot après un QSO (Options › Carnets de trafic en ligne › DX CLUSTER) : par la connexion du programme si c'est le même cluster et le même indicatif
+OnlineLogs.clusterIs = (host, port, call) => { const c = cluster.conf || {}, base = (x) => String(x || '').toUpperCase().split('/').reduce((a, b) => (b.length > a.length ? b : a), '');
+  return !!(cluster.logged && cluster.sock && !cluster.sock.destroyed && String(c.host || '').toLowerCase() === String(host).toLowerCase() && (+c.port || 7300) === +port && base(c.call) === base(call)); };
 OnlineLogs.clusterWrite = (host, port, call, line) => { const c = cluster.conf || {}, base = (x) => String(x || '').toUpperCase().split('/').reduce((a, b) => (b.length > a.length ? b : a), '');
   if (!cluster.logged || !cluster.sock || cluster.sock.destroyed || String(c.host || '').toLowerCase() !== String(host).toLowerCase() || (+c.port || 7300) !== +port || base(c.call) !== base(call)) return false;
   return cluster.write(line); };
