@@ -3089,6 +3089,40 @@ Object.assign(I18N_WIN, {
   "Log exporteren naar WSJT-X/JTDX"
  ]
 });
+Object.assign(I18N_WIN, {
+ "Carnet ouvert": [
+  "Open logbook",
+  "Offenes Logbuch",
+  "Libro abierto",
+  "Registro aperto",
+  "Diário aberto",
+  "Open logboek"
+ ],
+ "exportés du carnet": [
+  "exported from logbook",
+  "aus dem Logbuch exportiert",
+  "exportados del libro",
+  "esportati dal registro",
+  "exportados do diário",
+  "geëxporteerd uit logboek"
+ ],
+ "Le carnet": [
+  "The logbook",
+  "Das Logbuch",
+  "El libro",
+  "Il registro",
+  "O diário",
+  "Het logboek"
+ ],
+ "n’existe pas dans l’application de ce PC : l’export prendra le carnet": [
+  "does not exist in this PC’s application: the export will use the logbook",
+  "existiert in der Anwendung dieses PCs nicht: der Export nimmt das Logbuch",
+  "no existe en la aplicación de este PC: la exportación usará el libro",
+  "non esiste nell’applicazione di questo PC: l’esportazione userà il registro",
+  "não existe na aplicação deste PC: a exportação usará o diário",
+  "bestaat niet in de toepassing van deze pc: de export gebruikt het logboek"
+ ]
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire

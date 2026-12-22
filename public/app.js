@@ -2265,9 +2265,9 @@ const idbKV = { db: null,
   async set(k, v) { const d = await this.open(); return new Promise((ok) => { const t = d.transaction('kv', 'readwrite'); if (v === undefined) t.objectStore('kv').delete(k); else t.objectStore('kv').put(v, k); t.oncomplete = () => ok(); t.onerror = () => ok(); }); } };
 // Outils › Export de log vers WSJT-X/JTDX : indicatif, modes choisis → wsjtx_log.adi écrit directement dans les dossiers choisis (📁, Chrome / Edge),
 // sinon enregistré là où on le demande, sinon téléchargé
-function winWsjtExport() {
+function winWsjtExport(pre) {
   const id = 'wsjtexp'; if (wins.has(id)) return makeWin(id);
-  const O = { modes: ['FT2', 'FT4', 'FT8'], ...store.get('wsjtExp', {}) }, DM = ['FST4', 'FST4W', 'FT2', 'FT4', 'FT8', 'ISCAT', 'JT4', 'JT65', 'JT9', 'JTMS', 'MSK144', 'Q65', 'WSPR', 'JS8', 'JTTY'];
+  const O = { modes: ['FT2', 'FT4', 'FT8'], ...store.get('wsjtExp', {}), ...(pre && pre.call !== undefined ? { call: pre.call } : {}), ...(pre && pre.modes && pre.modes.length ? { modes: pre.modes } : {}) }, DM = ['FST4', 'FST4W', 'FT2', 'FT4', 'FT8', 'ISCAT', 'JT4', 'JT65', 'JT9', 'JTMS', 'MSK144', 'Q65', 'WSPR', 'JS8', 'JTTY'];
   const modes = DM.slice().sort(), FSA = !!window.showDirectoryPicker;
   const call = el('select', { 'aria-label': 'Indicatif à exporter' }, el('option', { value: '' }, ''), ...[...new Set([...(CONFIG.myCalls || []), S.info.myCall].filter(Boolean))].map((x) => el('option', { selected: O.call === x }, x)));
   const cb = modes.map((m) => [m, el('input', { type: 'checkbox', checked: O.modes.includes(m) })]), res = el('div', { class: 'wjres' });
@@ -2293,14 +2293,18 @@ function winWsjtExport() {
   // site web sous Windows : Chrome / Edge interdisent d'écrire dans AppData (WSJT-X, JTDX…) → l'application SWISSLOG Web du PC le fait
   const pcPort = store.get('pcPort', 9100), onWin = /Windows/i.test(navigator.userAgent);
   const pcBtn = el('div', { class: 'olr', style: onWin && !WINONLY ? '' : 'display:none' }, el('button', { class: 'go', onclick: () => { store.set('wsjtExp', { ...store.get('wsjtExp', {}), call: call.value, modes: cb.filter(([, c]) => c.checked).map(([m]) => m) });
-      const w = window.open(`http://localhost:${pcPort}/?win=wsjtexp`, 'swl-pc-wsjtexp', 'popup,width=780,height=620'); if (!w) alertWin(TR_('Le navigateur a bloqué la fenêtre : autorisez les fenêtres pop-up pour ce site.')); } }, '🖥 ' + TR_('Exporter avec l’application SWISSLOG Web de ce PC')),
+      // le carnet ouvert ici est ouvert aussi dans l'application du PC (même nom), avec l'indicatif et les modes choisis
+      const a = encodeURIComponent(JSON.stringify({ carnet: curDb || '', call: call.value, modes: cb.filter(([, c]) => c.checked).map(([m]) => m) }));
+      const w = window.open(`http://localhost:${pcPort}/?win=wsjtexp&a=${a}`, 'swl-pc-wsjtexp', 'popup,width=780,height=620'); if (!w) alertWin(TR_('Le navigateur a bloqué la fenêtre : autorisez les fenêtres pop-up pour ce site.')); } }, '🖥 ' + TR_('Exporter avec l’application SWISSLOG Web de ce PC')),
     el('span', { class: 'hint' }, TR_('Recommandé : Chrome et Edge refusent qu’un site écrive dans AppData (dossiers de WSJT-X, JTDX, MSDP) ; l’application du PC écrit wsjtx_log.adi directement dans tous les répertoires.')));
+  // carnet ouvert (ici, ou dans l'application du PC) : affiché, l'export ne prend que ses QSO
+  let curDb = ''; api('/api/dbs').then((d) => { curDb = (d && d.current) || ''; if (!res.firstChild) res.replaceChildren(el('p', { class: 'hint' }, TR_('Carnet ouvert') + ' : ' + (curDb || '—'))); }).catch(() => {});
   const exp = async () => {
     const ms = cb.filter(([, c]) => c.checked).map(([m]) => m); store.set('wsjtExp', { call: call.value, modes: ms, dirs: dirs.map(([, e]) => e.value) });
     if (LOCAL) { const ds = dirs.map(([, e]) => e.value.trim()).filter(Boolean); if (!ds.length) { alertWin(TR_('Indiquez au moins un répertoire.')); return; }
       res.replaceChildren(el('p', {}, 'Export en cours…'));
       try { const r = await jpost('/api/wsjt-write', { dirs: ds, modes: ms, stcall: call.value });
-        res.replaceChildren(el('p', {}, `${r.n} QSO exportés — wsjtx_log.adi :`), ...r.out.map((o) => el('div', { style: 'color:' + (o.ok ? '#15803d' : '#b91c1c') }, (o.ok ? '✔ ' : '✖ ') + o.dir + (o.msg ? ' : ' + TR_(o.msg) : ''))), el('p', { class: 'hint' }, 'Redémarrez WSJT-X / JTDX pour qu\u2019il relise wsjtx_log.adi.')); }
+        res.replaceChildren(el('p', {}, `${r.n} QSO ${TR_('exportés du carnet')} ${curDb} — wsjtx_log.adi :`), ...r.out.map((o) => el('div', { style: 'color:' + (o.ok ? '#15803d' : '#b91c1c') }, (o.ok ? '✔ ' : '✖ ') + o.dir + (o.msg ? ' : ' + TR_(o.msg) : ''))), el('p', { class: 'hint' }, 'Redémarrez WSJT-X / JTDX pour qu\u2019il relise wsjtx_log.adi.')); }
       catch (e) { res.replaceChildren(el('p', {}, 'Erreur : ' + e.message)); } return; }
     // permissions et boîte « Enregistrer » d'abord, tant que le clic compte encore (le navigateur les refuse après un long export)
     const targets = [];
@@ -3360,7 +3364,12 @@ const DETACH = {
   quickinfo: () => winQuickInfo(), prop: () => winProp(), agenda: () => winAgenda(), net: () => winNet(), qslmgr: () => winQslMgr(), bandmap: () => winBandMap(), jtmap: () => winJtMap(), worldmap: () => winWorldMap(),
   add: async (a) => { try { await loadInfo(); } catch (_) {} document.title = TR_('Ajout de QSOs'); winAdd(a && a.pre); },
   // ouverte depuis le site web par « Exporter avec l'application du PC » (le navigateur ne peut pas écrire dans AppData)
-  wsjtexp: async () => { try { await loadInfo(); } catch (_) {} document.title = TR_('Export de log vers WSJT-X/JTDX'); winWsjtExport(); },
+  //  a.carnet : le carnet ouvert sur le site est ouvert ici aussi (même nom), sinon l'export prendrait un autre carnet
+  wsjtexp: async (a) => { a = a || {};
+    try { const d = await api('/api/dbs'); if (a.carnet && d.current !== a.carnet) {
+      if ((d.list || []).some((x) => x.name === a.carnet)) await jpost('/api/dbs/open', { name: a.carnet });
+      else alertWin(TR_('Le carnet') + ' ' + a.carnet + ' ' + TR_('n’existe pas dans l’application de ce PC : l’export prendra le carnet') + ' ' + (d.current || '—') + '.'); } } catch (_) {}
+    try { await loadInfo(); } catch (_) {} document.title = TR_('Export de log vers WSJT-X/JTDX'); winWsjtExport(a); },
 };
 const DETACH_ID = { worldmap: 'worldmap', jtmap: 'jtmap', bandmap: 'bandmap', cluster: 'cluster', telnet: 'telnet', cbtable: 'cbtable', quickinfo: 'quickinfo', prop: 'prop', add: 'add', agenda: 'agenda', net: 'net', qslmgr: 'qslmgr' };
 // fenêtres autonomes ↔ fenêtre principale : TRX (QRG, mode) vers « Ajout de QSOs » autonome, double-clic d'un spot (cluster, bandmap autonomes ou non)
@@ -8021,6 +8030,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.37'),
+    el('ul', {}, ['Export de log vers WSJT-X/JTDX : la fenêtre montre le carnet ouvert ; « Exporter avec l’application SWISSLOG Web de ce PC » ouvre dans l’application du PC le même carnet que sur le site (avec l’indicatif et les modes choisis) — avant, l’application du PC exportait le carnet qu’elle avait ouvert, d’où « Aucun QSO à exporter ».'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.36'),
     el('ul', {}, ['Application du PC › Export de log vers WSJT-X/JTDX : le fichier wsjtx_log.adi est fait directement sur le carnet ouvert de l’application (plus d’appel interne qui pouvait tomber sur un autre programme et répondre « Aucun QSO à exporter ») ; en cas de 0 QSO, le message dit quel carnet, quel indicatif et quels modes.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.35'),
