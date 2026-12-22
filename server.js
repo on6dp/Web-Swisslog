@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '4.35'; // à augmenter à chaque mise à jour publiée
+const VERSION = '4.36'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-18'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -3319,9 +3319,12 @@ const server = http.createServer(async (req, res) => {
       if (!local) return send(res, 403, { error: 'Écriture directe possible seulement dans l’application Windows, sur ce PC' });
       const b = JSON.parse((await readBody(req, 20000)).toString('utf8') || '{}'), q = new URLSearchParams({ fmt: 'adif', filename: 'wsjtx_log.adi' });
       if (b.modes && b.modes.length) q.set('modes', b.modes.join(',')); if (b.stcall) q.set('stcall', b.stcall);
-      const r = await fetch(`http://127.0.0.1:${PORT}/api/export?${q}`, { headers: { cookie: req.headers.cookie || '' } }); if (!r.ok) return send(res, 500, { error: 'Export : HTTP ' + r.status });
-      const txt = await r.text(), n = (txt.match(/<eor>/gi) || []).length, out = [];
-      if (!n) return send(res, 409, { error: 'Aucun QSO à exporter (carnet ouvert, indicatif et modes choisis) : wsjtx_log.adi n’a pas été modifié.' });
+      // fichier fait ici même, sur le carnet ouvert de CETTE application (pas d'appel HTTP à 127.0.0.1 : un autre programme pouvait y répondre)
+      if (!db) return send(res, 409, { error: 'Aucun carnet ouvert dans l’application du PC : ouvrez-le (Fichier › Ouvre la base de données) puis recommencez.' });
+      const { w, args } = buildWhere(Object.fromEntries(q)); let txt = `Export SWISSLOG Web v${VERSION}\n<ADIF_VER:5>3.1.4 <PROGRAMID:12>SWISSLOG Web <PROGRAMVERSION:${VERSION.length}>${VERSION} <EOH>\n`, n = 0; const out = [];
+      for (const r of db.prepare(`SELECT * FROM qso ${w} ORDER BY qso_date, time_on, id`).iterate(args)) { txt += rowToAdif(r, { swl: true }); n++; }
+      if (!n) { const all = db.prepare('SELECT COUNT(*) n FROM qso').get().n;
+        return send(res, 409, { error: `Aucun QSO à exporter dans le carnet ${dbName} (${all} QSO au total) pour ${b.stcall || 'tous les indicatifs'} en ${(b.modes || []).join(', ') || 'tous modes'} : wsjtx_log.adi n’a pas été modifié.` }); }
       for (const raw of (b.dirs || []).map((x) => String(x || '').trim()).filter(Boolean)) {
         const ds = wsjtResolve(raw); if (!ds.length) { out.push({ ok: false, dir: raw, msg: 'répertoire introuvable' }); continue; }
         for (const d of ds) { try { const f = path.join(d, 'wsjtx_log.adi');
