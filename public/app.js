@@ -4028,10 +4028,10 @@ function qsoForm(mode, data = {}) {
     catch (e) { if (cbFor === c) { cbData = null; cbShow(null); cbMsg.textContent = /configur|identifiant|username|password/i.test(e.message) ? 'QRZ.com non configuré : Options › Callbook / Paramètres QRZ.com' : e.message; cbFor = ''; } }
   }
   // Copie : remplit seulement les champs vides du QSO ; Copie tout : remplace ; cp = champs choisis dans Options › Callbook (Instruction de copie des champs)
-  const cbCopy = (all, cp) => { const d = cbData; if (!d) return; const on = (k) => !cp || cp[k] !== false; const put = (fe, v) => { if (fe && v !== undefined && v !== null && String(v) !== '' && (all || !fe.value)) fe.value = String(v); };
+  const cbCopy = (all, cp, auto) => { const d = cbData; if (!d) return; const on = (k) => !cp || cp[k] !== false; const put = (fe, v) => { if (fe && v !== undefined && v !== null && String(v) !== '' && (all || !fe.value)) { fe.value = String(v); if (auto) AUTOF.set(fe, fe.value); } };
     if (on('first')) put(f.name, d.nick || d.first); if (on('qth')) put(f.qth, d.qth); if (on('geo') && d.grid) { const g = String(d.grid).toUpperCase().trim(), cur = f.gridsquare.value.toUpperCase().trim();
       // locator : le CallBook le donne souvent plus précis (KO84 → KO84UF) : on prend le locator entier s'il prolonge celui du QSO
-      if (all || !cur || (g.length > cur.length && g.startsWith(cur))) f.gridsquare.value = g; } if (on('iota')) put(f.iota, d.iota); put(f.cqz, d.cqz); put(f.ituz, d.ituz); if (on('state')) put(f['x:state'], d.state); if (on('county')) put(f['x:cnty'], d.county);
+      if (all || !cur || (g.length > cur.length && g.startsWith(cur))) { f.gridsquare.value = g; if (auto) AUTOF.set(f.gridsquare, g); } } if (on('iota')) put(f.iota, d.iota); put(f.cqz, d.cqz); put(f.ituz, d.ituz); if (on('state')) put(f['x:state'], d.state); if (on('county')) put(f['x:cnty'], d.county);
     if (on('qslmgr') && d.qslmgr && d.qslmgr.length <= 15 && /^[A-Z0-9/]+$/i.test(d.qslmgr)) put(f.qsl_via, d.qslmgr.toUpperCase());
     cbAddr(d, all);
     if (f.gridsquare.value) lookup(); cbMsg.textContent = all ? 'Toutes les données QRZ copiées dans le QSO' : 'Données QRZ copiées dans les champs vides du QSO'; };
@@ -4046,7 +4046,15 @@ function qsoForm(mode, data = {}) {
       LC('Classe Licence:', cbi('lclass', 'Classe Licence')), LC('Date expir. :', cbi('exp', 'Date expiration')), LC('e-mail:', cbi('email', 'e-mail'), 'w2'), LC('URL:', cbi('url', 'URL'), 'w2'), LC('QSL Info:', cbi('qsl', 'QSL Info'), 'wide')));
   cbClear();
   // Copie automatique (nouveaux QSO) : après l'indicatif, la fiche Internet remplit les champs vides choisis
-  if (mode === 'add') f.call.addEventListener('change', async () => { const o = await cbOpts(); if (!o.copy || !o.copy.auto || !o.hasPassword || !o.internet || cbStop) return; await cbLookup(false); if (cbData) cbCopy(false, o.copy); });
+  //  aussi quand l'indicatif arrive tout seul (JTDX-ON, WSJT-X, clic sur un spot) : pas d'événement « change » dans ce cas
+  // champs remplis automatiquement (fiche QRZ, dernier QSO) : effacés quand l'indicatif change, pour recevoir ceux de la nouvelle station
+  const AUTOF = new Map(); let cbAutoFor = '', callKeyT = 0; f.call.addEventListener('keydown', () => { callKeyT = Date.now(); }); // frappe au clavier ≠ indicatif arrivé tout seul
+  const cbAuto = async () => { const c = f.call.value.trim().toUpperCase(); if (mode !== 'add' || c.length < 3 || c === cbAutoFor) return;
+    let o; try { o = await cbOpts(); } catch (_) { return; } if (!o.copy || !o.copy.auto || !o.hasPassword || !o.internet || cbStop) return;
+    cbAutoFor = c; await cbLookup(false); if (cbData && cbFor === c && f.call.value.trim().toUpperCase() === c) cbCopy(false, o.copy, true); };
+  if (mode === 'add') { f.call.addEventListener('change', cbAuto);
+    f.call.addEventListener('input', () => { const c = f.call.value.trim().toUpperCase(); if (c === cbAutoFor) return; cbAutoFor = '';
+      for (const [fe, v] of AUTOF) if (fe.value === v) fe.value = ''; AUTOF.clear(); }); }
   const newBox = el('div', {});
   const drawNew = async () => {
     const today = utcNow().slice(0, 10);
@@ -4152,7 +4160,9 @@ function qsoForm(mode, data = {}) {
         S.lastGeo = { call, ...r.geo, country: r.entity && r.entity.country }; updateCompass();
         out.lon.value = r.geo.lon.toFixed(3); out.lat.value = r.geo.lat.toFixed(3); out.km.value = r.geo.km; out.kmLp.value = r.geo.kmLp; out.az.value = r.geo.az.toFixed(2); out.azLp.value = r.geo.azLp.toFixed(2);
       }
-      if (mode === 'add') { for (const k of ['name', 'qth', 'gridsquare']) if (!f[k].value && r.last[k]) f[k].value = r.last[k]; }
+      if (mode === 'add') { for (const k of ['name', 'qth', 'gridsquare']) if (!f[k].value && r.last[k]) { f[k].value = r.last[k]; AUTOF.set(f[k], f[k].value); } }
+      // indicatif arrivé tout seul (JTDX-ON, WSJT-X, spot) : la fiche QRZ est copiée sans attendre qu'on quitte le champ
+      if (mode === 'add' && Date.now() - callKeyT > 1500) cbAuto();
       try { const cq = await api('/api/callqth?' + new URLSearchParams({ call, exclude: data.id || 0 })); qths = cq.rows; qthList.replaceChildren(...qths.map((x) => el('option', { value: x.name }, [x.qth, x.grid].filter(Boolean).join(' — '))));
         if ((!f['x:qth_name'].value || qthAuto) && qths.length) { f['x:qth_name'].value = cq.last || qths[0].name; qthAuto = true; } else if (qthAuto && !qths.length) { f['x:qth_name'].value = ''; qthAuto = false; } } catch (_) {}
       drawQslInfo(r.qslInfo); drawStats(call); if (call !== cbCall) loadStation(call); if (curTab === 'Callbook') cbLookup(false);
@@ -8035,6 +8045,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.39'),
+    el('ul', {}, ['Ajout de QSOs : quand l’indicatif arrive tout seul (JTDX-ON, WSJT-X, clic sur un spot), la fiche QRZ.com est copiée tout de suite dans les champs vides (nom, QTH, locator…), sans passer par l’onglet Callbook — si « Copie automatique » est cochée dans Options › Callbook (c’est le réglage par défaut).', 'Quand l’indicatif change, les champs remplis automatiquement pour la station précédente (fiche QRZ, dernier QSO) sont effacés, puis remplis pour la nouvelle station ; ce que vous avez tapé vous-même reste.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.38'),
     el('ul', {}, ['Export de log vers WSJT-X/JTDX : case « Tous les carnets » — un seul wsjtx_log.adi avec les QSO de tous vos carnets (ON6DP, OP0P, OR0L…) ; JTDX (« Utilisez l’indicatif d’appel actuel ») compte alors les QSO de l’indicatif en cours, sans changer de carnet.', 'Chaque QSO sans indicatif de station reçoit celui de son carnet dans wsjtx_log.adi : JTDX compte maintenant aussi les anciens QSO (avant : 7300 exportés, « FT8 4942 » dans JTDX).'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.37'),
