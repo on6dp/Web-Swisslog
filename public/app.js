@@ -8051,6 +8051,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.43'),
+    el('ul', {}, ['Spot au DX Cluster : l’indicatif de connexion est redonné à chaque invite « login: » (CC Cluster la repose après sa bannière « Hello … Cluster: … nodes ») ; le spot part quand le cluster montre son invite de commande (« … de OP0P > »). Avant, le cluster coupait la connexion.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.42'),
     el('ul', {}, ['Ajout de QSOs : « Membre de : » est vidé avec les autres champs après Sauve, Abandon, Nouveau, ou quand le programme (JTDX-ON, WSJT-X) a enregistré le QSO.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.41'),
