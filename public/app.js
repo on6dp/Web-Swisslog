@@ -4053,8 +4053,13 @@ function qsoForm(mode, data = {}) {
     let o; try { o = await cbOpts(); } catch (_) { return; } if (!o.copy || !o.copy.auto || !o.hasPassword || !o.internet || cbStop) return;
     cbAutoFor = c; await cbLookup(false); if (cbData && cbFor === c && f.call.value.trim().toUpperCase() === c) cbCopy(false, o.copy, true); };
   if (mode === 'add') { f.call.addEventListener('change', cbAuto);
-    f.call.addEventListener('input', () => { const c = f.call.value.trim().toUpperCase(); if (c === cbAutoFor) return; cbAutoFor = '';
-      for (const [fe, v] of AUTOF) if (fe.value === v) fe.value = ''; AUTOF.clear(); }); }
+    // nouvel indicatif : nom, QTH, locator… de la station précédente effacés (fiche QRZ, Copie tout, dernier QSO ou tapés pour elle),
+    // sauf ce qui a été tapé avant tout indicatif (séquence d'entrée qui commence par le nom, par ex.)
+    const STATF = ['name', 'qth', 'gridsquare', 'iota', 'x:state', 'x:cnty', 'qsl_via'].map((k) => f[k]).filter(Boolean), typedFor = new Map(); let prevCall = '';
+    for (const fe of STATF) fe.addEventListener('input', (e) => { if (e.isTrusted) typedFor.set(fe, prevCall); });
+    f.call.addEventListener('input', () => { const c = f.call.value.trim().toUpperCase(); if (c === prevCall) return; const was = prevCall; prevCall = c; if (c !== cbAutoFor) cbAutoFor = '';
+      if (was) for (const fe of STATF) { if (typedFor.get(fe) === '') continue; fe.value = ''; typedFor.delete(fe); }
+      AUTOF.clear(); }); }
   const newBox = el('div', {});
   const drawNew = async () => {
     const today = utcNow().slice(0, 10);
@@ -8045,6 +8050,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.40'),
+    el('ul', {}, ['Ajout de QSOs : quand l’indicatif change (JTDX-ON, WSJT-X, spot ou clavier), nom, QTH, locator, IOTA, état, comté et QSL-Manager de la station précédente sont toujours effacés — aussi après « Copie tout » ou une saisie pour elle ; seul ce qui a été tapé avant tout indicatif reste.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.39'),
     el('ul', {}, ['Ajout de QSOs : quand l’indicatif arrive tout seul (JTDX-ON, WSJT-X, clic sur un spot), la fiche QRZ.com est copiée tout de suite dans les champs vides (nom, QTH, locator…), sans passer par l’onglet Callbook — si « Copie automatique » est cochée dans Options › Callbook (c’est le réglage par défaut).', 'Quand l’indicatif change, les champs remplis automatiquement pour la station précédente (fiche QRZ, dernier QSO) sont effacés, puis remplis pour la nouvelle station ; ce que vous avez tapé vous-même reste.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.38'),
