@@ -3173,6 +3173,32 @@ Object.assign(I18N_WIN, {
   "uit logboek"
  ]
 });
+Object.assign(I18N_WIN, {
+ "DX Cluster connecté": [
+  "DX Cluster connected",
+  "DX-Cluster verbunden",
+  "DX Cluster conectado",
+  "DX Cluster connesso",
+  "DX Cluster ligado",
+  "DX Cluster verbonden"
+ ],
+ "DX Cluster non connecté": [
+  "DX Cluster not connected",
+  "DX-Cluster nicht verbunden",
+  "DX Cluster no conectado",
+  "DX Cluster non connesso",
+  "DX Cluster não ligado",
+  "DX Cluster niet verbonden"
+ ],
+ "Clic : fenêtre Messages DX DXCluster.": [
+  "Click: DX Cluster messages window.",
+  "Klick: Fenster DX-Cluster-Meldungen.",
+  "Clic: ventana de mensajes DX Cluster.",
+  "Clic: finestra messaggi DX Cluster.",
+  "Clique: janela de mensagens DX Cluster.",
+  "Klik: venster DX Cluster-berichten."
+ ]
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire

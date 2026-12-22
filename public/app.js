@@ -8051,6 +8051,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.44'),
+    el('ul', {}, ['Barre des modes et bandes : bouton « DXCluster » à côté du choix des bandes — vert quand SWISSLOG Web est connecté au DX Cluster, rouge sinon (état mis à jour toutes les 15 s) ; un clic ouvre la fenêtre Messages DX DXCluster.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.43'),
     el('ul', {}, ['Spot au DX Cluster : l’indicatif de connexion est redonné à chaque invite « login: » (CC Cluster la repose après sa bannière « Hello … Cluster: … nodes ») ; le spot part quand le cluster montre son invite de commande (« … de OP0P > »). Avant, le cluster coupait la connexion.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.42'),
