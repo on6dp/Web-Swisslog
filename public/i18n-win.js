@@ -3199,6 +3199,24 @@ Object.assign(I18N_WIN, {
   "Klik: venster DX Cluster-berichten."
  ]
 });
+Object.assign(I18N_WIN, {
+ "Liste des références IOTA (îles) — celles du pays du QSO, ou recherche par référence ou par nom": [
+  "List of IOTA references (islands) — those of the QSO’s country, or search by reference or name",
+  "Liste der IOTA-Referenzen (Inseln) — die des QSO-Landes oder Suche nach Referenz oder Name",
+  "Lista de referencias IOTA (islas) — las del país del QSO, o búsqueda por referencia o nombre",
+  "Elenco dei riferimenti IOTA (isole) — quelli del paese del QSO, o ricerca per riferimento o nome",
+  "Lista de referências IOTA (ilhas) — as do país do QSO, ou pesquisa por referência ou nome",
+  "Lijst van IOTA-referenties (eilanden) — die van het land van het QSO, of zoeken op referentie of naam"
+ ],
+ "Liste des références IOTA": [
+  "List of IOTA references",
+  "Liste der IOTA-Referenzen",
+  "Lista de referencias IOTA",
+  "Elenco dei riferimenti IOTA",
+  "Lista de referências IOTA",
+  "Lijst van IOTA-referenties"
+ ]
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire

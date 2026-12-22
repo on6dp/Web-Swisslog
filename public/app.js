@@ -3857,7 +3857,9 @@ function qsoForm(mode, data = {}) {
     L('Azimut:'), el('div', { class: 'pair' }, ro('az', { 'aria-label': 'Azimut' }), L('L.P'), ro('azLp', { 'aria-label': 'Azimut long path' })),
     L('Dif. Heure:'), ro('utc', { 'aria-label': 'Différence horaire' }), L('DXCC:'), ro('dxcc', { 'aria-label': 'Préfixe DXCC', list: 'dxla-' + mode, title: TR_('Préfixe DXCC : vous pouvez le changer (MM = Écosse, M = Angleterre…) ; le pays suit') }),
     (rgLab = L('Région:')), rgField(), (subLab = L('S/Région:')), subRg(),
-    L('IOTA:'), inp('iota', { class: 'up', 'aria-label': 'IOTA' }), L('WWFF:'), inp('wwff', { class: 'up', 'aria-label': 'WWFF' }),
+    // IOTA : liste des groupes d'îles (table INF_IOTA de Swisslog : référence, nom), ceux du pays du QSO d'abord, avec recherche
+    L('IOTA:'), el('div', { class: 'refcell' }, inp('iota', { class: 'up', 'aria-label': 'IOTA' }), el('button', { class: 'refbtn', type: 'button', title: TR_('Liste des références IOTA (îles) — celles du pays du QSO, ou recherche par référence ou par nom'), 'aria-label': TR_('Liste des références IOTA'),
+      onclick: (e) => { e.stopPropagation(); refPopup(f.iota, 'IOTA', out.dxcc.value); } }, '▾')), L('WWFF:'), inp('wwff', { class: 'up', 'aria-label': 'WWFF' }),
     L('ITU:'), el('div', { class: 'pair' }, inp('ituz', { class: 'num', 'aria-label': 'Zone ITU' }), L('WAZ:'), inp('cqz', { class: 'num', 'aria-label': 'Zone WAZ' })),
     L('WAE:'), el('div', { class: 'pair' }, ro('wae', { 'aria-label': 'WAE' }), L('WPX:'), ro('wpx', { 'aria-label': 'WPX' }), L('Incomplet'), inc),
     L('QSL-Manager:'), inp('qsl_via', { class: 'up', 'aria-label': 'QSL-Manager' }), el('span'), el('span'),
@@ -8051,6 +8053,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.45'),
+    el('ul', {}, ['Ajout / Edition de QSO : petite flèche ▾ dans le champ IOTA — liste des références IOTA avec le nom du groupe d’îles (table de Swisslog), celles du pays du QSO d’abord ; recherche par référence (EU-) ou par nom (Canary…) ; un clic remplit le champ.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.44'),
     el('ul', {}, ['Barre des modes et bandes : bouton « DXCluster » à côté du choix des bandes — vert quand SWISSLOG Web est connecté au DX Cluster, rouge sinon (état mis à jour toutes les 15 s) ; un clic ouvre la fenêtre Messages DX DXCluster.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.43'),
