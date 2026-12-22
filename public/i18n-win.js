@@ -3123,6 +3123,56 @@ Object.assign(I18N_WIN, {
   "bestaat niet in de toepassing van deze pc: de export gebruikt het logboek"
  ]
 });
+Object.assign(I18N_WIN, {
+ "Tous les carnets": [
+  "All logbooks",
+  "Alle Logbücher",
+  "Todos los libros",
+  "Tutti i registri",
+  "Todos os diários",
+  "Alle logboeken"
+ ],
+ "(QSO de tous vos indicatifs : JTDX compte ceux de l’indicatif en cours)": [
+  "(QSOs of all your callsigns: JTDX counts those of the current callsign)",
+  "(QSOs aller Ihrer Rufzeichen: JTDX zählt die des aktuellen Rufzeichens)",
+  "(QSO de todos sus indicativos: JTDX cuenta los del indicativo actual)",
+  "(QSO di tutti i suoi nominativi: JTDX conta quelli del nominativo attuale)",
+  "(QSO de todos os seus indicativos: o JTDX conta os do indicativo atual)",
+  "(QSO's van al uw roepnamen: JTDX telt die van de huidige roepnaam)"
+ ],
+ "Un seul wsjtx_log.adi avec les QSO de tous vos carnets : JTDX / WSJT-X montre les stations déjà contactées avec l’indicatif en cours (ON6DP, OP0P, OR0L…) sans changer de carnet. Chaque QSO garde l’indicatif de station de son carnet.": [
+  "One wsjtx_log.adi with the QSOs of all your logbooks: JTDX / WSJT-X shows the stations already worked with the current callsign (ON6DP, OP0P, OR0L…) without changing logbook. Each QSO keeps its logbook’s station callsign.",
+  "Eine wsjtx_log.adi mit den QSOs aller Logbücher: JTDX / WSJT-X zeigt die mit dem aktuellen Rufzeichen (ON6DP, OP0P, OR0L…) gearbeiteten Stationen, ohne das Logbuch zu wechseln. Jedes QSO behält das Stationsrufzeichen seines Logbuchs.",
+  "Un solo wsjtx_log.adi con los QSO de todos sus libros: JTDX / WSJT-X muestra las estaciones ya contactadas con el indicativo actual (ON6DP, OP0P, OR0L…) sin cambiar de libro. Cada QSO conserva el indicativo de estación de su libro.",
+  "Un solo wsjtx_log.adi con i QSO di tutti i registri: JTDX / WSJT-X mostra le stazioni già collegate con il nominativo attuale (ON6DP, OP0P, OR0L…) senza cambiare registro. Ogni QSO mantiene il nominativo di stazione del suo registro.",
+  "Um só wsjtx_log.adi com os QSO de todos os diários: o JTDX / WSJT-X mostra as estações já contactadas com o indicativo atual (ON6DP, OP0P, OR0L…) sem mudar de diário. Cada QSO mantém o indicativo de estação do seu diário.",
+  "Eén wsjtx_log.adi met de QSO's van al uw logboeken: JTDX / WSJT-X toont de stations die al gewerkt zijn met de huidige roepnaam (ON6DP, OP0P, OR0L…) zonder van logboek te wisselen. Elk QSO houdt de stationsroepnaam van zijn logboek."
+ ],
+ "exportés": [
+  "exported",
+  "exportiert",
+  "exportados",
+  "esportati",
+  "exportados",
+  "geëxporteerd"
+ ],
+ "de tous les carnets": [
+  "from all logbooks",
+  "aus allen Logbüchern",
+  "de todos los libros",
+  "da tutti i registri",
+  "de todos os diários",
+  "uit alle logboeken"
+ ],
+ "du carnet": [
+  "from logbook",
+  "aus dem Logbuch",
+  "del libro",
+  "dal registro",
+  "do diário",
+  "uit logboek"
+ ]
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire

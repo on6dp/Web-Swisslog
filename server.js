@@ -41,13 +41,31 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '4.37'; // à augmenter à chaque mise à jour publiée
+const VERSION = '4.38'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-18'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
 const NAME_RE = /^[A-Za-z0-9_-]{1,40}$/;
 const dbFile = (n) => path.join(DATA, n + '.db');
+// fichier wsjtx_log.adi pour WSJT-X / JTDX : carnet ouvert, ou tous les carnets (o.all) ; un QSO sans indicatif de station reçoit celui
+// de son carnet — JTDX (« Utiliser l'indicatif actuel ») ne compte que les QSO dont STATION_CALLSIGN est l'indicatif en cours
+function wsjtAdif(o = {}) {
+  const st = String(o.stcall || '').toUpperCase().trim(), ms = (o.modes || []).map((m) => String(m).toUpperCase().trim()).filter(Boolean), per = {};
+  const { w, args } = buildWhere(ms.length ? { modes: ms.join(',') } : {});
+  let txt = `Export SWISSLOG Web v${VERSION}\n<ADIF_VER:5>3.1.4 <PROGRAMID:12>SWISSLOG Web <PROGRAMVERSION:${VERSION.length}>${VERSION} <EOH>\n`, n = 0;
+  const names = o.all ? listDbs().filter((x) => x.qsos !== null).map((x) => x.name) : [dbName];
+  for (const name of names) { const own = !(name === dbName && db); let d = null;
+    try { d = own ? new DatabaseSync(dbFile(name), { readOnly: true }) : db;
+      const fb = (d.prepare("SELECT UPPER(station_callsign) c, COUNT(*) n FROM qso WHERE IFNULL(station_callsign, '') <> '' GROUP BY 1 ORDER BY 2 DESC LIMIT 1").get() || {}).c || (name === dbName ? stationCall() : '') || name.toUpperCase();
+      let k = 0;
+      for (const r of d.prepare(`SELECT * FROM qso ${w} ORDER BY qso_date, time_on, id`).iterate(args)) {
+        const sc = String(r.station_callsign || '').toUpperCase().trim() || fb; if (st && sc !== st) continue;
+        txt += rowToAdif(r.station_callsign ? r : { ...r, station_callsign: sc }, { swl: true }); n++; k++; }
+      if (k) per[name] = k; }
+    catch (_) {} finally { if (own && d) try { d.close(); } catch (_) {} } }
+  return { txt, n, per };
+}
 const CURRENT = path.join(DATA, 'current.txt');
 // Version Windows (PC) : aucun carnet ouvert au démarrage ni après avoir quitté — l'utilisateur ouvre celui qu'il veut (Fichier › Ouvre la base de données)
 const WINPC = process.env.SWL_WINDOWS === '1';
@@ -3317,21 +3335,22 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/wsjt-write' && req.method === 'POST') {
       const local = WINPC && /^(::1|127\.|::ffff:127\.)/.test(String(req.socket.remoteAddress || '')) && !req.headers['x-real-ip'];
       if (!local) return send(res, 403, { error: 'Écriture directe possible seulement dans l’application Windows, sur ce PC' });
-      const b = JSON.parse((await readBody(req, 20000)).toString('utf8') || '{}'), q = new URLSearchParams({ fmt: 'adif', filename: 'wsjtx_log.adi' });
-      if (b.modes && b.modes.length) q.set('modes', b.modes.join(',')); if (b.stcall) q.set('stcall', b.stcall);
+      const b = JSON.parse((await readBody(req, 20000)).toString('utf8') || '{}'), out = [];
       // fichier fait ici même, sur le carnet ouvert de CETTE application (pas d'appel HTTP à 127.0.0.1 : un autre programme pouvait y répondre)
-      if (!db) return send(res, 409, { error: 'Aucun carnet ouvert dans l’application du PC : ouvrez-le (Fichier › Ouvre la base de données) puis recommencez.' });
-      const { w, args } = buildWhere(Object.fromEntries(q)); let txt = `Export SWISSLOG Web v${VERSION}\n<ADIF_VER:5>3.1.4 <PROGRAMID:12>SWISSLOG Web <PROGRAMVERSION:${VERSION.length}>${VERSION} <EOH>\n`, n = 0; const out = [];
-      for (const r of db.prepare(`SELECT * FROM qso ${w} ORDER BY qso_date, time_on, id`).iterate(args)) { txt += rowToAdif(r, { swl: true }); n++; }
-      if (!n) { const all = db.prepare('SELECT COUNT(*) n FROM qso').get().n;
-        return send(res, 409, { error: `Aucun QSO à exporter dans le carnet ${dbName} (${all} QSO au total) pour ${b.stcall || 'tous les indicatifs'} en ${(b.modes || []).join(', ') || 'tous modes'} : wsjtx_log.adi n’a pas été modifié.` }); }
+      if (!db && !b.all) return send(res, 409, { error: 'Aucun carnet ouvert dans l’application du PC : ouvrez-le (Fichier › Ouvre la base de données) puis recommencez.' });
+      const { txt, n, per } = wsjtAdif(b);
+      if (!n) return send(res, 409, { error: `Aucun QSO à exporter (${b.all ? 'tous les carnets' : 'carnet ' + dbName}) pour ${b.stcall || 'tous les indicatifs'} en ${(b.modes || []).join(', ') || 'tous modes'} : wsjtx_log.adi n’a pas été modifié.` });
       for (const raw of (b.dirs || []).map((x) => String(x || '').trim()).filter(Boolean)) {
         const ds = wsjtResolve(raw); if (!ds.length) { out.push({ ok: false, dir: raw, msg: 'répertoire introuvable' }); continue; }
         for (const d of ds) { try { const f = path.join(d, 'wsjtx_log.adi');
           // l'ancien journal est gardé une fois à côté (wsjtx_log_avant-swisslog.adi), au cas où
           if (fs.existsSync(f)) fs.copyFileSync(f, path.join(d, 'wsjtx_log_avant-swisslog.adi'));
           fs.writeFileSync(f + '.tmp', txt); fs.renameSync(f + '.tmp', f); out.push({ ok: true, dir: d }); } catch (e) { out.push({ ok: false, dir: d, msg: e.message }); } } }
-      return send(res, 200, { n, out }); }
+      return send(res, 200, { n, out, per }); }
+    // Export de log vers WSJT-X/JTDX depuis le site : même fichier (tous les carnets si demandé), téléchargé ou écrit par le navigateur
+    if (p === '/api/wsjt-adif' && req.method === 'GET') {
+      const { txt, n, per } = wsjtAdif({ modes: String(u.searchParams.get('modes') || '').split(',').filter(Boolean), stcall: u.searchParams.get('stcall') || '', all: u.searchParams.get('all') === '1' });
+      res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Content-Disposition': 'attachment; filename="wsjtx_log.adi"', 'X-SWL-Count': String(n), 'X-SWL-Per': encodeURIComponent(JSON.stringify(per)) }); return res.end(txt); }
     if ((p === '/api/export' || p === '/api/export-adif') && req.method === 'GET') {
       const fmt = u.searchParams.get('fmt') || 'adif';
       const { w, args } = buildWhere(paramsObj(u));
