@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '4.49'; // à augmenter à chaque mise à jour publiée
+const VERSION = '4.50'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-18'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -257,6 +257,8 @@ function swlAdifTag(k) { k = String(k || '').toLowerCase();
 //  APP_…, HAMLOGONLINE_…, SAT_MODE, …_QSO_UPLOAD_…, DISTANCE… sont laissés de côté)
 const SWL5_OK = new Set(['QSLSDATE', 'QSLRDATE', 'LOTW_QSLSDATE', 'LOTW_QSLRDATE', 'EQSL_QSLSDATE', 'EQSL_QSLRDATE', 'EMAIL', 'ADDRESS', 'STATE', 'CNTY', 'TX_PWR', 'OPERATOR', 'QSL_SENT_VIA', 'QSL_RCVD_VIA']);
 const adifDay = (v) => { const x = String(v ?? '').replace(/\D/g, ''); return x.length >= 8 ? x.slice(0, 8) : String(v ?? ''); };
+// envoi de tout le log à HamQTH (fichier limité à 20 Mo compressé) : des champs « en plus », seulement ceux que HamQTH garde
+const HQ_KEEP = new Set(['QSLSDATE', 'QSLRDATE', 'LOTW_QSLSDATE', 'LOTW_QSLRDATE', 'EQSL_QSLSDATE', 'EQSL_QSLRDATE', 'TX_PWR', 'STATE', 'CNTY', 'QSO_DATE_OFF', 'MY_GRIDSQUARE', 'OPERATOR']);
 function rowToAdif(q, opt = {}) {
   const f = (k, v) => { if (v === null || v === undefined || v === '' || !/^[A-Z][A-Z0-9_]*$/.test(k)) return ''; // nom de champ ADIF valide seulement
     v = typeof v === 'object' ? JSON.stringify(v) : String(v);
@@ -275,7 +277,7 @@ function rowToAdif(q, opt = {}) {
   // fichiers pour Swisslog 5 (synchro PC) : pas de APP_SWISSLOG_LOTW_STATUS / EQSL_STATUS, que Swisslog ne connaît pas (fenêtre « Attribue les champs-Import ») ; LOTW_QSL_SENT/RCVD suffisent
   //  ni les champs inconnus de Swisslog 5 : HAMLOGONLINE_*, HAMLOGEU_*, HAMQTH_* (statuts d'envoi aux logs en ligne) et APP_* d'autres programmes
   if (opt.swl) { if (!opt.swl5) s += f('APP_SWISSLOG_LOTW_STATUS', q.lotw_status) + f('APP_SWISSLOG_EQSL_STATUS', q.eqsl_status); if (q.extra) { try { for (const [k, v] of Object.entries(JSON.parse(q.extra))) { const t = swlAdifTag(k); if (t && (!opt.swl5 || SWL5_OK.has(t))) s += f(t, /DATE$/.test(t) ? adifDay(v) : v); } } catch (_) {} } }
-  else if (q.extra) { try { for (const [k, v] of Object.entries(JSON.parse(q.extra))) s += f(k.toUpperCase(), v); } catch (_) {} }
+  else if (q.extra) { try { for (const [k, v] of Object.entries(JSON.parse(q.extra))) { const t = k.toUpperCase(); if (!opt.keep || opt.keep.has(t)) s += f(t, v); } } catch (_) {} }
   return s + '<EOR>\n';
 }
 
@@ -1287,6 +1289,23 @@ function bulkUpload(svc, o) {
     if (o.range && o.from) { w.push('qso_date >= :f'); a.f = o.from; } if (o.range && o.to) { w.push('qso_date <= :t'); a.t = o.to; }
     if (o.call) { w.push("UPPER(IFNULL(station_callsign, '')) IN (:c, '')"); a.c = String(o.call).toUpperCase(); }
     if (svc === 'qo100') w.push(QO_SQL); // QO-100 Dx Club : seulement les QSO via QO-100
+    if (svc === 'hamqth' && o.all && !o.range) { // HamQTH : tout le log en un seul fichier (remplace le log sur HamQTH) au lieu de QSO par QSO
+      // gros carnets (165 000 QSO) : QSO lus un par un et fichier ADIF gardé hors de la mémoire JavaScript (sinon « heap out of memory », service arrêté)
+      const n = D.prepare(`SELECT count(*) AS n FROM qso WHERE ${w.join(' AND ')}`).get(a).n;
+      j.say(`${n} QSO à envoyer${o.call ? ' pour ' + o.call : ''} (tous, même ceux déjà envoyés).`); if (!n) return;
+      j.say('HamQTH : préparation du fichier de tout le log (il remplacera le log présent sur HamQTH)…');
+      const chunks = [Buffer.from(`Export SWISSLOG Web v${VERSION}\n<ADIF_VER:5>3.1.4 <EOH>\n`)], ids = []; let buf = '';
+      for (const q of D.prepare(`SELECT * FROM qso WHERE ${w.join(' AND ')} ORDER BY qso_date, time_on`).iterate(a)) { buf += rowToAdif(q, { keep: HQ_KEEP }); ids.push(q.id); if (buf.length > 1 << 20) { chunks.push(Buffer.from(buf)); buf = ''; } }
+      chunks.push(Buffer.from(buf)); buf = '';
+      const st = await O.hamqthFullUpload(Buffer.concat(chunks), o.call, (m) => j.say(m), () => j.stop); chunks.length = 0;
+      const rj = st.rejected && typeof st.rejected === 'object' && !Array.isArray(st.rejected) ? st.rejected : { total: Array.isArray(st.rejected) ? st.rejected.length : +st.rejected || 0, records: Array.isArray(st.rejected) ? st.rejected : [] };
+      const skip = new Set((rj.records || []).map((r) => +(r && r.record)).filter((x) => x > 0)); // n° d'enregistrement dans le fichier (1 = premier QSO)
+      let marked = 0; D.exec('BEGIN'); try { ids.forEach((id, i) => { if (!skip.has(i + 1)) { markUploaded(id, [{ svc: 'HamQTH', ok: true }], D); marked++; } }); D.exec('COMMIT'); } catch (e) { D.exec('ROLLBACK'); throw e; } j.pct = 100;
+      j.say(`Terminé : HamQTH a importé ${st.qsoCount ?? '?'} QSO` + (rj.total ? `, ${rj.total} refusés` : '') + (st.warnings && st.warnings.length ? `, ${st.warnings.length} avertissement(s)` : '') + `. ${marked} QSO marqués « envoyés à HamQTH ».`);
+      for (const w2 of (st.warnings || []).slice(0, 10)) j.say('  ⚠ ' + (w2.message || w2.type || JSON.stringify(w2)).slice(0, 160) + (w2.count ? ` (${w2.count})` : ''));
+      for (const r of (rj.records || []).slice(0, 30)) j.say('  ✖ ' + (typeof r === 'string' ? r : [r.reason, r.message, typeof r.record === 'string' ? r.record.slice(0, 80) : r.record].filter(Boolean).join(' — ')).slice(0, 200));
+      return;
+    }
     const rows = D.prepare(`SELECT * FROM qso WHERE ${w.join(' AND ')} ORDER BY qso_date, time_on`).all(a);
     j.say(`${rows.length} QSO à envoyer${o.call ? ' pour ' + o.call : ''}${o.all ? ' (tous, même ceux déjà envoyés)' : ''}.`); if (!rows.length) return;
     if (svc === 'clublog') j.say(O.conf().clublog.token ? 'Club Log : envoi avec le Token (nouvelle API).' : 'Club Log : pas de Token enregistré — ancienne méthode (e-mail, mot de passe, clé API).');
@@ -1397,14 +1416,6 @@ function bulkUpload(svc, o) {
       j.say(`Terminé : ${ok} QSO marqués « envoyés à QO-100 Dx Club »${bad ? `, ${bad} refusé(s) :` : '.'}`);
       for (const e of j.errors.slice(0, 50)) j.say(`  ✖ ${e.call || '?'} — ${e.date || ''} ${String(e.time || '').slice(0, 5)} ${e.mode || ''} : ${e.msg}`);
       if (bad) j.say('Ces QSO ne sont pas marqués « envoyés » : corrigez-les (locator, mode…), puis relancez TÉLÉCHARGER pour n’envoyer qu’eux.');
-      return;
-    }
-    if (svc === 'hamqth' && o.all && !o.range) { // HamQTH : tout le log en un seul fichier (remplace le log sur HamQTH) au lieu de QSO par QSO
-      j.say('HamQTH : envoi de tout le log en un seul fichier (il remplace le log présent sur HamQTH)…');
-      const st = await O.hamqthFullUpload(`Export SWISSLOG Web v${VERSION}\n<ADIF_VER:5>3.1.4 <EOH>\n` + rows.map((q) => rowToAdif(q)).join(''), o.call, (m) => j.say(m), () => j.stop);
-      D.exec('BEGIN'); try { for (const q of rows) markUploaded(q.id, [{ svc: 'HamQTH', ok: true }], D); D.exec('COMMIT'); } catch (e) { D.exec('ROLLBACK'); throw e; } j.pct = 100;
-      j.say(`Terminé : HamQTH a importé ${st.qsoCount ?? '?'} QSO` + (st.rejected ? `, ${Array.isArray(st.rejected) ? st.rejected.length : st.rejected} refusés` : '') + (st.warnings && st.warnings.length ? `, ${st.warnings.length} avertissement(s)` : '') + '.');
-      for (const w of [].concat(st.rejected || []).slice(0, 30)) j.say('  ✖ ' + (typeof w === 'string' ? w : JSON.stringify(w)).slice(0, 160));
       return;
     }
     const only = { hamlog: 'hamlog', hamqth: 'hamqth', hrdlog: 'hrdlog', qrz: 'qrz' }[svc]; let ok = 0, dup = 0; j.fails = 0;

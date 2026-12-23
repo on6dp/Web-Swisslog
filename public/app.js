@@ -8053,6 +8053,10 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.50'),
+    el('ul', {}, ['HamQTH, envoi de tout le log : les QSO sont lus un par un et le fichier est préparé hors de la mémoire du programme (avant, un carnet de 165 000 QSO faisait arrêter SWISSLOG Web sur le serveur : « Bad Gateway »).',
+      'Fichier allégé pour HamQTH (seulement les champs que HamQTH garde) : 85 Mo au lieu de 244 Mo pour 165 000 QSO (HamQTH refuse plus de 200 Mo une fois décompressé, et plus de 20 Mo compressé).',
+      'Les QSO refusés par HamQTH ne sont plus marqués « envoyés » ; le rapport donne le nombre de refus et leurs motifs.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.49'),
     el('ul', {}, ['HamQTH : « Tester » tient compte de la case « envoi automatique » telle qu’elle est cochée dans la fenêtre (et rappelle de cliquer sur OK pour l’enregistrer), au lieu de l’ancien réglage enregistré.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.48'),
