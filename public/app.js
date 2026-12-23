@@ -1445,13 +1445,20 @@ async function winQslSync(kind) {
   // LoTW automatique : signature / envoi par TQSL du PC (programme de synchronisation) et confirmations toutes les X heures
   const aSend = el('input', { type: 'checkbox', checked: !!C.autoSend }), aPc = el('input', { type: 'checkbox', checked: !!C.pcSign }), aFrom = el('input', { type: 'date', value: C.from || '' }), aGet = el('input', { type: 'checkbox', checked: !!C.autoGet });
   const aH = el('input', { type: 'number', min: 1, max: 72, value: C.autoHours || 6, style: 'width:64px', 'aria-label': 'heures' }), aLast = el('input', { type: 'date', value: C.last || '' }), aSt = el('div', { class: 'hint' });
-  const pcState = async () => { if (!L) return; const r = await api('/api/sync/lotwpc').catch(() => null); if (!r) return; const fd = (d) => new Date(d).toLocaleString('fr-BE');
+  const pcState = async () => { if (!L) return; const fd = (d) => new Date(d).toLocaleString('fr-BE');
+    // PC relié au log en ligne (4.57) : c'est ce SWISSLOG Web qui signe avec TQSL de ce PC, toutes les 30 min (cases cochées sur le log en ligne)
+    if (S.info && S.info.winpc) { const g = await api('/api/lotw-pcagent').catch(() => null); if (!g || !g.pc) return;
+      const now = el('button', { style: 'margin-left:8px', onclick: async () => { now.disabled = true; now.textContent = '…'; try { await jpost('/api/lotw-pcagent', {}); } catch (e) { alert(e.message); } pcState(); } }, '⇪ ' + TR_('Envoyer maintenant'));
+      aSt.replaceChildren(el('div', {}, TR_('Envoi LoTW par ce PC (TQSL et certificats de ce PC, toutes les 30 minutes, pour les carnets synchronisés avec le log en ligne)') + ' :', now),
+        ...Object.entries(g.carnets || {}).map(([k, v]) => el('div', {}, `${k} : ${fd(v.t)} — ${v.ok ? '✔' : '✖'} ${v.msg}`)), !g.carnets || !Object.keys(g.carnets).length ? el('div', {}, g.mirror ? TR_('Premier passage quelques minutes après le démarrage.') : TR_('Ce PC n’est pas relié à un log en ligne (Fichier › Synchroniser avec un SWISSLOG Web en ligne).')) : '');
+      return; }
+    const r = await api('/api/sync/lotwpc').catch(() => null); if (!r) return;
     aSt.replaceChildren(r.last ? `Dernier envoi par le PC : ${fd(r.last.t)} — ${r.last.station || ''} ${r.last.n} QSO — TQSL ${r.last.code} : ${r.last.msg}${r.last.marked ? ` (${r.last.marked} marqués « LOTW envoyé »)` : ''}` : 'Le programme du PC n’a encore rien envoyé.',
       r.pending ? ` — ${r.pending} QSO en cours chez le PC.` : '', r.fails >= 3 ? el('button', { style: 'margin-left:8px', onclick: async () => { await jpost('/api/sync/lotwpc/reset', {}); pcState(); } }, '↻ Réessayer maintenant') : ''); };
   const autoP = L ? [el('h4', { style: 'margin:10px 0 4px' }, 'Automatique'),
     ...(S.info && S.info.winpc ? [] : [el('label', { class: 'chk' }, aSend, ' ' + TR_('Signer et envoyer les nouveaux QSO à LoTW automatiquement (log en ligne, toutes les 30 minutes, avec le dossier TrustedQSL ci-dessus)')),
       el('div', { class: 'hint' }, C.sendLast ? `${TR_('Dernier envoi automatique')} : ${new Date(C.sendLast.t).toLocaleString('fr-BE')} — ${C.sendLast.ok ? '✔' : '✖'} ${C.sendLast.msg}` : '')]),
-    el('label', { class: 'chk' }, aPc, ' Signer et envoyer à LoTW avec TQSL de mon PC (programme « Synchroniser avec Swisslog (PC) », toutes les X minutes)'),
+    el('label', { class: 'chk' }, aPc, ' Signer et envoyer à LoTW avec TQSL de mon PC (SWISSLOG Web du PC relié au log en ligne, toutes les 30 minutes — ou programme « Synchroniser avec Swisslog (PC) »)'),
     el('div', { class: 'olr' }, el('b', {}, 'Envoyer les QSO à partir du :'), aFrom, el('span', { class: 'hint' }, 'seulement les QSO pas encore « LOTW envoyé » ; les plus anciens ne sont pas touchés')),
     el('label', { class: 'chk' }, aGet, ' Télécharger et importer les confirmations LoTW toutes les ', aH, ' heures'),
     el('div', { class: 'olr' }, el('b', {}, 'Confirmations depuis le :'), aLast, el('span', { class: 'hint' }, 'avancé tout seul après chaque téléchargement')), aSt] : [];
@@ -8062,6 +8069,9 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.57'),
+    el('ul', {}, ['LoTW « TQSL de mon PC » : le SWISSLOG Web du PC relié au log en ligne signe et envoie lui-même les nouveaux QSO à LoTW, toutes les 30 minutes (et 3 minutes après son démarrage), avec TQSL et les certificats du PC — pour chaque carnet synchronisé dont le log en ligne a « Signer et envoyer automatiquement » et « TQSL de mon PC » cochés. Le programme PowerShell « Synchroniser avec Swisslog (PC) » n’est plus nécessaire pour ça.',
+      'Outils › Synchronisation LOTW › Configuration, sur le PC : résultat du dernier passage par carnet, et bouton « Envoyer maintenant ».'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.56'),
     el('ul', {}, ['Ajout / Edition de QSO, onglet Nouv.QSOs : QSO du jour affichés en gras, et « Chargement des QSO du jour… » pendant la lecture.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.55'),

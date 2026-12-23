@@ -3277,6 +3277,40 @@ Object.assign(I18N_WIN, {
   "QSO’s van vandaag laden…"
  ]
 });
+Object.assign(I18N_WIN, {
+ "Envoyer maintenant": [
+  "Send now",
+  "Jetzt senden",
+  "Enviar ahora",
+  "Invia ora",
+  "Enviar agora",
+  "Nu verzenden"
+ ],
+ "Envoi LoTW par ce PC (TQSL et certificats de ce PC, toutes les 30 minutes, pour les carnets synchronisés avec le log en ligne)": [
+  "LoTW upload by this PC (this PC’s TQSL and certificates, every 30 minutes, for logbooks synchronised with the online log)",
+  "LoTW-Upload durch diesen PC (TQSL und Zertifikate dieses PCs, alle 30 Minuten, für die mit dem Online-Log synchronisierten Logbücher)",
+  "Envío a LoTW por este PC (TQSL y certificados de este PC, cada 30 minutos, para los libros sincronizados con el log en línea)",
+  "Invio a LoTW da questo PC (TQSL e certificati di questo PC, ogni 30 minuti, per i log sincronizzati con il log online)",
+  "Envio para o LoTW por este PC (TQSL e certificados deste PC, a cada 30 minutos, para os logs sincronizados com o log online)",
+  "LoTW-upload door deze pc (TQSL en certificaten van deze pc, elke 30 minuten, voor de met het online log gesynchroniseerde logboeken)"
+ ],
+ "Premier passage quelques minutes après le démarrage.": [
+  "First run a few minutes after start-up.",
+  "Erster Durchlauf einige Minuten nach dem Start.",
+  "Primera pasada unos minutos después del inicio.",
+  "Primo passaggio qualche minuto dopo l’avvio.",
+  "Primeira passagem alguns minutos após o arranque.",
+  "Eerste ronde enkele minuten na het opstarten."
+ ],
+ "Ce PC n’est pas relié à un log en ligne (Fichier › Synchroniser avec un SWISSLOG Web en ligne).": [
+  "This PC is not linked to an online log (File › Synchronise with an online SWISSLOG Web).",
+  "Dieser PC ist mit keinem Online-Log verbunden (Datei › Mit einem Online-SWISSLOG Web synchronisieren).",
+  "Este PC no está vinculado a un log en línea (Archivo › Sincronizar con un SWISSLOG Web en línea).",
+  "Questo PC non è collegato a un log online (File › Sincronizza con uno SWISSLOG Web online).",
+  "Este PC não está ligado a um log online (Ficheiro › Sincronizar com um SWISSLOG Web online).",
+  "Deze pc is niet gekoppeld aan een online log (Bestand › Synchroniseren met een online SWISSLOG Web)."
+ ]
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire

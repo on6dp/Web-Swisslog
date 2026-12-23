@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '4.56'; // à augmenter à chaque mise à jour publiée
+const VERSION = '4.57'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-18'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1938,6 +1938,35 @@ async function mirrorPair(c, P) {
 // PC relié au log en ligne : une association HAMLOG.ONLINE recopiée du serveur (3.91 à 4.02) est mise de côté — renouvelée ici, elle révoquait celle du log en ligne
 setTimeout(() => { try { if (!WINPC) return; for (const pr of mirrorConf().pairs || []) { if (!NAME_RE.test(pr.local || '')) continue; const f = OL(pr.local).hloFile();
   if (fs.existsSync(f)) { fs.renameSync(f, f + '.copie-du-serveur'); console.log('HAMLOG.ONLINE : association du PC mise de côté pour', pr.local); } } } catch (e) { console.error('HAMLOG.ONLINE (PC) :', e.message); } }, 5000).unref?.();
+// PC Windows relié au log en ligne : envoi LoTW « TQSL de mon PC » fait par ce SWISSLOG Web (plus besoin du programme de synchronisation PowerShell).
+//  Toutes les 30 min, pour chaque carnet synchronisé dont le log en ligne a « Signer et envoyer automatiquement » + « TQSL de mon PC » cochés :
+//  QSO préparés par le log en ligne → signés avec TQSL et les certificats de ce PC → accusé (le log en ligne les marque « LOTW envoyé », la synchro recopie).
+let LOTWPC_BUSY = false;
+async function lotwPcAgent(why) {
+  if (!WINPC || LOTWPC_BUSY) return; const c = mirrorConf(); if (!c.active || !c.url || !c.key || !c.pairs.length) return; LOTWPC_BUSY = true;
+  const st = readJson(path.join(DATA, 'lotw-pcagent.json')) || {}; st.at = new Date().toISOString(); st.why = why; st.carnets = st.carnets || {};
+  try {
+    for (const pr of c.pairs) {
+      const H = { headers: { 'X-SWL-Carnet': pr.remote } }; let r;
+      try { r = await mirrorFetch(c, '/api/ext/lotw', H); } catch (e) { st.carnets[pr.remote] = { t: st.at, ok: false, msg: e.message }; continue; }
+      if (r.off) { st.carnets[pr.remote] = { t: st.at, ok: true, msg: 'envoi automatique LoTW pas coché (ou « TQSL de mon PC » pas coché) sur le log en ligne' }; continue; }
+      if (!r.files || !r.files.length) { st.carnets[pr.remote] = { t: st.at, ok: true, msg: r.msg || 'rien de nouveau à envoyer' }; continue; }
+      const lc = (OL(pr.local).conf().lotw) || {}, Q = new QslSync({ db: () => db, dataDir: DATA, conf: () => OL(pr.local).conf(), saveConf: () => {}, parseAdif, rowToAdif, bandOf: (k) => bandOf(k), sse: () => {} });
+      const dir = path.join(DATA, 'qslsync', 'pc-lotw'); fs.mkdirSync(dir, { recursive: true }); const msgs = []; let marked = 0, bad = false;
+      for (const f of r.files) {
+        const file = path.join(dir, `lotw-${String(f.station || pr.remote).replace(/[^\w-]/g, '_')}-${Date.now()}.adi`); fs.writeFileSync(file, f.adif);
+        const { code, out } = await Q.signFile(file, f.station, lc), txt = { 0: 'envoi réussi', 8: 'tous déjà envoyés', 9: 'une partie déjà envoyée' }[code] || `TQSL code ${code}${out ? ' — ' + out : ''}`;
+        let a = {}; try { a = await mirrorFetch(c, '/api/ext/lotw/ack', { method: 'POST', headers: { ...H.headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ token: f.token, code, msg: txt }) }); } catch (e) { msgs.push('accusé : ' + e.message); }
+        if ([0, 8, 9].includes(code)) try { fs.unlinkSync(file); } catch (_) {} // fichier gardé seulement en cas d'échec (pour voir ce qui n'a pas passé)
+        marked += +a.marked || 0; if (![0, 8, 9].includes(code)) bad = true; msgs.push(`${f.n} QSO (${f.station || 'lieu par défaut'}) : ${txt}`);
+      }
+      st.carnets[pr.remote] = { t: st.at, ok: !bad, msg: msgs.join(' ; ') + (marked ? ` — ${marked} QSO marqués « LOTW envoyé »` : ''), marked };
+      console.log(`LoTW (TQSL de ce PC, ${pr.remote}) : ${st.carnets[pr.remote].msg}`);
+    }
+  } catch (e) { st.err = e.message; } finally { LOTWPC_BUSY = false; try { fs.writeFileSync(path.join(DATA, 'lotw-pcagent.json'), JSON.stringify(st, null, 1)); } catch (_) {} }
+  return st;
+}
+if (WINPC) { setTimeout(() => lotwPcAgent('démarrage').catch(() => {}), 3 * 60e3).unref(); setInterval(() => lotwPcAgent('auto').catch(() => {}), 30 * 60e3).unref(); }
 function mirrorSchedule() { clearInterval(mirrorTimer); const c = mirrorConf(); if (c.active && c.url && c.key) { mirrorTimer = setInterval(() => mirrorRun('auto'), Math.max(1, +c.minutes || 1) * 60000); mirrorTimer.unref?.(); setTimeout(() => mirrorRun('start'), 5000).unref?.(); } mirrorWatch(); }
 // synchronisation en direct : un QSO arrivé dans le log en ligne (JTDX-ON, autre PC…) est relevé dans les secondes qui suivent, un QSO fait ici est envoyé aussitôt
 var mirrorKickT = null, mirrorWatchGen = 0;
@@ -2581,6 +2610,11 @@ const server = http.createServer(async (req, res) => {
         const f = olFile(n); if (!fs.existsSync(f)) return send(res, 404, { error: `le carnet ${n} n’a pas de réglages de carnets en ligne sur le log en ligne` });
         const hlo = null; // association HAMLOG.ONLINE : plus jamais copiée sur un PC (4.03) — un même jeton renouvelé à deux endroits révoque celui du log en ligne
         return send(res, 200, { conf: readJson(f) || {}, carnet: n, hlo }); }
+      // LoTW « TQSL de mon PC » : le SWISSLOG Web du PC relié à ce log en ligne prend les QSO à signer (comme le programme de synchronisation PowerShell), puis accuse réception
+      if (p === '/api/ext/lotw' && req.method === 'GET') { const n = want || dbName; if (!n || !fs.existsSync(dbFile(n))) return send(res, 404, { error: `carnet ${n} introuvable` });
+        const L = OL(n).conf().lotw || {}; if (!L.pcSign || !L.autoSend) return send(res, 200, { files: [], off: true, carnet: n }); return send(res, 200, { ...lotwPcFiles({ carnet: n }), carnet: n }); }
+      if (p === '/api/ext/lotw/ack' && req.method === 'POST') { const n = want || dbName; if (!n || !fs.existsSync(dbFile(n))) return send(res, 404, { error: `carnet ${n} introuvable` });
+        return send(res, 200, lotwPcAck({ carnet: n }, JSON.parse((await readBody(req, 10000)).toString('utf8') || '{}'))); }
       if (p === '/api/ext/statreps' && req.method === 'GET') { if (!openX()) return; let v = null; try { const r = XD.prepare("SELECT v FROM meta WHERE k='cfg_statreps'").get(); v = r ? JSON.parse(r.v) : null; } catch (_) {} return send(res, 200, { statreps: v }); }
       // suppressions (4.05) : identifiants des QSO supprimés ici, et suppressions venues d'un PC
       // PC relié au log en ligne : Outils › HAMLOG.ONLINE › Télécharger le log → c'est le log en ligne qui envoie (son association), pour le carnet de la clé
@@ -2712,6 +2746,9 @@ const server = http.createServer(async (req, res) => {
       return send(res, 404, { error: 'inconnu' });
     }
     // Fichier › Synchroniser avec Swisslog (PC)
+    if (p === '/api/lotw-pcagent' && !/^Bearer /i.test(String(req.headers.authorization || ''))) { if (!WINPC) return send(res, 200, { pc: false });
+        if (req.method === 'POST') { const r = await lotwPcAgent('manuel'); return send(res, 200, { pc: true, ...(r || readJson(path.join(DATA, 'lotw-pcagent.json')) || {}) }); }
+        return send(res, 200, { pc: true, mirror: !!(mirrorConf().active), ...(readJson(path.join(DATA, 'lotw-pcagent.json')) || {}) }); }
     if (p.startsWith('/api/sync/')) {
       const isBearer = /^Bearer /i.test(String(req.headers.authorization || ''));
       const sw = isBearer ? syncWho(String(req.headers.authorization).slice(7).trim()) : null;
