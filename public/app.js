@@ -283,7 +283,7 @@ const MENUS = () => ({
     ['Vue du Callbook', () => winCbTable()], SEP,
     ['Messages DX-Cluster', () => winCluster(), { k: 'Ctrl+D' }],
     ['Carte de bande', () => winBandMap()],
-    ['Carte de bande WSJTX / JTDX / MSHV', () => winJtMap()],
+    ['Carte de bande WSJTX / JTDX / MSHV / MSDP', () => winJtMap()],
     ['Fenêtre de contrôle Telnet', () => winTelnet(), { k: 'Alt+T' }],
     ['Indicateur de direction (Azimut)', () => winCompass()],
     ['Interface Rotor', () => winRotorCtl()],
@@ -303,10 +303,11 @@ const MENUS = () => ({
     ['Interface Transceiver', null, { subFn: () => [['Afficher / connecter le transceiver', () => winTrx()], SEP, ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => [trxConfN(n).name, () => winTrxConf(n), { chkFn: () => trxActive() === n }])] }],
     ['Interface CW', null, { subFn: () => [...[['CWType', 'cwtype'], ['K1EL WinKeyer', 'winkeyer']].map(([t, k]) => [t, () => cwIface(k, t), { chkFn: () => store.get('cwIface', 'winkeyer') === k }]), SEP,
       ...[['CWGet', 'cwget'], ['CW Skimmer', 'cwskimmer'], ['MRP40', 'mrp40'], ['SDC Skimmer', 'sdc'], ['Aucun', 'none']].map(([t, k]) => [t, () => cwIface(k, t), { chkFn: () => store.get('cwIface', 'winkeyer') === k }])] }],
-    ['Interface Modes Numériques', null, { subFn: () => { const it = ([t, k]) => [t, () => digIface(k, t), { chkFn: () => store.get('digIface', 'fldigi') === k }];
+    // coche : le dernier programme choisi ici (plus de FLDIGI coché d'office : avant 4.61, FLDIGI l'était tant qu'aucun des 5 premiers n'avait été choisi)
+    ['Interface Modes Numériques', null, { subFn: () => { const cur = () => store.get('digIface', ''), it = ([t, k]) => [t, () => digIface(k, t), { chkFn: () => cur() === k }];
       return [...[['HamScope', 'hamscope'], ['MixW', 'mixw'], ['TrueTTY', 'truetty'], ['FLDIGI', 'fldigi'], ['MultiPSK', 'multipsk']].map(it), SEP,
-        ['Digital Master 780 / N1MM', () => winN1mm()], ['JT65-HF HB9HQX Edition', () => digIface('jt65hf', 'JT65-HF HB9HQX Edition')],
-        ['WSJT-X / JTDX / JTDX-ON / MSHV / JS8Call Réglages UDP', () => winJtConf()]]; } }], SEP,
+        ['Digital Master 780 / N1MM', () => { store.set('digIface', 'n1mm'); winN1mm(); }, { chkFn: () => cur() === 'n1mm' }], ['JT65-HF HB9HQX Edition', () => digIface('jt65hf', 'JT65-HF HB9HQX Edition'), { chkFn: () => cur() === 'jt65hf' }],
+        ['WSJT-X / JTDX / JTDX-ON / MSHV / MSDP / JS8Call Réglages UDP', () => { store.set('digIface', 'wsjtx'); winJtConf(); }, { chkFn: () => cur() === 'wsjtx' }]]; } }], SEP,
     ['Activer la liaison vers DX Atlas', () => togglePref('dxatlas'), { chk: 'dxatlas' }], SEP,
     ["Rechercher l'état américain dans la base de données FCC pour les fenêtres de message DX et de cartes de bande", () => togglePref('fcc'), { chk: 'fcc' }],
     ['Recherche des activateurs LLOTA', () => togglePref('llota'), { chk: 'llota' }],
@@ -2867,6 +2868,8 @@ function clusterStream() {
 }
 // enregistrement en temps réel (WSJT-X, JTDX, MSHV, JS8Call, DM780 / N1MM) : le carnet se recharge quand un QSO arrive
 const udplogSub = (ev, d) => {
+  // WSJT-X / JTDX / JTDX-ON / MSHV / MSDP en marche (UDP) : c'est lui le programme des modes numériques utilisé (coche du menu Options)
+  if ((ev === 'wsjtxst' || ev === 'wsjtxqso') && store.get('digIface', '') !== 'wsjtx') store.set('digIface', 'wsjtx');
   // carnet ouvert depuis un autre appareil ou onglet (ou par cette page : déjà à jour, rien à faire)
   if (ev === 'carnet') { setTimeout(() => carnetChanged(d.name, false, d.hello, d.by, d.at), d.hello ? 0 : 1500); return; }
   if (ev === 'pending') { const s = document.getElementById('st-right'); if (s) s.textContent = `${d.call} : ${TR_('QSO mis en attente (aucun carnet ouvert)')} — ${d.n}`; if (S.info) S.info.pending = d.n; return; }
@@ -8076,6 +8079,10 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.61'),
+    el('ul', {}, ['Ultimate Remote 0.44.78 : liaison SWISSLOG Web par opérateur — les QSO qu’un OM fait sur la Remote Station arrivent dans SON SWISSLOG Web (chacun dans le carnet de son indicatif, doublons ignorés), et ceux de son SWISSLOG Web arrivent dans la Remote Station.',
+      'Options › Interface Modes Numériques : la coche suit le dernier programme choisi (plus FLDIGI coché d’office) ; WSJT-X / JTDX / JTDX-ON / MSHV / MSDP se coche tout seul quand il envoie par UDP. MSDP ajouté aux libellés (Carte de bande WSJTX / JTDX / MSHV / MSDP…).',
+      'Infos statistique rapide : lignes des QSO en gras.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.60'),
     el('ul', {}, ['Liaison avec Ultimate Remote : avec la même clé, Ultimate Remote peut maintenant relever aussi les QSO des autres carnets (OP0P, OR0L…), chaque QSO sous l’indicatif du carnet.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.59'),
@@ -9508,6 +9515,7 @@ function winTrx() {
 // Options › Interface Modes Numériques : programme choisi (coché) ; WSJT-X / JTDX / JTDX-ON / MSHV / JS8Call → réglages UDP
 function digIface(k, t) {
   if (['hamscope', 'mixw', 'truetty', 'fldigi', 'multipsk'].includes(k)) { store.set('digIface', k); return winDigOpts(k, t); }
+  store.set('digIface', k);
   alertWin(`${t} : programme choisi pour les modes numériques. C\u2019est un programme qui tourne sur le PC de la station ; le log web reçoit déjà les QSO de WSJT-X / JTDX / JTDX-ON / MSHV / JS8Call par UDP (Réglages UDP). Pour ${t}, envoyez-moi la capture de sa fenêtre d\u2019options dans Swisslog et je la reproduis.`);
 }
 // « HamScope Options » (même fenêtre pour MixW, TrueTTY, FLDIGI, MultiPSK) : options gardées dans ce navigateur

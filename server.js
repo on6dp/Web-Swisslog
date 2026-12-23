@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '4.60'; // à augmenter à chaque mise à jour publiée
+const VERSION = '4.61'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-18'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -2735,6 +2735,24 @@ const server = http.createServer(async (req, res) => {
       // (Ultimate Remote démarre alors « à partir de maintenant »). Modifications et suppressions ne sont pas relayées. STATION_CALLSIGN toujours
       // rempli (l'indicatif qui a fait le QSO ; à défaut celui du log) : Ultimate Remote range chaque QSO sous cet indicatif.
       // carnets de ce SWISSLOG Web (Ultimate Remote peut relever d'autres carnets que celui de la clé : OP0P, OR0L…)
+      // QSO faits sur Ultimate Remote (liaison SWISSLOG Web de l'opérateur) : chacun dans le carnet de son indicatif (STATION_CALLSIGN),
+      //  doublons ignorés ; pas renvoyés aux carnets en ligne (Ultimate Remote s'en charge déjà pour ses QSO)
+      if (p === '/api/link/qso' && req.method === 'POST') {
+        const raw = (await readBody(req, 5 * 1024 * 1024)).toString('utf8'); let text = raw;
+        if (/^\s*\{/.test(raw)) { try { text = String(JSON.parse(raw).adif || ''); } catch (_) { return send(res, 400, { error: 'JSON invalide' }); } }
+        const recs = parseAdif(text); if (!recs.length) return send(res, 400, { error: 'aucun QSO ADIF' }); if (recs.length > 1000) return send(res, 413, { error: 'au plus 1000 QSO par envoi' });
+        const out = { added: 0, duplicates: 0, rejected: 0, carnets: [] }, open = new Map();
+        try {
+          for (const r of recs) {
+            let n = carnetForCall(r.station_callsign || r.operator) || dbName || ''; if (n && !fs.existsSync(dbFile(n))) n = dbName;
+            let o = {}; if (n && n !== dbName) { if (!open.has(n)) { const D = new DatabaseSync(dbFile(n)); D.exec('PRAGMA busy_timeout = 10000'); D.exec(SCHEMA); open.set(n, { d: D, ins: D.prepare(`INSERT INTO qso (${cols}) VALUES (${FIELDS.map((f) => ':' + f).join(',')})`) }); } o = { ...open.get(n), quiet: true, carnet: n }; }
+            const x = logRealtime(adifToRow(r), 'api', { ...o, noUpload: true });
+            if (x && x.id) out.added++; else if (x && x.dup) out.duplicates++; else if (x && x.pending) out.pending = (out.pending || 0) + 1; else out.rejected++;
+            if (n && !out.carnets.includes(n)) out.carnets.push(n);
+          }
+        } finally { for (const v of open.values()) try { v.d.close(); } catch (_) {} }
+        linkSave({ ...linkConf(), lastPush: new Date().toISOString(), pushed: (linkConf().pushed || 0) + out.added });
+        return send(res, 200, out); }
       if (p === '/api/link/carnets' && req.method === 'GET') return send(res, 200, { carnets: listDbs().filter((x) => x.qsos !== null).map((x) => ({ name: x.name, call: x.call || '', n: x.qsos })), main: c.carnet || dbName, version: VERSION });
       if (p === '/api/link/qso' && req.method === 'GET') {
         const want = String(u.searchParams.get('carnet') || '').trim(); if (want && (!NAME_RE.test(want) || !fs.existsSync(dbFile(want)))) return send(res, 404, { error: `carnet ${want} introuvable dans SWISSLOG Web` });

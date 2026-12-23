@@ -997,3 +997,6 @@ table.inflk tbody tr{cursor:pointer}table.inflk tbody tr.sel td{background:#1d4e
 .clqo{font-weight:800}.clqo.on{background:#16a34a;color:#fff;border-color:#15803d}
 .clwin .sttools button{white-space:nowrap}
 .flagck.nouser{background:#fecaca;border-color:#dc2626}.flagck.nouser:hover{border-color:#b91c1c;box-shadow:0 0 0 2px #fecaca}
+
+/* Infos statistique rapide : lignes des QSO en gras (4.61) */
+.qiwin tbody td{font-weight:700;color:#0f172a}

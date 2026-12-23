@@ -3321,6 +3321,24 @@ Object.assign(I18N_WIN, {
   "gewist in het verbindingsprogramma (venster leeggemaakt)"
  ]
 });
+Object.assign(I18N_WIN, {
+ "Carte de bande WSJTX / JTDX / MSHV / MSDP": [
+  "WSJTX / JTDX / MSHV / MSDP band map",
+  "Bandkarte WSJTX / JTDX / MSHV / MSDP",
+  "Mapa de banda WSJTX / JTDX / MSHV / MSDP",
+  "Mappa di banda WSJTX / JTDX / MSHV / MSDP",
+  "Mapa de banda WSJTX / JTDX / MSHV / MSDP",
+  "Bandkaart WSJTX / JTDX / MSHV / MSDP"
+ ],
+ "WSJT-X / JTDX / JTDX-ON / MSHV / MSDP / JS8Call Réglages UDP": [
+  "WSJT-X / JTDX / JTDX-ON / MSHV / MSDP / JS8Call UDP settings",
+  "WSJT-X / JTDX / JTDX-ON / MSHV / MSDP / JS8Call UDP-Einstellungen",
+  "WSJT-X / JTDX / JTDX-ON / MSHV / MSDP / JS8Call ajustes UDP",
+  "WSJT-X / JTDX / JTDX-ON / MSHV / MSDP / JS8Call impostazioni UDP",
+  "WSJT-X / JTDX / JTDX-ON / MSHV / MSDP / JS8Call definições UDP",
+  "WSJT-X / JTDX / JTDX-ON / MSHV / MSDP / JS8Call UDP-instellingen"
+ ]
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire
