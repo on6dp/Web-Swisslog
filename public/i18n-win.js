@@ -3267,6 +3267,16 @@ Object.assign(I18N_WIN, {
   "De browser toont de poortnaam (COM3…) alleen in zijn eigen lijst; hier wordt de gekozen adapter bij elke „Start” automatisch teruggevonden."
  ]
 });
+Object.assign(I18N_WIN, {
+ "Chargement des QSO du jour…": [
+  "Loading today’s QSOs…",
+  "Heutige QSOs werden geladen…",
+  "Cargando los QSO del día…",
+  "Caricamento dei QSO del giorno…",
+  "A carregar os QSO do dia…",
+  "QSO’s van vandaag laden…"
+ ]
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire

@@ -4065,9 +4065,10 @@ function qsoForm(mode, data = {}) {
   const newBox = el('div', {});
   const drawNew = async () => {
     const today = utcNow().slice(0, 10);
+    if (!newBox.firstChild) newBox.replaceChildren(el('div', { class: 'hint', style: 'padding:6px' }, TR_('Chargement des QSO du jour…')));
     const r = await api('/api/qso?' + new URLSearchParams({ from: today, to: today, limit: 500, sort: 'id', dir: 'desc' }));
     newBox.replaceChildren(el('div', { class: 'newbar' }, el('span', {}, `Nbre d'enregistrements: ${r.total}`), el('strong', {}, `QSO's du ${fmtDate(today)}`)),
-      el('table', { class: 'mini-table prevtab' }, el('tr', {}, ['Indicatif', 'Opérateur', 'QTH', 'Heure', 'Bande', 'Mode'].map((h) => el('th', {}, h))),
+      el('table', { class: 'mini-table prevtab', style: 'font-weight:700' }, el('tr', {}, ['Indicatif', 'Opérateur', 'QTH', 'Heure', 'Bande', 'Mode'].map((h) => el('th', {}, h))),
         r.rows.map((q) => el('tr', { class: 'clk', ondblclick: () => winEdit(q.id), title: 'Double-clic : édition' }, el('td', { class: 'call' }, q.call), el('td', {}, q.name || ''), el('td', {}, q.qth || ''),
           el('td', {}, (q.time_on || '').slice(0, 5)), el('td', {}, q.band || ''), el('td', {}, q.mode || '')))));
   };
@@ -8061,6 +8062,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.56'),
+    el('ul', {}, ['Ajout / Edition de QSO, onglet Nouv.QSOs : QSO du jour affichés en gras, et « Chargement des QSO du jour… » pendant la lecture.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.55'),
     el('ul', {}, ['Options › Interface Rotor : section « Port de Communication » toujours visible, avec le bouton « Choisir le port COM… » (liste des ports série du PC par le navigateur), la vitesse, les bits de données, la parité et les bits d’arrêt. Le port choisi est retrouvé tout seul à chaque « Début ».'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.54'),
