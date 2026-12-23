@@ -311,12 +311,8 @@ const MENUS = () => ({
     ['Activer la liaison vers DX Atlas', () => togglePref('dxatlas'), { chk: 'dxatlas' }], SEP,
     ["Rechercher l'état américain dans la base de données FCC pour les fenêtres de message DX et de cartes de bande", () => togglePref('fcc'), { chk: 'fcc' }],
     // activateurs : badge (ex. POTA US-1234) dans Messages DX quand la station spotée est en activation (programmes lus toutes les minutes ; IOTA : référence du commentaire du spot)
-    ['Recherche des activateurs BOTA', () => togglePref('bota'), { chk: 'bota' }],
-    ['Recherche des activateurs IOTA', () => togglePref('iota'), { chk: 'iota' }],
-    ['Recherche des activateurs LLOTA', () => togglePref('llota'), { chk: 'llota' }],
-    ['Recherche des activateurs POTA', () => togglePref('pota'), { chk: 'pota' }],
-    ['Recherche des activateurs SOTA', () => togglePref('sota'), { chk: 'sota' }],
-    ['Recherche des activateurs WWFF', () => togglePref('wwff'), { chk: 'wwff' }], SEP,
+    //  une seule ligne (4.63) : les six programmes ensemble (une seule lecture côté serveur de toute façon)
+    ['Recherche des activateurs (BOTA, IOTA, LLOTA, POTA, SOTA, WWFF)', () => { const on = !XACT_ALL.every((k) => prefs[k]); XACT_ALL.forEach((k) => { prefs[k] = on; }); setPref('pota', on); XACT.at = 0; }, { chkFn: () => XACT_ALL.every((k) => prefs[k]) }], SEP,
     ['Synchronisation listes (IOTA, WWFF, POTA, BOTA, LLOTA, SOTA)', () => winRefLists()], SEP,
     ['Carnets de trafic en ligne', () => winOnlineLogs()],
     ['Transférer les nouveaux QSO vers QSOMAP.COM', () => togglePref('qsomap'), { chk: 'qsomap' }], SEP,
@@ -3102,6 +3098,7 @@ async function winCluster() {
 }
 // ---------------------------------------------------------------- Recherche des activateurs (BOTA, IOTA, LLOTA, POTA, SOTA, WWFF), comme dans Swisslog 5 pour LLOTA et POTA
 const XACT = { at: 0, map: new Map() };
+const XACT_ALL = ['bota', 'iota', 'llota', 'pota', 'sota', 'wwff'];
 const XACT_PROGS = () => ['bota', 'llota', 'pota', 'sota', 'wwff'].filter((k) => prefs[k]);
 const xBase = (c) => String(c || '').toUpperCase().split('/').reduce((a, b) => (b.length > a.length ? b : a), '');
 async function xActLoad() {
@@ -8122,6 +8119,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.63'),
+    el('ul', {}, ['Options : une seule ligne « Recherche des activateurs (BOTA, IOTA, LLOTA, POTA, SOTA, WWFF) » qui coche ou décoche les six programmes ensemble.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.62'),
     el('ul', {}, ['Options › Synchronisation listes (IOTA, WWFF, POTA, BOTA, LLOTA, SOTA) : le serveur télécharge ces listes de références depuis les sites des programmes, puis les met à jour chaque semaine (BOTA et SOTA : 30 jours) ; fenêtre avec le nombre de références, la date et l’état, et « Mettre à jour maintenant ».',
       'Options › Recherche des activateurs : BOTA, IOTA, SOTA et WWFF en plus de LLOTA et POTA. Dans Messages DX, une station en activation porte un badge (ex. POTA US-1234, nom du parc en info-bulle), d’après les activations en cours lues chez POTA, WWFF et Spothole toutes les minutes ; IOTA : la référence écrite dans le commentaire du spot.'].map((t) => el('li', {}, t))),

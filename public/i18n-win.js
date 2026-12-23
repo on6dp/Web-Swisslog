@@ -3469,6 +3469,16 @@ Object.assign(I18N_WIN, {
   "Sluiten"
  ]
 });
+Object.assign(I18N_WIN, {
+ "Recherche des activateurs (BOTA, IOTA, LLOTA, POTA, SOTA, WWFF)": [
+  "Search for activators (BOTA, IOTA, LLOTA, POTA, SOTA, WWFF)",
+  "Aktivierer suchen (BOTA, IOTA, LLOTA, POTA, SOTA, WWFF)",
+  "Buscar activadores (BOTA, IOTA, LLOTA, POTA, SOTA, WWFF)",
+  "Cerca attivatori (BOTA, IOTA, LLOTA, POTA, SOTA, WWFF)",
+  "Procurar ativadores (BOTA, IOTA, LLOTA, POTA, SOTA, WWFF)",
+  "Activators zoeken (BOTA, IOTA, LLOTA, POTA, SOTA, WWFF)"
+ ]
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire
