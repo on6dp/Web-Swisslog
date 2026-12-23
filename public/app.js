@@ -8061,6 +8061,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.54'),
+    el('ul', {}, ['Options › Interface Rotor : tous les rotors Create (RC5-1, RC5-1DC, RC5-3/3P, RC5A-2, RC5A-3/3P, RC5B-3/4, boîtier ERC-51) et SPID / Alfa-Spid (RAU, RAK, BIG-RAK, RAS, BIG-RAS, versions /HR, SPX-01/02/03, boîtiers Rot1Prog, Rot2Prog, MD-01, MD-02, MD-03) dans la liste.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.53'),
     el('ul', {}, ['Ajout de QSO en temps réel : l’heure de début et la date sont prises quand l’indicatif arrive, aussi quand il vient de JTDX-ON / WSJT-X (sans frappe au clavier) ou quand on passe directement à une autre station sans vider le champ. Une simple correction de l’indicatif (DK3R → DK3RW) garde l’heure.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.52'),
@@ -9535,7 +9537,11 @@ function winCwIni(k, t) {
 // ---------------------------------------------------------------- Options › Interface Rotor › Rotor 1…4 : « Interface contrôle Rotor n » (port série via Web Serial)
 // liste de Swisslog 5 (EA4TX ARS-LPT/USB/ARSVCOM/TCP, HY-GAIN DCU-1/2/3 & RT-21, YAESU GS232, SARTek, WinRotor, BigBoy, RC2800, OR2800PDC, PROSISTEL D,
 //  HalloRotor, LP-Rotor, PstRotator, Genius, SPID) + interfaces courantes ; noms déjà enregistrés inchangés ; « (GS-232) » = protocole Yaesu GS-232 (pupitre)
-const ROT_IF = ['Aucun', ...['ARSWIN (EA4TX)', 'ARS-USB (EA4TX)', 'ARS-USB via ARSVCOM (EA4TX)', 'ARS-TCP (EA4TX)', 'Alfa-Spid MD-01 / MD-02', 'BigBoy Rotor', 'Create RC5 / RC5-A3',
+const ROT_IF = ['Aucun', ...['ARSWIN (EA4TX)', 'ARS-USB (EA4TX)', 'ARS-USB via ARSVCOM (EA4TX)', 'ARS-TCP (EA4TX)', 'BigBoy Rotor',
+  // Create (RC5-x) et SPID / Alfa-Spid : tous les modèles, avec leur boîtier de commande
+  'Create RC5-1', 'Create RC5-1DC', 'Create RC5-3 / RC5-3P', 'Create RC5A-2', 'Create RC5A-3 / RC5A-3P', 'Create RC5B-3 / RC5B-4 / RC5B-3P / RC5B-4P', 'Create ERC-51',
+  'SPID RAU (Rot1Prog)', 'SPID RAK (Rot1Prog)', 'SPID BIG-RAK (Rot1Prog)', 'SPID RAU/HR · RAK/HR · BIG-RAK/HR (MD-01 / MD-02)', 'SPID RAS (Rot2Prog)', 'SPID BIG-RAS (Rot2Prog)',
+  'SPID RAS/HR · BIG-RAS/HR (MD-01 / MD-02)', 'SPID SPX-01 / SPX-02 / SPX-03', 'SPID Rot1Prog', 'SPID Rot2Prog', 'SPID MD-01', 'SPID MD-02', 'SPID MD-03',
   'EasyRotorControl ERC (GS-232)', 'Genius Rotor', 'Green Heron RT-21', 'HalloRotor', 'Hamlib rotctld', 'Hy-Gain DCU-1', 'Hy-Gain DCU-2 / DCU-3', 'K3NG Arduino (GS-232)', 'LP-Rotor',
   'M2 OR2800PDC', 'M2 RC2800', 'Prosistel', 'Prosistel D', 'PstRotator', 'RotorEZ / Idiom Press', 'SARTek Rotor', 'SPID ROT1PROG / ROT2PROG', 'WinRotor',
   'Yaesu G-450 / G-800 / G-1000 / G-2800 (GS-232)', 'Yaesu GS-232A', 'Yaesu GS-232B'].sort((a, b) => a.localeCompare(b, 'fr', { sensitivity: 'base' }))];
