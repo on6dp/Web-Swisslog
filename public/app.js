@@ -4133,7 +4133,7 @@ function qsoForm(mode, data = {}) {
   showTab(mode === 'add' && store.get('addTab', 'QTH') === 'Nouv.QSOs' ? 'Nouv.QSOs' : 'QTH');
   tabs.addEventListener('click', () => mode === 'add' && store.set('addTab', curTab));
   // --- recherche de l'indicatif
-  let tmr = null, started = false;
+  let tmr = null, started = false, rtFor = '';
   const clearOut = () => { for (const k of Object.keys(out)) if (k !== 'dxcc' || !ctryMan) out[k].value = ''; };
   // Pays et DXCC modifiables : choisis dans la liste des pays DXCC de Swisslog, le numéro DXCC du QSO suit (statistiques, diplômes)
   let ctryMan = false; f.dxcc = el('input', { type: 'hidden', value: data.dxcc ?? '' });
@@ -4150,6 +4150,11 @@ function qsoForm(mode, data = {}) {
     const call = f.call.value.trim().toUpperCase();
     if (call.length < 3) { clearOut(); f['x:state'].placeholder = ''; return; }
     out.wpx.value = wpxOf(call);
+    // journalisation en temps réel : heure de début et date du QSO prises quand l'indicatif arrive — aussi quand il vient de JTDX-ON / WSJT-X
+    //  (sans frappe au clavier) ou qu'on passe directement à une autre station (DK3RW après EA5CH) ; pas pour une simple correction (DK3R → DK3RW)
+    if (mode === 'add' && AO().realtime) { const same = rtFor && (call.startsWith(rtFor) || rtFor.startsWith(call));
+      if (!f.time_on.value.trim() || !same) { started = true; f.time_on.value = utcNow().slice(11, 19); f.qso_date.value = fmtDate(utcNow().slice(0, 10)); }
+      rtFor = call; }
     try {
       const r = await api('/api/lookup?' + new URLSearchParams({ call, grid: f.gridsquare.value.trim() }));
       if (r.entity) {
@@ -8056,6 +8061,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.53'),
+    el('ul', {}, ['Ajout de QSO en temps réel : l’heure de début et la date sont prises quand l’indicatif arrive, aussi quand il vient de JTDX-ON / WSJT-X (sans frappe au clavier) ou quand on passe directement à une autre station sans vider le champ. Une simple correction de l’indicatif (DK3R → DK3RW) garde l’heure.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.52'),
     el('ul', {}, ['Ajout de QSO, champ Région : pour un pays sans liste de régions, « préfixe DXCC Main Land » (ex. OH0 Main Land) s’affiche en gris dans le champ. Il n’est pas enregistré : le champ Région part dans les fichiers ADIF (STATE) vers LoTW, QRZ, HamQTH…',
       'Options › Interface Rotor : liste complétée avec toutes les interfaces de Swisslog 5 (EA4TX ARS-USB via ARSVCOM et ARS-TCP, SARTek, WinRotor, BigBoy, M2 OR2800PDC, Prosistel D, HalloRotor, LP-Rotor, Genius Rotor…) et d’autres courantes (Alfa-Spid MD-01/02, Create RC5, Hy-Gain DCU-2/3, K3NG Arduino, EasyRotorControl ERC, Yaesu G-450…G-2800). Celles marquées (GS-232) se pilotent déjà depuis le pupitre.'].map((t) => el('li', {}, t))),
