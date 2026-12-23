@@ -3339,6 +3339,136 @@ Object.assign(I18N_WIN, {
   "WSJT-X / JTDX / JTDX-ON / MSHV / MSDP / JS8Call UDP-instellingen"
  ]
 });
+Object.assign(I18N_WIN, {
+ "Recherche des activateurs BOTA": [
+  "Search for BOTA activators",
+  "BOTA-Aktivierer suchen",
+  "Buscar activadores BOTA",
+  "Cerca attivatori BOTA",
+  "Procurar ativadores BOTA",
+  "BOTA-activators zoeken"
+ ],
+ "Recherche des activateurs IOTA": [
+  "Search for IOTA activators",
+  "IOTA-Aktivierer suchen",
+  "Buscar activadores IOTA",
+  "Cerca attivatori IOTA",
+  "Procurar ativadores IOTA",
+  "IOTA-activators zoeken"
+ ],
+ "Recherche des activateurs SOTA": [
+  "Search for SOTA activators",
+  "SOTA-Aktivierer suchen",
+  "Buscar activadores SOTA",
+  "Cerca attivatori SOTA",
+  "Procurar ativadores SOTA",
+  "SOTA-activators zoeken"
+ ],
+ "Recherche des activateurs WWFF": [
+  "Search for WWFF activators",
+  "WWFF-Aktivierer suchen",
+  "Buscar activadores WWFF",
+  "Cerca attivatori WWFF",
+  "Procurar ativadores WWFF",
+  "WWFF-activators zoeken"
+ ],
+ "Synchronisation listes (IOTA, WWFF, POTA, BOTA, LLOTA, SOTA)": [
+  "Lists synchronisation (IOTA, WWFF, POTA, BOTA, LLOTA, SOTA)",
+  "Listen-Synchronisation (IOTA, WWFF, POTA, BOTA, LLOTA, SOTA)",
+  "Sincronización de listas (IOTA, WWFF, POTA, BOTA, LLOTA, SOTA)",
+  "Sincronizzazione liste (IOTA, WWFF, POTA, BOTA, LLOTA, SOTA)",
+  "Sincronização de listas (IOTA, WWFF, POTA, BOTA, LLOTA, SOTA)",
+  "Synchronisatie lijsten (IOTA, WWFF, POTA, BOTA, LLOTA, SOTA)"
+ ],
+ "Référence IOTA lue dans le commentaire du spot": [
+  "IOTA reference read in the spot comment",
+  "IOTA-Referenz aus dem Spot-Kommentar",
+  "Referencia IOTA leída en el comentario del spot",
+  "Riferimento IOTA letto nel commento dello spot",
+  "Referência IOTA lida no comentário do spot",
+  "IOTA-referentie gelezen in het spotcommentaar"
+ ],
+ "téléchargement…": [
+  "downloading…",
+  "Download…",
+  "descargando…",
+  "download…",
+  "a transferir…",
+  "downloaden…"
+ ],
+ "pas encore téléchargée": [
+  "not downloaded yet",
+  "noch nicht geladen",
+  "aún no descargada",
+  "non ancora scaricata",
+  "ainda não transferida",
+  "nog niet gedownload"
+ ],
+ "Mise à jour en cours…": [
+  "Updating…",
+  "Aktualisierung läuft…",
+  "Actualizando…",
+  "Aggiornamento in corso…",
+  "A atualizar…",
+  "Bijwerken…"
+ ],
+ "Mettre à jour maintenant": [
+  "Update now",
+  "Jetzt aktualisieren",
+  "Actualizar ahora",
+  "Aggiorna ora",
+  "Atualizar agora",
+  "Nu bijwerken"
+ ],
+ "Téléchargées par le serveur depuis les sites des programmes, puis mises à jour toutes seules chaque semaine (BOTA et SOTA : tous les 30 jours). Le premier téléchargement a lieu quelques minutes après le démarrage du serveur.": [
+  "Downloaded by the server from the programmes’ sites, then updated automatically every week (BOTA and SOTA: every 30 days). The first download happens a few minutes after the server starts.",
+  "Vom Server von den Seiten der Programme geladen, dann jede Woche automatisch aktualisiert (BOTA und SOTA: alle 30 Tage). Der erste Download erfolgt einige Minuten nach dem Serverstart.",
+  "Descargadas por el servidor desde los sitios de los programas y actualizadas solas cada semana (BOTA y SOTA: cada 30 días). La primera descarga se hace unos minutos después del arranque del servidor.",
+  "Scaricate dal server dai siti dei programmi, poi aggiornate da sole ogni settimana (BOTA e SOTA: ogni 30 giorni). Il primo download avviene qualche minuto dopo l’avvio del server.",
+  "Transferidas pelo servidor a partir dos sites dos programas e atualizadas sozinhas todas as semanas (BOTA e SOTA: a cada 30 dias). A primeira transferência ocorre alguns minutos após o arranque do servidor.",
+  "Door de server gedownload van de sites van de programma’s, daarna elke week vanzelf bijgewerkt (BOTA en SOTA: elke 30 dagen). De eerste download gebeurt enkele minuten na het starten van de server."
+ ],
+ "Liste": [
+  "List",
+  "Liste",
+  "Lista",
+  "Elenco",
+  "Lista",
+  "Lijst"
+ ],
+ "Références": [
+  "References",
+  "Referenzen",
+  "Referencias",
+  "Riferimenti",
+  "Referências",
+  "Referenties"
+ ],
+ "Téléchargée": [
+  "Downloaded",
+  "Geladen",
+  "Descargada",
+  "Scaricata",
+  "Transferida",
+  "Gedownload"
+ ],
+ "État": [
+  "Status",
+  "Status",
+  "Estado",
+  "Stato",
+  "Estado",
+  "Status"
+ ],
+ "Fermer": [
+  "Close",
+  "Schließen",
+  "Cerrar",
+  "Chiudi",
+  "Fechar",
+  "Sluiten"
+ ]
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire

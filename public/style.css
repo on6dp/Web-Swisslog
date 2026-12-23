@@ -1000,3 +1000,6 @@ table.inflk tbody tr{cursor:pointer}table.inflk tbody tr.sel td{background:#1d4e
 
 /* Infos statistique rapide : lignes des QSO en gras (4.61) */
 .qiwin tbody td{font-weight:700;color:#0f172a}
+/* activateurs dans Messages DX (4.62) */
+.xact{display:inline-block;background:#166534;color:#fff;font-weight:700;border-radius:6px;padding:0 5px;margin-right:2px;font-size:.92em}
+.reflists td.n{text-align:right}

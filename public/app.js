@@ -310,8 +310,14 @@ const MENUS = () => ({
         ['WSJT-X / JTDX / JTDX-ON / MSHV / MSDP / JS8Call Réglages UDP', () => { store.set('digIface', 'wsjtx'); winJtConf(); }, { chkFn: () => cur() === 'wsjtx' }]]; } }], SEP,
     ['Activer la liaison vers DX Atlas', () => togglePref('dxatlas'), { chk: 'dxatlas' }], SEP,
     ["Rechercher l'état américain dans la base de données FCC pour les fenêtres de message DX et de cartes de bande", () => togglePref('fcc'), { chk: 'fcc' }],
+    // activateurs : badge (ex. POTA US-1234) dans Messages DX quand la station spotée est en activation (programmes lus toutes les minutes ; IOTA : référence du commentaire du spot)
+    ['Recherche des activateurs BOTA', () => togglePref('bota'), { chk: 'bota' }],
+    ['Recherche des activateurs IOTA', () => togglePref('iota'), { chk: 'iota' }],
     ['Recherche des activateurs LLOTA', () => togglePref('llota'), { chk: 'llota' }],
-    ['Recherche des activateurs POTA', () => togglePref('pota'), { chk: 'pota' }], SEP,
+    ['Recherche des activateurs POTA', () => togglePref('pota'), { chk: 'pota' }],
+    ['Recherche des activateurs SOTA', () => togglePref('sota'), { chk: 'sota' }],
+    ['Recherche des activateurs WWFF', () => togglePref('wwff'), { chk: 'wwff' }], SEP,
+    ['Synchronisation listes (IOTA, WWFF, POTA, BOTA, LLOTA, SOTA)', () => winRefLists()], SEP,
     ['Carnets de trafic en ligne', () => winOnlineLogs()],
     ['Transférer les nouveaux QSO vers QSOMAP.COM', () => togglePref('qsomap'), { chk: 'qsomap' }], SEP,
     ['Sauve les propriétés des fenêtres...', () => winSaveProps()],
@@ -3042,7 +3048,7 @@ async function winCluster() {
   const row = (s) => el('tr', { 'data-id': s.id, class: s === cur ? 'cur' : '', title: `${s.call}${s.country ? ' — ' + s.country : ''}${s.band ? ' — ' + s.band : ''}${s.mode ? ' ' + s.mode : ''}${s.bst ? ' — sur cette bande : ' + ({ C: 'confirmé', W: 'contacté', N: 'nouvelle bande' })[s.bst] : ''}`,
     onclick: () => { cur = s; draw(); if (wins.has('quickinfo') && typeof followCall === 'function') followCall(s.call); },
     ondblclick: () => clusterToQso(s) },
-    el('td', {}, s.de), el('td', { class: 'n' }, s.qrg.toFixed(2)), el('td', { class: 'dxc' }, s.call), el('td', { class: 'cm' }, s.comment), el('td', {}, s.time),
+    el('td', {}, s.de), el('td', { class: 'n' }, s.qrg.toFixed(2)), el('td', { class: 'dxc' }, s.call), el('td', { class: 'cm' }, ...xActBadges(s), s.comment), el('td', {}, s.time),
     el('td', { class: 'fl' + (s.lotw ? ' l' : '') }, s.lotw ? 'L' : ''), el('td', { class: 'fl' + (s.eqsl ? ' e' : '') }, s.eqsl ? 'E' : ''),
     el('td', { class: 'fl dx' + (s.st || ''), title: DXT[s.st] || s.dxcc || '' }, s.st === 'C' ? 'C' : s.st === 'W' ? 'W' : ''));
   // tri en cliquant sur un titre : croissant, décroissant, puis ordre d'arrivée
@@ -3090,6 +3096,43 @@ async function winCluster() {
   try { const r = await api('/api/cluster/spots?n=' + (conf.maxRows || 300)); r.spots.forEach(add); draw(); scrollEnd(); st.textContent = r.state; if (!conf.enabled || !conf.call) st.textContent = TR_('Cluster non configuré : cliquez sur ⚙'); } catch (e) { st.textContent = 'Erreur : ' + e.message; }
   if (qo) qoSet(true);
   clusterSubs.add(sub); clusterStream();
+  // activateurs (Options › Recherche des activateurs…) : liste relue toutes les minutes tant que la fenêtre est ouverte
+  const xa = async () => { if (!XACT_PROGS().length) return; const n = XACT.map.size; await xActLoad(); if (XACT.map.size || n) draw(); };
+  xa(); const xt = setInterval(xa, 60000); const oc = wins.get(id).onclose; wins.get(id).onclose = () => { clearInterval(xt); if (oc) oc(); };
+}
+// ---------------------------------------------------------------- Recherche des activateurs (BOTA, IOTA, LLOTA, POTA, SOTA, WWFF), comme dans Swisslog 5 pour LLOTA et POTA
+const XACT = { at: 0, map: new Map() };
+const XACT_PROGS = () => ['bota', 'llota', 'pota', 'sota', 'wwff'].filter((k) => prefs[k]);
+const xBase = (c) => String(c || '').toUpperCase().split('/').reduce((a, b) => (b.length > a.length ? b : a), '');
+async function xActLoad() {
+  if (!XACT_PROGS().length || Date.now() - XACT.at < 50000) return; XACT.at = Date.now();
+  try { const r = await api('/api/xota/spots'), m = new Map(), on = XACT_PROGS();
+    for (const x of r.spots || []) { const pg = String(x.prog || '').toUpperCase(), k = pg.includes('BOTA') ? 'bota' : pg.toLowerCase(); if (!on.includes(k)) continue;
+      const b = xBase(x.call); if (!m.has(b)) m.set(b, []); if (!m.get(b).some((y) => y.ref === x.ref)) m.get(b).push({ prog: pg.includes('BOTA') ? 'BOTA' : pg, ref: x.ref, rn: x.rn || '', f: x.f }); }
+    XACT.map = m; } catch (_) {}
+}
+// badges d'un spot : activations en cours de cette station (programmes cochés), et référence IOTA lue dans le commentaire
+function xActBadges(s) {
+  const out = [], seen = new Set(), B = (t, tip) => { if (seen.has(t)) return; seen.add(t); out.push(el('span', { class: 'xact', title: tip || '' }, t), ' '); };
+  for (const a of XACT.map.get(xBase(s.call)) || []) B(`${a.prog} ${a.ref}`, `${a.prog} ${a.ref}${a.rn ? ' — ' + a.rn : ''}`);
+  if (prefs.iota) { const m = String(s.comment || '').toUpperCase().match(/\b(AF|AN|AS|EU|NA|OC|SA)[- ]?(\d{3})\b/); if (m) B(`IOTA ${m[1]}-${m[2]}`, TR_('Référence IOTA lue dans le commentaire du spot')); }
+  return out;
+}
+// Options › Synchronisation listes (IOTA, WWFF, POTA, BOTA, LLOTA, SOTA) : téléchargées par le serveur depuis les sites des programmes
+async function winRefLists() {
+  const id = 'reflists'; if (wins.has(id)) return makeWin(id);
+  const tb = el('tbody'), msg = el('span', { class: 'gmsg' }), fd = (t) => (t ? new Date(t).toLocaleString('fr-BE') : '—');
+  const draw = (r) => tb.replaceChildren(...Object.entries(r.lists || {}).map(([k, v]) => el('tr', { title: (r.names || {})[k] || k }, el('td', { class: 'b' }, k), el('td', { class: 'n' }, (v.count || 0).toLocaleString('fr-BE')), el('td', {}, fd(v.at)),
+    el('td', {}, v.busy ? TR_('téléchargement…') : v.err ? '✖ ' + v.err : v.count ? 'OK' : TR_('pas encore téléchargée')))));
+  const load = async () => { try { draw(await api('/api/refdata')); } catch (e) { msg.textContent = e.message; } };
+  let t = null;
+  const upd = async (b) => { b.disabled = true; msg.textContent = TR_('Mise à jour en cours…'); try { draw(await jpost('/api/refdata', {})); clearInterval(t); t = setInterval(load, 3000); setTimeout(() => { clearInterval(t); b.disabled = false; msg.textContent = ''; load(); }, 60000); } catch (e) { msg.textContent = e.message; b.disabled = false; } };
+  const bu = el('button', { onclick: () => upd(bu) }, TR_('Mettre à jour maintenant'));
+  makeWin(id, TR_('Synchronisation listes (IOTA, WWFF, POTA, BOTA, LLOTA, SOTA)'), el('div', { class: 'reflists' },
+    el('p', { class: 'hint' }, TR_('Téléchargées par le serveur depuis les sites des programmes, puis mises à jour toutes seules chaque semaine (BOTA et SOTA : tous les 30 jours). Le premier téléchargement a lieu quelques minutes après le démarrage du serveur.')),
+    el('table', { class: 'mini-table prevtab' }, el('thead', {}, el('tr', {}, ...[TR_('Liste'), TR_('Références'), TR_('Téléchargée'), TR_('État')].map((h) => el('th', {}, h)))), tb),
+    el('div', { class: 'wbtns' }, bu, msg, el('button', { onclick: () => closeWin(id) }, TR_('Fermer')))), { w: 600, x: 200, y: 80 });
+  wins.get(id).onclose = () => clearInterval(t); load();
 }
 function clusterToQso(s) {
   if (WINBUS && WINONLY !== 'add' && (WINONLY || ADD_DETACHED)) return winAdd({ call: s.call, freq: s.qrg, mode: s.mode });
@@ -8079,6 +8122,9 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.62'),
+    el('ul', {}, ['Options › Synchronisation listes (IOTA, WWFF, POTA, BOTA, LLOTA, SOTA) : le serveur télécharge ces listes de références depuis les sites des programmes, puis les met à jour chaque semaine (BOTA et SOTA : 30 jours) ; fenêtre avec le nombre de références, la date et l’état, et « Mettre à jour maintenant ».',
+      'Options › Recherche des activateurs : BOTA, IOTA, SOTA et WWFF en plus de LLOTA et POTA. Dans Messages DX, une station en activation porte un badge (ex. POTA US-1234, nom du parc en info-bulle), d’après les activations en cours lues chez POTA, WWFF et Spothole toutes les minutes ; IOTA : la référence écrite dans le commentaire du spot.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.61'),
     el('ul', {}, ['Ultimate Remote 0.44.78 : liaison SWISSLOG Web par opérateur — les QSO qu’un OM fait sur la Remote Station arrivent dans SON SWISSLOG Web (chacun dans le carnet de son indicatif, doublons ignorés), et ceux de son SWISSLOG Web arrivent dans la Remote Station.',
       'Options › Interface Modes Numériques : la coche suit le dernier programme choisi (plus FLDIGI coché d’office) ; WSJT-X / JTDX / JTDX-ON / MSHV / MSDP se coche tout seul quand il envoie par UDP. MSDP ajouté aux libellés (Carte de bande WSJTX / JTDX / MSHV / MSDP…).',

@@ -24,6 +24,7 @@ const { OnlineLogs, clublogErr, qo100Record, QO_SQL, hleHead } = require('./lib/
 const { dxccOf } = require('./lib/clublog-api');
 const { SwUpdates } = require('./lib/swupdates');
 const { QslSync } = require('./lib/qslsync');
+const REFD = require('./lib/refdata'), XOTA = require('./lib/xota');
 const { I18N, LANGS, LANG_IX } = require('./public/i18n.js');
 // langue choisie (cookie « lang ») : page de connexion et messages
 const reqLang = (req) => { const m = String(req.headers.cookie || '').match(/(?:^|;\s*)lang=([a-z]{2})/); return m && LANG_IX[m[1]] !== undefined ? m[1] : 'fr'; };
@@ -41,7 +42,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '4.61'; // à augmenter à chaque mise à jour publiée
+const VERSION = '4.62'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-18'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -847,6 +848,7 @@ function olQuiet(c) { for (const k of Object.keys(c || {})) if (c[k] && typeof c
 const OLSHARE = () => path.join(DATA, 'olshare.json'), olShareUntil = () => { const j = readJson(OLSHARE()) || {}; return +j.until || 0; };
 const olog = new Proxy({}, { get: (_, k) => { const o = OL(); const v = o[k]; return typeof v === 'function' ? v.bind(o) : v; }, set: (_, k, v) => { OL()[k] = v; return true; } });
 // Outils › Synchronisation LOTW / eQSL
+const refs = new REFD.RefData(path.join(DATA, 'refdata'), (m) => console.log(m)), xota = new XOTA.Xota({ version: VERSION, log: (m) => console.log(m) });
 const qsync = new QslSync({ db: () => db, dataDir: DATA, conf: () => olog.conf(), saveConf: (c) => olog.writeRaw(c), parseAdif, rowToAdif, bandOf: (khz) => bandOf(khz), sse: (e, d) => sse(e, d) });
 // LoTW automatique : confirmations téléchargées et importées toutes les X heures (Outils › Synchronisation LOTW › Configuration)
 setInterval(() => { try { const c = olog.conf(), L = c.lotw; if (!L.autoGet || !L.user || !L.password || qsync.running('lotw')) return;
@@ -3919,6 +3921,13 @@ const server = http.createServer(async (req, res) => {
     }
     // fenêtre Messages DX DXCluster, bouton « 🛰 QO-100 » : spots du skimmer QO-100 de OK1CDJ (qo100.ok1cdj.com, FT8 / FT4 / CW décodés sur le transpondeur),
     // lus par le serveur (une fois par 30 s au plus, quel que soit le nombre de fenêtres) ; QRG = montée en kHz (descente − 8 089 500 kHz), comme dans le carnet
+    // Options › Synchronisation listes : état des listes de références, mise à jour à la demande ; recherche d'une référence (nom, lieu)
+    if (p === '/api/refdata' && req.method === 'GET') return send(res, 200, { lists: refs.summary(), names: Object.fromEntries(REFD.PROGRAMS.map((k) => [k, REFD.SOURCES[k].name])) });
+    if (p === '/api/refdata' && req.method === 'POST') { refs.refresh(true).catch(() => {}); await new Promise((ok) => setTimeout(ok, 300)); return send(res, 200, { lists: refs.summary() }); }
+    if (p === '/api/refdata/search' && req.method === 'GET') { const pr = String(u.searchParams.get('prog') || '').toUpperCase(); if (!REFD.SOURCES[pr]) return send(res, 400, { error: 'programme inconnu' });
+      return send(res, 200, { list: refs.search(pr, String(u.searchParams.get('q') || ''), String(u.searchParams.get('hint') || ''), Math.min(500, +u.searchParams.get('n') || 100)) }); }
+    // Options › Recherche des activateurs (POTA, WWFF, SOTA, LLOTA, BOTA…) : activations en cours lues chez les programmes (et Spothole), seulement pendant qu'une fenêtre les demande
+    if (p === '/api/xota/spots' && req.method === 'GET') { xota.want(); return send(res, 200, { spots: xota.list().map((x) => ({ call: x.call, prog: x.prog, ref: x.ref, rn: x.rn, f: x.f, m: x.m, at: x.at })), status: xota.status() }); }
     if (p === '/api/qo100/spots' && req.method === 'GET') {
       try { if (!QO100SK.at || Date.now() - QO100SK.at > 30000) {
           const r = await fetch('https://qo100.ok1cdj.com/api/spots?limit=250', { headers: { 'User-Agent': `SWISSLOG-Web/${VERSION} (ON6DP)`, Accept: 'application/json' }, signal: AbortSignal.timeout(10000) });
@@ -4620,6 +4629,8 @@ const server = http.createServer(async (req, res) => {
   }
 });
 refreshLists(false); setInterval(() => refreshLists(false), 6 * 3600e3);
+// listes de références IOTA, WWFF, POTA, BOTA, LLOTA, SOTA (sites des programmes) : au démarrage si absentes, puis chaque semaine (BOTA, SOTA : 30 jours)
+setTimeout(() => refs.refresh().catch(() => {}), 30000).unref(); setInterval(() => refs.refresh().catch(() => {}), 6 * 3600e3).unref();
 cluster.configure(clusterConf());
 wsjtx.configure(wsjtxConf()); udplogApply();
 server.listen(PORT, HOST, () => console.log(`ON6DP Log v${VERSION} sur http://${HOST}:${PORT} (${MY_CALL} / ${MY_GRID})`));
