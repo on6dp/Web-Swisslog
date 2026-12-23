@@ -4148,7 +4148,7 @@ function qsoForm(mode, data = {}) {
   f.call.addEventListener('input', () => { if (mode === 'add' || ctryMan) { ctryMan = false; f.dxcc.value = ''; } });
   const lookup = async () => {
     const call = f.call.value.trim().toUpperCase();
-    if (call.length < 3) { clearOut(); return; }
+    if (call.length < 3) { clearOut(); f['x:state'].placeholder = ''; return; }
     out.wpx.value = wpxOf(call);
     try {
       const r = await api('/api/lookup?' + new URLSearchParams({ call, grid: f.gridsquare.value.trim() }));
@@ -4163,6 +4163,9 @@ function qsoForm(mode, data = {}) {
       }
       rgItems = r.regions || [];
       if (mode === 'add' && r.region && !f['x:state'].value) f['x:state'].value = r.region;
+      // pays sans liste de régions : « préfixe DXCC Main Land » affiché en gris dans le champ (comme Swisslog), sans être enregistré
+      //  (le champ Région part dans les fichiers ADIF comme STATE : LoTW, QRZ, HamQTH… n'y attendent pas de texte)
+      { const px = String((r.entity && r.entity.pfx) || out.dxcc.value || '').toUpperCase(); f['x:state'].placeholder = !rgItems.length && !r.region && px ? px + ' Main Land' : ''; }
       if (r.geo) {
         S.lastGeo = { call, ...r.geo, country: r.entity && r.entity.country }; updateCompass();
         out.lon.value = r.geo.lon.toFixed(3); out.lat.value = r.geo.lat.toFixed(3); out.km.value = r.geo.km; out.kmLp.value = r.geo.kmLp; out.az.value = r.geo.az.toFixed(2); out.azLp.value = r.geo.azLp.toFixed(2);
@@ -8053,6 +8056,9 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.52'),
+    el('ul', {}, ['Ajout de QSO, champ Région : pour un pays sans liste de régions, « préfixe DXCC Main Land » (ex. OH0 Main Land) s’affiche en gris dans le champ. Il n’est pas enregistré : le champ Région part dans les fichiers ADIF (STATE) vers LoTW, QRZ, HamQTH…',
+      'Options › Interface Rotor : liste complétée avec toutes les interfaces de Swisslog 5 (EA4TX ARS-USB via ARSVCOM et ARS-TCP, SARTek, WinRotor, BigBoy, M2 OR2800PDC, Prosistel D, HalloRotor, LP-Rotor, Genius Rotor…) et d’autres courantes (Alfa-Spid MD-01/02, Create RC5, Hy-Gain DCU-2/3, K3NG Arduino, EasyRotorControl ERC, Yaesu G-450…G-2800). Celles marquées (GS-232) se pilotent déjà depuis le pupitre.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.51'),
     el('ul', {}, ['Ajout / Edition de QSO, champ Région : quand plusieurs régions du pays sont aussi probables d’après l’indicatif (ex. Allemagne : DL et les îles DL-IS1…IS6), la partie principale du pays (« Main Land », ex. DL) est proposée par défaut au lieu de la première île.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.50'),
@@ -9520,7 +9526,12 @@ function winCwIni(k, t) {
     { w: 780, h: 470, x: 220, y: 50 });
 }
 // ---------------------------------------------------------------- Options › Interface Rotor › Rotor 1…4 : « Interface contrôle Rotor n » (port série via Web Serial)
-const ROT_IF = ['Aucun', 'ARSWIN (EA4TX)', 'ARS-USB (EA4TX)', 'Green Heron RT-21', 'Hy-Gain DCU-1', 'Hamlib rotctld', 'M2 RC2800', 'Prosistel', 'PstRotator', 'RotorEZ / Idiom Press', 'SPID ROT1PROG / ROT2PROG', 'Yaesu GS-232A', 'Yaesu GS-232B'];
+// liste de Swisslog 5 (EA4TX ARS-LPT/USB/ARSVCOM/TCP, HY-GAIN DCU-1/2/3 & RT-21, YAESU GS232, SARTek, WinRotor, BigBoy, RC2800, OR2800PDC, PROSISTEL D,
+//  HalloRotor, LP-Rotor, PstRotator, Genius, SPID) + interfaces courantes ; noms déjà enregistrés inchangés ; « (GS-232) » = protocole Yaesu GS-232 (pupitre)
+const ROT_IF = ['Aucun', ...['ARSWIN (EA4TX)', 'ARS-USB (EA4TX)', 'ARS-USB via ARSVCOM (EA4TX)', 'ARS-TCP (EA4TX)', 'Alfa-Spid MD-01 / MD-02', 'BigBoy Rotor', 'Create RC5 / RC5-A3',
+  'EasyRotorControl ERC (GS-232)', 'Genius Rotor', 'Green Heron RT-21', 'HalloRotor', 'Hamlib rotctld', 'Hy-Gain DCU-1', 'Hy-Gain DCU-2 / DCU-3', 'K3NG Arduino (GS-232)', 'LP-Rotor',
+  'M2 OR2800PDC', 'M2 RC2800', 'Prosistel', 'Prosistel D', 'PstRotator', 'RotorEZ / Idiom Press', 'SARTek Rotor', 'SPID ROT1PROG / ROT2PROG', 'WinRotor',
+  'Yaesu G-450 / G-800 / G-1000 / G-2800 (GS-232)', 'Yaesu GS-232A', 'Yaesu GS-232B'].sort((a, b) => a.localeCompare(b, 'fr', { sensitivity: 'base' }))];
 const ROT_BANDS = ['80m', '60m', '40m', '30m', '20m', '17m', '15m', '12m', '10m', '6m', '4m', '2m', '70cm', '23cm', '13cm'];
 const ROT = {}; const rotConf = (n) => ({ iface: 'Aucun', name: '', auto: false, tb: false, baud: 9600, bands: [], ...store.get('rotor' + n, {}) });
 async function rotStart(n) {
