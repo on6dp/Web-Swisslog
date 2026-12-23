@@ -8053,6 +8053,9 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.46'),
+    el('ul', {}, ['HAMLOG.EU : l’envoi suit maintenant tout le chemin de la page UPLOAD MY LOG (formulaire lu sur le site, pages suivantes qui lancent la conversion), puis contrôle la page ERROR LOG : un QSO n’est marqué « envoyé » que si HAMLOG.EU indique « Conversion ended » pour le fichier. Avant, les fichiers arrivaient sans être convertis et les QSO étaient marqués « envoyés » à tort.',
+      'Fichier envoyé à HAMLOG.EU nommé INDICATIF_swisslog-web_….adi, avec des fins de ligne Windows comme les fichiers de Swisslog 5.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.45'),
     el('ul', {}, ['Ajout / Edition de QSO : petite flèche ▾ dans le champ IOTA — liste des références IOTA avec le nom du groupe d’îles (table de Swisslog), celles du pays du QSO d’abord ; recherche par référence (EU-) ou par nom (Canary…) ; un clic remplit le champ.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.44'),
