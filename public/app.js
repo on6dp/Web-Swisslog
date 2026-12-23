@@ -8076,6 +8076,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.60'),
+    el('ul', {}, ['Liaison avec Ultimate Remote : avec la même clé, Ultimate Remote peut maintenant relever aussi les QSO des autres carnets (OP0P, OR0L…), chaque QSO sous l’indicatif du carnet.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.59'),
     el('ul', {}, ['« Effacer » (Clear DX) dans WSJT-X, JTDX, JTDX-ON, Decodium, MSHV… : la fenêtre Ajout de QSOs remplie pour cette station est vidée aussi (si elle n’est pas encore sauvée ; une saisie à la main n’est pas touchée). Par UDP, et par Internet avec JTDX-ON 1.0.0-rc17.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.58'),

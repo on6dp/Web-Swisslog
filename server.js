@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '4.59'; // à augmenter à chaque mise à jour publiée
+const VERSION = '4.60'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-18'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -2723,7 +2723,7 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/api/link/')) {
       const isBearer = /^Bearer /i.test(String(req.headers.authorization || ''));
       if (isBearer && linkWho(String(req.headers.authorization).slice(7).trim()) !== 'self') return send(res, 401, { error: 'Clé Ultimate Remote invalide' });
-      const c = linkConf();
+      let c = linkConf();
       if (p === '/api/link/status' && req.method === 'GET' && !isBearer) { const { hash, ...pub } = c; return send(res, 200, { ...pub, hasKey: !!hash, carnet: c.carnet || dbName, port: PORT }); }
       if (p === '/api/link/key' && req.method === 'POST' && !isBearer) {
         const tok = `${syncPrefix()}.${crypto.randomBytes(24).toString('hex')}`;
@@ -2734,14 +2734,19 @@ const server = http.createServer(async (req, res) => {
       // QSO dont le n° est plus grand que « after » (ordre des n°, 2000 au plus) en ADIF ; after < 0 : seulement le n° le plus grand
       // (Ultimate Remote démarre alors « à partir de maintenant »). Modifications et suppressions ne sont pas relayées. STATION_CALLSIGN toujours
       // rempli (l'indicatif qui a fait le QSO ; à défaut celui du log) : Ultimate Remote range chaque QSO sous cet indicatif.
+      // carnets de ce SWISSLOG Web (Ultimate Remote peut relever d'autres carnets que celui de la clé : OP0P, OR0L…)
+      if (p === '/api/link/carnets' && req.method === 'GET') return send(res, 200, { carnets: listDbs().filter((x) => x.qsos !== null).map((x) => ({ name: x.name, call: x.call || '', n: x.qsos })), main: c.carnet || dbName, version: VERSION });
       if (p === '/api/link/qso' && req.method === 'GET') {
+        const want = String(u.searchParams.get('carnet') || '').trim(); if (want && (!NAME_RE.test(want) || !fs.existsSync(dbFile(want)))) return send(res, 404, { error: `carnet ${want} introuvable dans SWISSLOG Web` });
+        if (want) c = { ...c, carnet: want };
         const { d, own } = syncDb(c), after = parseInt(u.searchParams.get('after'), 10), lim = Math.max(1, Math.min(2000, parseInt(u.searchParams.get('limit'), 10) || 500));
         try {
           const max = d.prepare('SELECT IFNULL(MAX(id), 0) m FROM qso').get().m;
-          if (!(after >= 0)) { linkSave({ ...c, lastPull: new Date().toISOString() }); return send(res, 200, { n: 0, upto: max, max, carnet: c.carnet || dbName, version: VERSION }); }
+          if (!(after >= 0)) { linkSave({ ...linkConf(), lastPull: new Date().toISOString() }); return send(res, 200, { n: 0, upto: max, max, carnet: c.carnet || dbName, version: VERSION }); }
           const rows = d.prepare('SELECT * FROM qso WHERE id > ? ORDER BY id LIMIT ?').all(after, lim), upto = rows.length ? rows[rows.length - 1].id : after;
-          const adif = rows.map((q) => rowToAdif({ ...q, station_callsign: String(q.station_callsign || stationCall()).toUpperCase().trim() })).join(''); // chaque QSO sous l'indicatif qui l'a fait
-          linkSave({ ...c, lastPull: new Date().toISOString(), pulled: (c.pulled || 0) + rows.length });
+          let dcall = ''; if (own) { try { const r = d.prepare("SELECT v FROM meta WHERE k='station_call'").get(); dcall = (r && r.v) || ''; } catch (_) {} } // indicatif du carnet relevé (OP0P…)
+          const adif = rows.map((q) => rowToAdif({ ...q, station_callsign: String(q.station_callsign || dcall || stationCall()).toUpperCase().trim() })).join(''); // chaque QSO sous l'indicatif qui l'a fait
+          if (!want) linkSave({ ...c, lastPull: new Date().toISOString(), pulled: (c.pulled || 0) + rows.length }); else linkSave({ ...linkConf(), lastPull: new Date().toISOString() });
           return send(res, 200, { n: rows.length, upto, max, carnet: c.carnet || dbName, version: VERSION, adif });
         } finally { if (own) d.close(); }
       }
