@@ -8053,6 +8053,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.47'),
+    el('ul', {}, ['HAMLOG.EU : chaque envoi laisse une trace des pages renvoyées par le site (fichier hamlog-eu-debug.txt dans le dossier des données, sans mot de passe ni cookie), pour trouver l’étape qui lance la conversion du fichier.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.46'),
     el('ul', {}, ['HAMLOG.EU : l’envoi suit maintenant tout le chemin de la page UPLOAD MY LOG (formulaire lu sur le site, pages suivantes qui lancent la conversion), puis contrôle la page ERROR LOG : un QSO n’est marqué « envoyé » que si HAMLOG.EU indique « Conversion ended » pour le fichier. Avant, les fichiers arrivaient sans être convertis et les QSO étaient marqués « envoyés » à tort.',
       'Fichier envoyé à HAMLOG.EU nommé INDICATIF_swisslog-web_….adi, avec des fins de ligne Windows comme les fichiers de Swisslog 5.'].map((t) => el('li', {}, t))),
