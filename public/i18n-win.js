@@ -3217,6 +3217,56 @@ Object.assign(I18N_WIN, {
   "Lijst van IOTA-referenties"
  ]
 });
+Object.assign(I18N_WIN, {
+ "Choisir le port COM…": [
+  "Choose the COM port…",
+  "COM-Port wählen…",
+  "Elegir el puerto COM…",
+  "Scegli la porta COM…",
+  "Escolher a porta COM…",
+  "COM-poort kiezen…"
+ ],
+ "Bits de données :": [
+  "Data bits:",
+  "Datenbits:",
+  "Bits de datos:",
+  "Bit di dati:",
+  "Bits de dados:",
+  "Databits:"
+ ],
+ "Parité :": [
+  "Parity:",
+  "Parität:",
+  "Paridad:",
+  "Parità:",
+  "Paridade:",
+  "Pariteit:"
+ ],
+ "Bits d’arrêt :": [
+  "Stop bits:",
+  "Stoppbits:",
+  "Bits de parada:",
+  "Bit di stop:",
+  "Bits de paragem:",
+  "Stopbits:"
+ ],
+ "Le navigateur ouvre la liste des ports série (COM3, COM4…) branchés sur ce PC : choisissez celui du rotor": [
+  "The browser opens the list of serial ports (COM3, COM4…) on this PC: choose the rotor’s one",
+  "Der Browser öffnet die Liste der seriellen Ports (COM3, COM4…) dieses PCs: wählen Sie den des Rotors",
+  "El navegador abre la lista de puertos serie (COM3, COM4…) de este PC: elija el del rotor",
+  "Il browser apre l’elenco delle porte seriali (COM3, COM4…) di questo PC: scegli quella del rotore",
+  "O navegador abre a lista de portas série (COM3, COM4…) deste PC: escolha a do rotor",
+  "De browser opent de lijst met seriële poorten (COM3, COM4…) van deze pc: kies die van de rotor"
+ ],
+ "Le navigateur ne montre le nom du port (COM3…) que dans sa propre liste ; ici, l’adaptateur choisi est retrouvé automatiquement à chaque « Début ».": [
+  "The browser only shows the port name (COM3…) in its own list; here the chosen adapter is found again automatically at each “Start”.",
+  "Der Browser zeigt den Portnamen (COM3…) nur in seiner eigenen Liste; hier wird der gewählte Adapter bei jedem „Start“ automatisch wiedergefunden.",
+  "El navegador solo muestra el nombre del puerto (COM3…) en su propia lista; aquí el adaptador elegido se vuelve a encontrar automáticamente en cada «Inicio».",
+  "Il browser mostra il nome della porta (COM3…) solo nel proprio elenco; qui l’adattatore scelto viene ritrovato automaticamente a ogni «Avvio».",
+  "O navegador só mostra o nome da porta (COM3…) na sua própria lista; aqui o adaptador escolhido é reencontrado automaticamente em cada «Início».",
+  "De browser toont de poortnaam (COM3…) alleen in zijn eigen lijst; hier wordt de gekozen adapter bij elke „Start” automatisch teruggevonden."
+ ]
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire

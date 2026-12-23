@@ -8061,6 +8061,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.55'),
+    el('ul', {}, ['Options › Interface Rotor : section « Port de Communication » toujours visible, avec le bouton « Choisir le port COM… » (liste des ports série du PC par le navigateur), la vitesse, les bits de données, la parité et les bits d’arrêt. Le port choisi est retrouvé tout seul à chaque « Début ».'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.54'),
     el('ul', {}, ['Options › Interface Rotor : tous les rotors Create (RC5-1, RC5-1DC, RC5-3/3P, RC5A-2, RC5A-3/3P, RC5B-3/4, boîtier ERC-51) et SPID / Alfa-Spid (RAU, RAK, BIG-RAK, RAS, BIG-RAS, versions /HR, SPX-01/02/03, boîtiers Rot1Prog, Rot2Prog, MD-01, MD-02, MD-03) dans la liste.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.53'),
@@ -9546,11 +9548,20 @@ const ROT_IF = ['Aucun', ...['ARSWIN (EA4TX)', 'ARS-USB (EA4TX)', 'ARS-USB via A
   'M2 OR2800PDC', 'M2 RC2800', 'Prosistel', 'Prosistel D', 'PstRotator', 'RotorEZ / Idiom Press', 'SARTek Rotor', 'SPID ROT1PROG / ROT2PROG', 'WinRotor',
   'Yaesu G-450 / G-800 / G-1000 / G-2800 (GS-232)', 'Yaesu GS-232A', 'Yaesu GS-232B'].sort((a, b) => a.localeCompare(b, 'fr', { sensitivity: 'base' }))];
 const ROT_BANDS = ['80m', '60m', '40m', '30m', '20m', '17m', '15m', '12m', '10m', '6m', '4m', '2m', '70cm', '23cm', '13cm'];
-const ROT = {}; const rotConf = (n) => ({ iface: 'Aucun', name: '', auto: false, tb: false, baud: 9600, bands: [], ...store.get('rotor' + n, {}) });
+const ROT = {}; const rotConf = (n) => ({ iface: 'Aucun', name: '', auto: false, tb: false, baud: 9600, data: 8, parity: 'none', stop: 1, port: null, bands: [], ...store.get('rotor' + n, {}) });
+// port COM choisi : le navigateur ne donne pas le nom « COM3 », seulement l'adaptateur USB (fabricant / produit) ; on le retrouve parmi les ports déjà autorisés
+const USB_VID = { 0x0403: 'FTDI', 0x067b: 'Prolific', 0x10c4: 'Silicon Labs CP210x', 0x1a86: 'CH340', 0x2341: 'Arduino', 0x2a03: 'Arduino', 0x04d8: 'Microchip', 0x16c0: 'Teensy', 0x303a: 'Espressif' };
+const portLabel = (pi) => !pi ? 'aucun port choisi' : pi.usbVendorId == null ? 'port série (sans USB)' + (pi.idx ? ' n° ' + (pi.idx + 1) : '')
+  : `${USB_VID[pi.usbVendorId] || 'USB'} ${pi.usbVendorId.toString(16).padStart(4, '0')}:${(pi.usbProductId || 0).toString(16).padStart(4, '0')}` + (pi.idx ? ` (n° ${pi.idx + 1})` : '');
+async function serialPick() { if (!('serial' in navigator)) throw new Error('Le port série demande Chrome ou Edge (Web Serial).');
+  const p = await navigator.serial.requestPort(), i = p.getInfo(), all = await navigator.serial.getPorts(), same = all.filter((q) => { const x = q.getInfo(); return x.usbVendorId === i.usbVendorId && x.usbProductId === i.usbProductId; });
+  return { usbVendorId: i.usbVendorId ?? null, usbProductId: i.usbProductId ?? null, idx: Math.max(0, same.indexOf(p)) }; }
+async function serialFind(pi) { if (!pi) return null; const all = await navigator.serial.getPorts(), same = all.filter((q) => { const x = q.getInfo(); return (x.usbVendorId ?? null) === pi.usbVendorId && (x.usbProductId ?? null) === pi.usbProductId; }); return same[pi.idx || 0] || same[0] || null; }
 async function rotStart(n) {
   if (!('serial' in navigator)) throw new Error('Le port série demande Chrome ou Edge (Web Serial).');
   const c = rotConf(n); if (c.iface === 'Aucun') throw new Error('Choisissez d’abord l’interface rotor utilisée.');
-  if (ROT[n] && ROT[n].port) return; const port = await navigator.serial.requestPort(); await port.open({ baudRate: +c.baud || 9600 }); ROT[n] = { port };
+  if (ROT[n] && ROT[n].port) return; const port = (await serialFind(c.port)) || await navigator.serial.requestPort();
+  await port.open({ baudRate: +c.baud || 9600, dataBits: +c.data || 8, parity: c.parity || 'none', stopBits: +c.stop || 1 }); ROT[n] = { port };
 }
 async function rotStop(n) { const r = ROT[n]; if (!r || !r.port) return; try { await r.port.close(); } catch (_) {} delete ROT[n]; }
 // Affiche › Interface Rotor : petit pupitre (flèches, arrêt, AZ en afficheur rouge, azimut à atteindre) — protocole Yaesu GS-232A/B sur le Rotor 1
@@ -9577,12 +9588,21 @@ function winRotor(n) {
   const c = rotConf(n), F = { iface: el('select', { 'aria-label': 'Interface rotor utilisée' }, ...ROT_IF.map((x) => el('option', { selected: x === c.iface }, x))), name: el('input', { value: c.name, 'aria-label': 'Nom' }),
     auto: el('input', { type: 'checkbox', checked: c.auto }), tb: el('input', { type: 'checkbox', checked: c.tb }), baud: el('select', { 'aria-label': 'Vitesse' }, ...[1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200].map((b) => el('option', { selected: b === +c.baud }, b))) };
   const bk = Object.fromEntries(ROT_BANDS.map((b) => [b, el('input', { type: 'checkbox', checked: c.bands.includes(b) })]));
-  const st = el('span', { class: 'gmsg' }, ROT[n] && ROT[n].port ? 'Port ouvert' : ''), portBox = el('div', { class: 'rotport', hidden: true }, el('label', { class: 'agl' }, el('span', {}, 'Vitesse (bauds) :'), F.baud));
-  const get = () => ({ iface: F.iface.value, name: F.name.value.trim(), auto: F.auto.checked, tb: F.tb.checked, baud: +F.baud.value, bands: ROT_BANDS.filter((b) => bk[b].checked) });
+  const sel2 = (lab, vals, v, txt) => el('select', { 'aria-label': lab }, ...vals.map((x, i) => el('option', { value: x, selected: String(x) === String(v) }, txt ? txt[i] : String(x))));
+  F.data = sel2('Bits de données', [7, 8], c.data); F.parity = sel2('Parité', ['none', 'even', 'odd'], c.parity, ['Aucune', 'Paire', 'Impaire']); F.stop = sel2('Bits d’arrêt', [1, 2], c.stop);
+  let pinfo = c.port; const plab = el('span', { class: 'rotpl' }, portLabel(pinfo));
+  const pick = el('button', { title: TR_('Le navigateur ouvre la liste des ports série (COM3, COM4…) branchés sur ce PC : choisissez celui du rotor'), onclick: async () => {
+    try { pinfo = await serialPick(); plab.textContent = portLabel(pinfo); st.textContent = ''; } catch (e) { if (e && e.name !== 'NotFoundError') st.textContent = e.message; } } }, '🔌 ' + TR_('Choisir le port COM…'));
+  const st = el('span', { class: 'gmsg' }, ROT[n] && ROT[n].port ? 'Port ouvert' : ''), portBox = el('div', { class: 'rotport' },
+    el('div', { class: 'olr' }, pick, plab),
+    el('label', { class: 'agl' }, el('span', {}, 'Vitesse (bauds) :'), F.baud), el('label', { class: 'agl' }, el('span', {}, TR_('Bits de données :')), F.data),
+    el('label', { class: 'agl' }, el('span', {}, TR_('Parité :')), F.parity), el('label', { class: 'agl' }, el('span', {}, TR_('Bits d’arrêt :')), F.stop),
+    el('p', { class: 'hint' }, TR_('Le navigateur ne montre le nom du port (COM3…) que dans sa propre liste ; ici, l’adaptateur choisi est retrouvé automatiquement à chaque « Début ».')));
+  const get = () => ({ iface: F.iface.value, name: F.name.value.trim(), auto: F.auto.checked, tb: F.tb.checked, baud: +F.baud.value, data: +F.data.value, parity: F.parity.value, stop: +F.stop.value, port: pinfo, bands: ROT_BANDS.filter((b) => bk[b].checked) });
   const order = [0, 4, 8, 12, 1, 5, 9, 13, 2, 6, 10, 14, 3, 7, 11]; // colonnes comme Swisslog : 80m 60m 40m 30m | 20m 17m 15m 12m | …
   makeWin(id, `Interface contrôle Rotor ${n}`, el('div', { class: 'rotw' }, el('div', { class: 'tabs' }, el('button', { class: 'tab on' }, 'Sélection')),
     el('div', { class: 'rotp' }, el('b', {}, 'Interface rotor utilisée :'), F.iface, el('b', {}, 'Nom :'), F.name, el('label', { class: 'chk' }, F.auto, ' Départ automatique'), el('label', { class: 'chk' }, F.tb, ' Affiche les caractéristiques du rotor dans la barre d’outils'),
-      el('div', { style: 'height:30px' }), el('button', { class: 'rotpb', onclick: () => { portBox.hidden = !portBox.hidden; } }, 'Port de Communication'), portBox,
+      el('div', { style: 'height:12px' }), el('b', {}, 'Port de Communication :'), portBox,
       el('div', {}, 'Sélectionnez les bandes que ce rotor gère :'), el('div', { class: 'rotb' }, ...order.map((i) => el('label', { class: 'chk' }, bk[ROT_BANDS[i]], ' ' + ROT_BANDS[i]))),
       el('div', { class: 'wbtns', style: 'justify-content:center' }, el('button', { onclick: async () => { store.set('rotor' + n, get()); try { await rotStart(n); st.textContent = 'Port ouvert'; } catch (e) { st.textContent = e.message; } } }, 'Début'),
         el('button', { onclick: async () => { await rotStop(n); st.textContent = 'Port fermé'; } }, 'Arrêt')), st,
