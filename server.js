@@ -41,7 +41,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '4.58'; // à augmenter à chaque mise à jour publiée
+const VERSION = '4.59'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-18'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1619,7 +1619,7 @@ function liveEv(ev, d) { sse(ev, d); LIVE.list.push({ seq: ++LIVE.seq, t: Date.n
 wsjtx.on('status', (I) => { try { const call = String(I.dxCall || '').toUpperCase().trim(), q = WQ.get(I.id);
   if (call && (!q || q.call !== call)) { WQ.set(I.id, { call, end: '' });
     sse('wsjtxqso', { id: I.id, call, grid: String(I.dxGrid || '').toUpperCase(), dial: I.dial, txDf: I.txDf, freq: wqFreq(I.dial, I.txDf), mode: I.mode, report: I.report || '' }); }
-  else if (!call && q) WQ.delete(I.id);
+  else if (!call && q) { WQ.delete(I.id); if (!q.end) sse('wsjtxdxclr', { id: I.id, call: q.call }); } // « Effacer » dans le programme : fenêtre Ajout de QSOs vidée
   // notre dernier message émis : « DXCALL MYCALL 73 » ou « … RR73 »
   const t = String(I.txMsg || '').toUpperCase().trim().split(/\s+/); if (call && t.length >= 3 && wqBase(t[0]) === wqBase(call) && /^(73|RR73)$/.test(t[t.length - 1])) wqEnd(I, call, 'tx ' + t[t.length - 1]); } catch (_) {} });
 wsjtx.on('decode', (d) => { try { const I = wsjtx.inst.get(d.id), q = I && WQ.get(d.id); if (!q || !I) return; const w = String(d.msg || '').toUpperCase().trim().split(/\s+/);
@@ -1980,7 +1980,7 @@ function mirrorWatch() {
       try { const j = await mirrorFetch(mirrorConf(), `/api/ext/wait?sig=${encodeURIComponent(sig)}&ls=${ls}`, { headers: { 'X-SWL-Carnet': P.remote } });
         if (!j.sig) { await wait(600000); continue; } // log en ligne trop ancien : la synchronisation reste celle des X minutes
         // début de QSO de JTDX-ON (envoyé au log en ligne) → aussi la fenêtre « Ajout de QSOs » de ce PC
-        if (ls !== '' && Array.isArray(j.live)) for (const e of j.live) if (e && e.ev === 'wsjtxqso' && P.local === dbName) sse(e.ev, e.d);
+        if (ls !== '' && Array.isArray(j.live)) for (const e of j.live) if (e && (e.ev === 'wsjtxqso' || e.ev === 'wsjtxdxclr') && P.local === dbName) sse(e.ev, e.d);
         if (j.lseq !== undefined) ls = String(j.lseq);
         if (sig && j.sig !== sig) mirrorKick('direct'); sig = j.sig; }
       catch (e) { await wait(/HTTP 404/.test(e.message) ? 600000 : 30000); }
@@ -2651,8 +2651,10 @@ const server = http.createServer(async (req, res) => {
       }
       // JTDX-ON (ou un autre programme) : un indicatif choisi pour un QSO → fenêtre « Ajout de QSOs » remplie, comme par UDP (WSJT-X) ou dans Swisslog 5
       if (p === '/api/ext/wsjt-start' && req.method === 'POST') { let b = {}; try { b = JSON.parse((await readBody(req, 4000)).toString('utf8') || '{}'); } catch (_) {}
-        const call = String(b.call || '').toUpperCase().replace(/[<>]/g, '').trim(); if (!/^[A-Z0-9/]{3,20}$/.test(call)) return send(res, 400, { error: 'indicatif invalide' });
-        const id = String(b.id || ua.split('/')[0] || 'prog').slice(0, 30); WQ.set(id, { call, end: '' });
+        const call = String(b.call || '').toUpperCase().replace(/[<>]/g, '').trim(), id = String(b.id || ua.split('/')[0] || 'prog').slice(0, 30);
+        if (!call) { const q = WQ.get(id); WQ.delete(id); if (q && !q.end) liveEv('wsjtxdxclr', { id, call: q.call }); return send(res, 200, { ok: true, cleared: !!q }); } // « Effacer » dans JTDX-ON
+        if (!/^[A-Z0-9/]{3,20}$/.test(call)) return send(res, 400, { error: 'indicatif invalide' });
+        WQ.set(id, { call, end: '' });
         liveEv('wsjtxqso', { id, call, grid: String(b.grid || '').toUpperCase().slice(0, 8), dial: +b.dial || 0, txDf: +b.txDf || 0, freq: wqFreq(b.dial, b.txDf), mode: String(b.mode || '').slice(0, 10), report: String(b.report || '').slice(0, 6) });
         return send(res, 200, { ok: true }); }
       if (p === '/api/ext/qso' && req.method === 'POST') {

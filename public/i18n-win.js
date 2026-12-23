@@ -3311,6 +3311,16 @@ Object.assign(I18N_WIN, {
   "Deze pc is niet gekoppeld aan een online log (Bestand › Synchroniseren met een online SWISSLOG Web)."
  ]
 });
+Object.assign(I18N_WIN, {
+ "effacé dans le programme de trafic (fenêtre vidée)": [
+  "cleared in the operating program (window emptied)",
+  "im Betriebsprogramm gelöscht (Fenster geleert)",
+  "borrado en el programa de tráfico (ventana vaciada)",
+  "cancellato nel programma di traffico (finestra svuotata)",
+  "apagado no programa de tráfego (janela esvaziada)",
+  "gewist in het verbindingsprogramma (venster leeggemaakt)"
+ ]
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire

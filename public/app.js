@@ -2862,7 +2862,7 @@ let clusterES = null; const clusterSubs = new Set();
 function clusterStream() {
   if (clusterES) return clusterES;
   clusterES = new EventSource('/api/cluster/stream');
-  for (const ev of ['spot', 'line', 'state', 'wsjtx', 'wsjtxst', 'wsjtxclr', 'udplog', 'olog', 'qslsync', 'refdata', 'carnet', 'pending', 'contest', 'callmismatch', 'wsjtxqso', 'wsjtxend']) clusterES.addEventListener(ev, (e) => { const d = JSON.parse(e.data); for (const f of clusterSubs) f(ev, d); });
+  for (const ev of ['spot', 'line', 'state', 'wsjtx', 'wsjtxst', 'wsjtxclr', 'udplog', 'olog', 'qslsync', 'refdata', 'carnet', 'pending', 'contest', 'callmismatch', 'wsjtxqso', 'wsjtxend', 'wsjtxdxclr']) clusterES.addEventListener(ev, (e) => { const d = JSON.parse(e.data); for (const f of clusterSubs) f(ev, d); });
   return clusterES;
 }
 // enregistrement en temps réel (WSJT-X, JTDX, MSHV, JS8Call, DM780 / N1MM) : le carnet se recharge quand un QSO arrive
@@ -2887,6 +2887,7 @@ const udplogSub = (ev, d) => {
   if (ev === 'qslsync' && d.done) { clearTimeout(udplogSub.q); udplogSub.q = setTimeout(async () => { try { await load(); } catch (_) {} upRefresh(); const s = document.getElementById('st-right'); const nm = { eqsl: 'eQSL', lotw: 'LoTW', clmatch: 'Club Log (confirmations)', cldxcc: 'Club Log (DXCC)', up_clublog: 'Club Log', up_qo100: 'QO-100 Dx Club', pcstatus: 'des statuts avec Swisslog (PC)' }[d.kind]; if (s && (nm || d.kind === 'lotwpc')) s.textContent = d.kind === 'lotwpc' ? `LoTW : ${d.marked || 0} QSO marqués « LOTW envoyé »` : d.kind === 'pcstatus' ? `${t('Statuts repris de Swisslog (PC)')} : ${d.marked || 0} ${t('QSO mis à jour')} — ${t('carnet rafraîchi')}` : `Synchronisation ${nm} terminée : carnet mis à jour`; }, 600); return; }
   if (ev === 'wsjtxqso') { if (!WINONLY) wsjtQso(d); return; }
   if (ev === 'wsjtxend') { if (!WINONLY) wsjtEnd(d); return; }
+  if (ev === 'wsjtxdxclr') { if (!WINONLY) wsjtClear(d); return; }
   if (ev === 'udplog' && d.src !== 'callbook' && !WINONLY) wsjtLogged(d);
   if (ev !== 'udplog') return; clearTimeout(udplogSub.t); udplogSub.t = setTimeout(() => load(), 400); const s = document.getElementById('st-right'); if (s) s.textContent = d.src === 'callbook' ? `${d.call} : QTH / nom complétés par le CallBook` : `QSO enregistré en temps réel : ${d.call}`; };
 setTimeout(() => { clusterSubs.add(udplogSub); clusterStream(); }, 1500);
@@ -3393,6 +3394,7 @@ if (WINBUS) WINBUS.onmessage = (e) => { const d = e.data || {};
     if (d.t === 'add') { winAdd(d.pre); const w = wins.get('add'); if (w && d.pre && d.pre.ws) { clearTimeout(w.wsT); w.wsCall = d.pre.call; } try { window.focus(); } catch (_) {} }
     else if (d.t === 'wsend') wsjtEnd(d.d);
     else if (d.t === 'wslogged') wsjtLogged(d.d);
+    else if (d.t === 'wsclear') wsjtClear(d.d);
     else if (d.t === 'trx') { REMOTE_TRX = d; trxFollow(); }
     else if (d.t === 'ping-add') WINBUS.postMessage({ t: 'add-open' });
     return; }
@@ -4440,6 +4442,11 @@ function wsjtQso(d) { if (!AO().wsjtOpen) return; const md = ({ FT8: 'FT8', FT4:
 function wsjtEnd(d) { if (WINBUS && !WINONLY && ADD_DETACHED) return WINBUS.postMessage({ t: 'wsend', d }); const w = wins.get('add'); if (!w || !AO().wsjtSave || w.wsCall !== d.call) return;
   const c = w.querySelector('.callin'); if (!c || c.value.trim().toUpperCase() !== d.call) return;
   clearTimeout(w.wsT); w.wsT = setTimeout(() => { if (w.wsCall !== d.call || !wins.has('add')) return; w.wsCall = ''; w.saveNow(); }, 10000); }
+// « Effacer » (Clear DX) dans WSJT-X / JTDX / JTDX-ON / Decodium… : la station n'est plus appelée → la fenêtre Ajout de QSOs remplie pour elle est vidée
+//  (seulement si c'est encore cette station, venue du programme et pas encore sauvée ; une saisie à la main n'est pas touchée)
+function wsjtClear(d) { if (WINBUS && !WINONLY && ADD_DETACHED) return WINBUS.postMessage({ t: 'wsclear', d }); const w = wins.get('add'); if (!w || !w.wsCall || w.wsCall !== String(d.call || '').toUpperCase()) return;
+  const c = w.querySelector('.callin'); if (!c || c.value.trim().toUpperCase() !== w.wsCall) return;
+  w.doneBy(`${d.call} : ${TR_('effacé dans le programme de trafic (fenêtre vidée)')}`); }
 function wsjtLogged(d) { if (WINBUS && !WINONLY && ADD_DETACHED) return WINBUS.postMessage({ t: 'wslogged', d }); const w = wins.get('add'); if (!w || !w.wsCall || w.wsCall !== String(d.call || '').toUpperCase()) return;
   w.doneBy(`QSO avec ${d.call} enregistré par le programme (n° ${d.id}).`); }
 // fenêtres d'édition ouvertes : id du QSO → mise à jour de leurs cases « Envoyé » après un envoi aux carnets en ligne
@@ -8069,6 +8076,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.59'),
+    el('ul', {}, ['« Effacer » (Clear DX) dans WSJT-X, JTDX, JTDX-ON, Decodium, MSHV… : la fenêtre Ajout de QSOs remplie pour cette station est vidée aussi (si elle n’est pas encore sauvée ; une saisie à la main n’est pas touchée). Par UDP, et par Internet avec JTDX-ON 1.0.0-rc17.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.58'),
     el('ul', {}, ['Ajout / Edition de QSO : onglets Préc.QSOs et Nouv.QSOs — données des QSO en gras.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.57'),
