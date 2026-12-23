@@ -285,7 +285,7 @@ const MENUS = () => ({
     ['Carte de bande', () => winBandMap()],
     ['Carte de bande WSJTX / JTDX / MSHV / MSDP', () => winJtMap()],
     ['Fenêtre de contrôle Telnet', () => winTelnet(), { k: 'Alt+T' }],
-    ['Indicateur de direction (Azimut)', () => winCompass()],
+    ['Carte azimutale (direction depuis mon locator)', () => winAzMap()], ['Indicateur de direction (Azimut)', () => winCompass()],
     ['Interface Rotor', () => winRotorCtl()],
     ['Interface Transceiver', () => winTrx()],
     ['K1EL WinKeyer', () => winKeyer()],
@@ -8119,6 +8119,9 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.65'),
+    el('ul', {}, el('li', {}, 'Affiche › Carte azimutale (direction depuis mon locator) : carte centrée sur le QRA locator du carnet, avec la direction (chemin court et long) et la distance vers la station de la fenêtre Ajout de QSOs, un indicatif ou un locator tapé, ou un clic sur la carte. Le cap du rotor 1 est dessiné en rouge ; « Tourner le rotor » l’envoie vers la station.'),
+      el('li', {}, 'Rotors : tous les protocoles courants — Yaesu GS-232A et GS-232B, Hy-Gain DCU-1 (RotorEZ, Green Heron RT-21, SARTek), SPID Rot1Prog et Rot2Prog (RAU, RAK, RAS, MD-01/02/03, SPX), Prosistel C/D, EasyComm II, M2 RC2800 / OR2800PDC ; en réseau (application PC) : Hamlib rotctld, PstRotator et N1MM Rotor. Le protocole est choisi automatiquement selon l’interface, ou à la main (Options › Interface Rotor › Rotor 1 › Protocole) ; bouton « Tester » pour lire la position.')),
     el('h3', {}, 'Version 4.64'),
     el('ul', {}, ['Compléter les références : la fenêtre donne aussi le nombre de QSO et de références différentes du carnet source (pas seulement les indicatifs), et explique pourquoi rien ne peut être complété pour une référence propre à chaque QSO (DFCF, DCI…).'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.63'),
@@ -9627,7 +9630,8 @@ const ROT_IF = ['Aucun', ...['ARSWIN (EA4TX)', 'ARS-USB (EA4TX)', 'ARS-USB via A
   'SPID RAS/HR · BIG-RAS/HR (MD-01 / MD-02)', 'SPID SPX-01 / SPX-02 / SPX-03', 'SPID Rot1Prog', 'SPID Rot2Prog', 'SPID MD-01', 'SPID MD-02', 'SPID MD-03',
   'EasyRotorControl ERC (GS-232)', 'Genius Rotor', 'Green Heron RT-21', 'HalloRotor', 'Hamlib rotctld', 'Hy-Gain DCU-1', 'Hy-Gain DCU-2 / DCU-3', 'K3NG Arduino (GS-232)', 'LP-Rotor',
   'M2 OR2800PDC', 'M2 RC2800', 'Prosistel', 'Prosistel D', 'PstRotator', 'RotorEZ / Idiom Press', 'SARTek Rotor', 'SPID ROT1PROG / ROT2PROG', 'WinRotor',
-  'Yaesu G-450 / G-800 / G-1000 / G-2800 (GS-232)', 'Yaesu GS-232A', 'Yaesu GS-232B'].sort((a, b) => a.localeCompare(b, 'fr', { sensitivity: 'base' }))];
+  'Yaesu G-450 / G-800 / G-1000 / G-2800 (GS-232)', 'Yaesu GS-232A', 'Yaesu GS-232B',
+  'Prosistel C', 'EasyComm II (Arduino, SatNOGS)', 'N1MM Rotor (UDP)', 'Alfa-Spid (Rot2Prog)'].sort((a, b) => a.localeCompare(b, 'fr', { sensitivity: 'base' }))];
 const ROT_BANDS = ['80m', '60m', '40m', '30m', '20m', '17m', '15m', '12m', '10m', '6m', '4m', '2m', '70cm', '23cm', '13cm'];
 const ROT = {}; const rotConf = (n) => ({ iface: 'Aucun', name: '', auto: false, tb: false, baud: 9600, data: 8, parity: 'none', stop: 1, port: null, bands: [], ...store.get('rotor' + n, {}) });
 // port COM choisi : le navigateur ne donne pas le nom « COM3 », seulement l'adaptateur USB (fabricant / produit) ; on le retrouve parmi les ports déjà autorisés
@@ -9639,30 +9643,117 @@ async function serialPick() { if (!('serial' in navigator)) throw new Error('Le 
   return { usbVendorId: i.usbVendorId ?? null, usbProductId: i.usbProductId ?? null, idx: Math.max(0, same.indexOf(p)) }; }
 async function serialFind(pi) { if (!pi) return null; const all = await navigator.serial.getPorts(), same = all.filter((q) => { const x = q.getInfo(); return (x.usbVendorId ?? null) === pi.usbVendorId && (x.usbProductId ?? null) === pi.usbProductId; }); return same[pi.idx || 0] || same[0] || null; }
 async function rotStart(n) {
-  if (!('serial' in navigator)) throw new Error('Le port série demande Chrome ou Edge (Web Serial).');
   const c = rotConf(n); if (c.iface === 'Aucun') throw new Error('Choisissez d’abord l’interface rotor utilisée.');
+  if (ROT_PROTOS[rotProto(c)] && ROT_PROTOS[rotProto(c)].net) return; // rotor réseau : rien à ouvrir dans le navigateur
+  if (!('serial' in navigator)) throw new Error('Le port série demande Chrome ou Edge (Web Serial).');
   if (ROT[n] && ROT[n].port) return; const port = (await serialFind(c.port)) || await navigator.serial.requestPort();
-  await port.open({ baudRate: +c.baud || 9600, dataBits: +c.data || 8, parity: c.parity || 'none', stopBits: +c.stop || 1 }); ROT[n] = { port };
+  await port.open({ baudRate: +c.baud || 9600, dataBits: +c.data || 8, parity: c.parity || 'none', stopBits: +c.stop || 1 });
+  const s = ROT[n] = { port, buf: new Uint8Array(0), st: {} };
+  (async () => { while (ROT[n] === s && port.readable) { const rd = port.readable.getReader(); s.reader = rd;
+    try { for (;;) { const { value, done } = await rd.read(); if (done) break; let b = new Uint8Array(s.buf.length + value.length); b.set(s.buf); b.set(value, s.buf.length);
+      const P = ROT_PROTOS[rotProto(rotConf(n))]; let r; while (P && P.parse && (r = P.parse(b, s.st))) { if (isFinite(r.az)) rotSeen(n, r.az); b = b.slice(r.end); }
+      s.buf = b.length > 256 ? b.slice(-64) : b; } } catch (_) { break; } finally { try { rd.releaseLock(); } catch (_) {} } } })();
+  if (/^spid/.test(rotProto(c))) rotWrite(n, ROT_PROTOS[rotProto(c)].q).catch(() => {}); // SPID : la réponse donne la résolution (PH)
 }
-async function rotStop(n) { const r = ROT[n]; if (!r || !r.port) return; try { await r.port.close(); } catch (_) {} delete ROT[n]; }
-// Affiche › Interface Rotor : petit pupitre (flèches, arrêt, AZ en afficheur rouge, azimut à atteindre) — protocole Yaesu GS-232A/B sur le Rotor 1
-const rotGs = (c) => /GS-232/.test(c.iface);
-async function rotSend(n, cmd) { const r = ROT[n]; if (!r || !r.port || !r.port.writable) throw new Error('Rotor non connecté : Options › Interface Rotor › Rotor 1 › Début');
-  const w = r.port.writable.getWriter(); try { await w.write(new TextEncoder().encode(cmd + '\r')); } finally { w.releaseLock(); } }
-function rotRead(n, on) { const r = ROT[n]; if (!r || !r.port || r.reading) return; r.reading = true; (async () => { let buf = '';
-  while (ROT[n] && r.port.readable) { const rd = r.port.readable.getReader(); r.reader = rd; try { for (;;) { const { value, done } = await rd.read(); if (done) break; buf += new TextDecoder().decode(value);
-    let m; while ((m = buf.match(/(?:AZ=|\+0)(\d{3})/))) { on(+m[1]); buf = buf.slice(m.index + m[0].length); } if (buf.length > 200) buf = ''; } } catch (_) { break; } finally { rd.releaseLock(); } } r.reading = false; })(); }
+async function rotStop(n) { const r = ROT[n]; if (!r || !r.port) return; delete ROT[n]; try { r.reader && await r.reader.cancel(); } catch (_) {} try { await r.port.close(); } catch (_) {} }
+// ---------------------------------------------------------------- protocoles des rotors (4.65)
+// série (Web Serial, Chrome / Edge) : Yaesu GS-232A et GS-232B, Hy-Gain DCU-1 (RotorEZ, RT-21, SARTek), SPID Rot1Prog et Rot2Prog (MD-01/02/03, SPX),
+//  Prosistel D, EasyComm II, M2 RC2800 ; réseau (via le serveur, adresses locales : application PC) : Hamlib rotctld, PstRotator, N1MM Rotor
+const ROT_LAST = {}, ROT_POLL = {}; let ROT_SHOW = null;
+const rotP3 = (a) => String(Math.round(((+a % 360) + 360) % 360) % 360).padStart(3, '0'), rotA = (s) => new TextEncoder().encode(s);
+const rotAsc = (re) => (b) => { let s = ''; for (const x of b) s += String.fromCharCode(x); const m = s.match(re); if (!m) return null; return { az: parseFloat(m.slice(1).find((x) => x != null)), end: m.index + m[0].length }; };
+const spidPkt = (k, az, ph) => { const d = (x) => String(Math.round(x)).padStart(4, '0').slice(-4).split('').map((c) => 0x30 + +c), z = [0, 0, 0, 0];
+  return new Uint8Array([0x57, ...(az == null ? z : d(az)), ph || 0, ...(az == null || !ph ? z : d(ph * 360)), ph || 0, k, 0x20]); };
+const spidParse = (len) => (b, st) => { for (let i = 0; i + len <= b.length; i++) { if (b[i] !== 0x57) continue; const d = b.slice(i + 1, i + 5); if ([...d].some((x) => x > 9)) continue;
+  if (len === 12 && b[i + 5] > 0 && b[i + 5] <= 10) st.ph = b[i + 5]; return { az: d[0] * 100 + d[1] * 10 + d[2] + (len === 12 ? d[3] / 10 : 0) - 360, end: i + len }; } return null; };
+const ROT_PROTOS = {
+  gs232a: { l: 'Yaesu GS-232A (ARS, ERC, Create, K3NG…)', go: (a) => rotA('M' + rotP3(a) + '\r'), left: rotA('L\r'), right: rotA('R\r'), stop: rotA('S\r'), up: rotA('U\r'), down: rotA('D\r'), q: rotA('C\r'), parse: rotAsc(/(?:AZ=|\+0)(\d{3})/) },
+  gs232b: { l: 'Yaesu GS-232B', go: (a) => rotA('M' + rotP3(a) + '\r'), left: rotA('L\r'), right: rotA('R\r'), stop: rotA('S\r'), up: rotA('U\r'), down: rotA('D\r'), q: rotA('C2\r'), parse: rotAsc(/(?:AZ=|\+0)(\d{3})/) },
+  dcu1: { l: 'Hy-Gain DCU-1 / DCU-2 / DCU-3 (RotorEZ, Green Heron RT-21, SARTek)', go: (a) => rotA('AP1' + rotP3(a) + '\r'), stop: rotA(';'), q: rotA('AI1;'), parse: rotAsc(/;(\d{3})(?!\d)|(\d{3}(?:\.\d)?);/) },
+  spid1: { l: 'SPID Rot1Prog (RAU, RAK, BIG-RAK)', go: (a) => spidPkt(0x2F, 360 + Math.round(a), 0), stop: spidPkt(0x0F), q: spidPkt(0x1F), parse: spidParse(5) },
+  spid2: { l: 'SPID Rot2Prog (RAS, BIG-RAS, MD-01 / MD-02 / MD-03, SPX)', go: (a, st) => spidPkt(0x2F, (st.ph || 1) * (360 + +a), st.ph || 1), stop: spidPkt(0x0F), q: spidPkt(0x1F), parse: spidParse(12) },
+  prosistel: { l: 'Prosistel C / D', go: (a) => rotA('\x02AG' + rotP3(a) + '\r'), stop: rotA('\x02AG997\r'), q: rotA('\x02A?\r'), parse: rotAsc(/A,\?,\s*(\d{1,3})/) },
+  easycomm: { l: 'EasyComm II (Arduino, SatNOGS, MD-0x…)', go: (a) => rotA(`AZ${(((+a % 360) + 360) % 360).toFixed(1)} EL0.0\n`), left: rotA('ML\n'), right: rotA('MR\n'), stop: rotA('SA SE\n'), up: rotA('MU\n'), down: rotA('MD\n'), q: rotA('AZ EL\n'), parse: rotAsc(/AZ\s*(\d{1,3}\.\d)/) },
+  rc2800: { l: 'M2 RC2800 / OR2800PDC', go: (a) => rotA('A' + Math.round(((+a % 360) + 360) % 360) + '\r'), stop: rotA('A S\r'), q: rotA('A\r'), parse: rotAsc(/A\s*(?:P\s*)?=\s*(\d{1,3}(?:\.\d)?)\s/) },
+  rotctld: { l: 'Hamlib rotctld (réseau TCP)', net: true, port: 4533, q: true },
+  pstrotator: { l: 'PstRotator (réseau UDP)', net: true, port: 12000, q: true },
+  n1mm: { l: 'N1MM Rotor (réseau UDP : LP-Rotor, PstRotator…)', net: true, port: 12040 },
+};
+// protocole d'un rotor : choisi dans la fenêtre de configuration, sinon déduit de l'interface (les logiciels inconnus parlent presque tous GS-232)
+function rotProto(c) {
+  if (c.proto && ROT_PROTOS[c.proto]) return c.proto; const i = c.iface || '';
+  if (/GS-232B|K3NG/.test(i)) return 'gs232b'; if (/Rot1Prog|SPID RAU|SPID RAK|SPID BIG-RAK/i.test(i) && !/Rot2|HR|MD-0/i.test(i)) return 'spid1';
+  if (/SPID|Alfa/i.test(i)) return 'spid2'; if (/DCU|RotorEZ|Idiom|RT-21|SARTek/i.test(i)) return 'dcu1'; if (/Prosistel/i.test(i)) return 'prosistel';
+  if (/RC2800|OR2800/i.test(i)) return 'rc2800'; if (/EasyComm/i.test(i)) return 'easycomm'; if (/rotctl|Hamlib/i.test(i)) return 'rotctld'; if (/PstRotator/i.test(i)) return 'pstrotator';
+  if (/N1MM|LP-Rotor/i.test(i)) return 'n1mm'; return 'gs232a';
+}
+const rotGs = (c) => c.iface !== 'Aucun' && !!ROT_PROTOS[rotProto(c)]; // (nom gardé) : le rotor est-il pilotable ?
+function rotSeen(n, az) { az = ((+az % 360) + 360) % 360; ROT_LAST[n] = { v: az, t: Date.now() }; if (n === 1 && ROT_SHOW) ROT_SHOW(az); }
+async function rotWrite(n, b) { const r = ROT[n]; if (!r || !r.port || !r.port.writable) throw new Error(TR_('Rotor non connecté : Options › Interface Rotor › Rotor') + ' ' + n + ' › ' + TR_('Début'));
+  const w = r.port.writable.getWriter(); try { await w.write(b); } finally { w.releaseLock(); } }
+async function rotSend(n, cmd) { return rotWrite(n, rotA(cmd + '\r')); } // commande brute (ancienne API)
+// act : go (az), left, right, stop, up, down, q
+async function rotDo(n, act, az) {
+  const c = rotConf(n), k = rotProto(c), P = ROT_PROTOS[k]; if (c.iface === 'Aucun' || !P) throw new Error(TR_('Configurez le rotor : Options › Interface Rotor › Rotor') + ' ' + n);
+  if ((act === 'left' || act === 'right') && !P[act]) { const cur = ROT_LAST[n] ? ROT_LAST[n].v : 0; return rotDo(n, 'go', cur + (act === 'left' ? -10 : 10)); } // pas de commande manuelle : pas de 10°
+  if (P.net) { if (act === 'q' && !P.q) return null; if (!['q', 'go', 'stop', 'left', 'right'].includes(act)) throw new Error(TR_('Commande non prise en charge par ce protocole'));
+    const r = await jpost('/api/rotor/net', { proto: k, host: c.host || '127.0.0.1', port: +c.nport || P.port, act, az, name: c.name || 'Rotor ' + n }); if (r && isFinite(r.az)) rotSeen(n, r.az); return r; }
+  if (!(ROT[n] && ROT[n].port)) await rotStart(n);
+  if (act === 'go' && k === 'spid2' && !ROT[n].st.ph) { await rotWrite(n, P.q); await new Promise((ok) => setTimeout(ok, 400)); }
+  const b = act === 'go' ? P.go(az, ROT[n].st) : P[act]; if (!b) throw new Error(TR_('Commande non prise en charge par ce protocole'));
+  await rotWrite(n, b);
+}
+// interroge la position (rotor 1) tant que le pupitre ou la carte azimutale est ouvert
+function rotPoll(n) { if (ROT_POLL[n]) return; ROT_POLL[n] = setInterval(async () => {
+  if (!wins.has('rotorctl') && !wins.has('azmap')) { clearInterval(ROT_POLL[n]); delete ROT_POLL[n]; return; }
+  const c = rotConf(n), P = ROT_PROTOS[rotProto(c)]; if (!P || c.iface === 'Aucun' || !P.q) return;
+  try { if (P.net) await rotDo(n, 'q'); else if (ROT[n] && ROT[n].port) await rotWrite(n, P.q); } catch (_) {} }, 1500); }
+// Affiche › Interface Rotor : petit pupitre (flèches, arrêt, AZ en afficheur rouge, azimut à atteindre) — Rotor 1, tous les protocoles ci-dessus
 function winRotorCtl() {
   const id = 'rotorctl'; if (wins.has(id)) return makeWin(id);
   const n = 1, c = rotConf(n), az = el('div', { class: 'rotaz' }, '000'), to = el('input', { 'aria-label': 'Azimut à atteindre', class: 'rotto', maxlength: 3, inputmode: 'numeric' }), st = el('div', { class: 'rotst' });
   const show = (v) => { az.textContent = String(Math.round(v) % 360).padStart(3, '0'); };
-  const cmd = async (k) => { if (!rotGs(rotConf(n))) { st.textContent = 'Commande : protocole GS-232 seulement pour l’instant'; return; } try { await rotSend(n, k); st.textContent = ''; } catch (e) { st.textContent = e.message; } };
-  to.addEventListener('keydown', (e) => { if (e.key !== 'Enter') return; const v = parseInt(to.value, 10); if (v >= 0 && v <= 360) cmd('M' + String(v).padStart(3, '0')); });
+  const cmd = async (k, v) => { try { await rotDo(n, k, v); st.textContent = ''; } catch (e) { st.textContent = e.message; } };
+  to.addEventListener('keydown', (e) => { if (e.key !== 'Enter') return; const v = parseInt(to.value, 10); if (v >= 0 && v <= 360) cmd('go', v % 360); });
   const B = (t, k, l) => el('button', { class: 'rotb ' + l, title: t, onclick: () => cmd(k) });
-  const pad = el('div', { class: 'rotpad' }, B('Haut (élévation +)', 'U', 'up'), B('Gauche (sens anti-horaire)', 'L', 'lf'), B('Arrêt', 'A', 'stp'), B('Droite (sens horaire)', 'R', 'rt'), B('Bas (élévation −)', 'D', 'dn'));
-  makeWin(id, 'Interface Rotor', el('div', { class: 'rotctl' }, pad, el('div', { class: 'rotr' }, el('b', {}, 'AZ'), az, to), st), { w: 230, x: Math.max(0, innerWidth - 300), y: 40 });
-  if (ROT[n] && ROT[n].port && rotGs(c)) { rotRead(n, show); const t = setInterval(() => { if (!wins.has(id) || !ROT[n]) return clearInterval(t); rotSend(n, /GS-232B/.test(c.iface) ? 'C2' : 'C').catch(() => {}); }, 1500); }
-  else st.textContent = c.iface === 'Aucun' ? 'Configurez le rotor : Options › Interface Rotor › Rotor 1' : '';
+  const pad = el('div', { class: 'rotpad' }, B('Haut (élévation +)', 'up', 'up'), B('Gauche (sens anti-horaire)', 'left', 'lf'), B('Arrêt', 'stop', 'stp'), B('Droite (sens horaire)', 'right', 'rt'), B('Bas (élévation −)', 'down', 'dn'));
+  makeWin(id, 'Interface Rotor', el('div', { class: 'rotctl' }, pad, el('div', { class: 'rotr' }, el('b', {}, 'AZ'), az, to), st,
+    el('div', { class: 'rotpr' }, c.iface === 'Aucun' ? '' : ROT_PROTOS[rotProto(c)].l)), { w: 230, x: Math.max(0, innerWidth - 300), y: 40 });
+  ROT_SHOW = show; if (ROT_LAST[n]) show(ROT_LAST[n].v); rotPoll(n);
+  if (c.iface === 'Aucun') st.textContent = 'Configurez le rotor : Options › Interface Rotor › Rotor 1';
+  else if (!ROT_PROTOS[rotProto(c)].net && !(ROT[n] && ROT[n].port)) st.textContent = TR_('Port fermé : « Début » dans Options › Interface Rotor › Rotor 1, ou une commande ici l’ouvre.');
+}
+// ---------------------------------------------------------------- Affiche › Carte azimutale : carte centrée sur le QRA locator du carnet (azimutale équidistante)
+// Direction et distance vers la station de la fenêtre Ajout de QSOs (ou un indicatif / locator tapé, ou un clic sur la carte) ;
+// cap du rotor 1 en rouge quand il est connecté ; « Tourner le rotor » l'envoie vers la cible (rotors GS-232).
+async function winAzMap() {
+  const id = 'azmap'; if (wins.has(id)) return makeWin(id);
+  if (!window.AzMap) return alertWin(TR_('Carte azimutale : rechargez la page (Ctrl+F5).'));
+  const cv = el('canvas', { width: 640, height: 640, class: 'azcv', title: TR_('Clic : viser ce point') }), q = el('input', { placeholder: TR_('indicatif ou locator (ex. VU3VRL, PK04)'), 'aria-label': TR_('Indicatif ou locator'), style: 'width:200px' });
+  const fol = el('input', { type: 'checkbox', checked: store.get('azFollow', true) }), info = el('span', { class: 'azinfo' }), st = el('span', { class: 'gmsg' });
+  let my = AzMap.grid(S.info && S.info.myGrid) || AzMap.grid(S.info && S.info.defaultGrid) || { lat: 50.5, lon: 5.5 }, tgt = null, lastCall = '', world = null;
+  const head = () => { const r = ROT_LAST[1]; return r && Date.now() - r.t < 15000 ? r.v : null; };
+  const paint = () => { AzMap.draw(cv, { center: my, target: tgt, heading: head(), world });
+    if (tgt) { const b = AzMap.bearing(my, tgt); info.textContent = `${tgt.label || ''}  ${TR_('Azimut')} ${b.az.toFixed(0)}° (${TR_('long')} ${((b.az + 180) % 360).toFixed(0)}°) — ${Math.round(b.km).toLocaleString('fr-BE')} km`; } else info.textContent = ''; };
+  const aim = async (s) => { s = String(s || '').trim().toUpperCase(); if (!s) return;
+    const g = AzMap.grid(s); if (g) { tgt = { ...g, label: s }; paint(); return; } // locator (JO20, PK04LN…)
+    try { const r = await api('/api/lookup?call=' + encodeURIComponent(s)); const p = r.geo && isFinite(r.geo.lat) ? r.geo : r.entity; if (p && isFinite(p.lat)) { tgt = { lat: p.lat, lon: p.lon, label: s }; st.textContent = r.entity ? r.entity.country || '' : ''; paint(); } else st.textContent = TR_('Position inconnue pour') + ' ' + s; } catch (e) { st.textContent = e.message; } };
+  q.addEventListener('keydown', (e) => { if (e.key === 'Enter') aim(q.value); });
+  fol.addEventListener('change', () => store.set('azFollow', fol.checked));
+  cv.addEventListener('click', (e) => { const b = cv.getBoundingClientRect(), x = (e.clientX - b.left) * cv.width / b.width, y = (e.clientY - b.top) * cv.height / b.height, p = AzMap.toLatLon(cv, x, y, my); if (!p) return; tgt = { ...p, label: '' }; paint(); });
+  const turn = el('button', { title: TR_('Tourner le rotor 1 vers la station visée'), onclick: async () => { if (!tgt) return; const az = Math.round(AzMap.bearing(my, tgt).az) % 360;
+    try { await rotDo(1, 'go', az); st.textContent = TR_('Rotor 1 vers') + ' ' + az + '°'; } catch (e) { st.textContent = e.message; } } }, '↻ ' + TR_('Tourner le rotor'));
+  makeWin(id, `${TR_('Carte azimutale')} — ${(S.info && S.info.myGrid) || ''}`, el('div', { class: 'azwin' },
+    el('div', { class: 'olr' }, q, el('button', { onclick: () => aim(q.value) }, TR_('Viser')), el('label', { class: 'chk' }, fol, ' ' + TR_('suit la fenêtre Ajout de QSOs')), turn),
+    el('div', { class: 'azinfo2' }, info, ' ', st), cv), { w: 680, h: 760, x: 120, y: 20 });
+  rotPoll(1); paint(); world = await AzMap.loadWorld('/vendor/world-110m.json'); paint();
+  // suit l'indicatif de la fenêtre Ajout de QSOs et le cap du rotor
+  const t = setInterval(() => { if (!wins.has(id)) return clearInterval(t);
+    const g2 = AzMap.grid(S.info && S.info.myGrid); if (g2 && (g2.lat !== my.lat || g2.lon !== my.lon)) { my = g2; paint(); }
+    if (fol.checked) { const w = wins.get('add'), c = w && w.querySelector('.callin'), v = c ? c.value.trim().toUpperCase() : '';
+      const loc = w && w.querySelector('[aria-label="QTH-Locator"]'), lv = loc ? loc.value.trim().toUpperCase() : '';
+      const key = v + '|' + lv; if (v.length >= 3 && key !== lastCall) { lastCall = key; if (AzMap.grid(lv) && lv.length >= 4) { tgt = { ...AzMap.grid(lv), label: v }; paint(); } else aim(v); } }
+    paint(); }, 1500);
 }
 function winRotor(n) {
   const id = 'rotor' + n; if (wins.has(id)) return makeWin(id);
@@ -9671,6 +9762,13 @@ function winRotor(n) {
   const bk = Object.fromEntries(ROT_BANDS.map((b) => [b, el('input', { type: 'checkbox', checked: c.bands.includes(b) })]));
   const sel2 = (lab, vals, v, txt) => el('select', { 'aria-label': lab }, ...vals.map((x, i) => el('option', { value: x, selected: String(x) === String(v) }, txt ? txt[i] : String(x))));
   F.data = sel2('Bits de données', [7, 8], c.data); F.parity = sel2('Parité', ['none', 'even', 'odd'], c.parity, ['Aucune', 'Paire', 'Impaire']); F.stop = sel2('Bits d’arrêt', [1, 2], c.stop);
+  const pk = Object.keys(ROT_PROTOS); F.proto = sel2(TR_('Protocole'), ['', ...pk], c.proto || '', [TR_('Automatique (selon l’interface)'), ...pk.map((k) => ROT_PROTOS[k].l)]);
+  F.host = el('input', { value: c.host || '127.0.0.1', 'aria-label': TR_('Adresse IP du rotor ou du logiciel'), style: 'width:150px' }); F.nport = el('input', { value: c.nport || '', 'aria-label': TR_('Port réseau'), style: 'width:80px', inputmode: 'numeric' });
+  const plab2 = el('span', { class: 'rotpl' }), netBox = el('div', { class: 'rotport' }, el('label', { class: 'agl' }, el('span', {}, TR_('Adresse IP :')), F.host), el('label', { class: 'agl' }, el('span', {}, TR_('Port :')), F.nport),
+    el('p', { class: 'hint' }, TR_('Rotor réseau : c’est SWISSLOG Web qui envoie les commandes ; il faut l’application PC (ou un serveur sur le même réseau que le rotor). Seules les adresses locales sont acceptées (127.0.0.1, 192.168.x.x…).')));
+  const upd = () => { const k = rotProto({ iface: F.iface.value, proto: F.proto.value }), P = ROT_PROTOS[k]; plab2.textContent = F.iface.value === 'Aucun' ? '' : '→ ' + P.l;
+    F.nport.placeholder = P.port ? String(P.port) : ''; netBox.style.display = P.net ? '' : 'none'; if (typeof portBox !== 'undefined') portBox.style.display = P.net ? 'none' : ''; };
+  F.iface.addEventListener('change', () => upd()); F.proto.addEventListener('change', () => upd());
   let pinfo = c.port; const plab = el('span', { class: 'rotpl' }, portLabel(pinfo));
   const pick = el('button', { title: TR_('Le navigateur ouvre la liste des ports série (COM3, COM4…) branchés sur ce PC : choisissez celui du rotor'), onclick: async () => {
     try { pinfo = await serialPick(); plab.textContent = portLabel(pinfo); st.textContent = ''; } catch (e) { if (e && e.name !== 'NotFoundError') st.textContent = e.message; } } }, '🔌 ' + TR_('Choisir le port COM…'));
@@ -9679,17 +9777,22 @@ function winRotor(n) {
     el('label', { class: 'agl' }, el('span', {}, 'Vitesse (bauds) :'), F.baud), el('label', { class: 'agl' }, el('span', {}, TR_('Bits de données :')), F.data),
     el('label', { class: 'agl' }, el('span', {}, TR_('Parité :')), F.parity), el('label', { class: 'agl' }, el('span', {}, TR_('Bits d’arrêt :')), F.stop),
     el('p', { class: 'hint' }, TR_('Le navigateur ne montre le nom du port (COM3…) que dans sa propre liste ; ici, l’adaptateur choisi est retrouvé automatiquement à chaque « Début ».')));
-  const get = () => ({ iface: F.iface.value, name: F.name.value.trim(), auto: F.auto.checked, tb: F.tb.checked, baud: +F.baud.value, data: +F.data.value, parity: F.parity.value, stop: +F.stop.value, port: pinfo, bands: ROT_BANDS.filter((b) => bk[b].checked) });
+  const get = () => ({ iface: F.iface.value, name: F.name.value.trim(), auto: F.auto.checked, tb: F.tb.checked, baud: +F.baud.value, data: +F.data.value, parity: F.parity.value, stop: +F.stop.value, port: pinfo, bands: ROT_BANDS.filter((b) => bk[b].checked),
+    proto: F.proto.value, host: F.host.value.trim(), nport: parseInt(F.nport.value, 10) || 0 });
   const order = [0, 4, 8, 12, 1, 5, 9, 13, 2, 6, 10, 14, 3, 7, 11]; // colonnes comme Swisslog : 80m 60m 40m 30m | 20m 17m 15m 12m | …
   makeWin(id, `Interface contrôle Rotor ${n}`, el('div', { class: 'rotw' }, el('div', { class: 'tabs' }, el('button', { class: 'tab on' }, 'Sélection')),
     el('div', { class: 'rotp' }, el('b', {}, 'Interface rotor utilisée :'), F.iface, el('b', {}, 'Nom :'), F.name, el('label', { class: 'chk' }, F.auto, ' Départ automatique'), el('label', { class: 'chk' }, F.tb, ' Affiche les caractéristiques du rotor dans la barre d’outils'),
-      el('div', { style: 'height:12px' }), el('b', {}, 'Port de Communication :'), portBox,
+      el('b', {}, TR_('Protocole :')), F.proto, plab2,
+      el('div', { style: 'height:12px' }), el('b', {}, 'Port de Communication :'), portBox, netBox,
       el('div', {}, 'Sélectionnez les bandes que ce rotor gère :'), el('div', { class: 'rotb' }, ...order.map((i) => el('label', { class: 'chk' }, bk[ROT_BANDS[i]], ' ' + ROT_BANDS[i]))),
       el('div', { class: 'wbtns', style: 'justify-content:center' }, el('button', { onclick: async () => { store.set('rotor' + n, get()); try { await rotStart(n); st.textContent = 'Port ouvert'; } catch (e) { st.textContent = e.message; } } }, 'Début'),
-        el('button', { onclick: async () => { await rotStop(n); st.textContent = 'Port fermé'; } }, 'Arrêt')), st,
-      el('p', { class: 'hint' }, 'La commande du rotor (azimut vers la station DX) viendra plus tard ; cette fenêtre enregistre déjà la configuration.')),
+        el('button', { onclick: async () => { await rotStop(n); st.textContent = 'Port fermé'; } }, 'Arrêt'),
+        el('button', { title: TR_('Lit la position du rotor (enregistre d’abord)'), onclick: async () => { store.set('rotor' + n, get()); try { const before = ROT_LAST[n] && ROT_LAST[n].t; await rotStart(n); await rotDo(n, 'q');
+          await new Promise((ok) => setTimeout(ok, 900)); st.textContent = ROT_LAST[n] && ROT_LAST[n].t !== before ? TR_('Position lue :') + ' ' + Math.round(ROT_LAST[n].v) + '°' : TR_('Pas de réponse du rotor (protocole, vitesse ou port ?)'); } catch (e) { st.textContent = e.message; } } }, TR_('Tester'))), st,
+      el('p', { class: 'hint' }, TR_('Commandes : Affiche › Interface Rotor (pupitre) et Affiche › Carte azimutale (« Tourner le rotor »).'))),
     el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: () => { store.set('rotor' + n, get()); closeWin(id); } }, '✔ OK'), el('button', { onclick: () => closeWin(id) }, '✖ Annuler'), el('button', { onclick: () => closeWin(id) }, '⊗ Fermer'))),
     { w: 450, x: 300 + n * 20, y: 40 + n * 20 });
+  upd();
 }
 function winTrxConf(n) {
   n = n || trxActive(); const id = 'trxconf'; if (wins.has(id)) closeWin(id, true);

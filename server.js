@@ -42,7 +42,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '4.64'; // à augmenter à chaque mise à jour publiée
+const VERSION = '4.65'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-18'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -2773,6 +2773,9 @@ const server = http.createServer(async (req, res) => {
       return send(res, 404, { error: 'inconnu' });
     }
     // Fichier › Synchroniser avec Swisslog (PC)
+    if (p === '/api/rotor/net' && req.method === 'POST') { // rotors réseau (rotctld, PstRotator, N1MM Rotor) : adresses locales seulement
+      let b = {}; try { b = JSON.parse((await readBody(req, 4000)).toString('utf8') || '{}'); } catch (_) {}
+      try { return send(res, 200, await require('./lib/rotnet').rotNet(b)); } catch (e) { return send(res, 400, { error: e.message }); } }
     if (p === '/api/lotw-pcagent' && !/^Bearer /i.test(String(req.headers.authorization || ''))) { if (!WINPC) return send(res, 200, { pc: false });
         if (req.method === 'POST') { const r = await lotwPcAgent('manuel'); return send(res, 200, { pc: true, ...(r || readJson(path.join(DATA, 'lotw-pcagent.json')) || {}) }); }
         return send(res, 200, { pc: true, mirror: !!(mirrorConf().active), ...(readJson(path.join(DATA, 'lotw-pcagent.json')) || {}) }); }

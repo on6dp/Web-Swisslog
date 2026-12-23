@@ -3497,6 +3497,266 @@ Object.assign(I18N_WIN, {
   "referentie eigen aan elk QSO: alleen hetzelfde QSO (zelfde roepnaam, zelfde dag) in beide logboeken kan worden aangevuld"
  ]
 });
+Object.assign(I18N_WIN, {
+ "Carte azimutale (direction depuis mon locator)": [
+  "Azimuthal map (direction from my locator)",
+  "Azimutalkarte (Richtung ab meinem Locator)",
+  "Mapa azimutal (dirección desde mi locator)",
+  "Mappa azimutale (direzione dal mio locatore)",
+  "Mapa azimutal (direção a partir do meu locator)",
+  "Azimutale kaart (richting vanaf mijn locator)"
+ ],
+ "Carte azimutale": [
+  "Azimuthal map",
+  "Azimutalkarte",
+  "Mapa azimutal",
+  "Mappa azimutale",
+  "Mapa azimutal",
+  "Azimutale kaart"
+ ],
+ "Clic : viser ce point": [
+  "Click: aim at this point",
+  "Klick: diesen Punkt anpeilen",
+  "Clic: apuntar a este punto",
+  "Clic: punta questo punto",
+  "Clique: apontar para este ponto",
+  "Klik: dit punt richten"
+ ],
+ "indicatif ou locator (ex. VU3VRL, PK04)": [
+  "callsign or locator (e.g. VU3VRL, PK04)",
+  "Rufzeichen oder Locator (z. B. VU3VRL, PK04)",
+  "indicativo o locator (ej. VU3VRL, PK04)",
+  "nominativo o locatore (es. VU3VRL, PK04)",
+  "indicativo ou locator (ex. VU3VRL, PK04)",
+  "roepnaam of locator (bv. VU3VRL, PK04)"
+ ],
+ "Indicatif ou locator": [
+  "Callsign or locator",
+  "Rufzeichen oder Locator",
+  "Indicativo o locator",
+  "Nominativo o locatore",
+  "Indicativo ou locator",
+  "Roepnaam of locator"
+ ],
+ "Viser": [
+  "Aim",
+  "Anpeilen",
+  "Apuntar",
+  "Punta",
+  "Apontar",
+  "Richten"
+ ],
+ "suit la fenêtre Ajout de QSOs": [
+  "follows the Add QSOs window",
+  "folgt dem Fenster QSOs hinzufügen",
+  "sigue la ventana Añadir QSO",
+  "segue la finestra Aggiungi QSO",
+  "segue a janela Adicionar QSO",
+  "volgt het venster QSO’s toevoegen"
+ ],
+ "Tourner le rotor": [
+  "Turn the rotator",
+  "Rotor drehen",
+  "Girar el rotor",
+  "Gira il rotore",
+  "Rodar o rotor",
+  "Rotor draaien"
+ ],
+ "Tourner le rotor 1 vers la station visée (rotors au protocole GS-232)": [
+  "Turn rotator 1 towards the station aimed at (GS-232 rotators)",
+  "Rotor 1 zur angepeilten Station drehen (GS-232-Rotoren)",
+  "Girar el rotor 1 hacia la estación apuntada (rotores GS-232)",
+  "Gira il rotore 1 verso la stazione puntata (rotori GS-232)",
+  "Rodar o rotor 1 para a estação apontada (rotores GS-232)",
+  "Rotor 1 naar het gerichte station draaien (GS-232-rotors)"
+ ],
+ "Rotor 1 : protocole GS-232 seulement pour l’instant (Options › Interface Rotor).": [
+  "Rotator 1: GS-232 protocol only for now (Options › Rotator interface).",
+  "Rotor 1: vorerst nur GS-232-Protokoll (Optionen › Rotor-Interface).",
+  "Rotor 1: solo protocolo GS-232 por ahora (Opciones › Interfaz de rotor).",
+  "Rotore 1: per ora solo protocollo GS-232 (Opzioni › Interfaccia rotore).",
+  "Rotor 1: só protocolo GS-232 por agora (Opções › Interface de rotor).",
+  "Rotor 1: voorlopig alleen GS-232-protocol (Opties › Rotorinterface)."
+ ],
+ "Rotor 1 vers": [
+  "Rotator 1 to",
+  "Rotor 1 auf",
+  "Rotor 1 hacia",
+  "Rotore 1 verso",
+  "Rotor 1 para",
+  "Rotor 1 naar"
+ ],
+ "Position inconnue pour": [
+  "Unknown position for",
+  "Unbekannte Position für",
+  "Posición desconocida para",
+  "Posizione sconosciuta per",
+  "Posição desconhecida para",
+  "Onbekende positie voor"
+ ],
+ "Carte azimutale : rechargez la page (Ctrl+F5).": [
+  "Azimuthal map: reload the page (Ctrl+F5).",
+  "Azimutalkarte: Seite neu laden (Strg+F5).",
+  "Mapa azimutal: recargue la página (Ctrl+F5).",
+  "Mappa azimutale: ricarica la pagina (Ctrl+F5).",
+  "Mapa azimutal: recarregue a página (Ctrl+F5).",
+  "Azimutale kaart: herlaad de pagina (Ctrl+F5)."
+ ],
+ "long": [
+  "long",
+  "lang",
+  "largo",
+  "lungo",
+  "longo",
+  "lang"
+ ]
+});
+Object.assign(I18N_WIN, {
+ "Rotor non connecté : Options › Interface Rotor › Rotor": [
+  "Rotator not connected: Options › Rotator interface › Rotator",
+  "Rotor nicht verbunden: Optionen › Rotor-Interface › Rotor",
+  "Rotor no conectado: Opciones › Interfaz de rotor › Rotor",
+  "Rotore non collegato: Opzioni › Interfaccia rotore › Rotore",
+  "Rotor não ligado: Opções › Interface de rotor › Rotor",
+  "Rotor niet verbonden: Opties › Rotorinterface › Rotor"
+ ],
+ "Début": [
+  "Start",
+  "Start",
+  "Inicio",
+  "Avvio",
+  "Início",
+  "Start"
+ ],
+ "Configurez le rotor : Options › Interface Rotor › Rotor": [
+  "Set up the rotator: Options › Rotator interface › Rotator",
+  "Rotor einrichten: Optionen › Rotor-Interface › Rotor",
+  "Configure el rotor: Opciones › Interfaz de rotor › Rotor",
+  "Configura il rotore: Opzioni › Interfaccia rotore › Rotore",
+  "Configure o rotor: Opções › Interface de rotor › Rotor",
+  "Stel de rotor in: Opties › Rotorinterface › Rotor"
+ ],
+ "Commande non prise en charge par ce protocole": [
+  "Command not supported by this protocol",
+  "Befehl von diesem Protokoll nicht unterstützt",
+  "Orden no admitida por este protocolo",
+  "Comando non supportato da questo protocollo",
+  "Comando não suportado por este protocolo",
+  "Opdracht niet ondersteund door dit protocol"
+ ],
+ "Port fermé : « Début » dans Options › Interface Rotor › Rotor 1, ou une commande ici l’ouvre.": [
+  "Port closed: “Start” in Options › Rotator interface › Rotator 1, or any command here opens it.",
+  "Port geschlossen: „Start“ unter Optionen › Rotor-Interface › Rotor 1, oder ein Befehl hier öffnet ihn.",
+  "Puerto cerrado: «Inicio» en Opciones › Interfaz de rotor › Rotor 1, o una orden aquí lo abre.",
+  "Porta chiusa: «Avvio» in Opzioni › Interfaccia rotore › Rotore 1, oppure un comando qui la apre.",
+  "Porta fechada: «Início» em Opções › Interface de rotor › Rotor 1, ou um comando aqui abre-a.",
+  "Poort gesloten: „Start” in Opties › Rotorinterface › Rotor 1, of een opdracht hier opent hem."
+ ],
+ "Protocole": [
+  "Protocol",
+  "Protokoll",
+  "Protocolo",
+  "Protocollo",
+  "Protocolo",
+  "Protocol"
+ ],
+ "Protocole :": [
+  "Protocol:",
+  "Protokoll:",
+  "Protocolo:",
+  "Protocollo:",
+  "Protocolo:",
+  "Protocol:"
+ ],
+ "Automatique (selon l’interface)": [
+  "Automatic (from the interface)",
+  "Automatisch (nach Interface)",
+  "Automático (según la interfaz)",
+  "Automatico (secondo l’interfaccia)",
+  "Automático (conforme a interface)",
+  "Automatisch (volgens de interface)"
+ ],
+ "Adresse IP du rotor ou du logiciel": [
+  "IP address of the rotator or software",
+  "IP-Adresse des Rotors oder der Software",
+  "Dirección IP del rotor o del programa",
+  "Indirizzo IP del rotore o del programma",
+  "Endereço IP do rotor ou do programa",
+  "IP-adres van de rotor of software"
+ ],
+ "Port réseau": [
+  "Network port",
+  "Netzwerk-Port",
+  "Puerto de red",
+  "Porta di rete",
+  "Porta de rede",
+  "Netwerkpoort"
+ ],
+ "Adresse IP :": [
+  "IP address:",
+  "IP-Adresse:",
+  "Dirección IP:",
+  "Indirizzo IP:",
+  "Endereço IP:",
+  "IP-adres:"
+ ],
+ "Port :": [
+  "Port:",
+  "Port:",
+  "Puerto:",
+  "Porta:",
+  "Porta:",
+  "Poort:"
+ ],
+ "Rotor réseau : c’est SWISSLOG Web qui envoie les commandes ; il faut l’application PC (ou un serveur sur le même réseau que le rotor). Seules les adresses locales sont acceptées (127.0.0.1, 192.168.x.x…).": [
+  "Network rotator: SWISSLOG Web sends the commands itself; this needs the PC app (or a server on the same network as the rotator). Only local addresses are accepted (127.0.0.1, 192.168.x.x…).",
+  "Netzwerk-Rotor: SWISSLOG Web sendet die Befehle selbst; dafür braucht es die PC-App (oder einen Server im selben Netz wie der Rotor). Nur lokale Adressen (127.0.0.1, 192.168.x.x…).",
+  "Rotor de red: SWISSLOG Web envía las órdenes; hace falta la aplicación de PC (o un servidor en la misma red que el rotor). Solo direcciones locales (127.0.0.1, 192.168.x.x…).",
+  "Rotore di rete: è SWISSLOG Web a inviare i comandi; serve l’app PC (o un server sulla stessa rete del rotore). Solo indirizzi locali (127.0.0.1, 192.168.x.x…).",
+  "Rotor de rede: é o SWISSLOG Web que envia os comandos; é preciso a aplicação PC (ou um servidor na mesma rede do rotor). Só endereços locais (127.0.0.1, 192.168.x.x…).",
+  "Netwerkrotor: SWISSLOG Web stuurt de opdrachten zelf; daarvoor is de pc-app nodig (of een server op hetzelfde netwerk als de rotor). Alleen lokale adressen (127.0.0.1, 192.168.x.x…)."
+ ],
+ "Lit la position du rotor (enregistre d’abord)": [
+  "Reads the rotator position (saves first)",
+  "Liest die Rotorposition (speichert zuerst)",
+  "Lee la posición del rotor (guarda antes)",
+  "Legge la posizione del rotore (salva prima)",
+  "Lê a posição do rotor (grava antes)",
+  "Leest de rotorpositie (slaat eerst op)"
+ ],
+ "Position lue :": [
+  "Position read:",
+  "Gelesene Position:",
+  "Posición leída:",
+  "Posizione letta:",
+  "Posição lida:",
+  "Gelezen positie:"
+ ],
+ "Pas de réponse du rotor (protocole, vitesse ou port ?)": [
+  "No answer from the rotator (protocol, speed or port?)",
+  "Keine Antwort vom Rotor (Protokoll, Geschwindigkeit oder Port?)",
+  "Sin respuesta del rotor (¿protocolo, velocidad o puerto?)",
+  "Nessuna risposta dal rotore (protocollo, velocità o porta?)",
+  "Sem resposta do rotor (protocolo, velocidade ou porta?)",
+  "Geen antwoord van de rotor (protocol, snelheid of poort?)"
+ ],
+ "Commandes : Affiche › Interface Rotor (pupitre) et Affiche › Carte azimutale (« Tourner le rotor »).": [
+  "Control: View › Rotator interface (control panel) and View › Azimuthal map (“Turn the rotator”).",
+  "Steuerung: Anzeige › Rotor-Interface (Bedienfeld) und Anzeige › Azimutalkarte („Rotor drehen“).",
+  "Mando: Ver › Interfaz de rotor (pupitre) y Ver › Mapa azimutal («Girar el rotor»).",
+  "Comandi: Visualizza › Interfaccia rotore (pannello) e Visualizza › Mappa azimutale («Gira il rotore»).",
+  "Comandos: Ver › Interface de rotor (painel) e Ver › Mapa azimutal («Rodar o rotor»).",
+  "Bediening: Weergave › Rotorinterface (paneel) en Weergave › Azimutale kaart („Rotor draaien”)."
+ ],
+ "Tourner le rotor 1 vers la station visée": [
+  "Turn rotator 1 towards the station aimed at",
+  "Rotor 1 zur angepeilten Station drehen",
+  "Girar el rotor 1 hacia la estación apuntada",
+  "Gira il rotore 1 verso la stazione puntata",
+  "Rodar o rotor 1 para a estação apontada",
+  "Rotor 1 naar het gerichte station draaien"
+ ]
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire

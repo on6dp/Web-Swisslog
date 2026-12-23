@@ -1003,3 +1003,8 @@ table.inflk tbody tr{cursor:pointer}table.inflk tbody tr.sel td{background:#1d4e
 /* activateurs dans Messages DX (4.62) */
 .xact{display:inline-block;background:#166534;color:#fff;font-weight:700;border-radius:6px;padding:0 5px;margin-right:2px;font-size:.92em}
 .reflists td.n{text-align:right}
+/* Carte azimutale (4.65) */
+.azwin{display:flex;flex-direction:column;gap:6px;height:100%}
+.azwin .azcv{width:100%;max-width:640px;aspect-ratio:1;align-self:center;cursor:crosshair}
+.azinfo{font-weight:700}
+.rotpr{font-size:11px;font-weight:700;color:#475569;text-align:center;margin-top:4px}
