@@ -8053,6 +8053,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.48'),
+    el('ul', {}, ['HAMLOG.EU : SWISSLOG Web ouvre maintenant le cadre invisible de la page d’envoi qui lance la « conversion automatique » du fichier (comme le fait votre navigateur), attend sa fin, puis vérifie « Conversion ended » dans ERROR LOG avant de marquer les QSO « envoyés ».'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.47'),
     el('ul', {}, ['HAMLOG.EU : chaque envoi laisse une trace des pages renvoyées par le site (fichier hamlog-eu-debug.txt dans le dossier des données, sans mot de passe ni cookie), pour trouver l’étape qui lance la conversion du fichier.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.46'),
