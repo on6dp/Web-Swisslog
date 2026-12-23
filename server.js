@@ -42,7 +42,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '4.63'; // à augmenter à chaque mise à jour publiée
+const VERSION = '4.64'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-18'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -4325,14 +4325,15 @@ const server = http.createServer(async (req, res) => {
       if (b.mdb) { const m = REFMDB.get(String(b.mdb)); if (!m) return send(res, 404, { error: 'base Swisslog expirée : renvoyez le fichier .mdb' }); src = { name: m.name, call: m.call[k], exact: m.exact[k] }; }
       else { const from = String(b.from || dbName); if (!NAME_RE.test(from) || !fs.existsSync(dbFile(from))) return send(res, 404, { error: 'carnet introuvable : ' + from });
         const S = from === dbName ? db : new DatabaseSync(dbFile(from), { readOnly: true }), call = new Map(), exact = new Map();
-        try { for (const r of S.prepare(`SELECT call, qso_date, dxcc, country, json_extract(extra, '${J}') d FROM qso WHERE IFNULL(json_extract(extra, '${J}'), '') <> '' ORDER BY qso_date, time_on`).all()) { const d = refOk(k, r.d); if (d && refCountry(k, r)) { const c = String(r.call).toUpperCase(); call.set(c, d); exact.set(c + '|' + String(r.qso_date).slice(0, 10), d); } } }
-        finally { if (S !== db) try { S.close(); } catch (_) {} }
-        src = { name: from, call, exact }; }
+        try { for (const r of S.prepare(`SELECT call, qso_date, dxcc, country, json_extract(extra, '${J}') d FROM qso WHERE IFNULL(json_extract(extra, '${J}'), '') <> '' ORDER BY qso_date, time_on`).all()) { const d = refOk(k, r.d); if (d && refCountry(k, r)) { const c = String(r.call).toUpperCase(); call.set(c, d); exact.set(c + '|' + String(r.qso_date).slice(0, 10), d); } } } catch (e) { if (S !== db) try { S.close(); } catch (_) {} throw e; }
+        let st = { n: 0, r: 0 }; try { st = S.prepare(`SELECT COUNT(*) n, COUNT(DISTINCT UPPER(json_extract(extra, '${J}'))) r FROM qso WHERE IFNULL(json_extract(extra, '${J}'), '') <> ''`).get(); } catch (_) {} // QSO et références (pas seulement les indicatifs)
+        if (S !== db) try { S.close(); } catch (_) {}
+        src = { name: from, call, exact, nq: st.n, nr: st.r }; }
       const todo = []; let byDate = 0;
       for (const q of db.prepare(`SELECT id, call, qso_date, dxcc, country, extra FROM qso WHERE IFNULL(json_extract(extra, '${J}'), '') = ''`).all()) { if (!refCountry(k, q)) continue; const c = String(q.call).toUpperCase();
         const e = src.exact.get(c + '|' + String(q.qso_date).slice(0, 10)), d = e || (K.qso || (K.fixe && c.includes('/')) ? '' : src.call.get(c)); if (d) { if (e) byDate++; todo.push([q.id, d, q.extra]); } }
       if (!b.dry && todo.length) { const up = db.prepare('UPDATE qso SET extra = ? WHERE id = ?'); db.exec('BEGIN'); try { for (const [id, d, ex] of todo) { let x = {}; try { x = JSON.parse(ex || '{}') || {}; } catch (_) {} x[K.x] = d; up.run(JSON.stringify(x), id); } db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); return send(res, 500, { error: e.message }); } }
-      return send(res, 200, { kind: K.label, from: src.name, carnet: dbName, known: src.call.size, n: todo.length, byDate, done: !b.dry, sample: todo.slice(0, 8).map(([id, d]) => { const q = db.prepare('SELECT call, qso_date FROM qso WHERE id = ?').get(id); return `${q.call} ${q.qso_date} → ${d}`; }) }); }
+      return send(res, 200, { kind: K.label, from: src.name, carnet: dbName, known: src.call.size, nq: src.nq ?? null, nr: src.nr ?? null, perQso: !!K.qso, n: todo.length, byDate, done: !b.dry, sample: todo.slice(0, 8).map(([id, d]) => { const q = db.prepare('SELECT call, qso_date FROM qso WHERE id = ?').get(id); return `${q.call} ${q.qso_date} → ${d}`; }) }); }
     // uniformiser l'écriture d'une référence d'après la liste officielle : CO108 → DCI-CO108, AG-001 (ancienne) → DCI-AG001, ala000 → ALA-000
     if (p === '/api/ref-norm' && req.method === 'POST') { if (!db) return send(res, 409, { error: 'Ouvrez d’abord un carnet' });
       const b = JSON.parse((await readBody(req, 2000)).toString('utf8') || '{}'), K = REFK[b.kind]; if (!K || !K.inf) return send(res, 400, { error: 'pas de liste officielle pour cette référence' });

@@ -3479,6 +3479,24 @@ Object.assign(I18N_WIN, {
   "Activators zoeken (BOTA, IOTA, LLOTA, POTA, SOTA, WWFF)"
  ]
 });
+Object.assign(I18N_WIN, {
+ "références différentes": [
+  "different references",
+  "verschiedene Referenzen",
+  "referencias diferentes",
+  "riferimenti diversi",
+  "referências diferentes",
+  "verschillende referenties"
+ ],
+ "référence propre à chaque QSO : seul le même QSO (même indicatif, même jour) dans les deux carnets peut être complété": [
+  "reference specific to each QSO: only the same QSO (same callsign, same day) in both logbooks can be completed",
+  "Referenz pro QSO: nur dasselbe QSO (gleiches Rufzeichen, gleicher Tag) in beiden Logbüchern kann ergänzt werden",
+  "referencia propia de cada QSO: solo puede completarse el mismo QSO (mismo indicativo, mismo día) en los dos libros",
+  "riferimento proprio di ogni QSO: si può completare solo lo stesso QSO (stesso nominativo, stesso giorno) nei due log",
+  "referência própria de cada QSO: só o mesmo QSO (mesmo indicativo, mesmo dia) nos dois logs pode ser completado",
+  "referentie eigen aan elk QSO: alleen hetzelfde QSO (zelfde roepnaam, zelfde dag) in beide logboeken kan worden aangevuld"
+ ]
+});
 for (const [k, v] of Object.entries(I18N_WIN)) if (!I18N[k]) I18N[k] = v;
 (function () {
   const ix = LANG_IX[langCode()]; if (ix === undefined) return; // français : rien à faire

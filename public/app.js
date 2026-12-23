@@ -4398,7 +4398,7 @@ async function winRefFill() {
   const res = el('div', { class: 'gmsg', style: 'white-space:pre-wrap;min-height:60px' }), go = el('button', { class: 'ok', disabled: true }, '✓ ' + TR_('Compléter'));
   const srcB = () => (sel.value.startsWith('mdb:') ? { mdb: sel.value.slice(4) } : { from: sel.value });
   const look = async () => { res.textContent = '…'; go.disabled = true;
-    try { const r = await jpost('/api/ref-fill', { kind: kind.value, ...srcB(), dry: true }); res.textContent = `${TR_('Carnet ouvert')} : ${r.carnet}\n${TR_('Indicatifs avec un')} ${r.kind} ${TR_('dans')} ${r.from} : ${r.known}\n${TR_('QSO sans')} ${r.kind} ${TR_('qui peuvent être complétés')} : ${r.n}${r.byDate ? ` (${r.byDate} ${TR_('retrouvés au même jour')})` : ''}` + (r.sample.length ? '\n\n' + r.sample.join('\n') + (r.n > r.sample.length ? '\n…' : '') : ''); go.disabled = !r.n; }
+    try { const r = await jpost('/api/ref-fill', { kind: kind.value, ...srcB(), dry: true }); res.textContent = `${TR_('Carnet ouvert')} : ${r.carnet}\n${TR_('Indicatifs avec un')} ${r.kind} ${TR_('dans')} ${r.from} : ${r.known}${r.nq != null ? ` (${r.nq} QSO, ${r.nr} ${TR_('références différentes')})` : ''}${r.perQso && !r.n ? ` — ${TR_('référence propre à chaque QSO : seul le même QSO (même indicatif, même jour) dans les deux carnets peut être complété')}` : ''}\n${TR_('QSO sans')} ${r.kind} ${TR_('qui peuvent être complétés')} : ${r.n}${r.byDate ? ` (${r.byDate} ${TR_('retrouvés au même jour')})` : ''}` + (r.sample.length ? '\n\n' + r.sample.join('\n') + (r.n > r.sample.length ? '\n…' : '') : ''); go.disabled = !r.n; }
     catch (e) { res.textContent = 'Erreur : ' + e.message; } };
   go.onclick = async () => { go.disabled = true; try { const r = await jpost('/api/ref-fill', { kind: kind.value, ...srcB() }); res.textContent = `✔ ${r.n} QSO ${TR_('complétés avec leur')} ${r.kind} ${TR_('dans le carnet')} ${r.carnet}.`; S.page = 0; load(); } catch (e) { res.textContent = 'Erreur : ' + e.message; } };
   // uniformiser l'écriture (CO108 → DCI-CO108) : 1er clic = aperçu, 2e clic = appliquer
@@ -8119,6 +8119,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.64'),
+    el('ul', {}, ['Compléter les références : la fenêtre donne aussi le nombre de QSO et de références différentes du carnet source (pas seulement les indicatifs), et explique pourquoi rien ne peut être complété pour une référence propre à chaque QSO (DFCF, DCI…).'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.63'),
     el('ul', {}, ['Options : une seule ligne « Recherche des activateurs (BOTA, IOTA, LLOTA, POTA, SOTA, WWFF) » qui coche ou décoche les six programmes ensemble.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.62'),
