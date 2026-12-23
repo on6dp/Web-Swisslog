@@ -8069,6 +8069,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.58'),
+    el('ul', {}, ['Ajout / Edition de QSO : onglets Préc.QSOs et Nouv.QSOs — données des QSO en gras.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.57'),
     el('ul', {}, ['LoTW « TQSL de mon PC » : le SWISSLOG Web du PC relié au log en ligne signe et envoie lui-même les nouveaux QSO à LoTW, toutes les 30 minutes (et 3 minutes après son démarrage), avec TQSL et les certificats du PC — pour chaque carnet synchronisé dont le log en ligne a « Signer et envoyer automatiquement » et « TQSL de mon PC » cochés. Le programme PowerShell « Synchroniser avec Swisslog (PC) » n’est plus nécessaire pour ça.',
       'Outils › Synchronisation LOTW › Configuration, sur le PC : résultat du dernier passage par carnet, et bouton « Envoyer maintenant ».'].map((t) => el('li', {}, t))),
