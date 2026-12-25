@@ -8286,6 +8286,7 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.97'), el('p', {}, 'DX-Cluster (Telnet) : quand aucune invite « login: » n’est reconnue, l’indicatif est envoyé après 3 s (le cluster OP0P ne recevait jamais l’indicatif : connecté mais aucun spot) ; négociation telnet ignorée ; « *** déconnecté : nouveaux réglages » écrit avant chaque reconnexion.'),
     el('h3', {}, 'Version 4.96'), el('p', {}, 'Messages DX : la liste déroulante des DX-Clusters de la 4.95 est retirée — le DX-Cluster se choisit dans les paramètres de la fenêtre (⚙).'),
     el('h3', {}, 'Version 4.94'), el('p', {}, 'Messages DX : les champs de filtre sous les titres sont vides (plus d’exemple grisé « 14* », « DL* », « *FT8* » pris pour un filtre) ; l’exemple est dans l’infobulle. Retour du skimmer QO-100 : la liste du DX Cluster est relue sur le serveur.'),
     el('h3', {}, 'Version 4.93'), el('p', {}, 'Messages DX : cliquer une bande (autre que 13cm) quitte le skimmer QO-100 ; une bande + FT8 ou FT4 choisis (ex. 20 + FT4) : le TRX connecté va sur la fréquence d’appel (14 080 kHz).'),
