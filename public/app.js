@@ -447,7 +447,8 @@ const MENU_ICONS = {
     // entrées propres à SWISSLOG Web
     'Compléter les QSO QO-100 (QRG ≥ 2 400 000 : SAT / QO-100)': 56, 'Corriger le pays des indicatifs avec préfixe (MM/DL7AAA = Écosse…)': 15,
     'Compléter nom et QTH par le CallBook (QSO des 30 derniers jours)': 28, 'Reprendre DOK / JCC / JCG / DME / DCI / DLI / DFCF / ARLHS (Swisslog 7 ou autre carnet)…': 83,
-    'QO-100 : fréquence IF du transverter → fréquence montante…': 57 },
+    'QO-100 : fréquence IF du transverter → fréquence montante…': 57,
+    'Définir DME de DCE, DEE, DEFE, DMVE, DMVEA, DVGE et EA PUENTES': 87, 'Définir TPEA et Région de DME': 82 },
   // menu propre à SWISSLOG Web : icônes de Swisslog 7 les plus proches
   Contest: { 'Nouveau log de contest…': 3, 'Ouvrir un log de contest…': 0, 'Fenêtre de saisie du contest': 22, 'Score du contest': 109, 'Configuration du log de contest…': 50,
     'Règlement du contest': 24, 'Générer le fichier Cabrillo / EDI': 110, 'Copier les QSO du contest dans le carnet de trafic': 20, 'Importer un contest N1MM (.udc)…': 5 },
@@ -459,7 +460,24 @@ function menuIcon(menu, lab) {
   let i = find(MENU_ICONS[menu]); if (i === undefined && !menu) for (const m of Object.values(MENU_ICONS)) if ((i = find(m)) !== undefined) break;
   return i;
 }
-function buildItems(items, drop, menu) {
+// sous-menus (Swisslog 7 n'y met pas d'icônes ; SWISSLOG Web en met une, choisie parmi celles de Swisslog 7) : par libellé, sinon d'après l'entrée parente
+const SUB_ICONS = {
+  'BD SWISSLOG': 138, 'Fichier ADIF': 79, 'Fichier Cabrillo': 110, 'Fichier CSV': 128, 'Importe fichiers Access/DBase/Paradox': 5, 'Importe fichiers Texte': 72,
+  'Importe des statistiques...': 5, 'Exporte des statistiques...': 6,
+  'Carnet de trafic': 24, 'Groupe ...': 27, 'Imprime les QSOs sélectionnés': 7, 'Imprime tous les QSOs': 134,
+  'Edite le QSO sélectionné': 126, "Modifie les QSO's sélectionnés": 18, 'Modifier tous les QSOs': 17,
+  'Supprime les QSOs sélectionnés': 142, 'Supprime tous les QSOs': 10, 'Déplacer les QSOs sélectionnés vers un autre carnet…': 6, 'Rechercher / supprimer les QSO en double…': 9,
+  "Place l'indicateur QSL Envoyée dans les QSOs sélectionnés": 136, "Place l'indicateur de QSL envoyée pour tous les QSOs": 136, 'Dans les QSOs sélectionnés': 60, 'Dans tous les QSOs affichés': 60,
+  'Rafraîchit les QSOs sélectionnés': 137, 'Rafraîchit tous les QSOs': 81,
+  'Afficher / connecter le transceiver': 46,
+  'Obtenir les confirmations Club Log (CLUBLOG_RX)': 74, 'Obtenir les confirmations Club Log — tout l’historique': 89, 'Définir le DXCC à partir de Club Log': 15, 'Télécharger le log': 110,
+  'Traiter le fichier ADIF OQRS': 79, 'Exporter un fichier ADIF pour QO-100 Dx Club…': 128,
+  'Création / Supprime': 82, 'Export / Import / Edition': 81, "Attribue les tables d'information": 80,
+  'Ouvrir Stat BD': 84, 'Ouvre la table des pays': 15, 'Exécuter le script SQL': 26, 'Définir DXCC dans le Callbook': 28, 'Ajouter les entrées QSL Manager': 29,
+};
+const SUB_BY_PARENT = { 'Interface Rotor': 45, 'Interface Transceiver': 57, 'Interface CW': 58, 'Interface Modes Numériques': 59, 'Diplômes des Châteaux': 88 };
+const subMenuIcon = (lab, parent) => (SUB_ICONS[lab] !== undefined ? SUB_ICONS[lab] : SUB_BY_PARENT[parent]);
+function buildItems(items, drop, menu, parent) {
   for (const it of items) {
     if (it === SEP) { drop.append(el('hr')); continue; }
     const [lab, fn, o = {}] = it;
@@ -467,7 +485,7 @@ function buildItems(items, drop, menu) {
     const fr = typeof lab === 'function' ? lab() : lab, label = t(fr);
     const checked = o.chk ? !!prefs[o.chk] : o.chkFn ? o.chkFn() : false; const sub = o.subFn ? o.subFn() : o.sub;
     // Swisslog 7 : icône devant l'entrée ; une entrée cochée sans icône montre ✓ dans un carré gris
-    const ic = typeof fr === 'string' && drop.classList.contains('subdrop') ? undefined : menuIcon(menu, String(fr));
+    const ic = drop.classList.contains('subdrop') ? subMenuIcon(String(fr), parent) : menuIcon(menu, String(fr));
     const chk = ic !== undefined ? el('span', { class: 'chk mic' + (checked ? ' on' : ''), style: `background-position:-${(ic % 4) * 24}px -${Math.floor(ic / 4) * 24}px` })
       : el('span', { class: 'chk' + (checked ? ' on' : '') }, checked ? '✓' : '');
     const b = el('button', { role: 'menuitem', class: (o.hdr ? 'hdr ' : '') + (sub ? 'hassub' : ''), disabled: !fn && !sub,
@@ -475,7 +493,7 @@ function buildItems(items, drop, menu) {
       chk, el('span', { class: 'lab' }, label), el('span', { class: 'key' }, o.k || (sub ? '›' : '')));
     if (sub) {
       const sd = el('div', { class: 'drop subdrop', role: 'menu' });
-      buildItems(sub, sd, menu);
+      buildItems(sub, sd, menu, String(fr));
       const wrap = el('div', { class: 'subwrap' }, b, sd);
       // le sous-menu est placé par rapport à l'écran : il n'est jamais coupé par le défilement du menu parent
       const place = () => {
@@ -8226,6 +8244,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.78'),
+    el('ul', {}, el('li', {}, 'Icônes aussi dans tous les sous-menus (Importation QSO’s, Statistiques, Edite, Supprime, Interface Rotor / Transceiver / CW / Modes numériques, Club Log, Télécharger le log, Table Information, Pour experts seulement…) et pour Définir DME… et Définir TPEA… du menu Outils.')),
     el('h3', {}, 'Version 4.76'),
     el('ul', {}, el('li', {}, 'Menu Fenêtre : icônes aussi pour Carnet : plein écran, moitié gauche et deux tiers à gauche (dessinées dans le style des icônes de Swisslog 7).'),
       el('li', {}, 'Menus Options et Fonctions : icônes aussi pour les entrées à cocher (DX Atlas, état américain FCC, activateurs, QSOMAP.COM, Sauve le bureau en quittant, Activer le réseau, meilleur ajustement, statistiques rapides, vue automatique) et pour Fenêtre autonome et Ferme ; cochée, l’icône est dans un carré gris.'),
