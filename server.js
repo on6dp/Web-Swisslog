@@ -43,7 +43,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '4.82'; // à augmenter à chaque mise à jour publiée
+const VERSION = '4.83'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-25'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -4278,6 +4278,12 @@ const server = http.createServer(async (req, res) => {
       fs.writeFileSync(f, b.text !== undefined ? String(b.text).slice(0, 20000) : pivot.writePvt(b.def), 'latin1'); return send(res, 200, { name: n });
     }
     // Assistant Table de relations croisées › Définit la sélection d'un QSO : listes Mon QTH, Action QSL, modes, bandes (comme Swisslog 7)
+    // fichier .PVT tel quel (téléchargement, pour le reprendre dans Swisslog sur le PC)
+    if (p === '/api/pivot/file' && req.method === 'GET') {
+      const n = path.basename(String(u.searchParams.get('name') || '')), f = path.join(DATA, 'pivots', n);
+      if (!/\.pvt$/i.test(n) || !fs.existsSync(f)) return send(res, 404, { error: 'définition introuvable' });
+      res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(n)}` }); return res.end(fs.readFileSync(f));
+    }
     if (p === '/api/pivot/selopts' && req.method === 'GET') {
       const X = (k) => `IFNULL(json_extract(CASE WHEN json_valid(extra) THEN extra END, '$.${k}'), '')`, dist = (e) => db.prepare(`SELECT DISTINCT ${e} v FROM qso`).all().map((r) => String(r.v || '')).filter(Boolean);
       const STD = ['Buro', 'Direct', 'Electronic', 'eQSL', 'EURAO', 'LOTW', 'LOTW+eQSL', 'Via'];

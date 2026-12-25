@@ -8244,6 +8244,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.83'),
+    el('ul', {}, el('li', {}, 'Assistant Table de relations croisées › Sauve les définitions : fenêtre comme Swisslog 7 — liste des définitions existantes (un clic reprend le nom), nom du fichier, demande avant de remplacer un fichier existant ; case « Télécharger aussi le fichier .PVT sur ce PC » pour le reprendre dans Swisslog.')),
     el('h3', {}, 'Version 4.82'),
     el('ul', {}, el('li', {}, 'Assistance › Création Table de relations croisées : l’assistant de Swisslog 7 — d’abord la proposition de trier les QSOs dans l’ordre date / heure, puis les étapes Groupe de champs (avec l’onglet Information), champ d’évaluation, champ de calcul et fonction, champs de totaux, et enfin Fonctions (Définit la sélection d’un QSO — dates, QSL / LOTW / eQSL reçue ou envoyée, Mon QTH, Action QSL, Mode, Bande —, Sauve les définitions, Charge les définitions) avec l’onglet Table de relations croisées ; « Fin » ouvre le résultat dans Affiche › Table de relations croisées.'),
       el('li', {}, 'Les 7 exemples de Swisslog (Reports › Pivot Tables : First Call and Nr confirmed DXCC by Band, One day WAC…) sont livrés : « Charge les définitions » les propose ; après le chargement d’un exemple, « Continue » va directement au résultat, comme dans Swisslog 7.')),
@@ -9392,10 +9394,20 @@ async function winPivotWizard() {
       el('div', { class: 'olr', style: 'gap:6px' }, el('b', {}, TR_('Nom du fichier :')), fname),
       el('div', { class: 'wbtns' }, el('button', { title: TR_('Reprendre des fichiers .PVT de Swisslog (dossier Reports)'), onclick: () => up.click() }, '📂 ' + TR_('Depuis le PC…')), up, el('span', { style: 'flex:1' }),
         el('button', { class: 'ok', onclick: ok }, TR_('Ouvrir')), el('button', { onclick: () => closeWin(wid) }, TR_('Annuler')))), { w: 560, x: 400, y: 100 }); };
-  const saveDef = () => { const wid = 'pvwsave'; if (wins.has(wid)) closeWin(wid, true); const nm = el('input', { value: name.replace(/\.pvt$/i, ''), placeholder: TR_('nom'), style: 'width:100%' });
-    const ok = async () => { const n = nm.value.trim(); if (!n) return nm.focus(); try { const r = await jpost('/api/pivot', { name: n, def: d }, 'PUT'); name = r.name; store.set('pivotName', name); closeWin(wid); st.textContent = TR_('Définition enregistrée') + ' : ' + name.replace(/\.pvt$/i, ''); } catch (e) { alertWin(e.message); } };
-    nm.addEventListener('keydown', (e) => { if (e.key === 'Enter') ok(); });
-    makeWin(wid, TR_('Sauver les définitions'), el('div', { class: 'qsw' }, el('label', { class: 'agl' }, el('span', {}, TR_('Nom de la définition') + ' :'), nm), el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: ok }, '💾 ' + TR_('Enregistrer')), el('button', { onclick: () => closeWin(wid) }, TR_('Annuler')))), { w: 440, x: 420, y: 140 }); };
+  // comme Swisslog : « Sauve les définitions de la Table de relations croisées » — liste des .PVT existants (clic = reprendre le nom), nom du fichier, Enregistrer / Annuler
+  const saveDef = () => { const wid = 'pvwsave'; if (wins.has(wid)) closeWin(wid, true);
+    const nm = el('input', { value: name, placeholder: TR_('nom'), style: 'flex:1', 'aria-label': TR_('Nom du fichier') }), pc = el('input', { type: 'checkbox' });
+    const s = el('select', { size: 12, class: 'pvwlist', style: 'width:100%' }, ...meta.list.map((n) => el('option', { value: n }, n)));
+    s.addEventListener('change', () => { nm.value = s.value; });
+    const ok = async () => { let n = nm.value.trim(); if (!n) return nm.focus(); if (!/\.pvt$/i.test(n)) n += '.PVT';
+      const doIt = async () => { try { const r = await jpost('/api/pivot', { name: n, def: d }, 'PUT'); name = r.name; store.set('pivotName', name); meta = await api('/api/pivots').catch(() => meta); closeWin(wid);
+        st.textContent = TR_('Définition enregistrée') + ' : ' + name; if (pc.checked) { const a = el('a', { href: '/api/pivot/file?name=' + encodeURIComponent(name), download: name }); document.body.append(a); a.click(); a.remove(); } } catch (e) { alertWin(e.message); } };
+      if (meta.list.some((x) => x.toLowerCase() === n.toLowerCase())) confirmWin(`${n} ${TR_('existe déjà. Voulez-vous le remplacer ?')}`, TR_('Oui, remplacer'), doIt); else doIt(); };
+    s.addEventListener('dblclick', ok); nm.addEventListener('keydown', (e) => { if (e.key === 'Enter') ok(); });
+    makeWin(wid, TR_('Sauve les définitions de la Table de relations croisées'), el('div', { class: 'qsw' }, el('b', {}, TR_('Définitions Table de relations croisées') + ' (.PVT)'), s,
+      el('div', { class: 'olr', style: 'gap:6px' }, el('b', {}, TR_('Nom du fichier :')), nm),
+      el('label', { class: 'chk', title: TR_('Pour reprendre la définition dans Swisslog sur le PC (dossier Reports\\Pivot Tables)') }, pc, ' ' + TR_('Télécharger aussi le fichier .PVT sur ce PC')),
+      el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: ok }, '💾 ' + TR_('Enregistrer')), el('button', { onclick: () => closeWin(wid) }, TR_('Annuler')))), { w: 560, x: 400, y: 100 }); };
   const STATS = [['', 'Aucune'], ['DXCC', 'DXCC'], ['GRIDSQUARE', 'GRIDSQUARE (locator à 4 caractères)'], ['IOTA', 'IOTA']];
   function show(n) {
     step = Math.max(1, Math.min(5, n)); back.disabled = step === 1; next.textContent = step < 5 || selPage ? TR_('Continue') + ' ➜' : TR_('Fin') + ' ➜'; st.textContent = `${TR_('Étape')} ${step} / 5`;
