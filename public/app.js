@@ -441,6 +441,9 @@ const MENU_ICONS = {
     'Mettre à jour information de diplômes (internet)…': 83, 'Mise à jour de la base de données statistiques': 84, 'Mise à jour de la table des pays': 85, 'Administration des diplômes': 86,
     'Créer / Modifier définitions de diplôme': 87, 'Diplômes des Châteaux': 88, 'Séquencer à nouveau les QSOs': 89, 'Mise à zéro du compteur de BD': 90, 'Rafraîchit la connexion de la base de données': 91,
     'Simulation Date / Heure': 92, 'Pour experts seulement': 93, 'Résoudre les conflits de champ de statistique': 94, 'QO-100 Dx Club': 123 },
+  // menu propre à SWISSLOG Web : icônes de Swisslog 7 les plus proches
+  Contest: { 'Nouveau log de contest…': 3, 'Ouvrir un log de contest…': 0, 'Fenêtre de saisie du contest': 22, 'Score du contest': 109, 'Configuration du log de contest…': 50,
+    'Règlement du contest': 24, 'Générer le fichier Cabrillo / EDI': 110, 'Copier les QSO du contest dans le carnet de trafic': 20, 'Importer un contest N1MM (.udc)…': 5 },
   Fenêtre: { 'Cascade': 95, 'Mosaïque': 96, 'Réorganise les icônes': 97, 'Réduit tout': 98 },
   Aide: { 'Contenu': 99, 'Guide de l’utilisateur': 104, 'Nouveautés dans Version': 100, 'Nouveautés du log web': 100, 'Home Page SWISSLOG': 101, 'Forum SWISSLOG': 102, 'Information...': 103 },
 };
@@ -8216,6 +8219,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.75'),
+    el('ul', {}, el('li', {}, 'Menu Contest : icônes (de Swisslog 7) devant chaque entrée, comme les autres menus.')),
     el('h3', {}, 'Version 4.74'),
     el('ul', {}, el('li', {}, 'Outils › HAMLOG.EU : icône reprise de la bannière de HAMLOG.EU (la parabole) dans le menu.')),
     el('h3', {}, 'Version 4.73'),
