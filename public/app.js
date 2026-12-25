@@ -3166,7 +3166,7 @@ async function winCluster() {
   const row = (s) => el('tr', { 'data-id': s.id, class: s === cur ? 'cur' : '', style: colors && rowCls(s) ? `background:${COL[rowCls(s)]}` : '', title: `${s.call}${s.country ? ' — ' + s.country : ''}${s.band ? ' — ' + s.band : ''}${s.mode ? ' ' + s.mode : ''}${s.bst ? ' — sur cette bande : ' + ({ C: 'confirmé', W: 'contacté', N: 'nouvelle bande' })[s.bst] : ''}`,
     onclick: () => { cur = s; draw(); if (wins.has('quickinfo') && typeof followCall === 'function') followCall(s.call); },
     ondblclick: () => clusterToQso(s) },
-    el('td', {}, s.de), el('td', { class: 'n' }, s.qrg.toFixed(2)), el('td', { class: 'dxc' }, s.call), el('td', { class: 'cm' }, ...xActBadges(s), s.comment), el('td', {}, s.time),
+    el('td', { class: 'cltime', title: TR_('Heure du spot en GMT (UTC)') }, String(s.time || '').replace(/^(\d\d)(\d\d)$/, '$1:$2')), el('td', {}, s.de), el('td', { class: 'n' }, s.qrg.toFixed(2)), el('td', { class: 'dxc' }, s.call), el('td', { class: 'cm' }, ...xActBadges(s), s.comment),
     el('td', { class: 'fl' + (s.lotw ? ' l' : '') }, s.lotw ? 'L' : ''), el('td', { class: 'fl' + (s.eqsl ? ' e' : '') }, s.eqsl ? 'E' : ''),
     el('td', { class: 'fl dx' + (s.st || ''), title: DXT[s.st] || s.dxcc || '' }, s.st === 'C' ? 'C' : s.st === 'W' ? 'W' : ''));
   // tri en cliquant sur un titre : croissant, décroissant, puis ordre d'arrivée
@@ -3208,8 +3208,8 @@ async function winCluster() {
       el('button', { title: 'Fenêtre de contrôle Telnet', onclick: () => winTelnet() }, '🖥'),
       el('button', { title: 'Efface la liste', onclick: () => { spots = []; if (qo) clSaved = []; draw(); } }, '🧹'),
       el('button', { title: 'Ajout de QSO avec le spot sélectionné', onclick: () => cur && clusterToQso(cur) }, '➕ QSO'), bPause, bMute, bQo, st), fbar,
-    el('div', { class: 'clgrid swgrid' }, el('table', {}, el('colgroup', {}, ...[92, 90, 100, 0, 44, 20, 20, 20].map((w) => el('col', { style: w ? `width:${w}px` : '' }))), el('thead', {}, el('tr', {}, TH('de', 'DX de'), TH('qrg', 'QRG'), TH('call', 'Station DX'), TH('mode', 'Commentaires', 'Trier par mode (FT8, CW…) puis QRG — croissant, décroissant, ordre d\'arrivée'), TH('time', 'Heure'), ...['LoTW', 'eQSL', 'DXCC'].map((t) => el('th', { class: 'vt' }, el('span', {}, t)))),
-      el('tr', { class: 'clcfrow' }, CFI('de'), CFI('qrg', '14*'), CFI('call', 'DL*'), CFI('cm', '*FT8*'), CFI('time'), el('th'), el('th'), el('th'))), tb)),
+    el('div', { class: 'clgrid swgrid' }, el('table', {}, el('colgroup', {}, ...[62, 92, 90, 100, 0, 20, 20, 20].map((w) => el('col', { style: w ? `width:${w}px` : '' }))), el('thead', {}, el('tr', {}, TH('time', 'GMT', TR_('Heure du spot en GMT (UTC) — trier par heure (croissant, décroissant, ordre d’arrivée)')), TH('de', 'DX de'), TH('qrg', 'QRG'), TH('call', 'Station DX'), TH('mode', 'Commentaires', 'Trier par mode (FT8, CW…) puis QRG — croissant, décroissant, ordre d\'arrivée'), ...['LoTW', 'eQSL', 'DXCC'].map((t) => el('th', { class: 'vt' }, el('span', {}, t)))),
+      el('tr', { class: 'clcfrow' }, CFI('time', '14*'), CFI('de'), CFI('qrg', '14*'), CFI('call', 'DL*'), CFI('cm', '*FT8*'), el('th'), el('th'), el('th'))), tb)),
     el('div', { class: 'cllegend' }, el('span', { class: 'fl l' }, 'L'), ' utilisateur LoTW  ', el('span', { class: 'fl e' }, 'E'), ' membre eQSL AG  ', el('span', { class: 'fl dxC' }, 'C'), ' DXCC confirmé  ', el('span', { class: 'fl dxW' }, 'W'), ' contacté  ', el('span', { class: 'fl dxN' }, '\u00a0\u00a0'), ' nouveau DXCC')),
     { w: 760, h: Math.min(820, $('#desk').clientHeight - 20), x: 40, y: 6 });
   head(); drawF();
@@ -8276,6 +8276,7 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.92'), el('p', {}, 'Messages DX : colonne GMT (heure du spot, hh:mm) à gauche, triable et filtrable.'),
     el('h3', {}, 'Version 4.91'), el('ul', {}, ['Options › Recherche des activateurs : chaque programme (BOTA, IOTA, LLOTA, POTA, SOTA, WWFF) se coche ou se décoche seul, plus « Tous les programmes » (correction de Swisslog 7.0.0)', 'Messages DX › double-clic sur un spot : IOTA, WWFF, POTA, SOTA, LLOTA, DME, DOK… du spot repris dans l’Ajout de QSO (correction de Swisslog 7.0.0)', 'eQSL-Statut « Not Used » quand la case eQSL_RX est rouge (station absente de la liste eQSL), comme LOTW_Statut', 'FlexRadio : S-mètre lu (mesures UDP VITA-49)', 'WSJT-X / JTDX-ON (1.0.0-rc18) : un QSO fait avec l’indicatif d’un autre carnet (OP0P alors que ON6DP est ouvert) n’ouvre plus la fenêtre Ajout de QSOs ; le QSO va dans le carnet OP0P'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.90'), el('p', {}, 'DME (communes espagnoles) : code toujours à 5 chiffres avec les zéros en tête, comme Swisslog 7 (3456 → 03456) — à la saisie, à l’import ADIF, à la synchronisation et pour les QSO déjà dans le carnet (corrigés à son ouverture).'),
     el('h3', {}, 'Version 4.89'), el('ul', {}, ['Assistant Table de relations croisées et fenêtre OQRS Club Log traduits dans les 7 langues', 'Interface Transceiver : 16 mémoires de fréquences (comme Swisslog 7) — clic : rappel ; mémoire vide : enregistre la QRG du TRX ; clic droit : enregistrer, nommer, effacer', 'Interface Transceiver › 🌐 TCI / Flex : pilotage TCI (ExpertSDR / SunSDR, Thetis, MSDR…) et FlexRadio SmartSDR, en plus du câble USB (CAT Yaesu)', 'Export vers WSJT-X : « Redémarrez WSJT-X / JTDX / JTDX-ON / MSHV / MSDP »'].map((t) => el('li', {}, t))),

@@ -1045,3 +1045,5 @@ table.inflk tbody tr{cursor:pointer}table.inflk tbody tr.sel td{background:#1d4e
 .trxmem{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
 .trxmemb{font-weight:800;padding:6px 4px;border-radius:8px;background:linear-gradient(#f8fafc,#d6dde6);border:1px solid #94a3b8;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
 .trxmemb.set{color:#00007f}.trxmemb.on{background:linear-gradient(#7dd3fc,#0284c7);color:#fff;border-color:#0369a1}
+/* 4.92 : Messages DX — colonne GMT à gauche */
+.clgrid td.cltime{font-weight:800;color:#00007f;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
