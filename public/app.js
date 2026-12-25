@@ -8244,6 +8244,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.85'),
+    el('ul', {}, el('li', {}, 'Import ADIF : concordance automatique des champs propres à HRD Deluxe, N1MM Logger+, Logger32, DXLab DXKeeper (et LoTW, Log4OM) avec les champs Swisslog — par exemple APP_N1MM_EXCHANGE1 → échange reçu (SRX_STRING), APP_DXKEEPER_DOK → DOK, APP_DXKEEPER_MY_QTHID → Mon QTH, APP_HAMRADIODELUXE_ISLAND → nom de l’île IOTA, APP_<logiciel>_STATE → Région… Plus de champ à attribuer à la main comme dans Swisslog ; un champ déjà rempli n’est jamais écrasé, et les champs sans équivalent restent gardés tels quels. Vaut aussi pour les QSO reçus par UDP, l’API et la synchronisation.')),
     el('h3', {}, 'Version 4.84'),
     el('ul', {}, el('li', {}, 'Outils › Club Log › Traiter le fichier ADIF OQRS, comme Swisslog 7 : fichier OQRS pris sur le PC, ou TÉLÉCHARGER avec l’indicatif (e-mail et mot de passe d’application Club Log dans Options › Carnets de trafic en ligne) ; page « Presser Fin pour lancer l’importation » ; les QSL demandées (QSL_SENT = Q) reçoivent l’Action QSL OQRSBureau ou OQRSDirect, les QSL marquées envoyées dans Club Log cochent « QSL envoyée » ; rapport détaillé et liste des QSO introuvables.')),
     el('h3', {}, 'Version 4.83'),

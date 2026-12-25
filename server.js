@@ -43,7 +43,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '4.84'; // à augmenter à chaque mise à jour publiée
+const VERSION = '4.85'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-25'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -223,7 +223,48 @@ function parseAdif(txt) {
 const hhmm = (t) => (t ? (t.slice(0, 2) + ':' + t.slice(2, 4) + (t.length >= 6 ? ':' + t.slice(4, 6) : '')) : null);
 const ymd = (d) => (d && d.length === 8 ? `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}` : d || null);
 const yn = (v) => (v ? v.toUpperCase().slice(0, 1) : 'N');
-function adifToRow(r) {
+// ---------------------------------------------------------------- concordance des champs propres aux autres logiciels → champs Swisslog (import ADIF automatique,
+// sans la fenêtre « Attribue les champs-Import » de Swisslog). HRD Deluxe, N1MM Logger+, Logger32, DXLab DXKeeper, LoTW, Log4OM…
+// Une valeur n'est reprise que si le champ Swisslog est encore vide ; le champ d'origine est retiré (sinon il reste tel quel dans les champs en plus).
+const ADIF_STD = new Set(('address age a_index ant_az ant_el ant_path arrl_sect award_submitted award_granted band band_rx call check class clublog_qso_upload_date clublog_qso_upload_status cnty comment cont contacted_op contest_id country cqz '
+  + 'credit_submitted credit_granted darc_dok distance dxcc email eq_call eqsl_qslrdate eqsl_qslsdate eqsl_qsl_rcvd eqsl_qsl_sent fists fists_cc force_init freq freq_rx gridsquare guest_op hrdlog_qso_upload_date hrdlog_qso_upload_status '
+  + 'iota iota_island_id ituz k_index lat lon lotw_qslrdate lotw_qslsdate lotw_qsl_rcvd lotw_qsl_sent max_bursts mode ms_shower my_antenna my_city my_cnty my_country my_cq_zone my_dxcc my_fists my_gridsquare my_iota my_iota_island_id my_itu_zone '
+  + 'my_lat my_lon my_name my_postal_code my_rig my_sig my_sig_info my_sota_ref my_state my_street my_pota_ref my_wwff_ref name notes nr_bursts nr_pings operator owner_callsign pfx pota_ref precedence prop_mode public_key qrzcom_qso_upload_date '
+  + 'qrzcom_qso_upload_status qslmsg qslrdate qslsdate qsl_rcvd qsl_rcvd_via qsl_sent qsl_sent_via qsl_via qso_complete qso_date qso_date_off qso_random qth region rig rst_rcvd rst_sent rx_pwr sat_mode sat_name sfi sig sig_info silent_key '
+  + 'skcc sota_ref srx srx_string state station_callsign stx stx_string submode swl ten_ten time_off time_on tx_pwr uksmg usaca_counties ve_prov vucc_grids web wwff_ref').split(' '));
+const PROG_FIELDS = {
+  // DXLab DXKeeper
+  app_dxkeeper_dok: 'darc_dok', app_dxkeeper_region: 'region', app_dxkeeper_my_qthid: 'my_qth', app_dxkeeper_my_ant: 'my_antenna', app_dxkeeper_my_email: '-',
+  app_dxkeeper_clublog_qsl_rcvd: 'clublog_qsl_rcvd', app_dxkeeper_clublog_qslrdate: 'clublog_qslrdate', app_dxkeeper_qrzcom_logid: 'app_swisslog_l_qrzlogid',
+  app_dxkeeper_eqsl_qsl_sent: 'eqsl_qsl_sent', app_dxkeeper_eqsl_qsl_rcvd: 'eqsl_qsl_rcvd', app_dxkeeper_dxccprefix: '-', app_dxkeeper_dxcc_prefix: '-', app_dxkeeper_eqsl_member: '-', app_dxkeeper_lotw_member: '-',
+  app_dxkeeper_select: '-', app_dxkeeper_temp: '-', app_dxkeeper_needed: '-',
+  // N1MM Logger+
+  app_n1mm_exchange1: 'srx_string', app_n1mm_misctext: 'notes', app_n1mm_continent: 'cont', app_n1mm_hq: '-', app_n1mm_id: '-', app_n1mm_radio_nr: '-', app_n1mm_run1run2: '-', app_n1mm_ismultiplier1: '-', app_n1mm_ismultiplier2: '-',
+  app_n1mm_ismultiplier3: '-', app_n1mm_points: '-', app_n1mm_claimedqso: '-', app_n1mm_oldcall: '-', app_n1mm_isoriginal: '-', app_n1mm_isrunqso: '-', app_n1mm_netbiosname: '-', app_n1mm_contactreferral: '-',
+  // Ham Radio Deluxe (HRD Logbook)
+  app_hamradiodeluxe_island: 'iota_island_id', app_hrd_island: 'iota_island_id',
+  // Logger32
+  app_country: 'country', app_logger32_country: 'country', app_logger32_qso_number: '-',
+  // LoTW, Log4OM
+  app_lotw_owncall: 'station_callsign', app_lotw_mode: '-', app_lotw_qslmode: '-', app_lotw_2xqsl: '-', app_lotw_rxqsl: '-', app_lotw_rxqso: '-', app_lotw_npsunit: '-', app_lotw_dxcc_entity_status: '-', app_lotw_credit_granted: '-',
+  app_log4om_manual_datetime: '-',
+};
+function mapProgFields(r, stats) {
+  for (const k of Object.keys(r)) {
+    if (!k.startsWith('app_') || k.startsWith('app_swisslog_') || k.startsWith('app_swl_')) continue;
+    let to = PROG_FIELDS[k];
+    // règle générale : APP_<LOGICIEL>_<champ ADIF officiel> (HRD, Logger32…) → le champ officiel
+    if (!to) { const m = /^app_[a-z0-9]+_(.+)$/.exec(k); if (m && ADIF_STD.has(m[1])) to = m[1]; }
+    if (!to) continue;
+    const v = String(r[k] ?? '').trim();
+    if (to === '-') continue; // information propre au logiciel (calculée par lui) : gardée telle quelle dans les champs en plus
+    if (v && !String(r[to] ?? '').trim()) { r[to] = v; if (stats && typeof stats === 'object') { const t = `${k.toUpperCase()} → ${to.toUpperCase()}`; stats[t] = (stats[t] || 0) + 1; } }
+    delete r[k];
+  }
+  return r;
+}
+function adifToRow(r, stats) {
+  r = mapProgFields(r, stats);
   let khz = r.freq ? parseFloat(r.freq) * 1000 : null; if (khz >= 2400000) khz = Math.round(khz); // QO-100 : au kHz près, sans décimales (comme Swisslog)
   const known = new Set(['qso_date','time_on','time_off','call','band','freq','mode','submode','rst_sent','rst_rcvd','name','qth',
     'gridsquare','prop_mode','sat_name','cont','dxcc','country','cqz','ituz','iota','wwff_ref','qsl_sent','qsl_rcvd',
@@ -3207,7 +3248,7 @@ const server = http.createServer(async (req, res) => {
       let nAdded = 0, nDup = 0, nBad = 0, nMulti = 0;
       // ordre chronologique : le QSO le plus ancien reçoit le plus petit numéro, quel que soit l'ordre du fichier
       const T = (q) => `${q.qso_date || ''} ${q.time_on ? (q.time_on.length === 5 ? q.time_on + ':00' : q.time_on) : ''}`;
-      const rows = recs.map(adifToRow).map((q, i) => ({ q, i, k: T(q) })).sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : a.i - b.i)).map((x) => x.q);
+      const mapped = {}; const rows = recs.map((r) => adifToRow(r, mapped)).map((q, i) => ({ q, i, k: T(q) })).sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : a.i - b.i)).map((x) => x.q);
       db.exec('BEGIN');
       try {
         for (const q of rows) {
@@ -3223,7 +3264,7 @@ const server = http.createServer(async (req, res) => {
         }
         db.exec('COMMIT');
       } catch (e) { db.exec('ROLLBACK'); throw e; }
-      return send(res, 200, { read: recs.length, added: nAdded, skipped: nDup + nBad, dup: nDup, bad: nBad, multi: nMulti });
+      return send(res, 200, { read: recs.length, added: nAdded, skipped: nDup + nBad, dup: nDup, bad: nBad, multi: nMulti, mapped });
     }
     // ---------- Fichier › Importation QSO's › BD SWISSLOG
     if (p === '/api/swl' && req.method === 'GET') {
