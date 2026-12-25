@@ -1,8 +1,10 @@
 // Traductions de l'interface (clé = texte français) : [anglais, allemand, espagnol, italien, portugais] + néerlandais (I18N_NL)
 // Langue choisie sur la page de connexion (boutons de langue) ou par Options › Langue ; texte absent = français.
 'use strict';
-const LANGS = [['fr', 'Français'], ['nl', 'Nederlands'], ['en', 'English'], ['de', 'Deutsch'], ['es', 'Español'], ['it', 'Italiano'], ['pt', 'Português']];
-const LANG_IX = { en: 0, de: 1, es: 2, it: 3, pt: 4, nl: 5 };
+const LANGS = [['fr', 'Français'], ['nl', 'Nederlands'], ['en', 'English'], ['de', 'Deutsch'], ['es', 'Español'], ['it', 'Italiano'], ['pt', 'Português'], ['ca', 'Català']];
+const LANG_IX = { en: 0, de: 1, es: 2, it: 3, pt: 4, nl: 5, ca: 6 };
+// catalan (Swisslog 7) : public/i18n-ca.js ; un texte pas encore traduit en catalan est montré en espagnol
+const trIx = (r, ix) => (r ? r[ix] || (ix === 6 ? r[2] : null) : null);
 const I18N = {
   // --- barre de menus
   'Fichier': ['File', 'Datei', 'Archivo', 'File', 'Ficheiro'],
@@ -432,9 +434,33 @@ Object.assign(I18N, {
   'Couleurs d’origine': ['Original colours', 'Ursprüngliche Farben', 'Colores originales', 'Colori originali', 'Cores originais', 'Oorspronkelijke kleuren'],
   'L’aperçu est immédiat. La police et la taille des caractères : Options › Police de caractère pour la fenêtre active.': ['Preview is immediate. Font and size: Options › Font for the active window.', 'Die Vorschau ist sofort sichtbar. Schriftart und -größe: Optionen › Schriftart für das aktive Fenster.', 'La vista previa es inmediata. Fuente y tamaño: Opciones › Fuente de la ventana activa.', 'L’anteprima è immediata. Carattere e dimensione: Opzioni › Carattere della finestra attiva.', 'A pré-visualização é imediata. Fonte e tamanho: Opções › Fonte da janela ativa.', 'Het voorbeeld is direct zichtbaar. Lettertype en grootte: Opties › Lettertype van het actieve venster.'],
 });
+// 4.67 (Swisslog 7) : filtres des Messages DX et de la Carte de bande, catalan — [en, de, es, it, pt, nl, ca]
+Object.assign(I18N, {
+  'Filtre DXCC': ['DXCC filter', 'DXCC-Filter', 'Filtro DXCC', 'Filtro DXCC', 'Filtro DXCC', 'DXCC-filter', 'Filtre DXCC'],
+  'Préfixes DXCC (DL, F, ON…) ou nom du pays ; jokers * et ? ; plusieurs séparés par des virgules ; ! devant = exclure': ['DXCC prefixes (DL, F, ON…) or country name; wildcards * and ?; several separated by commas; ! in front = exclude', 'DXCC-Präfixe (DL, F, ON…) oder Ländername; Platzhalter * und ?; mehrere durch Kommas getrennt; ! davor = ausschließen', 'Prefijos DXCC (DL, F, ON…) o nombre del país; comodines * y ?; varios separados por comas; ! delante = excluir', 'Prefissi DXCC (DL, F, ON…) o nome del paese; caratteri jolly * e ?; più valori separati da virgole; ! davanti = escludere', 'Prefixos DXCC (DL, F, ON…) ou nome do país; curingas * e ?; vários separados por vírgulas; ! à frente = excluir', 'DXCC-prefixen (DL, F, ON…) of landnaam; jokers * en ?; meerdere gescheiden door komma’s; ! ervoor = uitsluiten', 'Prefixos DXCC (DL, F, ON…) o nom del país; comodins * i ?; diversos separats per comes; ! al davant = excloure'],
+  'Filtre zone CQ': ['CQ zone filter', 'CQ-Zonen-Filter', 'Filtro de zona CQ', 'Filtro zona CQ', 'Filtro de zona CQ', 'CQ-zonefilter', 'Filtre de zona CQ'],
+  'Zones CQ (WAZ) : 14 ou 14,15 ou 14-16 ; ! devant = exclure': ['CQ zones (WAZ): 14 or 14,15 or 14-16; ! in front = exclude', 'CQ-Zonen (WAZ): 14 oder 14,15 oder 14-16; ! davor = ausschließen', 'Zonas CQ (WAZ): 14 o 14,15 o 14-16; ! delante = excluir', 'Zone CQ (WAZ): 14 o 14,15 o 14-16; ! davanti = escludere', 'Zonas CQ (WAZ): 14 ou 14,15 ou 14-16; ! à frente = excluir', 'CQ-zones (WAZ): 14 of 14,15 of 14-16; ! ervoor = uitsluiten', 'Zones CQ (WAZ): 14 o 14,15 o 14-16; ! al davant = excloure'],
+  'Continent': ['Continent', 'Kontinent', 'Continente', 'Continente', 'Continente', 'Continent', 'Continent'],
+  'Continents': ['Continents', 'Kontinente', 'Continentes', 'Continenti', 'Continentes', 'Continenten', 'Continents'],
+  'Zone CQ': ['CQ zone', 'CQ-Zone', 'Zona CQ', 'Zona CQ', 'Zona CQ', 'CQ-zone', 'Zona CQ'],
+  'Efface les filtres DXCC, continent et zone': ['Clear the DXCC, continent and zone filters', 'DXCC-, Kontinent- und Zonenfilter löschen', 'Borra los filtros DXCC, continente y zona', 'Cancella i filtri DXCC, continente e zona', 'Apaga os filtros DXCC, continente e zona', 'Wist de DXCC-, continent- en zonefilters', 'Esborra els filtres DXCC, continent i zona'],
+  'Le dernier message DX est en haut de la liste': ['The latest DX message is at the top of the list', 'Die neueste DX-Meldung steht oben in der Liste', 'El último mensaje DX está arriba de la lista', 'L’ultimo messaggio DX è in cima alla lista', 'A última mensagem DX fica no topo da lista', 'Het laatste DX-bericht staat bovenaan de lijst', 'El darrer missatge DX és a dalt de la llista'],
+  'Plus récent en haut': ['Newest at the top', 'Neueste oben', 'Más reciente arriba', 'Più recente in alto', 'Mais recente no topo', 'Nieuwste bovenaan', 'El més recent a dalt'],
+  'Colore toute la ligne selon l’état DXCC du spot': ['Colours the whole row according to the spot’s DXCC status', 'Färbt die ganze Zeile nach dem DXCC-Status des Spots', 'Colorea toda la línea según el estado DXCC del spot', 'Colora tutta la riga secondo lo stato DXCC dello spot', 'Colore a linha inteira conforme o estado DXCC do spot', 'Kleurt de hele regel volgens de DXCC-status van de spot', 'Acoloreix tota la línia segons l’estat DXCC de l’spot'],
+  'Nouvelle bande': ['New band', 'Neues Band', 'Banda nueva', 'Nuova banda', 'Banda nova', 'Nieuwe band', 'Banda nova'],
+  'Pas encore confirmé': ['Not yet confirmed', 'Noch nicht bestätigt', 'Aún no confirmado', 'Non ancora confermato', 'Ainda não confirmado', 'Nog niet bevestigd', 'Encara no confirmat'],
+  'Efface tous les filtres (modes, bandes, colonnes, DXCC, continent, zone)': ['Clear all filters (modes, bands, columns, DXCC, continent, zone)', 'Alle Filter löschen (Modi, Bänder, Spalten, DXCC, Kontinent, Zone)', 'Borra todos los filtros (modos, bandas, columnas, DXCC, continente, zona)', 'Cancella tutti i filtri (modi, bande, colonne, DXCC, continente, zona)', 'Apaga todos os filtros (modos, bandas, colunas, DXCC, continente, zona)', 'Wist alle filters (modes, banden, kolommen, DXCC, continent, zone)', 'Esborra tots els filtres (modes, bandes, columnes, DXCC, continent, zona)'],
+  'Tous les filtres': ['All filters', 'Alle Filter', 'Todos los filtros', 'Tutti i filtri', 'Todos os filtros', 'Alle filters', 'Tots els filtres'],
+  'Filtre de la colonne': ['Column filter', 'Spaltenfilter', 'Filtro de la columna', 'Filtro della colonna', 'Filtro da coluna', 'Kolomfilter', 'Filtre de la columna'],
+  'Filtre de la colonne : jokers * et ? ; plusieurs motifs séparés par des virgules ; ! devant = exclure': ['Column filter: wildcards * and ?; several patterns separated by commas; ! in front = exclude', 'Spaltenfilter: Platzhalter * und ?; mehrere Muster durch Kommas getrennt; ! davor = ausschließen', 'Filtro de la columna: comodines * y ?; varios patrones separados por comas; ! delante = excluir', 'Filtro della colonna: caratteri jolly * e ?; più modelli separati da virgole; ! davanti = escludere', 'Filtro da coluna: curingas * e ?; vários padrões separados por vírgulas; ! à frente = excluir', 'Kolomfilter: jokers * en ?; meerdere patronen gescheiden door komma’s; ! ervoor = uitsluiten', 'Filtre de la columna: comodins * i ?; diversos patrons separats per comes; ! al davant = excloure'],
+  'Filtres DXCC, continent et zone CQ (Swisslog 7)': ['DXCC, continent and CQ zone filters (Swisslog 7)', 'DXCC-, Kontinent- und CQ-Zonen-Filter (Swisslog 7)', 'Filtros DXCC, continente y zona CQ (Swisslog 7)', 'Filtri DXCC, continente e zona CQ (Swisslog 7)', 'Filtros DXCC, continente e zona CQ (Swisslog 7)', 'DXCC-, continent- en CQ-zonefilters (Swisslog 7)', 'Filtres DXCC, continent i zona CQ (Swisslog 7)'],
+  'filtré': ['filtered', 'gefiltert', 'filtrado', 'filtrato', 'filtrado', 'gefilterd', 'filtrat'],
+  'Catalan': ['Catalan', 'Katalanisch', 'Catalán', 'Catalano', 'Catalão', 'Catalaans', 'Català'],
+  'Catalan : les textes pas encore traduits sont en espagnol.': ['Catalan: texts not yet translated are shown in Spanish.', 'Katalanisch: noch nicht übersetzte Texte erscheinen auf Spanisch.', 'Catalán: los textos aún no traducidos aparecen en español.', 'Catalano: i testi non ancora tradotti sono in spagnolo.', 'Catalão: os textos ainda não traduzidos aparecem em espanhol.', 'Catalaans: nog niet vertaalde teksten verschijnen in het Spaans.', 'Català: els textos encara no traduïts es mostren en castellà.'],
+});
 function langCode() { const m = document.cookie.match(/(?:^|;\s*)lang=([a-z]{2})/); return m && (m[1] === 'fr' || LANG_IX[m[1]] !== undefined) ? m[1] : 'fr'; }
 function setLang(c) { document.cookie = `lang=${c}; path=/; max-age=${3600 * 24 * 3650}; SameSite=Lax`; }
 // t('texte français') → texte dans la langue choisie (ou le français s'il n'est pas encore traduit)
-function t(s) { const c = langCode(); if (c === 'fr' || typeof s !== 'string') return s; const r = I18N[s]; if (r && r[LANG_IX[c]]) return r[LANG_IX[c]];
-  for (const k of ['Nouveautés dans Version', 'Nouveautés du log web (version']) if (s.startsWith(k + ' ') && I18N[k]) return I18N[k][LANG_IX[c]] + s.slice(k.length); return s; }
-if (typeof module !== 'undefined') module.exports = { I18N, LANGS, LANG_IX };
+function t(s) { const c = langCode(); if (c === 'fr' || typeof s !== 'string') return s; const ix = LANG_IX[c], d = trIx(I18N[s], ix); if (d) return d;
+  for (const k of ['Nouveautés dans Version', 'Nouveautés du log web (version']) if (s.startsWith(k + ' ') && I18N[k]) return (trIx(I18N[k], ix) || k) + s.slice(k.length); return s; }
+if (typeof module !== 'undefined') module.exports = { I18N, LANGS, LANG_IX, trIx };

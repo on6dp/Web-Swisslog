@@ -33,6 +33,7 @@ if [ ! -s "$APP/public/vendor/countries-50m.json" ]; then
     || echo "ATTENTION : carte des pays non téléchargée (Carte du Monde sans frontières) — relancez install.sh plus tard"
 fi
 sudo mkdir -p "$APP/reports" && sudo cp -r "$SRC/reports/." "$APP/reports/"
+sudo mkdir -p "$APP/queries" && sudo cp -r "$SRC/queries/." "$APP/queries/"  # recherches livrées (QTH-Locator de Swisslog 7…)
 
 # 3. table des pays (cty.dat de AD1C) : country-files.com bloque les téléchargements hors navigateur,
 #    on reprend donc une copie déjà présente sur le VPS (Remote Station, DXSpider...)
@@ -82,7 +83,7 @@ fi
 
 # 6. site nginx + 7. certificat HTTPS (une mise à jour garde le site et le certificat déjà en place)
 SITE=/etc/nginx/sites-available/on6dp-log
-if [ -f "$SITE" ] && grep -q "server_name $DOMAIN;" "$SITE" && grep -q "ssl_certificate" "$SITE"; then
+if [ -f "$SITE" ] && grep -qE "server_name $DOMAIN[ ;]" "$SITE" && grep -q "ssl_certificate" "$SITE"; then
   echo "Site nginx $DOMAIN déjà en place (HTTPS actif) : conservé"
   # bases Swisslog de plusieurs centaines de Mo : limite d'envoi portée à 2 Go
   if grep -q "client_max_body_size 300m" "$SITE"; then sudo sed -i "s/client_max_body_size 300m/client_max_body_size 2048m/" "$SITE" && sudo nginx -t && sudo systemctl reload nginx; fi
@@ -94,6 +95,34 @@ else
   if command -v certbot >/dev/null; then
     sudo certbot --nginx -d "$DOMAIN" --redirect --non-interactive --agree-tos --register-unsafely-without-email || \
       echo "certbot a échoué : vérifiez que $DOMAIN pointe bien vers ce VPS, puis relancez : sudo certbot --nginx -d $DOMAIN"
+  fi
+fi
+# 7b. autres noms de domaine du même log (swisslogweb.org…) : ajoutés au même site nginx et au même certificat HTTPS,
+#     seulement s'ils pointent déjà vers ce VPS (sinon ignorés : relancez install.sh quand le DNS est à jour)
+#     autre liste :  EXTRA_DOMAINS="a.org b.org" bash install.sh   (EXTRA_DOMAINS="" = aucun)
+EXTRA="${EXTRA_DOMAINS-swisslogweb.org www.swisslogweb.org}"
+MYIPS="$(hostname -I 2>/dev/null) $(curl -4fs --max-time 6 https://api.ipify.org 2>/dev/null || true)"
+ADD=""
+for d in $EXTRA; do
+  [ "$d" = "$DOMAIN" ] && continue
+  ip=$(getent ahostsv4 "$d" 2>/dev/null | awk 'NR==1{print $1}')
+  if [ -z "$ip" ]; then echo "Domaine $d : pas (encore) dans le DNS, ignoré"; continue; fi
+  case " $MYIPS " in *" $ip "*) ADD="$ADD $d" ;; *) echo "Domaine $d pointe vers $ip, pas vers ce VPS : ignoré" ;; esac
+done
+if [ -n "$ADD" ] && [ -f "$SITE" ]; then
+  CH=""
+  for d in $ADD; do
+    if ! grep -qE "server_name[^;]*[[:space:]]$d[[:space:];]" "$SITE"; then sudo sed -i -E "s/(server_name[^;]*[[:space:]]$DOMAIN)([[:space:];])/\1 $d\2/" "$SITE"; CH=1; fi
+  done
+  [ -n "$CH" ] && sudo nginx -t && sudo systemctl reload nginx && echo "Site nginx : ajouté$ADD"
+  if command -v certbot >/dev/null; then
+    CERT=/etc/letsencrypt/live/$DOMAIN/fullchain.pem; NEED=""
+    for d in $ADD; do sudo openssl x509 -in "$CERT" -noout -ext subjectAltName 2>/dev/null | grep -q "DNS:$d\([,[:space:]]\|$\)" || NEED=1; done
+    if [ -n "$NEED" ]; then
+      ARGS="-d $DOMAIN"; for d in $ADD; do ARGS="$ARGS -d $d"; done
+      if sudo certbot --nginx --cert-name "$DOMAIN" $ARGS --expand --redirect --non-interactive --agree-tos --register-unsafely-without-email; then echo "Certificat HTTPS : $DOMAIN$ADD"
+      else echo "certbot a échoué pour$ADD : vérifiez le DNS puis relancez  bash install.sh"; fi
+    else echo "Certificat HTTPS déjà valable pour$ADD"; fi
   fi
 fi
 # 8. connexion par la page de démarrage du log (sous l'image Swisslog) au lieu de la fenêtre du navigateur :

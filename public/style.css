@@ -1008,3 +1008,9 @@ table.inflk tbody tr{cursor:pointer}table.inflk tbody tr.sel td{background:#1d4e
 .azwin .azcv{width:100%;max-width:640px;aspect-ratio:1;align-self:center;cursor:crosshair}
 .azinfo{font-weight:700}
 .rotpr{font-size:11px;font-weight:700;color:#475569;text-align:center;margin-top:4px}
+/* 4.67 — Swisslog 7 : filtres par colonne (jokers) dans Messages DX, filtres DXCC / continent / zone */
+.clgrid thead{position:sticky;top:0;z-index:2}.clgrid thead th{position:static}
+.clgrid tr.clcfrow th{padding:1px 2px;background:#eef2f7}.clgrid input.clcf{width:100%;box-sizing:border-box;padding:1px 4px!important;font:600 11px Consolas,"DejaVu Sans Mono",monospace;border-radius:6px;min-height:0;height:20px}
+.clgrid tr.clcfrow{cursor:default}
+.bmgeo .clfrow b{min-width:0}.bmgeo input{min-width:0}
+.bmtools button.on{background:#2563eb;color:#fff;border-color:#1d4ed8}

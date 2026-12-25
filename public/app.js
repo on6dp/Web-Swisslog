@@ -2811,6 +2811,9 @@ async function winBandMap() {
     if (typeof trxTune === 'function') trxTune(s.qrg, s.mode); };
   const age = el('select', { 'aria-label': 'Âge maximum des spots', title: 'Spots affichés : âge maximum' }, ...[10, 15, 30, 60, 120, 240].map((m) => el('option', { value: m, selected: m === maxAge }, m + ' min')));
   age.addEventListener('change', () => { maxAge = +age.value; store.set('bmAge', maxAge); draw(false); });
+  // Swisslog 7 : filtres DXCC / continent / zone CQ de la carte de bande (bouton 🌍)
+  const geo = geoFilter('bmGeo', () => { bGeo.classList.toggle('on', geo.on()); draw(false); }), geoBox = el('div', { class: 'clfilt bmgeo', style: store.get('bmGeoShow', false) ? '' : 'display:none' }, geo.row);
+  const bGeo = el('button', { class: geo.on() ? 'on' : '', title: TR_('Filtres DXCC, continent et zone CQ (Swisslog 7)'), onclick: () => { const v = geoBox.style.display === 'none'; geoBox.style.display = v ? '' : 'none'; store.set('bmGeoShow', v); } }, '🌍');
   const COLOR = (s) => (s.st === 'N' ? '#dc2626' : s.bst === 'N' ? '#c2410c' : s.st === 'W' || s.bst === 'W' ? '#1d4ed8' : '#111827');
   const TIP = (s) => `${s.call} — ${s.qrg.toFixed(2)} kHz ${s.mode || ''}\n${s.country || ''}${s.st === 'N' ? ' — NOUVEAU DXCC' : s.bst === 'N' ? ' — nouvelle bande' : s.st === 'W' ? ' — pas encore confirmé' : ''}\nDX de ${s.de} à ${s.time}Z : ${s.comment}\nClic : infos · double-clic : Ajout de QSO`;
   // QO-100 : spots du DX-Cluster (montante, ou descendante 10 489 convertie) + skimmer QO-100 de OK1CDJ, relu toutes les 30 s
@@ -2822,7 +2825,7 @@ async function winBandMap() {
     const r = bandRow(band); if (!r) { box.replaceChildren(el('div', { class: 'hint', style: 'padding:10px' }, 'Bande inconnue.')); return; }
     const lo = +r[1], hi = +r[2], now = Date.now(), q = curQrg();
     // le dernier spot de chaque indicatif dans la bande et l'âge choisi
-    const m = new Map(); for (const s0 of band === 'QO100' ? [...qoSpots, ...spots] : spots) { const s = band === 'QO100' && s0.qrg > 10000000 ? { ...s0, qrg: qoUp(s0.qrg) } : s0; if (s.qrg >= lo && s.qrg <= hi && now - (s.at || now) <= maxAge * 60e3) m.set(s.call, s); }
+    const m = new Map(); for (const s0 of band === 'QO100' ? [...qoSpots, ...spots] : spots) { const s = band === 'QO100' && s0.qrg > 10000000 ? { ...s0, qrg: qoUp(s0.qrg) } : s0; if (s.qrg >= lo && s.qrg <= hi && now - (s.at || now) <= maxAge * 60e3 && geo.ok(s)) m.set(s.call, s); }
     const list = [...m.values()].sort((x, y) => x.qrg - y.qrg);
     const TOP = 12, H = Math.max(200, Math.round((hi - lo) * ppk)) + TOP * 2, yOf = (f) => TOP + (f - lo) * ppk, X0 = 62, LBL = 92, LH = 15;
     // étiquettes : à la hauteur de leur fréquence, poussées vers le bas si elles se chevauchent (trait de rappel)
@@ -2845,13 +2848,13 @@ async function winBandMap() {
     const keep = box.scrollTop; box.replaceChildren(svg);
     const w = wins.get(id); if (w) w.setTitle(`${String(q.toFixed ? q.toFixed(2) : q).replace('.', ',')} DXCC — Carte de bande ${band === 'QO100' ? 'QO-100' : band}`);
     if (scroll) box.scrollTop = Math.max(0, (q >= lo && q <= hi ? yOf(q) : TOP) - box.clientHeight / 3); else box.scrollTop = keep;
-    st.textContent = `${list.length} spot${list.length > 1 ? 's' : ''} sur ${band === 'QO100' ? 'QO-100 (' + TR_('montante') + ' 2400,000–2400,500 MHz, DX-Cluster + skimmer OK1CDJ)' : band} (${maxAge} min)`;
+    st.textContent = `${list.length} spot${list.length > 1 ? 's' : ''} sur ${band === 'QO100' ? 'QO-100 (' + TR_('montante') + ' 2400,000–2400,500 MHz, DX-Cluster + skimmer OK1CDJ)' : band} (${maxAge} min)${geo.on() ? ' — 🌍 ' + TR_('filtré') : ''}`;
   }
   const zoom = (k) => { const r = bandRow(band); if (!r) return; const center = (box.scrollTop + box.clientHeight / 2 - 12) / ppk + +r[1];
     ppk = Math.min(40, Math.max(0.02, ppk * k)); store.set('bmZoom.' + band, ppk); draw(false); box.scrollTop = Math.max(0, (center - r[1]) * ppk + 12 - box.clientHeight / 2); };
   makeWin(id, 'Carte de bande', el('div', { class: 'bmwin' }, el('div', { class: 'bmbands' }, ...btns, bCat),
     el('div', { class: 'bmtools' }, el('button', { title: 'Zoom avant', 'aria-label': 'Zoom avant', onclick: () => zoom(1.5) }, '🔍+'), el('button', { title: 'Zoom arrière', 'aria-label': 'Zoom arrière', onclick: () => zoom(1 / 1.5) }, '🔍−'), age,
-      el('button', { title: 'Paramètres du DX-Cluster', onclick: () => winClusterConf() }, '⚙')), box, st), { w: 330, h: Math.min(760, $('#desk').clientHeight - 20), x: Math.max(0, $('#desk').clientWidth - 350), y: 4 });
+      bGeo, el('button', { title: 'Paramètres du DX-Cluster', onclick: () => winClusterConf() }, '⚙')), geoBox, box, st), { w: 330, h: Math.min(760, $('#desk').clientHeight - 20), x: Math.max(0, $('#desk').clientWidth - 350), y: 4 });
   { let rt = null; new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => draw(false), 80); }).observe(box); }
   box.addEventListener('wheel', (e) => { if (e.ctrlKey) { e.preventDefault(); zoom(e.deltaY < 0 ? 1.25 : 0.8); } }, { passive: false });
   const sub = (ev, d) => { if (ev === 'spot') { spots.push(d); if (spots.length > 3000) spots.splice(0, spots.length - 3000); if (d.band === band || (bandRow(band) && qoUp(d.qrg) >= bandRow(band)[1] && qoUp(d.qrg) <= bandRow(band)[2])) draw(false); } };
@@ -3024,6 +3027,32 @@ async function winOlJournal(carnet) {
   all.addEventListener('change', load); await load();
 }
 function clusterUnsub(f) { clusterSubs.delete(f); if (!clusterSubs.size && clusterES) { clusterES.close(); clusterES = null; } }
+// Swisslog 7 : filtres à jokers (* = n'importe quoi, ? = un caractère), plusieurs motifs séparés par des virgules, « ! » devant un motif = exclure
+const wildRe = (x) => new RegExp('^' + x.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$', 'i');
+function wildOk(pat, test) { const parts = String(pat || '').split(/[,;]/).map((x) => x.trim()).filter(Boolean); if (!parts.length) return true;
+  const inc = parts.filter((x) => x[0] !== '!'), exc = parts.filter((x) => x[0] === '!').map((x) => x.slice(1).trim()).filter(Boolean);
+  return (!inc.length || inc.some(test)) && !exc.some(test); }
+// sans joker : 'pre' = commence par, 'eq' = égal, 'in' = contient ; nombres : aussi un intervalle « 14000-14100 »
+const wTxt = (v, how) => (x) => { const t = String(v ?? '').toUpperCase(), p = x.toUpperCase(); if (/[*?]/.test(p)) return wildRe(p).test(t); return how === 'pre' ? t.startsWith(p) : how === 'eq' ? t === p : t.includes(p); };
+const wNum = (v, how) => (x) => { const m = x.match(/^(\d+(?:[.,]\d+)?)\s*-\s*(\d+(?:[.,]\d+)?)$/); if (m) { const n = +v, a = +m[1].replace(',', '.'), b = +m[2].replace(',', '.'); return n >= Math.min(a, b) && n <= Math.max(a, b); } return wTxt(v, how)(x); };
+// filtres DXCC / continent / zone CQ de Swisslog 7 (fenêtre Messages DX et Carte de bande), gardés par fenêtre
+const GEO_CONTS = ['AF', 'AN', 'AS', 'EU', 'NA', 'OC', 'SA'];
+function geoFilter(key, onChange) {
+  const g = { dxcc: '', cont: [], cqz: '', ...store.get(key, {}) }; if (!Array.isArray(g.cont)) g.cont = [];
+  const save = () => { store.set(key, g); onChange(); };
+  const dx = el('input', { value: g.dxcc, placeholder: 'DL, F, !ON…', 'aria-label': TR_('Filtre DXCC'), title: TR_('Préfixes DXCC (DL, F, ON…) ou nom du pays ; jokers * et ? ; plusieurs séparés par des virgules ; ! devant = exclure'), style: 'width:120px' });
+  const cz = el('input', { value: g.cqz, placeholder: '14, 15-16', 'aria-label': TR_('Filtre zone CQ'), title: TR_('Zones CQ (WAZ) : 14 ou 14,15 ou 14-16 ; ! devant = exclure'), style: 'width:80px' });
+  dx.addEventListener('input', () => { g.dxcc = dx.value; save(); }); cz.addEventListener('input', () => { g.cqz = cz.value; save(); });
+  const cbs = GEO_CONTS.map((c) => el('button', { class: 'clf' + (g.cont.includes(c) ? ' on' : ''), title: TR_('Continent') + ' ' + c, onclick: (e) => { const i = g.cont.indexOf(c); if (i < 0) g.cont.push(c); else g.cont.splice(i, 1); e.currentTarget.classList.toggle('on', i < 0); save(); } }, c));
+  const clear = (quiet) => { g.dxcc = ''; g.cont = []; g.cqz = ''; dx.value = ''; cz.value = ''; cbs.forEach((b) => b.classList.remove('on')); if (quiet) store.set(key, g); else save(); };
+  const row = el('div', { class: 'clfrow' }, el('b', {}, 'DXCC :'), dx, el('b', { style: 'min-width:0' }, TR_('Continents') + ' :'), ...cbs, el('b', { style: 'min-width:0' }, TR_('Zone CQ') + ' :'), cz,
+    el('button', { class: 'clf', title: TR_('Efface les filtres DXCC, continent et zone'), onclick: () => clear() }, '✖'));
+  const on = () => !!(String(g.dxcc).trim() || g.cont.length || String(g.cqz).trim());
+  const ok = (s) => (!g.cont.length || g.cont.includes(String(s.cont || '').toUpperCase()))
+    && wildOk(g.dxcc, (x) => wTxt(s.dxcc, 'eq')(x) || (x.length > 3 && wTxt(s.country, 'in')(x)))
+    && wildOk(g.cqz, wNum(s.cqz, 'eq'));
+  return { row, ok, on, clear };
+}
 async function winCluster() {
   const id = 'cluster';
   if (wins.has(id)) return makeWin(id);
@@ -3035,13 +3064,31 @@ async function winCluster() {
   // filtres par mode et par bande (boutons) : rien de coché = tout ; « Autres » = modes absents des boutons ou inconnus
   const FMODES = ['FT8', 'FT4', 'FT2', 'SSB', 'CW', 'RTTY', 'JTTY'], fm = new Set(store.get('clModes', [])), fb = new Set(store.get('clBands', []));
   const FBANDS = (typeof BANDS !== 'undefined' && BANDS.length ? BANDS.map((b) => b[0]) : ['160m', '80m', '60m', '40m', '30m', '20m', '17m', '15m', '12m', '10m', '6m', '4m', '2m', '70cm', '13cm']);
-  const ok = (s) => (!fm.size || fm.has(FMODES.includes(s.mode) ? s.mode : '*')) && (!fb.size || fb.has(s.band));
-  const fbar = el('div', { class: 'clfilt' }), fcnt = el('span', { class: 'gmsg' });
+  // Swisslog 7 : filtre par colonne (jokers * ?), filtres DXCC / continent / zone CQ, plus récent en haut, couleurs des lignes
+  const cf = { de: '', qrg: '', call: '', cm: '', time: '', ...store.get('clColF', {}) };
+  const CFT = { de: (s) => wTxt(s.de, 'pre'), qrg: (s) => wNum(s.qrg.toFixed(2), 'pre'), call: (s) => wTxt(s.call, 'pre'), cm: (s) => wTxt(s.comment, 'in'), time: (s) => wTxt(s.time, 'pre') };
+  const cfOn = () => Object.values(cf).some((v) => String(v).trim());
+  const geo = geoFilter('clGeo', () => { draw(); if (!sk && !newTop) scrollEnd(); });
+  let newTop = store.get('clNewTop', false), colors = store.get('clColors', false); const COL = { N: '#fecaca', B: '#fed7aa', W: '#dbeafe', ...store.get('clCol', {}) };
+  const ok = (s) => (!fm.size || fm.has(FMODES.includes(s.mode) ? s.mode : '*')) && (!fb.size || fb.has(s.band)) && geo.ok(s) && Object.keys(CFT).every((k) => wildOk(cf[k], CFT[k](s)));
+  const anyF = () => fm.size || fb.size || geo.on() || cfOn();
+  const fbar = el('div', { class: 'clfilt' }), fmb = el('div', { class: 'clfilt' }), fcnt = el('span', { class: 'gmsg' });
   const drawF = () => { const tg = (set, key, v, label, tip) => el('button', { class: 'clf' + (set.has(v) ? ' on' : ''), title: tip || '', onclick: () => { set.has(v) ? set.delete(v) : set.add(v); store.set(key, [...set]); drawF(); draw(); } }, label);
     const all = (set, key, label) => el('button', { class: 'clf all' + (set.size ? '' : ' on'), title: TR_('Tout afficher'), onclick: () => { set.clear(); store.set(key, []); drawF(); draw(); } }, label);
-    fbar.replaceChildren(el('div', { class: 'clfrow' }, el('b', {}, TR_('Modes') + ' :'), all(fm, 'clModes', TR_('Tous')), ...FMODES.map((m) => tg(fm, 'clModes', m, m)), tg(fm, 'clModes', '*', TR_('Autres'), TR_('Autres modes, ou mode inconnu'))),
+    fmb.replaceChildren(el('div', { class: 'clfrow' }, el('b', {}, TR_('Modes') + ' :'), all(fm, 'clModes', TR_('Tous')), ...FMODES.map((m) => tg(fm, 'clModes', m, m)), tg(fm, 'clModes', '*', TR_('Autres'), TR_('Autres modes, ou mode inconnu'))),
       el('div', { class: 'clfrow' }, el('b', {}, TR_('Bandes') + ' :'), all(fb, 'clBands', TR_('Toutes')), ...FBANDS.map((b) => tg(fb, 'clBands', b, b.replace(/^(\d+)m$/, '$1'), b)), fcnt)); };
-  const row = (s) => el('tr', { 'data-id': s.id, class: s === cur ? 'cur' : '', title: `${s.call}${s.country ? ' — ' + s.country : ''}${s.band ? ' — ' + s.band : ''}${s.mode ? ' ' + s.mode : ''}${s.bst ? ' — sur cette bande : ' + ({ C: 'confirmé', W: 'contacté', N: 'nouvelle bande' })[s.bst] : ''}`,
+  const cNew = el('input', { type: 'checkbox', checked: newTop }), cCol = el('input', { type: 'checkbox', checked: colors });
+  cNew.addEventListener('change', () => { newTop = cNew.checked; store.set('clNewTop', newTop); draw(); scrollEnd(); });
+  cCol.addEventListener('change', () => { colors = cCol.checked; store.set('clColors', colors); colBox.style.display = colors ? '' : 'none'; draw(); });
+  const cpick = (k, tip) => { const i = el('input', { type: 'color', value: COL[k], title: TR_(tip), 'aria-label': TR_(tip), style: 'width:30px;height:20px;padding:0' }); i.addEventListener('input', () => { COL[k] = i.value; store.set('clCol', COL); if (colors) draw(); }); return el('span', { class: 'olr', style: 'gap:2px' }, i, el('span', { style: 'font-size:12px' }, TR_(tip))); };
+  const colBox = el('span', { class: 'clfrow', style: colors ? '' : 'display:none' }, cpick('N', 'Nouveau DXCC'), cpick('B', 'Nouvelle bande'), cpick('W', 'Pas encore confirmé'));
+  const optRow = el('div', { class: 'clfrow' }, el('b', {}, TR_('Options') + ' :'), el('label', { class: 'chk', title: TR_('Le dernier message DX est en haut de la liste') }, cNew, ' ' + TR_('Plus récent en haut')), el('label', { class: 'chk', title: TR_('Colore toute la ligne selon l’état DXCC du spot') }, cCol, ' ' + TR_('Couleurs')), colBox,
+    el('button', { class: 'clf', title: TR_('Efface tous les filtres (modes, bandes, colonnes, DXCC, continent, zone)'), onclick: () => { fm.clear(); fb.clear(); store.set('clModes', []); store.set('clBands', []); for (const k of Object.keys(cf)) { cf[k] = ''; if (cfIn[k]) cfIn[k].value = ''; } store.set('clColF', cf); geo.clear(true); drawF(); draw(); } }, '✖ ' + TR_('Tous les filtres')));
+  fbar.append(fmb, geo.row, optRow);
+  const cfIn = {}, CFI = (k, ph) => { const i = (cfIn[k] = el('input', { value: cf[k], placeholder: ph || '*', 'aria-label': TR_('Filtre de la colonne'), title: TR_('Filtre de la colonne : jokers * et ? ; plusieurs motifs séparés par des virgules ; ! devant = exclure'), class: 'clcf' }));
+    i.addEventListener('input', () => { cf[k] = i.value; store.set('clColF', cf); draw(); }); return el('th', {}, i); };
+  const rowCls = (s) => (s.st === 'N' ? 'N' : s.bst === 'N' ? 'B' : s.st === 'W' || s.bst === 'W' ? 'W' : '');
+  const row = (s) => el('tr', { 'data-id': s.id, class: s === cur ? 'cur' : '', style: colors && rowCls(s) ? `background:${COL[rowCls(s)]}` : '', title: `${s.call}${s.country ? ' — ' + s.country : ''}${s.band ? ' — ' + s.band : ''}${s.mode ? ' ' + s.mode : ''}${s.bst ? ' — sur cette bande : ' + ({ C: 'confirmé', W: 'contacté', N: 'nouvelle bande' })[s.bst] : ''}`,
     onclick: () => { cur = s; draw(); if (wins.has('quickinfo') && typeof followCall === 'function') followCall(s.call); },
     ondblclick: () => clusterToQso(s) },
     el('td', {}, s.de), el('td', { class: 'n' }, s.qrg.toFixed(2)), el('td', { class: 'dxc' }, s.call), el('td', { class: 'cm' }, ...xActBadges(s), s.comment), el('td', {}, s.time),
@@ -3049,22 +3096,24 @@ async function winCluster() {
     el('td', { class: 'fl dx' + (s.st || ''), title: DXT[s.st] || s.dxcc || '' }, s.st === 'C' ? 'C' : s.st === 'W' ? 'W' : ''));
   // tri en cliquant sur un titre : croissant, décroissant, puis ordre d'arrivée
   const SK = { de: (s) => s.de, qrg: (s) => s.qrg, call: (s) => s.call, mode: (s) => (s.mode || '~') + ' ' + String(Math.round(s.qrg)).padStart(8, '0'), time: (s) => s.time + String(s.id).padStart(9, '0') };
-  const view = () => { const l = fm.size || fb.size ? spots.filter(ok) : spots; if (!sk) return l; const f = SK[sk]; return [...l].sort((x, y) => { const a = f(x), b = f(y); return (a < b ? -1 : a > b ? 1 : x.id - y.id) * sd; }); };
+  const view = () => { const l = anyF() ? spots.filter(ok) : spots; if (!sk) return newTop ? [...l].reverse() : l; const f = SK[sk]; return [...l].sort((x, y) => { const a = f(x), b = f(y); return (a < b ? -1 : a > b ? 1 : x.id - y.id) * sd; }); };
   const ths = {};
   const head = () => { for (const [k, t] of Object.entries(ths)) t.querySelector('i').textContent = sk === k ? (sd > 0 ? ' △' : ' ▽') : ''; };
   const sortBy = (k) => { if (sk !== k) { sk = k; sd = 1; } else if (sd > 0) sd = -1; else sk = null; store.set('clSort', sk); store.set('clDir', sd); head(); draw(); };
   const TH = (k, t, tip) => (ths[k] = el('th', { class: 'clsort', title: tip || 'Trier par ' + t + ' (croissant, décroissant, ordre d\'arrivée)', onclick: () => sortBy(k) }, t, el('i')));
-  const showN = () => { fcnt.textContent = fm.size || fb.size ? `${spots.filter(ok).length} / ${spots.length} spots` : ''; };
+  const showN = () => { fcnt.textContent = anyF() ? `${spots.filter(ok).length} / ${spots.length} spots` : ''; };
   const draw = () => { tb.replaceChildren(...view().map(row)); showN(); };
   const add = (s) => { spots.push(s); const mx = conf.maxRows || 300; if (spots.length > mx) spots.splice(0, spots.length - mx); };
-  const scrollEnd = () => { const g = tb.closest('.clgrid'); if (g) g.scrollTop = g.scrollHeight; };
+  const scrollEnd = () => { const g = tb.closest('.clgrid'); if (g) g.scrollTop = newTop && !sk ? 0 : g.scrollHeight; };
   const sub = (ev, d) => {
     if (ev === 'state') { st.textContent = d; return; }
     if (ev !== 'spot') return;
     if (qo) { if (clSaved) { clSaved.push(d); const mx = conf.maxRows || 300; if (clSaved.length > mx) clSaved.splice(0, clSaved.length - mx); } return; }
     if (paused) { queue.push(d); st.textContent = `En pause — ${queue.length} message(s) en attente`; return; }
-    const g = tb.closest('.clgrid'), atEnd = !sk && (!g || g.scrollTop + g.clientHeight >= g.scrollHeight - 30);
-    add(d); if (sk) { draw(); } else { if (ok(d)) tb.append(row(d)); const first = spots.length ? spots[0].id : 0; while (tb.firstChild && +tb.firstChild.dataset.id < first) tb.firstChild.remove(); showN(); }
+    const g = tb.closest('.clgrid'), atEnd = !sk && (!g || (newTop ? g.scrollTop < 30 : g.scrollTop + g.clientHeight >= g.scrollHeight - 30));
+    add(d); if (sk) { draw(); } else { const first = spots.length ? spots[0].id : 0;
+      if (newTop) { if (ok(d)) tb.prepend(row(d)); while (tb.lastChild && +tb.lastChild.dataset.id < first) tb.lastChild.remove(); }
+      else { if (ok(d)) tb.append(row(d)); while (tb.firstChild && +tb.firstChild.dataset.id < first) tb.firstChild.remove(); } showN(); }
     if (!mute && d.st === 'N' && ok(d)) beep(); if (atEnd) scrollEnd();
   };
   const bPause = el('button', { title: 'Pause / reprise de l\'affichage', class: 'clpause', onclick: () => { paused = !paused; bPause.classList.toggle('on', paused); if (!paused) { queue.forEach(add); queue = []; draw(); scrollEnd(); st.textContent = ''; } } }, '❚❚');
@@ -3084,7 +3133,8 @@ async function winCluster() {
       el('button', { title: 'Fenêtre de contrôle Telnet', onclick: () => winTelnet() }, '🖥'),
       el('button', { title: 'Efface la liste', onclick: () => { spots = []; if (qo) clSaved = []; draw(); } }, '🧹'),
       el('button', { title: 'Ajout de QSO avec le spot sélectionné', onclick: () => cur && clusterToQso(cur) }, '➕ QSO'), bPause, bMute, bQo, st), fbar,
-    el('div', { class: 'clgrid swgrid' }, el('table', {}, el('colgroup', {}, ...[92, 90, 100, 0, 44, 20, 20, 20].map((w) => el('col', { style: w ? `width:${w}px` : '' }))), el('thead', {}, el('tr', {}, TH('de', 'DX de'), TH('qrg', 'QRG'), TH('call', 'Station DX'), TH('mode', 'Commentaires', 'Trier par mode (FT8, CW…) puis QRG — croissant, décroissant, ordre d\'arrivée'), TH('time', 'Heure'), ...['LoTW', 'eQSL', 'DXCC'].map((t) => el('th', { class: 'vt' }, el('span', {}, t))))), tb)),
+    el('div', { class: 'clgrid swgrid' }, el('table', {}, el('colgroup', {}, ...[92, 90, 100, 0, 44, 20, 20, 20].map((w) => el('col', { style: w ? `width:${w}px` : '' }))), el('thead', {}, el('tr', {}, TH('de', 'DX de'), TH('qrg', 'QRG'), TH('call', 'Station DX'), TH('mode', 'Commentaires', 'Trier par mode (FT8, CW…) puis QRG — croissant, décroissant, ordre d\'arrivée'), TH('time', 'Heure'), ...['LoTW', 'eQSL', 'DXCC'].map((t) => el('th', { class: 'vt' }, el('span', {}, t)))),
+      el('tr', { class: 'clcfrow' }, CFI('de'), CFI('qrg', '14*'), CFI('call', 'DL*'), CFI('cm', '*FT8*'), CFI('time'), el('th'), el('th'), el('th'))), tb)),
     el('div', { class: 'cllegend' }, el('span', { class: 'fl l' }, 'L'), ' utilisateur LoTW  ', el('span', { class: 'fl e' }, 'E'), ' membre eQSL AG  ', el('span', { class: 'fl dxC' }, 'C'), ' DXCC confirmé  ', el('span', { class: 'fl dxW' }, 'W'), ' contacté  ', el('span', { class: 'fl dxN' }, '\u00a0\u00a0'), ' nouveau DXCC')),
     { w: 760, h: Math.min(820, $('#desk').clientHeight - 20), x: 40, y: 6 });
   head(); drawF();
@@ -8087,7 +8137,7 @@ function winHelp(anchor) {
 }
 // Aide › Nouveautés dans Version 5.xxx : « Nouvelles et historique » de SWISSLOG pour Windows, lues chaque jour sur swisslogforwindows.com par le VPS.
 // Les versions plus récentes que celle reproduite (base) sont signalées « à ajouter au log web » ; « Marquer comme reproduite » avance la base.
-let SWV = { base: '5.118' };
+let SWV = { base: '7.0.0' };
 const swvLoad = async (refresh) => { try { SWV = await api('/api/swisslog-releases' + (refresh ? '?refresh=1' : '')); } catch (_) {} return SWV; };
 setTimeout(async () => { const s = await swvLoad(); if (s.newer && s.newer.length && store.get('swvSeen', '') !== s.newer[0].version) { store.set('swvSeen', s.newer[0].version);
   const st = $('#st-right'); if (st) st.textContent = `Nouvelle version de SWISSLOG : ${s.newer[0].version} (Aide › Nouveautés)`; alertWin(`SWISSLOG pour Windows ${s.newer[0].version} est publié (${s.newer[0].date}).\nVoir Aide › Nouveautés dans Version… pour la liste des nouveautés à ajouter au log web.`); } }, 4000);
@@ -8111,7 +8161,7 @@ async function winSwNews() {
       el('span', { class: 'hint', style: 'flex-basis:100%' }, A.running ? 'Mise à jour en cours…' : last),
       el('button', { disabled: A.running, onclick: async () => { drawAuto(await jpost('/api/autoupdate', {})); const t = setInterval(async () => { const B = await api('/api/autoupdate').catch(() => null); if (B && !B.running) { clearInterval(t); drawAuto(B); } }, 3000); } }, '⟳ Mettre à jour les données maintenant')); };
   drawAuto();
-  makeWin(id, 'Aide Swisslog pour Windows version 5 — Nouvelles et historique', el('div', { class: 'swnw' }, box, auto, msg,
+  makeWin(id, 'Aide Swisslog pour Windows version 7 — Nouvelles et historique', el('div', { class: 'swnw' }, box, auto, msg,
     el('div', { class: 'wbtns' }, el('button', { onclick: async () => { msg.textContent = 'Lecture de swisslogforwindows.com…'; await swvLoad(true); draw(); } }, '⟳ Vérifier maintenant'),
       el('button', { onclick: () => window.open(SWV.url || 'https://swisslogforwindows.com/releasenotes.html', '_blank', 'noopener') }, '🌐 Page du site'),
       el('button', { title: 'Quand les nouveautés d’une version ont été ajoutées au log web', onclick: async () => { const v = SWV.latest && SWV.latest.version; if (!v) return; SWV = await jpost('/api/swisslog-releases', { base: v }, 'PUT'); draw(); } }, '✔ Marquer la dernière version comme reproduite'),
@@ -8119,6 +8169,18 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.67'),
+    el('ul', {}, el('li', {}, 'Nouveautés de Swisslog 7 (7.0.0) : fenêtre Messages DX DXCluster — filtre sous chaque colonne (DX de, QRG, Station DX, Commentaires, Heure) avec jokers * et ?, plusieurs motifs séparés par des virgules, « ! » devant pour exclure ; filtres DXCC (préfixe ou nom du pays), continents et zones CQ ; option « Plus récent en haut » ; option « Couleurs » (ligne colorée : nouveau DXCC, nouvelle bande, pas encore confirmé, couleurs au choix) ; bouton « Tous les filtres » pour tout effacer.'),
+      el('li', {}, 'Carte de bande : bouton 🌍 — filtres DXCC, continents et zones CQ, comme dans Swisslog 7.'),
+      el('li', {}, 'Modes PAC, PAC2, PAC3 et PAC4 (PACTOR s’appelle maintenant PAC, comme dans Swisslog 7 ; export ADIF MODE=PAC + SUBMODE). Les listes de modes sont triées par ordre alphabétique.'),
+      el('li', {}, 'ADIF : REGION, SUB-REGION et DARC_DOK sont lus à l’import (dans Région / S-Région) ; le DOK des stations DL est exporté en DARC_DOK.'),
+      el('li', {}, 'France (F, TK) : la région est remplie toute seule à partir du numéro de département (statistique DDFM), comme dans Swisslog 7.'),
+      el('li', {}, 'Nouveau dossier de recherches « QTH-Locator » (grilles confirmées par QSL, LoTW, eQSL, grilles contactées pas confirmées), livré avec Swisslog 7.'),
+      el('li', {}, 'Langue catalane (Options › Langue › Catalan) : menus et page de connexion en catalan ; les fenêtres pas encore traduites sont en espagnol.'),
+      el('li', {}, 'Aide › Nouveautés : suit maintenant Swisslog 7 (versions à trois chiffres, ex. 7.0.0).'),
+      el('li', {}, 'Le log en ligne répond aussi à l’adresse swisslogweb.org (HTTPS), en plus de swisslog.on6dp.be.')),
+    el('h3', {}, 'Version 4.66'),
+    el('ul', {}, el('li', {}, 'Page de connexion : logo de Swisslog 7 marqué « Web ».'), el('li', {}, 'Outil tools/charger-swisslog.js : recharge les statistiques (Swlstat.mdb) et la table des pays (Swlctry.mdb) de Swisslog 7 dans le log en ligne.')),
     el('h3', {}, 'Version 4.65'),
     el('ul', {}, el('li', {}, 'Affiche › Carte azimutale (direction depuis mon locator) : carte centrée sur le QRA locator du carnet, avec la direction (chemin court et long) et la distance vers la station de la fenêtre Ajout de QSOs, un indicatif ou un locator tapé, ou un clic sur la carte. Le cap du rotor 1 est dessiné en rouge ; « Tourner le rotor » l’envoie vers la station.'),
       el('li', {}, 'Rotors : tous les protocoles courants — Yaesu GS-232A et GS-232B, Hy-Gain DCU-1 (RotorEZ, Green Heron RT-21, SARTek), SPID Rot1Prog et Rot2Prog (RAU, RAK, RAS, MD-01/02/03, SPX), Prosistel C/D, EasyComm II, M2 RC2800 / OR2800PDC ; en réseau (application PC) : Hamlib rotctld, PstRotator et N1MM Rotor. Le protocole est choisi automatiquement selon l’interface, ou à la main (Options › Interface Rotor › Rotor 1 › Protocole) ; bouton « Tester » pour lire la position.')),
@@ -9092,11 +9154,11 @@ function winZero() {
 // Options › Langue : « Sélectionne la langue » (le log web est en français ; le choix est gardé pour les traductions à venir)
 function winLang() {
   const id = 'lang'; if (wins.has(id)) return makeWin(id);
-  const L = ['Allemand', 'Anglais', 'Espagnol', 'Français', 'Italien', 'Néerlandais', 'Portugais'], CODE = { Allemand: 'de', Anglais: 'en', Espagnol: 'es', Français: 'fr', Italien: 'it', Néerlandais: 'nl', Portugais: 'pt' };
+  const L = ['Allemand', 'Anglais', 'Catalan', 'Espagnol', 'Français', 'Italien', 'Néerlandais', 'Portugais'], CODE = { Allemand: 'de', Anglais: 'en', Catalan: 'ca', Espagnol: 'es', Français: 'fr', Italien: 'it', Néerlandais: 'nl', Portugais: 'pt' };
   let cur = Object.keys(CODE).find((k) => CODE[k] === langCode()) || 'Français';
   const msg = el('p', { class: 'hint' }), list = el('div', { class: 'ctlist langlist', role: 'listbox', 'aria-label': 'Langue' });
   const draw = () => { list.replaceChildren(...L.map((l) => el('div', { class: 'cti' + (l === cur ? ' on' : ''), role: 'option', tabindex: 0, 'aria-selected': l === cur, onclick: () => { cur = l; draw(); }, ondblclick: ok }, l)));
-    msg.textContent = cur === 'Français' ? '' : TR_('Quelques textes (aide, nouveautés) restent en français.'); };
+    msg.textContent = cur === 'Français' ? '' : TR_('Quelques textes (aide, nouveautés) restent en français.') + (cur === 'Catalan' ? ' ' + TR_('Catalan : les textes pas encore traduits sont en espagnol.') : ''); };
   function ok() { const c = CODE[cur]; closeWin(id); if (c !== langCode()) { setLang(c); if (pref('saveOnQuit')) saveDesk(); location.reload(); } }
   makeWin(id, 'Sélectionne la langue', el('div', { class: 'langwin' }, list, el('div', { class: 'langb' }, el('button', { class: 'ok', onclick: ok }, 'OK'), el('button', { onclick: () => closeWin(id) }, 'Annuler')), msg), { w: 380, x: 400, y: 120 });
   draw();

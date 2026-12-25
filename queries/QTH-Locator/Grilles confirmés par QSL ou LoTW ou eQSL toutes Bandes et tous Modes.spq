@@ -1,0 +1,160 @@
+object TspqPowerQuery
+  Page.FooterFont.Color = clBlack
+  Page.FooterFont.Height = -17
+  Page.FooterFont.Name = 'Arial'
+  Page.FooterFont.Style = []
+  Page.HeaderFont.Color = clBlack
+  Page.HeaderFont.Height = -23
+  Page.HeaderFont.Name = 'Arial'
+  Page.HeaderFont.Style = [fsBold]
+  Page.MarginBottom = 0.01
+  Page.MarginLeft = 0.01
+  Page.MarginRight = 0.01
+  Page.MarginTop = 0.01
+  Page.PageHeight = 11.0
+  Page.PageWidth = 8.5
+  Page.RecordFont.Color = clBlack
+  Page.RecordFont.Height = -17
+  Page.RecordFont.Name = 'Arial'
+  Page.RecordFont.Style = []
+  Page.TitleFont.Color = clBlack
+  Page.TitleFont.Height = -30
+  Page.TitleFont.Name = 'Arial'
+  Page.TitleFont.Style = [fsBold]
+  Version = '4.0 rev E2'
+  DateOrder = 1
+  DateSeparator = '/'
+  DecimalSeparator = ','
+  object TspqQuery
+    QueryName = 'Step 1'
+    QueryType = spqSelect
+    object TspqQueryTable
+      TableAlias = 'Qso'
+      TableName = 'Qso'
+      Left = 353
+      Top = 2
+      Width = 177
+    end
+    object TspqQueryTable
+      TableAlias = 'INF_GRIDS'
+      TableName = 'INF_GRIDS'
+      Left = 151
+      Top = 9
+      Width = 136
+    end
+    object TspqJoin
+      LeftTableAlias = 'Qso'
+      RightTableAlias = 'INF_GRIDS'
+      JoinType = spqJoinInner
+      Sequence = 0
+      object TspqJoinField
+        LeftFieldAlias = 'QTHLocator4'
+        RightFieldAlias = 'GRID'
+        JoinOper = spqJoinEqual
+      end
+    end
+    object TspqQueryValue
+      ValueAlias = 'Call'
+      TableAlias = 'Qso'
+      Expression = 'Call'
+      Show = spqShowFirst
+      DataType = ftWideString
+      Width = 15
+      Position = 1
+    end
+    object TspqQueryValue
+      ValueAlias = 'Custom'
+      Expression = 'Qso.QSLR = 1 or Qso.LOTW_RECEIVED = 1 or Qso.eQSL_RECEIVED = 1'
+      Show = spqHide
+      DataType = ftString
+      Width = 25
+      Position = 9
+      object TspqQueryFilter
+        Position = 1
+        Operator = spqFilterGT
+        Filter = '1|'
+      end
+    end
+    object TspqQueryValue
+      ValueAlias = 'QSOTime'
+      TableAlias = 'Qso'
+      Expression = 'QSOTime'
+      Show = spqShowFirst
+      Format = 'hh:mm'
+      DataType = ftDateTime
+      Width = 0
+      Alignment = taRightJustify
+      Position = 3
+    end
+    object TspqQueryValue
+      ValueAlias = 'QSODate'
+      TableAlias = 'Qso'
+      Expression = 'QSODate'
+      Show = spqShowFirst
+      Format = 'ddddd'
+      DataType = ftDateTime
+      Width = 0
+      Position = 2
+    end
+    object TspqQueryValue
+      ValueAlias = 'QSLR'
+      TableAlias = 'Qso'
+      Expression = 'QSLR'
+      Show = spqShowFirst
+      DataType = ftSmallint
+      Width = 0
+      Alignment = taRightJustify
+      Position = 6
+    end
+    object TspqQueryValue
+      ValueAlias = 'LOTW_RECEIVED'
+      TableAlias = 'Qso'
+      Expression = 'LOTW_RECEIVED'
+      Show = spqShowFirst
+      DataType = ftSmallint
+      Width = 0
+      Alignment = taRightJustify
+      Position = 7
+    end
+    object TspqQueryValue
+      ValueAlias = 'Band'
+      TableAlias = 'Qso'
+      Expression = 'Band'
+      Show = spqShowFirst
+      DataType = ftWideString
+      Width = 10
+      Alignment = taRightJustify
+      Position = 4
+    end
+    object TspqQueryValue
+      ValueAlias = 'Mode'
+      TableAlias = 'Qso'
+      Expression = 'Mode'
+      Show = spqShowFirst
+      DataType = ftWideString
+      Width = 10
+      Position = 5
+    end
+    object TspqQueryValue
+      ValueAlias = 'GRID'
+      TableAlias = 'INF_GRIDS'
+      Expression = 'GRID'
+      Show = spqShowGroup
+      Sort = spqSortAscending
+      DataType = ftString
+      Width = 4
+      Alignment = taRightJustify
+      Position = 0
+    end
+    object TspqQueryValue
+      ValueAlias = 'eQSL_RECEIVED'
+      TableAlias = 'Qso'
+      Expression = 'eQSL_RECEIVED'
+      Show = spqShowFirst
+      DataType = ftSmallint
+      Width = 0
+      Alignment = taRightJustify
+      Position = 8
+    end
+  end
+end

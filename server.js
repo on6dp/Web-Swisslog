@@ -25,10 +25,11 @@ const { dxccOf } = require('./lib/clublog-api');
 const { SwUpdates } = require('./lib/swupdates');
 const { QslSync } = require('./lib/qslsync');
 const REFD = require('./lib/refdata'), XOTA = require('./lib/xota');
-const { I18N, LANGS, LANG_IX } = require('./public/i18n.js');
+const { I18N, LANGS, LANG_IX, trIx } = require('./public/i18n.js');
+try { const { I18N_CA } = require('./public/i18n-ca.js'); for (const [k, v] of Object.entries(I18N_CA)) if (I18N[k]) I18N[k][6] = v; } catch (_) {}
 // langue choisie (cookie « lang ») : page de connexion et messages
 const reqLang = (req) => { const m = String(req.headers.cookie || '').match(/(?:^|;\s*)lang=([a-z]{2})/); return m && LANG_IX[m[1]] !== undefined ? m[1] : 'fr'; };
-const tr = (lang, s) => (lang === 'fr' ? s : ((I18N[s] || [])[LANG_IX[lang]] || s));
+const tr = (lang, s) => (lang === 'fr' ? s : (trIx(I18N[s], LANG_IX[lang]) || s));
 const pivot = require('./lib/pivot');
 const { Auth, checkHash } = require('./lib/auth');
 const { Tenants } = require('./lib/tenants');
@@ -42,7 +43,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '4.66'; // à augmenter à chaque mise à jour publiée
+const VERSION = '4.67'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-25'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -88,7 +89,7 @@ const BANDS = [['160m',1810,2000,1],['80m',3500,4000,2],['60m',5351,5367,32],['4
   ['20m',14000,14350,5],['17m',18068,18168,6],['15m',21000,21450,7],['12m',24890,24990,8],['10m',28000,29700,9],
   ['6m',50000,54000,10],['4m',69900,70200,30],['2m',144000,148000,11],['70cm',430000,450000,12],['13cm',2400000,2400500,33]];
 // modes par défaut = table MODES de Swisslog (ON6DP) : [mode, RST envoyé, RST reçu, ID] ; JTTY ajouté (JTDX-ON)
-const DEFAULT_MODES = [["AM", "59", "59", 1], ["ATV", "59", "59", 2], ["CW", "599", "599", 3], ["FM", "59", "59", 4], ["FAX", "599", "599", 5], ["PACKET", "599", "599", 6], ["PACTOR", "599", "599", 7], ["RTTY", "599", "599", 8], ["SSB", "59", "59", 9], ["SSTV", "595", "595", 10], ["AMTORFEC", "599", "599", 11], ["PSK31", "599", "599", 12], ["MT63", "599", "599", 13], ["HELL", "599", "599", 14], ["OLIVIA", "599", "599", 15], ["PSK63", "599", "599", 16], ["MFSK", "599", "599", 17], ["PSK125", "599", "599", 18], ["ROS", "599", "599", 19], ["PSK250", "599", "599", 20], ["PSK500", "599", "599", 21], ["QPSK31", "599", "599", 22], ["QPSK63", "599", "599", 23], ["QPSK125", "599", "599", 24], ["QPSK250", "599", "599", 25], ["QPSK500", "599", "599", 26], ["FT8", "-10", "-10", 28], ["FT8CALL", "-10", "-10", 29], ["FT2", "-10", "-10", 30], ["DOMINO", "599", "599", 104], ["FSK31", "599", "599", 105], ["FSK441", "599", "599", 106], ["HFSK", "599", "599", 109], ["JT4", "-10", "-10", 111], ["JT65", "-10", "-10", 112], ["JT6M", "-10", "-10", 113], ["JT9", "-10", "-10", 114], ["MFSK16", "599", "599", 115], ["MFSK8", "599", "599", 116], ["PSK10", "599", "599", 122], ["PSK2K", "599", "599", 124], ["RTTYM", "599", "599", 135], ["THOR", "599", "599", 136], ["THRBX", "599", "599", 137], ["WSPR", "-10", "-10", 140], ["FSQCALL", "599", "599", 141], ["IFKP", "599", "599", 142], ["8PSK", "599", "599", 143], ["PSKR", "599", "599", 144], ["SIM31", "599", "599", 145], ["SIM63", "599", "599", 146], ["ARDOP", "599", "599", 147], ["DIGITALVOICE", "59", "59", 148], ["DSTAR", "59", "59", 149], ["JT44", "-10", "-10", 150], ["MSK144", "-10", "-10", 151], ["QRA64", "-10", "-10", 152], ["V4", "599", "599", 153], ["T10", "-10", "-10", 154], ["PSK1000", "599", "599", 155], ["PSKAM10", "599", "599", 156], ["PSKAM31", "599", "599", 157], ["PSKAM50", "599", "599", 158], ["MFSK4", "599", "599", 159], ["MFSK11", "599", "599", 160], ["MFSK22", "599", "599", 161], ["MFSK31", "599", "599", 162], ["MFSK32", "599", "599", 163], ["MFSK64", "599", "599", 164], ["MFSK128", "599", "599", 165], ["FMHELL", "599", "599", 166], ["FSKHELL", "599", "599", 167], ["HELL80", "599", "599", 168], ["PSKHELL", "599", "599", 169], ["C4FM", "59", "59", 170], ["JS8", "-10", "-10", 171], ["FT4", "-10", "-10", 172], ["FST4", "-10", "-10", 173], ["Q65", "-10", "-10", 174], ["FST4W", "-10", "-10", 175], ["JTMS", "-10", "-10", 176], ["DMR", "59", "59", 177], ["VARA HF", "599", "599", 178], ["VARA SATELLITE", "599", "599", 179], ["VARA FM 1200", "599", "599", 180], ["VARA FM 9600", "599", "599", 181], ["FREEDV", "59", "59", 182], ["M17", "59", "59", 183], ["FSKH105", "599", "599", 184], ["FSKH245", "599", "599", 185], ["HELLX5", "599", "599", 186], ["HELLX9", "599", "599", 187], ["RIBBIT_PIX", "599", "599", 188], ["RIBBIT_SMS", "599", "599", 189], ["JTTY", "599", "599", 190]];
+const DEFAULT_MODES = [["AM", "59", "59", 1], ["ATV", "59", "59", 2], ["CW", "599", "599", 3], ["FM", "59", "59", 4], ["FAX", "599", "599", 5], ["PACKET", "599", "599", 6], ["PAC", "599", "599", 7], ["PAC2", "599", "599", 7], ["PAC3", "599", "599", 7], ["PAC4", "599", "599", 7], ["RTTY", "599", "599", 8], ["SSB", "59", "59", 9], ["SSTV", "595", "595", 10], ["AMTORFEC", "599", "599", 11], ["PSK31", "599", "599", 12], ["MT63", "599", "599", 13], ["HELL", "599", "599", 14], ["OLIVIA", "599", "599", 15], ["PSK63", "599", "599", 16], ["MFSK", "599", "599", 17], ["PSK125", "599", "599", 18], ["ROS", "599", "599", 19], ["PSK250", "599", "599", 20], ["PSK500", "599", "599", 21], ["QPSK31", "599", "599", 22], ["QPSK63", "599", "599", 23], ["QPSK125", "599", "599", 24], ["QPSK250", "599", "599", 25], ["QPSK500", "599", "599", 26], ["FT8", "-10", "-10", 28], ["FT8CALL", "-10", "-10", 29], ["FT2", "-10", "-10", 30], ["DOMINO", "599", "599", 104], ["FSK31", "599", "599", 105], ["FSK441", "599", "599", 106], ["HFSK", "599", "599", 109], ["JT4", "-10", "-10", 111], ["JT65", "-10", "-10", 112], ["JT6M", "-10", "-10", 113], ["JT9", "-10", "-10", 114], ["MFSK16", "599", "599", 115], ["MFSK8", "599", "599", 116], ["PSK10", "599", "599", 122], ["PSK2K", "599", "599", 124], ["RTTYM", "599", "599", 135], ["THOR", "599", "599", 136], ["THRBX", "599", "599", 137], ["WSPR", "-10", "-10", 140], ["FSQCALL", "599", "599", 141], ["IFKP", "599", "599", 142], ["8PSK", "599", "599", 143], ["PSKR", "599", "599", 144], ["SIM31", "599", "599", 145], ["SIM63", "599", "599", 146], ["ARDOP", "599", "599", 147], ["DIGITALVOICE", "59", "59", 148], ["DSTAR", "59", "59", 149], ["JT44", "-10", "-10", 150], ["MSK144", "-10", "-10", 151], ["QRA64", "-10", "-10", 152], ["V4", "599", "599", 153], ["T10", "-10", "-10", 154], ["PSK1000", "599", "599", 155], ["PSKAM10", "599", "599", 156], ["PSKAM31", "599", "599", 157], ["PSKAM50", "599", "599", 158], ["MFSK4", "599", "599", 159], ["MFSK11", "599", "599", 160], ["MFSK22", "599", "599", 161], ["MFSK31", "599", "599", 162], ["MFSK32", "599", "599", 163], ["MFSK64", "599", "599", 164], ["MFSK128", "599", "599", 165], ["FMHELL", "599", "599", 166], ["FSKHELL", "599", "599", 167], ["HELL80", "599", "599", 168], ["PSKHELL", "599", "599", 169], ["C4FM", "59", "59", 170], ["JS8", "-10", "-10", 171], ["FT4", "-10", "-10", 172], ["FST4", "-10", "-10", 173], ["Q65", "-10", "-10", 174], ["FST4W", "-10", "-10", 175], ["JTMS", "-10", "-10", 176], ["DMR", "59", "59", 177], ["VARA HF", "599", "599", 178], ["VARA SATELLITE", "599", "599", 179], ["VARA FM 1200", "599", "599", 180], ["VARA FM 9600", "599", "599", 181], ["FREEDV", "59", "59", 182], ["M17", "59", "59", 183], ["FSKH105", "599", "599", 184], ["FSKH245", "599", "599", 185], ["HELLX5", "599", "599", 186], ["HELLX9", "599", "599", 187], ["RIBBIT_PIX", "599", "599", 188], ["RIBBIT_SMS", "599", "599", 189], ["JTTY", "599", "599", 190]];
 // plan de bande par défaut, comme celui de Swisslog (CW / RTTY / LSB / USB / FM)
 const DEFAULT_PLAN = [
   ['160m',1810,1838,'CW'],['160m',1838,1843,'RTTY'],['160m',1843,2000,'LSB'],
@@ -106,7 +107,7 @@ const DEFAULT_PLAN = [
 // rapports de bandes (Edite › Bandes › Rapport de bandes) : listes de bandes utilisées par les statistiques
 const DEFAULT_REPBANDS = [{"name": "5Band", "bands": ["80m", "40m", "20m", "15m", "10m"], "rule": "any"}, {"name": "Challenge", "bands": ["160m", "80m", "40m", "30m", "20m", "17m", "15m", "12m", "10m", "6m"], "rule": "any"}, {"name": "HF", "bands": ["160m", "80m", "40m", "30m", "20m", "17m", "15m", "12m", "10m", "6m", "60m"], "rule": "any"}, {"name": "SHF", "bands": [], "rule": "any"}, {"name": "UHF", "bands": ["70cm", "13cm"], "rule": "any"}, {"name": "VHF", "bands": ["6m", "2m", "4m"], "rule": "any"}, {"name": "ALLBands", "bands": ["160m", "80m", "40m", "30m", "20m", "17m", "15m", "12m", "10m", "6m", "2m", "70cm", "4m", "60m", "13cm"], "rule": "any"}];
 // rapports de modes (Edite › Modes › Modes de rapport) : tables REPMNAME / REPMODE de Swisslog
-const DEFAULT_REPMODES = [{"name": "DATA", "modes": ["PACKET", "PACTOR", "RTTY", "AMTORFEC", "PSK31", "MT63", "HELL", "OLIVIA", "PSK63", "PSK125", "ROS", "PSK250", "PSK500", "QPSK31", "QPSK63", "QPSK125", "QPSK250", "QPSK500", "FT8", "FT2", "DOMINO", "FSK31", "FSK441", "HFSK", "JT4", "JT65", "JT6M", "JT9", "MFSK16", "MFSK8", "PSK10", "PSK2K", "RTTYM", "THOR", "THRBX", "WSPR", "FSQCALL", "IFKP", "8PSK", "PSKR", "SIM31", "SIM63", "ARDOP", "JT44", "MSK144", "QRA64", "V4", "T10", "PSK1000", "PSKAM10", "PSKAM31", "PSKAM50", "MFSK4", "MFSK11", "MFSK22", "MFSK31", "MFSK32", "MFSK64", "MFSK128", "FMHELL", "FSKHELL", "HELL80", "PSKHELL", "JS8", "FT4", "FST4", "Q65", "FST4W", "JTMS", "VARA HF", "VARA SATELLITE", "VARA FM 1200", "VARA FM 9600", "FSKH105", "FSKH245", "HELLX5", "HELLX9", "RIBBIT_PIX", "RIBBIT_SMS"], "rule": "any"}, {"name": "IMAGE", "modes": ["ATV", "FAX", "SSTV"], "rule": "any"}, {"name": "MIXED", "modes": ["AM", "CW", "FM", "SSB"], "rule": "any"}, {"name": "PHONE", "modes": ["AM", "FM", "SSB", "DIGITALVOICE", "DSTAR", "C4FM", "DMR"], "rule": "any"}, {"name": "ALLModes", "modes": ["AM", "ATV", "CW", "FM", "FAX", "PACKET", "PACTOR", "RTTY", "SSB", "SSTV", "AMTORFEC", "PSK31", "MT63", "HELL", "OLIVIA", "PSK63", "MFSK", "PSK125", "ROS", "PSK250", "PSK500", "QPSK31", "QPSK63", "QPSK125", "QPSK250", "QPSK500", "FT8", "FT8CALL", "FT2", "DOMINO", "FSK31", "FSK441", "HFSK", "JT4", "JT65", "JT6M", "JT9", "MFSK16", "MFSK8", "PSK10", "PSK2K", "RTTYM", "THOR", "THRBX", "WSPR", "FSQCALL", "IFKP", "8PSK", "PSKR", "SIM31", "SIM63", "ARDOP", "DIGITALVOICE", "DSTAR", "JT44", "MSK144", "QRA64", "V4", "T10", "PSK1000", "PSKAM10", "PSKAM31", "PSKAM50", "MFSK4", "MFSK11", "MFSK22", "MFSK31", "MFSK32", "MFSK64", "MFSK128", "FMHELL", "FSKHELL", "HELL80", "PSKHELL", "C4FM", "JS8", "FT4", "FST4", "Q65", "FST4W", "JTMS", "DMR", "VARA HF", "VARA SATELLITE", "VARA FM 1200", "VARA FM 9600", "FREEDV", "M17", "FSKH105", "FSKH245", "HELLX5", "HELLX9", "RIBBIT_PIX", "RIBBIT_SMS"], "rule": "any"}];
+const DEFAULT_REPMODES = [{"name": "DATA", "modes": ["PACKET", "PAC", "PAC2", "PAC3", "PAC4", "PACTOR", "RTTY", "AMTORFEC", "PSK31", "MT63", "HELL", "OLIVIA", "PSK63", "PSK125", "ROS", "PSK250", "PSK500", "QPSK31", "QPSK63", "QPSK125", "QPSK250", "QPSK500", "FT8", "FT2", "DOMINO", "FSK31", "FSK441", "HFSK", "JT4", "JT65", "JT6M", "JT9", "MFSK16", "MFSK8", "PSK10", "PSK2K", "RTTYM", "THOR", "THRBX", "WSPR", "FSQCALL", "IFKP", "8PSK", "PSKR", "SIM31", "SIM63", "ARDOP", "JT44", "MSK144", "QRA64", "V4", "T10", "PSK1000", "PSKAM10", "PSKAM31", "PSKAM50", "MFSK4", "MFSK11", "MFSK22", "MFSK31", "MFSK32", "MFSK64", "MFSK128", "FMHELL", "FSKHELL", "HELL80", "PSKHELL", "JS8", "FT4", "FST4", "Q65", "FST4W", "JTMS", "VARA HF", "VARA SATELLITE", "VARA FM 1200", "VARA FM 9600", "FSKH105", "FSKH245", "HELLX5", "HELLX9", "RIBBIT_PIX", "RIBBIT_SMS"], "rule": "any"}, {"name": "IMAGE", "modes": ["ATV", "FAX", "SSTV"], "rule": "any"}, {"name": "MIXED", "modes": ["AM", "CW", "FM", "SSB"], "rule": "any"}, {"name": "PHONE", "modes": ["AM", "FM", "SSB", "DIGITALVOICE", "DSTAR", "C4FM", "DMR"], "rule": "any"}, {"name": "ALLModes", "modes": ["AM", "ATV", "CW", "FM", "FAX", "PACKET", "PACTOR", "RTTY", "SSB", "SSTV", "AMTORFEC", "PSK31", "MT63", "HELL", "OLIVIA", "PSK63", "MFSK", "PSK125", "ROS", "PSK250", "PSK500", "QPSK31", "QPSK63", "QPSK125", "QPSK250", "QPSK500", "FT8", "FT8CALL", "FT2", "DOMINO", "FSK31", "FSK441", "HFSK", "JT4", "JT65", "JT6M", "JT9", "MFSK16", "MFSK8", "PSK10", "PSK2K", "RTTYM", "THOR", "THRBX", "WSPR", "FSQCALL", "IFKP", "8PSK", "PSKR", "SIM31", "SIM63", "ARDOP", "DIGITALVOICE", "DSTAR", "JT44", "MSK144", "QRA64", "V4", "T10", "PSK1000", "PSKAM10", "PSKAM31", "PSKAM50", "MFSK4", "MFSK11", "MFSK22", "MFSK31", "MFSK32", "MFSK64", "MFSK128", "FMHELL", "FSKHELL", "HELL80", "PSKHELL", "C4FM", "JS8", "FT4", "FST4", "Q65", "FST4W", "JTMS", "DMR", "VARA HF", "VARA SATELLITE", "VARA FM 1200", "VARA FM 9600", "FREEDV", "M17", "FSKH105", "FSKH245", "HELLX5", "HELLX9", "RIBBIT_PIX", "RIBBIT_SMS"], "rule": "any"}];
 const CONFIG_FILE = path.join(DATA, 'config.json');
 let config = { bands: BANDS, modes: DEFAULT_MODES, bandplan: DEFAULT_PLAN };
 try { config = { ...config, ...JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')) }; } catch (_) {}
@@ -134,8 +135,19 @@ function cfg() {
   if (cfgCache && cfgCache.db === dbName) return cfgCache.v;
   const j = (k) => { try { const v = getMeta('cfg_' + k); return v ? JSON.parse(v) : null; } catch (_) { return null; } };
   const v = { bands: j('bands') || config.bands, modes: j('modes') || config.modes, bandplan: j('bandplan') || config.bandplan, repbands: j('repbands') || config.repbands || DEFAULT_REPBANDS, repmodes: j('repmodes') || config.repmodes || DEFAULT_REPMODES, sortrules: j('sortrules') || config.sortrules || DEFAULT_SORTRULES, qsltext: j('qsltext') || config.qsltext || DEFAULT_QSLTEXT, nets: j('nets') || [], agenda: j('agenda') || [], statreps: j('statreps') || DEFAULT_STATREPS, addopts: j('addopts') || {}, myqths: j('myqths') || [], myqth: j('myqth') || '', qslactions: j('qslactions') || ['Buro', 'Direct', 'eQSL', 'EURAO', 'LOTW', 'LOTW+eQSL', 'Non', 'OQRSBureau', 'Via'] };
+  v.modes = swl7Modes(v.modes); // Swisslog 7 : PACTOR → PAC, PAC2 / PAC3 / PAC4 ; modes par ordre alphabétique
   v.statoff = j('statoff') || []; v.infmap = j('infmap') || {}; // Table Information › Attribue les tables d'information (champ → INF_…) // Options › Statistiques actives : statistiques désactivées
   cfgCache = { db: dbName, v }; return v;
+}
+// Swisslog 7 : PACTOR s'appelle PAC (ADIF), sous-modes PAC2 / PAC3 / PAC4 ; listes de modes triées par ordre alphabétique
+function swl7Modes(list) {
+  const l = (Array.isArray(list) ? list : []).map((r) => (Array.isArray(r) ? [...r] : [String(r)]));
+  const has = (m) => l.some((r) => String(r[0]).toUpperCase() === m);
+  const pt = l.find((r) => String(r[0]).toUpperCase() === 'PACTOR');
+  if (pt && !has('PAC')) pt[0] = 'PAC';
+  const base = l.find((r) => String(r[0]).toUpperCase() === 'PAC');
+  if (base) for (const m of ['PAC2', 'PAC3', 'PAC4']) if (!has(m)) l.push([m, base[1] || '599', base[2] || '599', base[3]]);
+  return l.sort((a, b) => String(a[0]).localeCompare(String(b[0]), 'fr', { numeric: true }));
 }
 const bandOf = (khz) => { for (const [b, lo, hi] of cfg().bands) if (khz >= lo && khz <= hi) return b; return ''; };
 
@@ -191,7 +203,7 @@ function parseAdif(txt) {
   let i = txt.search(/<eoh>/i);
   i = i >= 0 ? i + 5 : 0;
   let cur = {};
-  const re = /<(\w+)(?::(\d+)(?::\w)?)?>/g;
+  const re = /<([\w-]+)(?::(\d+)(?::\w)?)?>/g; // SUB-REGION (Swisslog 7) : nom de champ avec un tiret
   re.lastIndex = i;
   let m;
   while ((m = re.exec(txt))) {
@@ -218,10 +230,13 @@ function adifToRow(r) {
     'lotw_qsl_sent','lotw_qsl_rcvd','eqsl_qsl_sent','eqsl_qsl_rcvd','qsl_via','comment','station_callsign','my_gridsquare','operator']);
   const extra = {};
   for (const k of Object.keys(r)) if (!known.has(k)) extra[k] = r[k];
+  // Swisslog 7 : REGION et SUB-REGION (région / sous-région du QSO), DARC_DOK (stations allemandes) → champs Région et S/Région
+  const mv = (from, to) => { if (extra[from] === undefined) return; const v = String(extra[from]).trim(); if (v && !String(extra[to] || '').trim()) extra[to] = v; delete extra[from]; };
+  mv('region', 'state'); mv('sub-region', 'cnty'); mv('sub_region', 'cnty'); mv('darc_dok', 'cnty');
   return {
     qso_date: ymd(r.qso_date), time_on: hhmm(r.time_on), time_off: hhmm(r.time_off),
     call: (r.call || '').toUpperCase(), band: (r.band || bandOf(khz) || '').toLowerCase(), freq: khz,
-    mode: r.submode && /^(FT4|FT2|JS8|PSK31)$/i.test(r.submode) ? r.submode.toUpperCase() : (r.mode || '').toUpperCase(),
+    mode: r.submode && /^(FT4|FT2|JS8|PSK31|PAC[234])$/i.test(r.submode) ? r.submode.toUpperCase() : (r.mode || '').toUpperCase(),
     rst_sent: r.rst_sent || null, rst_rcvd: r.rst_rcvd || null, name: r.name || null, qth: r.qth || null,
     gridsquare: (r.gridsquare || '').toUpperCase() || null, prop_mode: r.prop_mode || null, sat_name: r.sat_name || null,
     cont: r.cont || null, dxcc: r.dxcc ? +r.dxcc : null, country: r.country || null,
@@ -268,8 +283,8 @@ function rowToAdif(q, opt = {}) {
     return v === '' ? '' : `<${k}:${v.length}>${v} `; };
   const d = (q.qso_date || '').replace(/-/g, ''), t = (q.time_on || '').replace(/:/g, ''), te = (q.time_off || '').replace(/:/g, '');
   let s = f('CALL', q.call) + f('QSO_DATE', d) + f('TIME_ON', t) + f('TIME_OFF', te) + f('BAND', q.band) +
-    f('FREQ', q.freq ? (q.freq / 1000).toFixed(6).replace(/0+$/, '').replace(/\.$/, '') : '') + f('MODE', ['FT4', 'FT2'].includes(q.mode) ? 'MFSK' : q.mode) +
-    f('SUBMODE', ['FT4', 'FT2'].includes(q.mode) ? q.mode : '') + f('RST_SENT', q.rst_sent) + f('RST_RCVD', q.rst_rcvd) +
+    f('FREQ', q.freq ? (q.freq / 1000).toFixed(6).replace(/0+$/, '').replace(/\.$/, '') : '') + f('MODE', ['FT4', 'FT2'].includes(q.mode) ? 'MFSK' : /^PAC[234]$/.test(q.mode || '') || q.mode === 'PACTOR' ? 'PAC' : q.mode) +
+    f('SUBMODE', ['FT4', 'FT2'].includes(q.mode) || /^PAC[234]$/.test(q.mode || '') ? q.mode : '') + f('RST_SENT', q.rst_sent) + f('RST_RCVD', q.rst_rcvd) +
     f('NAME', q.name) + f('QTH', q.qth) + f('GRIDSQUARE', q.gridsquare) + f('PROP_MODE', q.prop_mode) + f('SAT_NAME', q.sat_name) +
     f('CONT', q.cont) + f('DXCC', q.dxcc) + f('COUNTRY', q.country) + f('CQZ', q.cqz) + f('ITUZ', q.ituz) + f('IOTA', q.iota) +
     f('WWFF_REF', q.wwff) + f('QSL_SENT', q.qsl_sent) + f('QSL_RCVD', q.qsl_rcvd) + f('LOTW_QSL_SENT', q.lotw_sent) +
@@ -279,6 +294,8 @@ function rowToAdif(q, opt = {}) {
   //  ni les champs inconnus de Swisslog 5 : HAMLOGONLINE_*, HAMLOGEU_*, HAMQTH_* (statuts d'envoi aux logs en ligne) et APP_* d'autres programmes
   if (opt.swl) { if (!opt.swl5) s += f('APP_SWISSLOG_LOTW_STATUS', q.lotw_status) + f('APP_SWISSLOG_EQSL_STATUS', q.eqsl_status); if (q.extra) { try { for (const [k, v] of Object.entries(JSON.parse(q.extra))) { const t = swlAdifTag(k); if (t && (!opt.swl5 || SWL5_OK.has(t))) s += f(t, /DATE$/.test(t) ? adifDay(v) : v); } } catch (_) {} } }
   else if (q.extra) { try { for (const [k, v] of Object.entries(JSON.parse(q.extra))) { const t = k.toUpperCase(); if (!opt.keep || opt.keep.has(t)) s += f(t, v); } } catch (_) {} }
+  // Swisslog 7 : DOK des stations allemandes aussi dans DARC_DOK (champ ADIF officiel)
+  if (!opt.swl5 && (!opt.keep || opt.keep.has('DARC_DOK')) && +q.dxcc === 230 && q.extra && !/<DARC_DOK:/i.test(s)) { try { const c = String(JSON.parse(q.extra).cnty || '').trim().toUpperCase(); if (/^[A-Z]\d{2}$|^[A-Z0-9]{2,6}$/.test(c)) s += f('DARC_DOK', c); } catch (_) {} }
   return s + '<EOR>\n';
 }
 
@@ -291,7 +308,40 @@ function enrich(q) {
   if (!q.band && q.freq) q.band = bandOf(q.freq);
   q.station_callsign ||= stationCall();
   q.my_grid ||= stationGrid();
+  try { const x = frRegionFill(q); if (x !== undefined) q.extra = x; } catch (_) {}
   return q;
+}
+// Swisslog 7 : région française remplie d'office (champ Région) pour les stations F (et TK) quand le n° DDFM (département) est indiqué
+const FR_REGIONS = [ // [abréviation, nom, départements]
+  ['ARA', 'Auvergne-Rhône-Alpes', '01 03 07 15 26 38 42 43 63 69 73 74'], ['BFC', 'Bourgogne-Franche-Comté', '21 25 39 58 70 71 89 90'],
+  ['BRE', 'Bretagne', '22 29 35 56'], ['CVL', 'Centre-Val de Loire', '18 28 36 37 41 45'], ['COR', 'Corse', '20 2A 2B'],
+  ['GES', 'Grand Est', '08 10 51 52 54 55 57 67 68 88'], ['HDF', 'Hauts-de-France', '02 59 60 62 80'], ['IDF', 'Île-de-France', '75 77 78 91 92 93 94 95'],
+  ['NOR', 'Normandie', '14 27 50 61 76'], ['NAQ', 'Nouvelle-Aquitaine', '16 17 19 23 24 33 40 47 64 79 86 87'], ['OCC', 'Occitanie', '09 11 12 30 31 32 34 46 48 65 66 81 82'],
+  ['PDL', 'Pays de la Loire', '44 49 53 72 85'], ['PAC', 'Provence-Alpes-Côte d’Azur', '04 05 06 13 83 84']];
+const FR_DEP = new Map(); for (const r of FR_REGIONS) for (const d of r[2].split(' ')) FR_DEP.set(d, r);
+const frNorm = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/gi, '').toUpperCase();
+let ddfmKey = null;
+function ddfmField() { // champ du QSO qui contient le n° DDFM (définition de la statistique DDFM dans Swlstat)
+  if (ddfmKey && Date.now() - ddfmKey.t < 600000) return ddfmKey.v;
+  let v = null; try { const f = statdb.findDef(sdbOpen(), 'DDFM'); const F = f && String(f.def.FIELD || '').replace(/^.*\./, '').toUpperCase(); const m = F && F.match(/^P_DIPL_(\d+)$/);
+    if (F) v = { k: m ? 'app_swisslog_p_dipl_' + m[1] : F === 'P_REGION' ? 'state' : F === 'P_SUB_REGION' ? 'cnty' : F.toLowerCase(), start: +f.def.KEYSTART || 0, len: +f.def.KEYLENGTH || 0 }; } catch (_) {}
+  ddfmKey = { t: Date.now(), v }; return v;
+}
+// renvoie le nouvel extra (texte JSON) si la région a été remplie, sinon undefined
+function frRegionFill(q) {
+  const code = +q.dxcc || 0; let cty = code;
+  if (!cty) { const e = lookupCty(q.call); if (!e || !/^(F|TK)$/.test(String(e.pfx || '').toUpperCase())) return undefined; cty = /^TK/.test(e.pfx) ? 214 : 227; }
+  if (cty !== 227 && cty !== 214) return undefined;
+  let x = {}; try { x = q.extra ? JSON.parse(q.extra) : {}; } catch (_) { return undefined; }
+  if (!x || typeof x !== 'object' || String(x.state || '').trim()) return undefined; // région déjà remplie : on n'y touche pas
+  const def = ddfmField(), raw = def ? String(x[def.k] ?? '') : String(x.cnty ?? '');
+  let v = def && def.start ? raw.substr(def.start - 1, def.len || undefined) : raw;
+  const m = String(v).toUpperCase().match(/(?:^|[^0-9A-Z])(2[AB]|\d{1,2})(?:[^0-9]|$)/) || String(v).toUpperCase().match(/^(2[AB]|\d{1,2})/);
+  if (!m) return undefined;
+  const dep = /^\d$/.test(m[1]) ? '0' + m[1] : m[1], r = cty === 214 ? FR_DEP.get('20') : FR_DEP.get(dep); if (!r) return undefined;
+  let val = r[1];
+  try { if (swlctry.ok) { const l = swlctry.regionsOf(cty), n = frNorm(r[1]); const hit = l.find((g) => frNorm(g.abbr) === r[0] || frNorm(g.name) === n) || l.find((g) => frNorm(g.name).startsWith(n.slice(0, 8))); if (hit) val = hit.abbr; } } catch (_) {}
+  x.state = val; return JSON.stringify(x);
 }
 const cols = FIELDS.join(',');
 function bindRow(q) { const o = {}; for (const f of FIELDS) o[f] = q[f] ?? null; return o; }
@@ -646,6 +696,17 @@ function ensureReports() {
   if (!fs.existsSync(def) && fs.existsSync(src)) fs.copyFileSync(src, def);
 }
 ensureReports();
+// recherches livrées avec SWISSLOG Web (dossier queries du dépôt, ex. QTH-Locator de Swisslog 7) : ajoutées une seule fois à
+// Affiche › Visualisation du log, sans jamais écraser ni remettre un fichier que l'utilisateur a modifié ou supprimé
+function ensureBundledQueries() {
+  const src = path.join(__dirname, 'queries'); if (!fs.existsSync(src)) return;
+  const markF = path.join(QUERIES, '.livrees.json'); let done = []; try { done = JSON.parse(fs.readFileSync(markF, 'utf8')); } catch (_) {}
+  const seen = new Set(done), added = [];
+  const walk = (a, rel) => { for (const e of fs.readdirSync(a, { withFileTypes: true })) { if (e.name.startsWith('.')) continue; const x = path.join(a, e.name), r = rel ? rel + '/' + e.name : e.name;
+    if (e.isDirectory()) walk(x, r); else if (/\.spq$/i.test(e.name) && !seen.has(r)) { const y = path.join(QUERIES, ...r.split('/'));
+      try { if (!fs.existsSync(y)) { fs.mkdirSync(path.dirname(y), { recursive: true }); fs.copyFileSync(x, y); added.push(r); } seen.add(r); } catch (_) {} } } };
+  try { fs.mkdirSync(QUERIES, { recursive: true }); walk(src, ''); fs.writeFileSync(markF, JSON.stringify([...seen])); if (added.length) console.log(`Recherches ajoutées : ${added.join(', ')}`); } catch (e) { console.log('recherches livrées : ' + e.message); }
+}
 // log d'un inscrit : à la première ouverture, reprendre comme modèles les recherches (.spq, Affiche › Visualisation du log)
 // et les rapports de l'administrateur — sauf les fichiers qui portent son indicatif — sans jamais écraser un fichier de l'inscrit
 function seedModels() {
@@ -667,6 +728,7 @@ function seedModels() {
   }
 }
 seedModels();
+ensureBundledQueries(); // après la reprise des modèles (log d’un inscrit)
 // noms permis : ceux de Windows (sans \\ / : * ? " < > | ni caractères de contrôle), pas de nom commençant par un point
 const REP_RE = /^[^\\/:*?"<>|\x00-\x1f]+\.(spq|rpt|rtm)$/i;
 const SEG_RE = /^[^\\/:*?"<>|\x00-\x1f]{1,120}$/;
@@ -783,7 +845,7 @@ function enrichSpot(sp) {
   const band = bandOf(sp.qrg); const o = { ...sp, band, mode: spotMode(sp), lotw: userLists.lotw.has(sp.call) || userLists.lotw.has(sp.call.split('/').sort((a, b) => b.length - a.length)[0]), eqsl: userLists.eqsl.has(sp.call) };
   try {
     const c = swlctry.ok ? swlctry.lookup(sp.call, new Date().toISOString().slice(0, 10)) : null;
-    if (c) { o.dxcc = c.abbr || c.dxcc || ''; o.country = c.name || ''; }
+    if (c) { o.dxcc = c.abbr || c.dxcc || ''; o.country = c.name || ''; o.cont = c.cont || ''; o.cqz = c.waz || ''; o.ituz = c.itu || ''; }
     if (o.dxcc) { const st = dxStatus(), cells = st.map.get(o.dxcc), i = st.bands.indexOf(band);
       // colonne DXCC (comme Swisslog) : C vert = DXCC confirmé, W = contacté non confirmé, rouge = nouveau DXCC ; bst = état sur la bande du spot
       if (!cells || !cells.some((x) => x)) o.st = 'N'; else o.st = cells.some((x) => x & 6) ? 'C' : 'W';
@@ -2415,7 +2477,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/guide' || /^\/guide(-[a-z]{2})?\.html$/.test(p)) {
       const m = p.match(/^\/guide-([a-z]{2})\.html$/), ck = String(req.headers.cookie || '').match(/(?:^|;\s*)lang=([a-z]{2})/);
       const lg = (m && m[1]) || u.searchParams.get('lang') || (ck && ck[1]) || 'fr';
-      const f = path.join(__dirname, 'public', /^(en|de|es|it|pt|nl)$/.test(lg) ? `guide-${lg}.html` : 'guide.html');
+      const f = path.join(__dirname, 'public', /^(en|de|es|it|pt|nl|ca)$/.test(lg) ? `guide-${lg === 'ca' ? 'es' : lg}.html` : 'guide.html');
       return send(res, 200, fs.readFileSync(fs.existsSync(f) ? f : path.join(__dirname, 'public', 'guide.html')), 'text/html; charset=utf-8'); }
     if (auth.enabled) {
       const ip = String(req.headers['x-real-ip'] || req.socket.remoteAddress || '');
@@ -3030,7 +3092,8 @@ const server = http.createServer(async (req, res) => {
     if (m && req.method === 'PUT') {
       const q = JSON.parse((await readBody(req)).toString('utf8'));
       // Sauve : numéros de membre des clubs ajoutés s'ils manquent (listes de membres chargées)
-      if ('extra' in q || 'call' in q) { const cur = db.prepare('SELECT call, extra FROM qso WHERE id = ?').get(+m[1]); if (cur) { const ex0 = 'extra' in q ? q.extra : cur.extra, t = memberFill({ call: q.call || cur.call, extra: ex0 }); if (t.extra !== ex0) q.extra = t.extra; } }
+      if ('extra' in q || 'call' in q) { const cur = db.prepare('SELECT call, extra, dxcc FROM qso WHERE id = ?').get(+m[1]); if (cur) { const ex0 = 'extra' in q ? q.extra : cur.extra, t = memberFill({ call: q.call || cur.call, extra: ex0 }); if (t.extra !== ex0) q.extra = t.extra;
+        try { const fx = frRegionFill({ call: q.call || cur.call, dxcc: 'dxcc' in q ? q.dxcc : cur.dxcc, extra: 'extra' in q ? q.extra : cur.extra }); if (fx !== undefined) q.extra = fx; } catch (_) {} } } // Swisslog 7 : région française d'après le n° DDFM
       const set = FIELDS.filter((f) => f in q);
       if (!set.length) return send(res, 400, { error: 'rien à modifier' });
       const o = { id: +m[1] }; for (const f of set) o[f] = q[f] === '' ? null : q[f];
@@ -4623,7 +4686,7 @@ const server = http.createServer(async (req, res) => {
     if (!f.startsWith(path.join(__dirname, 'public'))) return send(res, 403, 'interdit', 'text/plain');
     if (fs.existsSync(f) && fs.statSync(f).isFile()) {
       // index.html : app.js, sheets.js et style.css sont appelés avec le n° de version (le navigateur recharge chaque nouvelle version)
-      if (f.endsWith('index.html')) return send(res, 200, fs.readFileSync(f, 'utf8').replace(/(href|src)="(style\.css|app\.js|sheets\.js|i18n\.js|i18n-win\.js)"/g, `$1="$2?v=${VERSION}"`), MIME['.html']);
+      if (f.endsWith('index.html')) return send(res, 200, fs.readFileSync(f, 'utf8').replace(/(href|src)="(style\.css|app\.js|sheets\.js|i18n\.js|i18n-ca\.js|i18n-win\.js)"/g, `$1="$2?v=${VERSION}"`), MIME['.html']);
       return send(res, 200, fs.readFileSync(f), MIME[path.extname(f)] || 'application/octet-stream');
     }
     return send(res, 404, { error: 'introuvable' });
