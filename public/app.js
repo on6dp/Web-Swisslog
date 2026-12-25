@@ -462,7 +462,7 @@ function menuIcon(menu, lab) {
 }
 // sous-menus (Swisslog 7 n'y met pas d'icônes ; SWISSLOG Web en met une, choisie parmi celles de Swisslog 7) : par libellé, sinon d'après l'entrée parente
 const SUB_ICONS = {
-  'BD SWISSLOG': 138, 'Fichier ADIF': 79, 'Fichier Cabrillo': 110, 'Fichier CSV': 128, 'Importe fichiers Access/DBase/Paradox': 5, 'Importe fichiers Texte': 72,
+  'BD SWISSLOG': 138, 'Fichier ADIF': 79, 'Fichier Cabrillo': 110, 'Fichier CSV': 128, 'Importe fichiers Access/DBase/Paradox': 5, 'Importe fichiers Texte': 26,
   'Importe des statistiques...': 5, 'Exporte des statistiques...': 6,
   'Carnet de trafic': 24, 'Groupe ...': 27, 'Imprime les QSOs sélectionnés': 7, 'Imprime tous les QSOs': 134,
   'Edite le QSO sélectionné': 126, "Modifie les QSO's sélectionnés": 18, 'Modifier tous les QSOs': 17,
@@ -8244,6 +8244,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.79'),
+    el('ul', {}, el('li', {}, 'Fichier › Importation QSO’s › Importe fichiers Texte : icône « liste » au lieu de « LoTW ».')),
     el('h3', {}, 'Version 4.78'),
     el('ul', {}, el('li', {}, 'Icônes aussi dans tous les sous-menus (Importation QSO’s, Statistiques, Edite, Supprime, Interface Rotor / Transceiver / CW / Modes numériques, Club Log, Télécharger le log, Table Information, Pour experts seulement…) et pour Définir DME… et Définir TPEA… du menu Outils.')),
     el('h3', {}, 'Version 4.76'),
