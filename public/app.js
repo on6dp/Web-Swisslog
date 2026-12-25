@@ -436,7 +436,7 @@ const MENU_ICONS = {
     'Carnets de trafic en ligne': 60, 'Sauve les propriétés des fenêtres...': 62, "Couleur de fond d'écran": 63, 'Couleurs Windows': 64, 'Police de caractère pour la fenêtre active': 65,
     'Couleurs de la fenêtre active (fond et caractères)': 106, 'Sauve le bureau...': 66, 'Rappelle le bureau...': 67, 'Statistiques actives': 68, 'Comptes des utilisateurs (inscriptions)': 27 },
   Assistance: { 'Imprime les Cartes QSL': 69, 'Création Table de relations croisées': 70 },
-  Outils: { 'Enregistre les cartes QSL': 71, 'Synchronisation LOTW': 72, 'Synchronisation eQSL': 73, 'Club Log': 74, 'HAMLOG.EU': 75, 'HAMLOG.ONLINE': 154, 'HAMQTH': 76, 'HAM365 / HRDLOG': 155, 'QRZ': 78,
+  Outils: { 'Enregistre les cartes QSL': 71, 'Synchronisation LOTW': 72, 'Synchronisation eQSL': 73, 'Club Log': 74, 'HAMLOG.EU': 156, 'HAMLOG.ONLINE': 154, 'HAMQTH': 76, 'HAM365 / HRDLOG': 155, 'QRZ': 78,
     'Export de log vers WSJT-X / JTDX / JTDX-ON / MSHV / MSDP': 79, 'Définit les groupes de QSOs': 80, "Mise à jour des QSO's basés sur la statistique du call": 81, 'Table Information': 82,
     'Mettre à jour information de diplômes (internet)…': 83, 'Mise à jour de la base de données statistiques': 84, 'Mise à jour de la table des pays': 85, 'Administration des diplômes': 86,
     'Créer / Modifier définitions de diplôme': 87, 'Diplômes des Châteaux': 88, 'Séquencer à nouveau les QSOs': 89, 'Mise à zéro du compteur de BD': 90, 'Rafraîchit la connexion de la base de données': 91,
@@ -8216,6 +8216,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.74'),
+    el('ul', {}, el('li', {}, 'Outils › HAMLOG.EU : icône reprise de la bannière de HAMLOG.EU (la parabole) dans le menu.')),
     el('h3', {}, 'Version 4.73'),
     el('ul', {}, el('li', {}, 'Outils › HAM365 / HRDLOG : icône du logo HRDLOG.net dans le menu.')),
     el('h3', {}, 'Version 4.72'),
