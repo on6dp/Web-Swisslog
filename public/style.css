@@ -1020,3 +1020,8 @@ table.inflk tbody tr{cursor:pointer}table.inflk tbody tr.sel td{background:#1d4e
 .drop button .chk:not(.mic){width:24px;height:24px;flex:0 0 24px;display:inline-flex;align-items:center;justify-content:center}
 .drop button{padding-top:4px;padding-bottom:4px}
 .drop button:disabled .chk.mic{opacity:.45;filter:grayscale(1)}
+/* 4.81 — entrée cochée avec icône : cadre bleu bien visible + petit ✓ vert en bas à droite de l'icône */
+.drop button .chk.mic{position:relative}
+.drop button .chk.mic.on{background-color:#bfdbfe;outline:2px solid #2563eb;outline-offset:1px}
+.drop button .chk.mic.on::after{content:'✓';position:absolute;right:-6px;bottom:-6px;width:13px;height:13px;border-radius:50%;background:#16a34a;color:#fff;font:900 10px/13px Arial,sans-serif;text-align:center;box-shadow:0 0 0 1.5px #fff}
+.drop button .chk.on:not(.mic){background-color:#bfdbfe;outline:2px solid #2563eb;border-radius:4px}

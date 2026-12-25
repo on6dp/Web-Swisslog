@@ -489,7 +489,7 @@ function buildItems(items, drop, menu, parent) {
     const chk = ic !== undefined ? el('span', { class: 'chk mic' + (checked ? ' on' : ''), style: `background-position:-${(ic % 4) * 24}px -${Math.floor(ic / 4) * 24}px` })
       : el('span', { class: 'chk' + (checked ? ' on' : '') }, checked ? '✓' : '');
     const b = el('button', { role: 'menuitem', class: (o.hdr ? 'hdr ' : '') + (sub ? 'hassub' : ''), disabled: !fn && !sub,
-      title: !fn && !sub && !o.hdr ? 'Prévu dans une prochaine version' : null },
+      title: !fn && !sub && !o.hdr ? 'Prévu dans une prochaine version' : (o.chk || o.chkFn) && !sub ? `${label} — ${TR_(checked ? 'activé' : 'désactivé')}` : null },
       chk, el('span', { class: 'lab' }, label), el('span', { class: 'key' }, o.k || (sub ? '›' : '')));
     if (sub) {
       const sd = el('div', { class: 'drop subdrop', role: 'menu' });
@@ -8244,6 +8244,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.81'),
+    el('ul', {}, el('li', {}, 'Menus : une option activée se voit mieux — son icône est encadrée en bleu, avec un petit ✓ vert ; une option désactivée garde son icône sans cadre. L’infobulle de l’entrée dit aussi « activé » ou « désactivé ».')),
     el('h3', {}, 'Version 4.80'),
     el('ul', {}, el('li', {}, 'Guide de l’utilisateur (Aide › Contenu), dans les 7 langues : nouvelle section « Menus et icônes (comme Swisslog 7) » — chaque menu avec ses entrées, ses sous-menus et leurs icônes, pour comparer d’un coup d’œil avec Swisslog 7.')),
     el('h3', {}, 'Version 4.79'),
