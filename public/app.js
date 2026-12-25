@@ -444,7 +444,7 @@ const MENU_ICONS = {
   // menu propre à SWISSLOG Web : icônes de Swisslog 7 les plus proches
   Contest: { 'Nouveau log de contest…': 3, 'Ouvrir un log de contest…': 0, 'Fenêtre de saisie du contest': 22, 'Score du contest': 109, 'Configuration du log de contest…': 50,
     'Règlement du contest': 24, 'Générer le fichier Cabrillo / EDI': 110, 'Copier les QSO du contest dans le carnet de trafic': 20, 'Importer un contest N1MM (.udc)…': 5 },
-  Fenêtre: { 'Cascade': 95, 'Mosaïque': 96, 'Réorganise les icônes': 97, 'Réduit tout': 98 },
+  Fenêtre: { 'Cascade': 95, 'Mosaïque': 96, 'Réorganise les icônes': 97, 'Réduit tout': 98, 'Carnet : plein écran': 157, 'Carnet : moitié gauche': 158, 'Carnet : deux tiers à gauche': 159 },
   Aide: { 'Contenu': 99, 'Guide de l’utilisateur': 104, 'Nouveautés dans Version': 100, 'Nouveautés du log web': 100, 'Home Page SWISSLOG': 101, 'Forum SWISSLOG': 102, 'Information...': 103 },
 };
 function menuIcon(menu, lab) {
@@ -8219,6 +8219,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.76'),
+    el('ul', {}, el('li', {}, 'Menu Fenêtre : icônes aussi pour Carnet : plein écran, moitié gauche et deux tiers à gauche (dessinées dans le style des icônes de Swisslog 7).')),
     el('h3', {}, 'Version 4.75'),
     el('ul', {}, el('li', {}, 'Menu Contest : icônes (de Swisslog 7) devant chaque entrée, comme les autres menus.')),
     el('h3', {}, 'Version 4.74'),

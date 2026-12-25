@@ -1015,7 +1015,7 @@ table.inflk tbody tr{cursor:pointer}table.inflk tbody tr.sel td{background:#1d4e
 .bmgeo .clfrow b{min-width:0}.bmgeo input{min-width:0}
 .bmtools button.on{background:#2563eb;color:#fff;border-color:#1d4ed8}
 /* 4.71 — menus avec icônes comme Swisslog 7 (public/menuicons.png, 24 × 24) ; entrée cochée : carré gris */
-.drop button .chk.mic{width:24px;height:24px;flex:0 0 24px;background:url(menuicons.png?v=474) no-repeat;border-radius:4px}
+.drop button .chk.mic{width:24px;height:24px;flex:0 0 24px;background:url(menuicons.png?v=476) no-repeat;border-radius:4px}
 .drop button .chk.on{background-color:#d1d5db;outline:1px solid #9ca3af;border-radius:4px}
 .drop button .chk:not(.mic){width:24px;height:24px;flex:0 0 24px;display:inline-flex;align-items:center;justify-content:center}
 .drop button{padding-top:4px;padding-bottom:4px}
