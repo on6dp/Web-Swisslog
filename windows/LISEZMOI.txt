@@ -1,5 +1,5 @@
-﻿SWISSLOG Web pour Windows (version d'essai)
-===========================================
+﻿SWISSLOG Web pour Windows
+=========================
 
 SWISSLOG Web tourne sur ce PC comme un service Windows (« SWISSLOG Web »), qui démarre
 tout seul avec Windows. L'icône « SWISSLOG Web » ouvre le log dans le navigateur choisi à l'installation
@@ -19,7 +19,7 @@ tout seul avec Windows. L'icône « SWISSLOG Web » ouvre le log dans le navigat
 
 Pour commencer : Fichier › Importe › ADIF pour reprendre un log existant.
 
-Limites de cette version d'essai :
+Limites de la version Windows :
 - L'import direct de fichiers Access (.mdb) n'est pas encore disponible sous Windows :
   exportez d'abord en ADIF depuis Swisslog.
 - LoTW : indiquez le chemin de tqsl.exe dans la configuration LoTW

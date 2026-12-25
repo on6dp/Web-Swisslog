@@ -68,4 +68,4 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $tag = "win-v$env:APPVER-$env:GITHUB_RUN_NUMBER"
-          gh release create $tag (Get-ChildItem dist/*.exe).FullName --prerelease --target $env:GITHUB_SHA --title "SWISSLOG Web $env:APPVER pour Windows (essai)" --notes "Installateur Windows d'essai de SWISSLOG Web $env:APPVER : Node.js 24 et la base SQLite compris, service Windows, icône SWISSLOG Web (http://localhost:9100). Vos données : C:\ProgramData\SWISSLOG Web\data."
+          gh release create $tag (Get-ChildItem dist/*.exe).FullName --latest --target $env:GITHUB_SHA --title "SWISSLOG Web $env:APPVER pour Windows" --notes "Installateur Windows de SWISSLOG Web $env:APPVER : Node.js 24 et la base SQLite compris, service Windows, icône SWISSLOG Web (http://localhost:9100). Vos données : C:\ProgramData\SWISSLOG Web\data."
