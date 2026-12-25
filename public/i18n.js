@@ -635,6 +635,11 @@ Object.assign(I18N, {
   "DX-Cluster": ["DX cluster", "DX-Cluster", "DX-Cluster", "DX-Cluster", "DX-Cluster", "DX-Cluster", "DX-Cluster"],
   "Connexion à": ["Connecting to", "Verbindung mit", "Conectando con", "Connessione a", "A ligar a", "Verbinden met", "Connectant amb"],
 });
+// 5.00
+Object.assign(I18N, {
+  "Caractères plus petits": ["Smaller characters", "Kleinere Schrift", "Caracteres más pequeños", "Caratteri più piccoli", "Caracteres mais pequenos", "Kleinere tekens", "Caràcters més petits"],
+  "Caractères plus grands": ["Larger characters", "Größere Schrift", "Caracteres más grandes", "Caratteri più grandi", "Caracteres maiores", "Grotere tekens", "Caràcters més grans"],
+});
 // t('texte français') → texte dans la langue choisie (ou le français s'il n'est pas encore traduit)
 function t(s) { const c = langCode(); if (c === 'fr' || typeof s !== 'string') return s; const ix = LANG_IX[c], d = trIx(I18N[s], ix); if (d) return d;
   for (const k of ['Nouveautés dans Version', 'Nouveautés du log web (version']) if (s.startsWith(k + ' ') && I18N[k]) return (trIx(I18N[k], ix) || k) + s.slice(k.length); return s; }
