@@ -15,6 +15,8 @@ const { spawn } = require('node:child_process');
 const { mdbAvailable, convertMdb } = require('./lib/mdb');
 const statdb = require('./lib/statdb');
 const { SwlCtry } = require('./lib/swlctry');
+const { Flex } = require('./lib/flex');
+const flex = new Flex();
 const { Callbook } = require('./lib/qrz');
 const statMatrix = require('./lib/statmatrix');
 const { Cluster } = require('./lib/cluster');
@@ -43,7 +45,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '4.88'; // à augmenter à chaque mise à jour publiée
+const VERSION = '4.89'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-25'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -4076,6 +4078,12 @@ const server = http.createServer(async (req, res) => {
       catch (e) { return send(res, 502, { error: e.message }); } }
     if (p === '/api/cluster/spots' && req.method === 'GET') { const n = Math.min(2000, +(u.searchParams.get('n') || 300)); return send(res, 200, { state: cluster.state, spots: cluster.spots.slice(-n).map(enrichSpot), lists: { lotw: userLists.lotw.size, eqsl: userLists.eqsl.size } }); }
     if (p === '/api/cluster/lines' && req.method === 'GET') return send(res, 200, { state: cluster.state, lines: cluster.lines.slice(-500) });
+    // FlexRadio (SmartSDR) : connexion TCP du serveur à la radio du réseau local ; le navigateur lit l'état et envoie les réglages (Interface Transceiver)
+    if (p === '/api/flex/connect' && req.method === 'POST') { const b = JSON.parse((await readBody(req, 2000)).toString('utf8') || '{}'); const ok = flex.connect(b.host, b.port); return send(res, ok ? 200 : 400, ok ? { ok: true } : { error: flex.err }); }
+    if (p === '/api/flex/state' && req.method === 'GET') return send(res, 200, flex.state());
+    if (p === '/api/flex/set' && req.method === 'POST') { const b = JSON.parse((await readBody(req, 2000)).toString('utf8') || '{}'); const v = +b.v ? 1 : 0;
+      if (+b.hz > 0) flex.tune(v, +b.hz); if (b.mode) flex.mode(v, b.mode); if (b.tx !== undefined) flex.tx(+b.tx ? 1 : 0); return send(res, 200, flex.state()); }
+    if (p === '/api/flex/disconnect' && req.method === 'POST') { flex.close(); return send(res, 200, { ok: true }); }
     if (p === '/api/wsjtx' && req.method === 'GET') {
       const since = Date.now() - 5 * 60e3;
       return send(res, 200, { conf: wsjtxConf(), port: wsjtx.port, error: wsjtx.error, logState: udplog.state, n1mm: n1mmConf(), instances: wsList(), decodes: [...wsjtx.inst.values()].flatMap((i) => i.decodes.filter((d) => d.at > since)).map(enrichDecode) });

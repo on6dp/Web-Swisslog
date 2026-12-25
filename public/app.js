@@ -2384,7 +2384,7 @@ function winWsjtExport(pre) {
     if (LOCAL) { const ds = dirs.map(([, e]) => e.value.trim()).filter(Boolean); if (!ds.length) { alertWin(TR_('Indiquez au moins un répertoire.')); return; }
       res.replaceChildren(el('p', {}, 'Export en cours…'));
       try { const r = await jpost('/api/wsjt-write', { dirs: ds, modes: ms, stcall: call.value, all });
-        res.replaceChildren(el('p', {}, `${r.n} QSO ${TR_('exportés')} ${from}${perTxt(r.per)} — wsjtx_log.adi :`), ...r.out.map((o) => el('div', { style: 'color:' + (o.ok ? '#15803d' : '#b91c1c') }, (o.ok ? '✔ ' : '✖ ') + o.dir + (o.msg ? ' : ' + TR_(o.msg) : ''))), el('p', { class: 'hint' }, 'Redémarrez WSJT-X / JTDX pour qu\u2019il relise wsjtx_log.adi.')); }
+        res.replaceChildren(el('p', {}, `${r.n} QSO ${TR_('exportés')} ${from}${perTxt(r.per)} — wsjtx_log.adi :`), ...r.out.map((o) => el('div', { style: 'color:' + (o.ok ? '#15803d' : '#b91c1c') }, (o.ok ? '✔ ' : '✖ ') + o.dir + (o.msg ? ' : ' + TR_(o.msg) : ''))), el('p', { class: 'hint' }, 'Redémarrez WSJT-X / JTDX / JTDX-ON / MSHV / MSDP pour qu\u2019ils relisent wsjtx_log.adi.')); }
       catch (e) { res.replaceChildren(el('p', {}, 'Erreur : ' + e.message)); } return; }
     // permissions et boîte « Enregistrer » d'abord, tant que le clic compte encore (le navigateur les refuse après un long export)
     const targets = [];
@@ -2396,9 +2396,9 @@ function winWsjtExport(pre) {
     try { const r = await fetch('/api/wsjt-adif?' + q); if (!r.ok) throw new Error('HTTP ' + r.status); const blob = await r.blob(), txt = await blob.text(), n = (txt.match(/<eor>/gi) || []).length;
       if (targets.length) { const out = [];
         for (const h of targets) { try { const f = await h.getFileHandle('wsjtx_log.adi', { create: true }), w = await f.createWritable(); await w.write(blob); await w.close(); out.push('✔ ' + h.name); } catch (e) { out.push('✖ ' + h.name + ' : ' + e.message); } }
-        res.replaceChildren(el('p', {}, `${n} QSO exportés — wsjtx_log.adi écrit dans :`), ...out.map((t) => el('div', {}, t)), el('p', { class: 'hint' }, 'Redémarrez WSJT-X / JTDX pour qu\u2019il relise wsjtx_log.adi.')); return; }
+        res.replaceChildren(el('p', {}, `${n} QSO exportés — wsjtx_log.adi écrit dans :`), ...out.map((t) => el('div', {}, t)), el('p', { class: 'hint' }, 'Redémarrez WSJT-X / JTDX / JTDX-ON / MSHV / MSDP pour qu\u2019ils relisent wsjtx_log.adi.')); return; }
       if (save) { const w = await save.createWritable(); await w.write(blob); await w.close();
-        res.replaceChildren(el('p', {}, `${n} QSO exportés dans ${save.name}.`), el('p', { class: 'hint' }, 'Redémarrez WSJT-X / JTDX pour qu\u2019il relise wsjtx_log.adi.')); return; }
+        res.replaceChildren(el('p', {}, `${n} QSO exportés dans ${save.name}.`), el('p', { class: 'hint' }, 'Redémarrez WSJT-X / JTDX / JTDX-ON / MSHV / MSDP pour qu\u2019ils relisent wsjtx_log.adi.')); return; }
       const u = URL.createObjectURL(blob); el('a', { href: u, download: 'wsjtx_log.adi' }).click(); setTimeout(() => URL.revokeObjectURL(u), 3000);
       res.replaceChildren(el('p', {}, `${n} QSO exportés (fichier wsjtx_log.adi téléchargé).`), el('p', { class: 'hint' }, 'Copiez-le dans le répertoire de WSJT-X / JTDX ci-dessous, puis redémarrez le programme.')); }
     catch (e) { res.replaceChildren(el('p', {}, 'Erreur : ' + e.message)); } };
@@ -8246,6 +8246,7 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.89'), el('ul', {}, ['Assistant Table de relations croisées et fenêtre OQRS Club Log traduits dans les 7 langues', 'Interface Transceiver : 16 mémoires de fréquences (comme Swisslog 7) — clic : rappel ; mémoire vide : enregistre la QRG du TRX ; clic droit : enregistrer, nommer, effacer', 'Interface Transceiver › 🌐 TCI / Flex : pilotage TCI (ExpertSDR / SunSDR, Thetis, MSDR…) et FlexRadio SmartSDR, en plus du câble USB (CAT Yaesu)', 'Export vers WSJT-X : « Redémarrez WSJT-X / JTDX / JTDX-ON / MSHV / MSDP »'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.88'), el('p', {}, 'Guides (7 langues) : chapitres Région (Main Land par défaut) et WSJT-X / JTDX-ON (plusieurs indicatifs, un carnet par indicatif) mis à jour.'),
     el('h3', {}, 'Version 4.87'), el('p', {}, 'Un programme (WSJT-X, JTDX-ON, MSHV…) qui trafique avec l’indicatif d’un autre carnet (OP0P alors que ON6DP est ouvert) ne remplit plus la fenêtre Ajout de QSOs du carnet ouvert ; ses QSO vont toujours dans leur propre carnet.'),
     el('h3', {}, 'Version 4.86'), el('p', {}, 'Champ Région : « Main Land » du pays par défaut (comme Swisslog), toujours en tête de la liste des régions ; la vraie région remplace Main Land quand la fiche QRZ est copiée ou quand vous la choisissez. Main Land n’est pas envoyé comme STATE à LoTW, QRZ, etc.'),
@@ -9906,7 +9907,87 @@ async function trxPickPort(auto) {
   const port = await navigator.serial.requestPort(); const i = port.getInfo(), all = (await navigator.serial.getPorts()).filter((x) => { const j = x.getInfo(); return j.usbVendorId === i.usbVendorId && j.usbProductId === i.usbProductId; });
   store.set('trxPort' + trxActive(), { v: i.usbVendorId, p: i.usbProductId, i: Math.max(0, all.indexOf(port)) }); return port;
 }
+// ---- TRX en réseau : TCI (ExpertSDR / SunSDR, Thetis, MSDR…, WebSocket) et FlexRadio SmartSDR (TCP 4992, par le serveur)
+// Le reste du log parle « CAT Yaesu » (FA, MD0, SM0, FB, MD1, FT, VS…) : ces commandes sont traduites pour la radio, et l'état de la radio
+// est rendu comme des réponses Yaesu (trxParse) — afficheurs, boutons de mode, mémoires, carte de bande et spots marchent donc pareil.
+const NET_TO_Y = { LSB: 'LSB', USB: 'USB', CW: 'CW-U', CWL: 'CW-L', CWU: 'CW-U', NFM: 'FM', FM: 'FM', WFM: 'FM', AM: 'AM', SAM: 'AM', DSB: 'AM', DIGU: 'DATA-U', DIGL: 'DATA-L', DFM: 'DATA-FM', RTTY: 'RTTY-L', FDV: 'DATA-FM' };
+const Y_TO_TCI = { LSB: 'lsb', USB: 'usb', 'CW-U': 'cw', 'CW-L': 'cw', FM: 'nfm', 'FM-N': 'nfm', AM: 'am', 'AM-N': 'am', 'DATA-U': 'digu', 'DATA-L': 'digl', 'RTTY-U': 'digu', 'RTTY-L': 'digl', 'DATA-FM': 'nfm', 'D-FM-N': 'nfm', PSK: 'digu' };
+const Y_TO_FLEX = { LSB: 'LSB', USB: 'USB', 'CW-U': 'CW', 'CW-L': 'CW', FM: 'FM', 'FM-N': 'NFM', AM: 'AM', 'AM-N': 'AM', 'DATA-U': 'DIGU', 'DATA-L': 'DIGL', 'RTTY-U': 'RTTY', 'RTTY-L': 'RTTY', 'DATA-FM': 'DFM', 'D-FM-N': 'DFM', PSK: 'DIGU' };
+const dbmToY = (d) => (Number.isFinite(d) ? Math.max(0, Math.min(255, d <= -73 ? Math.round((d + 127) / 54 * 130) : 130 + Math.round((d + 73) / 60 * 125))) : 0); // S9 = -73 dBm, 6 dB par point S
+// état commun : fréquences (Hz) des VFO A / B, mode, S-mètres, VFO d'émission, VFO choisi ; les questions Yaesu reçoivent leur réponse de cet état
+function trxNetCat(st, set) {
+  const yc = (m) => (TRX_MODES.find((x) => x[0] === m) || [])[1], ym = (c) => (TRX_MODES.find((x) => x[1] === c) || [])[0];
+  const out = (r) => trxParse(r);
+  return (txt) => { for (const raw of String(txt).split(';')) { const c = raw.trim(); if (!c) continue; let m;
+    if (c === 'FA') out('FA' + String(st.f[0]).padStart(9, '0')); else if (c === 'FB') { if (st.f[1] > 0) out('FB' + String(st.f[1]).padStart(9, '0')); }
+    else if (c === 'MD0') { const k = yc(st.m[0]); if (k) out('MD0' + k); } else if (c === 'MD1') { const k = yc(st.m[1] || st.m[0]); if (k && st.f[1] > 0) out('MD1' + k); }
+    else if (c === 'SM0') out('SM0' + String(st.s[0]).padStart(3, '0')); else if (c === 'SM1') out('SM1' + String(st.s[1]).padStart(3, '0'));
+    else if (c === 'FT') out('FT' + (st.tx ? 1 : 0)); else if (c === 'VS') out('VS' + (st.vs ? 1 : 0)); else if (c === 'FR') out('FR00');
+    else if ((m = /^F([AB])(\d{6,11})$/.exec(c))) { const v = m[1] === 'B' ? 1 : 0, hz = +m[2]; st.f[v] = hz; set.freq(v, hz); }
+    else if ((m = /^MD([01])([0-9A-F])$/.exec(c))) { const v = +m[1], y = ym(m[2]); if (y) { st.m[v] = y; set.mode(v, y); } }
+    else if ((m = /^VS([01])$/.exec(c))) st.vs = +m[1];
+    else if ((m = /^FT([23])$/.exec(c))) { st.tx = m[1] === '3' ? 1 : 0; set.tx(st.tx); }
+    else if (c === 'SV') { const [a, b] = st.f; if (b > 0) { set.freq(0, b); set.freq(1, a); st.f = [b, a]; } }
+    else if (c === 'AB') { if (st.f[1] > 0 || st.two) { set.freq(1, st.f[0]); st.f[1] = st.f[0]; } } } };
+}
+function trxConnectNet(auto, c) {
+  const st = { f: [0, 0], m: ['', ''], s: [0, 0], tx: 0, vs: 0, two: false };
+  const done = (net, write) => { TRX.net = net; TRX.writer = { write: async (b) => write(new TextDecoder().decode(b)), releaseLock() {} }; TRX.ok = true; trxNotify();
+    clearInterval(TRX.poll); TRX.freqB = 0; TRX.modeB = ''; TRX.smeterB = 0; TRX.tx = 0; TRX.vs = 0; TRX.muteA = TRX.muteB = false;
+    TRX.poll = setInterval(() => trxSend('FA;MD0;SM0;' + (c.vfoB !== false ? 'FB;MD1;SM1;FT;VS;FR;' : '')).catch(() => {}), Math.max(150, +c.poll || 400)); store.set('trxAuto', true); };
+  const fail = (msg) => { if (TRX.net) { try { TRX.net.close(); } catch (_) {} } TRX.net = null; TRX.ok = false; TRX.writer = null; clearInterval(TRX.poll); trxNotify(); if (!auto) alertWin(msg); };
+  const host = String(c.host || '').trim() || (c.link === 'tci' ? '127.0.0.1' : '');
+  if (c.link === 'tci') {
+    // TCI : le navigateur se connecte directement au serveur TCI du programme SDR (ws://hôte:40001). Depuis une page https, seul « localhost » / 127.0.0.1 est permis
+    if (location.protocol === 'https:' && !/^(127\.0\.0\.1|localhost|\[::1\])$/.test(host)) return fail(TR_('TCI : depuis le log en ligne (https), le navigateur ne peut joindre que 127.0.0.1 (programme SDR sur ce PC). Pour une autre adresse, utilisez SWISSLOG Web pour Windows sur le PC de la station.'));
+    let ws; try { ws = new WebSocket(`ws://${host}:${+c.port || 40001}`); } catch (e) { return fail('TCI : ' + e.message); }
+    let opened = false; const to = setTimeout(() => { if (!opened) { try { ws.close(); } catch (_) {} fail(`${TR_('TCI : pas de réponse de')} ${host}:${+c.port || 40001} — ${TR_('le programme SDR est-il lancé, avec le serveur TCI activé ?')}`); } }, 6000);
+    const send = (s) => { try { if (ws.readyState === 1) ws.send(s); } catch (_) {} };
+    const set = { freq: (v, hz) => send(`vfo:0,${v},${hz};`), mode: (v, y) => { const t = Y_TO_TCI[y]; if (t) send(`modulation:0,${t};`); }, tx: (v) => send(`split_enable:0,${v ? 'true' : 'false'};`) };
+    ws.onopen = () => { opened = true; clearTimeout(to); done({ close: () => ws.close(), kind: 'tci' }, trxNetCat(st, set)); };
+    ws.onmessage = (e) => { if (typeof e.data !== 'string') return; for (const line of e.data.split(';')) { const t = line.trim(); if (!t) continue; const i = t.indexOf(':'), k = (i < 0 ? t : t.slice(0, i)).toLowerCase(), a = i < 0 ? [] : t.slice(i + 1).split(',');
+      if (k === 'ready') { send('rx_sensors_enable:true,300;'); send('vfo:0,0;'); send('vfo:0,1;'); send('modulation:0;'); send('split_enable:0;'); }
+      else if (k === 'channels_count') st.two = +a[0] > 1;
+      else if (k === 'vfo' && +a[0] === 0 && a.length >= 3) st.f[+a[1] ? 1 : 0] = Math.round(+a[2]) || 0;
+      else if (k === 'modulation' && +a[0] === 0 && a[1]) { const y = NET_TO_Y[String(a[1]).toUpperCase()] || ''; st.m = [y, y]; }
+      else if (k === 'split_enable' && +a[0] === 0) st.tx = a[1] === 'true' ? 1 : 0;
+      else if ((k === 'rx_smeter' || k === 'rx_channel_sensors') && +a[0] === 0) st.s[+a[1] ? 1 : 0] = dbmToY(parseFloat(a[2])); } };
+    ws.onclose = () => { if (!opened) return; if (TRX.net && TRX.net.kind === 'tci') { TRX.net = null; trxDisconnect(); } };
+    ws.onerror = () => {};
+    return;
+  }
+  // Flex : connexion faite par le serveur SWISSLOG Web (il doit être sur le même réseau que la radio : version Windows du PC de la station)
+  if (!host) return fail(TR_('FlexRadio : indiquez l’adresse IP de la radio (Options › Interface Transceiver › 🌐 TCI / Flex).'));
+  (async () => {
+    try { await jpost('/api/flex/connect', { host, port: +c.port || 4992 }); } catch (e) { return fail('FlexRadio : ' + e.message); }
+    let alive = true, t0 = Date.now(), seen = false;
+    const pull = async () => { if (!alive) return; try { const r = await api('/api/flex/state'); if (r.ok && r.a) { seen = true; st.f[0] = r.a.hz; st.m[0] = NET_TO_Y[r.a.mode] || ''; st.f[1] = r.b ? r.b.hz : 0; st.m[1] = r.b ? NET_TO_Y[r.b.mode] || '' : ''; st.tx = r.b && r.b.tx ? 1 : 0; }
+        else if (!seen && Date.now() - t0 > 8000) { alive = false; return fail(`FlexRadio ${host} : ${r.err || TR_('pas de réponse (radio allumée, SmartSDR lancé, même réseau que ce serveur ?)')}`); } } catch (_) {} };
+    const iv = setInterval(pull, Math.max(250, +c.poll || 400)); await pull();
+    const post = (b) => jpost('/api/flex/set', b).catch(() => {});
+    const set = { freq: (v, hz) => post({ v, hz }), mode: (v, y) => { const f = Y_TO_FLEX[y]; if (f) post({ v, mode: f }); }, tx: (v) => post({ tx: v }) };
+    if (alive) done({ close: () => { alive = false; clearInterval(iv); jpost('/api/flex/disconnect', {}).catch(() => {}); }, kind: 'flex' }, trxNetCat(st, set));
+  })();
+}
+// Interface Transceiver › 🌐 TCI / Flex : comment le log joint le transceiver actif (gardé avec ses autres réglages, dans ce navigateur)
+function winTrxNet() {
+  const id = 'trxnet'; if (wins.has(id)) return makeWin(id);
+  const n = trxActive(), c = trxConfN(n);
+  const link = el('select', { 'aria-label': TR_('Connexion') }, ...[['', TR_('Port USB série — CAT Yaesu (FTX-1, FTDX10, FTDX101, FT-710…)')], ['tci', TR_('TCI — ExpertSDR / SunSDR, Thetis, MSDR… (WebSocket)')], ['flex', TR_('FlexRadio — SmartSDR (séries 6000 / 8000, Aurora)')]].map(([v, t]) => el('option', { value: v, selected: (c.link || '') === v }, t)));
+  const host = el('input', { value: c.host || '', placeholder: '127.0.0.1', 'aria-label': TR_('Adresse') }), port = el('input', { value: c.port || '', placeholder: '40001', style: 'width:90px', 'aria-label': TR_('Port') });
+  const hint = el('div', { class: 'hint', style: 'white-space:pre-line' });
+  const upd = () => { const v = link.value; host.disabled = port.disabled = !v; port.placeholder = v === 'flex' ? '4992' : '40001'; host.placeholder = v === 'flex' ? '192.168.1.50' : '127.0.0.1';
+    hint.textContent = v === 'tci' ? TR_('Activez le serveur TCI dans le programme SDR (ExpertSDR : Options › TCI, port 40001 par défaut). Le navigateur s’y connecte directement : programme SDR sur ce PC = 127.0.0.1. Depuis le log en ligne (https), seule l’adresse 127.0.0.1 est possible ; pour une autre machine du réseau, utilisez SWISSLOG Web pour Windows.')
+      : v === 'flex' ? TR_('La connexion à la radio (port TCP 4992) est faite par le serveur SWISSLOG Web : il doit être sur le même réseau que la radio — SWISSLOG Web pour Windows sur le PC de la station. Slice A = VFO 1, slice B = VFO 2. Le S-mètre n’est pas lu (la radio l’envoie en UDP VITA-49).')
+      : TR_('Le navigateur (Chrome / Edge) parle au transceiver par le câble USB (Web Serial), avec le protocole CAT Yaesu. Vitesse et port : bouton ⚙.'); };
+  link.addEventListener('change', upd); upd();
+  const L = (t, e) => el('div', { class: 'olr', style: 'gap:8px;align-items:center' }, el('b', { style: 'min-width:110px;text-align:right' }, t), e);
+  makeWin(id, `${TR_('Connexion du transceiver')} — ${c.name}`, el('div', { class: 'qsw' }, L(TR_('Connexion :'), link), L(TR_('Adresse :'), host), L(TR_('Port :'), port), hint,
+    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: async () => { const cur = store.get('trx' + n, {}); store.set('trx' + n, { ...cur, link: link.value, host: host.value.trim(), port: port.value.trim() });
+      closeWin(id); if (TRX.ok) { await trxDisconnect(); trxConnect(); } else if (link.value) trxConnect(); } }, '✔ ' + TR_('OK — connecter')), el('button', { onclick: () => closeWin(id) }, TR_('Annuler')))), { w: 640, x: 300, y: 90 });
+}
 async function trxConnect(auto) {
+  { const nc = trxConf(); if (nc.link === 'tci' || nc.link === 'flex') return trxConnectNet(auto, nc); }
   if (!('serial' in navigator)) return auto ? null : alertWin('Ce navigateur ne permet pas de piloter un transceiver : utilisez Chrome ou Edge (Web Serial).');
   try {
     const c = trxConf(); TRX.port = await trxPickPort(auto); if (!TRX.port) return; await TRX.port.open({ baudRate: +c.baud || 38400, dataBits: 8, stopBits: 1, parity: 'none' });
@@ -9920,6 +10001,7 @@ async function trxConnect(auto) {
 }
 async function trxDisconnect() {
   clearInterval(TRX.poll); TRX.ok = false;
+  if (TRX.net) { const n = TRX.net; TRX.net = null; try { n.close(); } catch (_) {} TRX.writer = null; trxNotify(); return; }
   try { if (TRX.reader) await TRX.reader.cancel(); } catch (_) {} try { if (TRX.writer) TRX.writer.releaseLock(); } catch (_) {} try { if (TRX.port) await TRX.port.close(); } catch (_) {}
   TRX.port = TRX.writer = TRX.reader = null; trxNotify();
 }
@@ -9953,9 +10035,35 @@ function winTrx() {
     p1.classList.toggle('vsel', TRX.ok && (!two || TRX.vs === 0)); l2.classList.toggle('vsel', two && TRX.vs === 1); p1.classList.toggle('voff', TRX.ok && TRX.muteA); l2.classList.toggle('voff', two && TRX.muteB);
     p1.title = TRX.muteA ? 'VFO A / MAIN : récepteur coupé sur le TRX' : 'VFO A / MAIN — clic : choisir ce VFO'; l2.title = TRX.muteB ? 'VFO B / SUB : récepteur coupé sur le TRX (réception simple)' : 'VFO B / SUB — clic : choisir ce VFO'; vfoBtns.hidden = !two; tx1.classList.toggle('on', two && TRX.tx === 0); tx2.classList.toggle('on', two && TRX.tx === 1); const w = wins.get(id); if (w) w.setTitle(trxConf().name + (TRX.ok ? '' : ' (non connecté)'));
   };
-  makeWin(id, c.name, el('div', { class: 'trxwin' }, el('div', { class: 'trxlcd' }, p1, l2, toLog), el('div', { class: 'trxbtns' }, ...btns),
-    el('div', { class: 'trxbot' }, bConn, vfoBtns, band, el('button', { title: 'Configuration de l’interface transceiver', onclick: () => winTrxConf() }, '⚙'))), { w: 860, x: Math.max(0, $('#desk').clientWidth - 880), y: 40 });
-  TRX.subs.add(draw); wins.get(id).onclose = () => TRX.subs.delete(draw); draw();
+  // mémoires de fréquences (comme Swisslog 7 : 16 boutons sous les modes) — clic : rappel QRG + mode (mémoire vide : enregistre) ; clic droit : enregistrer, nommer, effacer
+  const memKey = () => 'trxMem' + trxActive(), memGet = () => { const a = store.get(memKey(), []); return Array.from({ length: 16 }, (_, i) => a[i] || null); };
+  const memBox = el('div', { class: 'trxmem' });
+  const memLab = (m) => (m ? (m.name ? m.name : lcdFreq(m.f)) + (m.m ? ' ' + m.m : '') : '…');
+  const memSave = (i, name) => { const cur = trxCur(); if (!TRX.ok || !cur.freq) return alertWin(TR_('Connectez d’abord le transceiver : la mémoire prend sa QRG et son mode.')); const a = memGet(); a[i] = { f: cur.freq, m: cur.mode || '', name: name ?? (a[i] && a[i].name) ?? '' }; store.set(memKey(), a); drawMem(); };
+  const memRecall = (i) => { const m = memGet()[i]; if (!m) return memSave(i); if (!TRX.ok) return alertWin(TR_('Le transceiver n’est pas connecté.'));
+    const b = TRX.vs && trxTwo() ? 1 : 0; trxSend((b ? 'FB' : 'FA') + String(Math.round(m.f * 1000)).padStart(9, '0') + ';'); const code = (TRX_MODES.find((x) => x[0] === m.m) || [])[1]; if (code) trxSend('MD' + b + code + ';'); };
+  const memEdit = (i) => { const wid = 'trxmemed'; if (wins.has(wid)) closeWin(wid, true); const m = memGet()[i], nm = el('input', { value: (m && m.name) || '', placeholder: TR_('nom (facultatif)'), style: 'flex:1', 'aria-label': TR_('Nom de la mémoire') });
+    const cur = trxCur();
+    makeWin(wid, `${TR_('Mémoire')} ${i + 1}`, el('div', { class: 'qsw' }, el('p', {}, m ? `${TR_('Contenu')} : ${lcdFreq(m.f)} kHz ${m.m || ''}` : TR_('Mémoire vide')),
+      el('p', { class: 'hint' }, TRX.ok && cur.freq ? `${TR_('TRX')} : ${lcdFreq(cur.freq)} kHz ${cur.mode || ''}` : TR_('Le transceiver n’est pas connecté.')),
+      el('div', { class: 'olr', style: 'gap:6px' }, el('b', {}, TR_('Nom :')), nm),
+      el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: () => { memSave(i, nm.value.trim()); if (TRX.ok) closeWin(wid); } }, '💾 ' + TR_('Enregistre la QRG du TRX')),
+        el('button', { disabled: !m, onclick: () => { const a = memGet(); if (a[i]) { a[i].name = nm.value.trim(); store.set(memKey(), a); drawMem(); } closeWin(wid); } }, '✎ ' + TR_('Renomme')),
+        el('button', { disabled: !m, onclick: () => { const a = memGet(); a[i] = null; store.set(memKey(), a); drawMem(); closeWin(wid); } }, '🗑 ' + TR_('Efface')),
+        el('button', { onclick: () => closeWin(wid) }, TR_('Annuler')))), { w: 520, x: 380, y: 140 }); nm.focus(); };
+  // boutons créés une fois (la fenêtre est redessinée à chaque lecture du TRX : on ne change que libellés et couleurs, sinon un clic peut se perdre)
+  const memBtns = Array.from({ length: 16 }, (_, i) => el('button', { class: 'trxmemb', onclick: () => memRecall(i), oncontextmenu: (e) => { e.preventDefault(); memEdit(i); } }));
+  memBox.append(...memBtns);
+  function drawMem() { const a = memGet(), cur = trxCur();
+    a.forEach((m, i) => { const b = memBtns[i], lab = memLab(m); if (b.textContent !== lab) b.textContent = lab; b.classList.toggle('set', !!m);
+      b.classList.toggle('on', !!(m && TRX.ok && Math.abs(cur.freq - m.f) < 0.005 && (!m.m || m.m === cur.mode)));
+      const t = m ? `${TR_('Mémoire')} ${i + 1} : ${lcdFreq(m.f)} kHz ${m.m || ''} — ${TR_('clic : rappel ; clic droit : enregistrer, nommer, effacer')}` : `${TR_('Mémoire')} ${i + 1} ${TR_('vide')} — ${TR_('clic : enregistre la QRG du TRX ; clic droit : options')}`;
+      if (b.title !== t) b.title = t; }); }
+  drawMem();
+  makeWin(id, c.name, el('div', { class: 'trxwin' }, el('div', { class: 'trxlcd' }, p1, l2, toLog), el('div', { class: 'trxbtns' }, ...btns), memBox,
+    el('div', { class: 'trxbot' }, bConn, vfoBtns, band, el('button', { title: TR_('Connexion du transceiver : port USB (CAT), TCI ou FlexRadio SmartSDR'), onclick: () => winTrxNet() }, '🌐 TCI / Flex'), el('button', { title: 'Configuration de l’interface transceiver', onclick: () => winTrxConf() }, '⚙'))), { w: 860, x: Math.max(0, $('#desk').clientWidth - 880), y: 40 });
+  const drawAll = () => { draw(); drawMem(); };
+  TRX.subs.add(drawAll); wins.get(id).onclose = () => TRX.subs.delete(drawAll); draw();
 }
 // Options › Interface CW : CWType, K1EL WinKeyer, CWGet, CW Skimmer, MRP40, SDC Skimmer, Aucun
 // Options › Interface Modes Numériques : programme choisi (coché) ; WSJT-X / JTDX / JTDX-ON / MSHV / JS8Call → réglages UDP

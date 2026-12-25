@@ -1041,3 +1041,7 @@ table.inflk tbody tr{cursor:pointer}table.inflk tbody tr.sel td{background:#1d4e
 /* 4.84 — Outils › Club Log › Traiter le fichier ADIF OQRS */
 .oqrsw{gap:8px}.oqrsi{font-size:15px;font-weight:600;line-height:1.4}.oqrsh{font-size:17px;margin:4px 0 12px}
 .oqrsro{gap:10px;margin:6px 0}.oqrsro>span{width:190px;font-weight:700}.oqrsv{flex:1;background:#f0f9ff;border:1px solid #93c5fd;border-radius:8px;padding:5px 8px;font-weight:600;min-height:20px}
+/* 4.89 : mémoires de fréquences de la fenêtre Interface Transceiver (16 boutons, comme Swisslog 7) */
+.trxmem{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.trxmemb{font-weight:800;padding:6px 4px;border-radius:8px;background:linear-gradient(#f8fafc,#d6dde6);border:1px solid #94a3b8;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+.trxmemb.set{color:#00007f}.trxmemb.on{background:linear-gradient(#7dd3fc,#0284c7);color:#fff;border-color:#0369a1}
