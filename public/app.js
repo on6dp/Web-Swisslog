@@ -8152,7 +8152,8 @@ setTimeout(async () => { const s = await swvLoad(); if (s.newer && s.newer.lengt
 async function winSwNews() {
   const id = 'swnews'; if (wins.has(id)) closeWin(id, true);
   const s = await swvLoad(), box = el('div', { class: 'swn' }), msg = el('span', { class: 'gmsg' });
-  const item = (t) => { const m = t.match(/^([A-Za-zÀ-ÿ ]{2,20}):\s*(.*)$/); return el('li', {}, ...(m ? [el('b', {}, m[1] + ':'), ' ' + m[2]] : [t])); };
+  const item = (t) => { if (t.startsWith('– ')) return el('li', { style: 'margin-left:22px;list-style:circle' }, t.slice(2)); // sous-point (Swisslog 7)
+    const m = t.match(/^([A-Za-zÀ-ÿ ]{2,20}):\s*(.*)$/); return el('li', {}, ...(m ? [el('b', {}, m[1] + ':'), ' ' + m[2]] : [t])); };
   const draw = () => { const newer = new Set((SWV.newer || []).map((r) => r.version));
     box.replaceChildren(el('p', { class: 'swni' }, 'Cette page renseigne brièvement sur les modifications et les nouvelles fonctions ajoutées dans les diverses versions de SWISSLOG pour Windows.'),
       ...(SWV.recent || []).flatMap((r) => [el('div', { class: 'swnh' + (newer.has(r.version) ? ' new' : '') }, `Version  ${r.version}  ${r.date.replace(/\//g, '.')}`, newer.has(r.version) ? el('span', { class: 'swntag' }, 'à ajouter au log web') : ''),
@@ -8177,6 +8178,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.69'),
+    el('ul', {}, el('li', {}, 'Aide › Nouveautés dans Version… : la page des nouveautés de Swisslog 7 (version à trois chiffres 7.0.0, sous-points) est de nouveau lue ; le serveur la relit tout seul après la mise à jour.')),
     el('h3', {}, 'Version 4.68'),
     el('ul', {}, el('li', {}, 'Catalan complet : toutes les fenêtres sont maintenant traduites en catalan (Options › Langue › Catalan).'),
       el('li', {}, 'Aide › Nouveautés dans Version… montre la version de Swisslog 7 (7.0.0, ou une plus récente dès qu’elle est publiée).'),
