@@ -199,7 +199,7 @@ const cfParse = (v) => { if (typeof v !== 'string' || !v.startsWith('~{')) retur
 const cfText = (v) => { const o = cfParse(v); if (!o) return null; return (o.c || []).map(([op, x]) => `${CF_SYM[op] ? CF_SYM[op] + ' ' : TR_((CF_OPS.find((y) => y[0] === op) || [op, op])[1]) + ' '}${x === '' ? '(vide)' : x}`).join(o.j === 'or' ? ' ' + TR_('ou') + ' ' : ' ' + TR_('et') + ' '); };
 const currentFilters = () => ({ ...(S.view && S.view.qf.length ? { qf: JSON.stringify(S.view.qf) } : {}), ...(S.view && S.view.grp !== null && !S.source.grp ? { grp: S.view.grp } : {}), ...S.filters, ...(S.source.from ? { from: S.source.from } : {}), ...(S.source.to ? { to: S.source.to } : {}), ...(S.source.grp ? { grp: S.source.grp } : {}) });
 
-// ---------------------------------------------------------------- menus (mêmes libellés et même ordre que Swisslog 5)
+// ---------------------------------------------------------------- menus (mêmes libellés et même ordre que Swisslog)
 // élément : [libellé, action|null, options]  options : { k: raccourci, sub: [...], chk: 'pref', hdr: true }
 const SEP = '-';
 const NA = null; // pas encore disponible : affiché grisé
@@ -342,11 +342,11 @@ const MENUS = () => ({
     ['HAMQTH', null, { sub: [['Télécharger le log', () => winUploadLog('hamqth')]] }], SEP,
     ['HAM365 / HRDLOG', null, { sub: [['Télécharger le log', () => winUploadLog('hrdlog')]] }], SEP,
     ['QRZ', null, { sub: [['Télécharger le log', () => winUploadLog('qrz')]] }], SEP,
-    ['Export de log vers WSJT-X/JTDX', () => winWsjtExport()], SEP,
+    ['Export de log vers WSJT-X / JTDX / JTDX-ON / MSHV / MSDP', () => winWsjtExport()], SEP,
     ['Compléter les QSO QO-100 (QRG ≥ 2 400 000 : SAT / QO-100)', () => fixQo100()],
     ['Corriger le pays des indicatifs avec préfixe (MM/DL7AAA = Écosse…)', () => fixPrefixDxcc()],
     ['Compléter nom et QTH par le CallBook (QSO des 30 derniers jours)', async () => { try { const r = await jpost('/api/cb-fill-recent', {}); infoWin(`${r.carnet} : ${r.n} ${TR_('QSO sans nom ou sans QTH vont être complétés par le CallBook, un indicatif à la fois (quelques secondes chacun).')}`); } catch (e) { alertWin(e.message); } }],
-    ['Reprendre DOK / JCC / JCG / DME / DCI / DLI / DFCF / ARLHS (Swisslog 5 ou autre carnet)…', () => winRefFill()],
+    ['Reprendre DOK / JCC / JCG / DME / DCI / DLI / DFCF / ARLHS (Swisslog 7 ou autre carnet)…', () => winRefFill()],
     ['QO-100 : fréquence IF du transverter → fréquence montante…', () => winQoIf()],
     ['QO-100 Dx Club', null, { sub: [['Télécharger le log', () => winUploadLog('qo100')], ['Exporter un fichier ADIF pour QO-100 Dx Club…', () => winQo100Export()]] }], SEP,
     ['Définit les groupes de QSOs', () => winGroups('define')], SEP,
@@ -652,7 +652,7 @@ async function winGroups(mode) {
     el('div', { class: 'gpane' }, g.el), msg,
     el('div', { class: 'gbtns' }, el('button', { onclick: nouveau }, '⇄ Nouveau'), el('button', { onclick: sauve }, '💾 Sauve'), el('button', { onclick: supprime }, '⇆ Supprime'),
       mode === 'select' ? el('button', { class: 'ok', onclick: choisir }, '✔ Affiche ce groupe') : '',
-      el('button', { title: 'Reprendre les groupes de votre carnet Swisslog (.mdb)', onclick: () => file.click() }, '📂 Groupes Swisslog'), file,
+      el('button', { title: 'Reprendre les groupes de votre carnet Swisslog 7 (.mdb)', onclick: () => file.click() }, '📂 Groupes Swisslog'), file,
       el('button', { onclick: () => closeWin(id) }, '✖ Annule'))), { w: 900, h: 560, x: 120, y: 40 });
   await reload(+store.get('grpTarget') || null);
   if (mode === 'create') nouveau();
@@ -1924,7 +1924,7 @@ async function winPcSync() {
   makeWin(id, `${TR_('Synchroniser avec Swisslog (PC)')} — ${CN}`, el('div', { class: 'qsw', style: 'gap:8px' },
     el('div', { class: 'olr awbar' }, el('b', {}, `${TR_('Carnet')} ${CN}`), el('span', { class: 'hint' }, `${TR_('Une synchronisation par carnet : ouvrez un autre carnet (Fichier › Ouvre la base de données) pour régler la sienne.')}${C.others && C.others.length ? ` ${TR_('Déjà active pour')} : ${C.others.join(', ')}.` : ''}`)),
     el('div', { class: 'qph' }, 'Synchronisation dans les deux sens entre Swisslog sur votre PC (Windows) et ce log en ligne. Un petit programme pour Windows, à télécharger ici, tourne sur le PC toutes les X minutes :'),
-    el('ul', { class: 'hint', style: 'margin:0 0 0 18px' }, el('li', {}, el('b', {}, 'PC → en ligne : '), 'les nouveaux QSO de votre base Swisslog (.mdb) sont ajoutés ici, sans doublon.'),
+    el('ul', { class: 'hint', style: 'margin:0 0 0 18px' }, el('li', {}, el('b', {}, 'PC → en ligne : '), 'les nouveaux QSO de votre base Swisslog 7 (.mdb) sont ajoutés ici, sans doublon.'),
       el('li', {}, el('b', {}, 'en ligne → PC : '), 'les QSO faits ici (ou reçus de WSJT-X, N1MM…) arrivent dans un fichier ADIF sur le PC, à importer dans Swisslog (Fichier › Importation › ADIF) ; une bulle Windows prévient.'),
       el('li', {}, el('b', {}, 'LoTW : '), 'les QSO à envoyer sont signés et envoyés avec TQSL du PC (à activer dans Outils › Synchronisation LOTW › Configuration).'),
       el('li', {}, el('b', {}, 'Mise à jour : '), 'le programme se met à jour tout seul (à partir de sa version 2).')),
@@ -2273,7 +2273,7 @@ const idbKV = { db: null,
   open() { return this.db || (this.db = new Promise((ok, ko) => { const r = indexedDB.open('swisslog-web', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); })); },
   async get(k) { const d = await this.open(); return new Promise((ok) => { const r = d.transaction('kv').objectStore('kv').get(k); r.onsuccess = () => ok(r.result); r.onerror = () => ok(undefined); }); },
   async set(k, v) { const d = await this.open(); return new Promise((ok) => { const t = d.transaction('kv', 'readwrite'); if (v === undefined) t.objectStore('kv').delete(k); else t.objectStore('kv').put(v, k); t.oncomplete = () => ok(); t.onerror = () => ok(); }); } };
-// Outils › Export de log vers WSJT-X/JTDX : indicatif, modes choisis → wsjtx_log.adi écrit directement dans les dossiers choisis (📁, Chrome / Edge),
+// Outils › Export de log vers WSJT-X / JTDX / JTDX-ON / MSHV / MSDP : indicatif, modes choisis → wsjtx_log.adi écrit directement dans les dossiers choisis (📁, Chrome / Edge),
 // sinon enregistré là où on le demande, sinon téléchargé
 function winWsjtExport(pre) {
   const id = 'wsjtexp'; if (wins.has(id)) return makeWin(id);
@@ -2336,7 +2336,7 @@ function winWsjtExport(pre) {
       const u = URL.createObjectURL(blob); el('a', { href: u, download: 'wsjtx_log.adi' }).click(); setTimeout(() => URL.revokeObjectURL(u), 3000);
       res.replaceChildren(el('p', {}, `${n} QSO exportés (fichier wsjtx_log.adi téléchargé).`), el('p', { class: 'hint' }, 'Copiez-le dans le répertoire de WSJT-X / JTDX ci-dessous, puis redémarrez le programme.')); }
     catch (e) { res.replaceChildren(el('p', {}, 'Erreur : ' + e.message)); } };
-  makeWin(id, 'Export de log vers WSJT-X/JTDX', el('div', { class: 'qsw' }, el('div', { class: 'olr' }, el('b', {}, 'Sélectionnez l\u2019indicatif à exporter :'), call, el('span', {}, '(laisser vide si vous voulez sélectionner TOUS vos indicatifs)')),
+  makeWin(id, 'Export de log vers WSJT-X / JTDX / JTDX-ON / MSHV / MSDP', el('div', { class: 'qsw' }, el('div', { class: 'olr' }, el('b', {}, 'Sélectionnez l\u2019indicatif à exporter :'), call, el('span', {}, '(laisser vide si vous voulez sélectionner TOUS vos indicatifs)')),
     el('div', { class: 'olr' }, el('label', { class: 'chk', title: TR_('Un seul wsjtx_log.adi avec les QSO de tous vos carnets : JTDX / WSJT-X montre les stations déjà contactées avec l’indicatif en cours (ON6DP, OP0P, OR0L…) sans changer de carnet. Chaque QSO garde l’indicatif de station de son carnet.') }, allCb, ' ', el('b', {}, TR_('Tous les carnets')), ' ', el('span', { class: 'hint' }, TR_('(QSO de tous vos indicatifs : JTDX compte ceux de l’indicatif en cours)')))),
     el('div', { class: 'wjcols' }, el('fieldset', { class: 'uplf' }, el('legend', {}, 'Sélection Mode'), el('div', { class: 'qplist', style: 'max-height:180px' }, ...cb.map(([m, c]) => el('label', { class: 'chk' }, c, ' ' + m)))),
       el('fieldset', { class: 'uplf' }, el('legend', {}, 'Résultats d\u2019exportation'), res)),
@@ -3151,7 +3151,7 @@ async function winCluster() {
   const xa = async () => { if (!XACT_PROGS().length) return; const n = XACT.map.size; await xActLoad(); if (XACT.map.size || n) draw(); };
   xa(); const xt = setInterval(xa, 60000); const oc = wins.get(id).onclose; wins.get(id).onclose = () => { clearInterval(xt); if (oc) oc(); };
 }
-// ---------------------------------------------------------------- Recherche des activateurs (BOTA, IOTA, LLOTA, POTA, SOTA, WWFF), comme dans Swisslog 5 pour LLOTA et POTA
+// ---------------------------------------------------------------- Recherche des activateurs (BOTA, IOTA, LLOTA, POTA, SOTA, WWFF), comme dans Swisslogpour LLOTA et POTA
 const XACT = { at: 0, map: new Map() };
 const XACT_ALL = ['bota', 'iota', 'llota', 'pota', 'sota', 'wwff'];
 const XACT_PROGS = () => ['bota', 'llota', 'pota', 'sota', 'wwff'].filter((k) => prefs[k]);
@@ -3480,7 +3480,7 @@ const DETACH = {
     try { const d = await api('/api/dbs'); if (a.carnet && d.current !== a.carnet) {
       if ((d.list || []).some((x) => x.name === a.carnet)) await jpost('/api/dbs/open', { name: a.carnet });
       else alertWin(TR_('Le carnet') + ' ' + a.carnet + ' ' + TR_('n’existe pas dans l’application de ce PC : l’export prendra le carnet') + ' ' + (d.current || '—') + '.'); } } catch (_) {}
-    try { await loadInfo(); } catch (_) {} document.title = TR_('Export de log vers WSJT-X/JTDX'); winWsjtExport(a); },
+    try { await loadInfo(); } catch (_) {} document.title = TR_('Export de log vers WSJT-X / JTDX / JTDX-ON / MSHV / MSDP'); winWsjtExport(a); },
 };
 const DETACH_ID = { worldmap: 'worldmap', jtmap: 'jtmap', bandmap: 'bandmap', cluster: 'cluster', telnet: 'telnet', cbtable: 'cbtable', quickinfo: 'quickinfo', prop: 'prop', add: 'add', agenda: 'agenda', net: 'net', qslmgr: 'qslmgr' };
 // fenêtres autonomes ↔ fenêtre principale : TRX (QRG, mode) vers « Ajout de QSOs » autonome, double-clic d'un spot (cluster, bandmap autonomes ou non)
@@ -4443,7 +4443,7 @@ function qsoForm(mode, data = {}) {
 function qsoBody(Q, buttons, menuItems) {
   return el('div', { class: 'qsobody' }, Q.fmenu(menuItems), Q.head, Q.prop, Q.pane, Q.tabs, el('div', { class: 'wbtns qbtns' }, ...buttons));
 }
-// Outils › Reprendre DOK / JCC / JCG : références de diplômes (allemandes, japonaises) reprises, indicatif par indicatif, d'une base Swisslog 5 (.mdb)
+// Outils › Reprendre DOK / JCC / JCG : références de diplômes (allemandes, japonaises) reprises, indicatif par indicatif, d'une base Swisslog 7 (.mdb)
 // ou d'un carnet (ex. ON6DP), pour les QSO du carnet ouvert qui ne les ont pas
 async function winRefFill() {
   const id = 'reffill'; if (wins.has(id)) return; let L = []; try { L = (await api('/api/dbs')).list.map((x) => x.name); } catch (_) {}
@@ -4467,17 +4467,17 @@ async function winRefFill() {
       if (r.n) { normArmed = true; norm.textContent = `✓ ${TR_('Uniformiser')} ${r.n} QSO`; } norm.disabled = !r.n; }
     catch (e) { res.textContent = 'Erreur : ' + e.message; normReset(); } };
   sel.onchange = look; kind.onchange = () => { normReset(); look(); };
-  // base Swisslog 5 (.mdb) : envoyée au serveur, lue avec mdbtools (DOK / JCC = P_SUB_REGION, JCG = P_DIPL_2 du QTH du correspondant)
+  // base Swisslog 7 (.mdb) : envoyée au serveur, lue avec mdbtools (DOK / JCC = P_SUB_REGION, JCG = P_DIPL_2 du QTH du correspondant)
   const mIn = el('input', { type: 'file', accept: '.mdb,.MDB', style: 'display:none' });
   mIn.onchange = async () => { const f = mIn.files[0]; if (!f) return; res.textContent = TR_('Envoi et lecture de la base Swisslog…') + ` (${(f.size / 1048576).toFixed(0)} Mo)`; go.disabled = true;
     try { const r = await fetch('/api/ref-fill/mdb?name=' + encodeURIComponent(f.name), { method: 'POST', body: f }); const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status);
       sel.append(el('option', { value: 'mdb:' + j.id, selected: true }, '📂 ' + f.name)); look(); } catch (e) { res.textContent = TR_('Erreur : ') + e.message; } mIn.value = ''; };
   makeWin(id, TR_('Reprendre des références de diplômes'), el('div', { class: 'qsw' },
-    el('p', { class: 'hint' }, TR_('Pour chaque QSO du carnet ouvert qui n’a pas la référence choisie, la valeur connue pour le même indicatif est recopiée depuis la base Swisslog 5 (même jour si possible) ou depuis le carnet choisi. Seules les valeurs de la liste officielle (DOK, JCC, JCG) sont reprises ; les QSO qui en ont déjà une ne sont pas touchés. Ensuite : Affiche › Statistique.')),
+    el('p', { class: 'hint' }, TR_('Pour chaque QSO du carnet ouvert qui n’a pas la référence choisie, la valeur connue pour le même indicatif est recopiée depuis la base Swisslog 7 (même jour si possible) ou depuis le carnet choisi. Seules les valeurs de la liste officielle (DOK, JCC, JCG) sont reprises ; les QSO qui en ont déjà une ne sont pas touchés. Ensuite : Affiche › Statistique.')),
     el('p', { class: 'hint' }, TR_('DME : code de la commune espagnole ; repris par indicatif seulement pour une station fixe (sans /P, /M…).')),
     el('p', { class: 'hint' }, TR_('DCI, DLI, DFCF, ARLHS : la référence dépend du lieu d’activation, elle n’est donc reprise que pour le même QSO (même indicatif, même jour), jamais d’un autre QSO de la même station.')),
     el('label', { class: 'fld' }, el('b', {}, TR_('Référence') + ' : '), kind),
-    el('label', { class: 'fld' }, el('b', {}, TR_('Reprendre depuis') + ' : '), sel, ' ', el('button', { title: TR_('Prendre les références dans une base Swisslog 5 (.mdb), ex. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB'), onclick: () => mIn.click() }, '📂 ' + TR_('Base Swisslog 5 (.mdb)…')), mIn), res,
+    el('label', { class: 'fld' }, el('b', {}, TR_('Reprendre depuis') + ' : '), sel, ' ', el('button', { title: TR_('Prendre les références dans une base Swisslog 7 (.mdb), ex. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB'), onclick: () => mIn.click() }, '📂 ' + TR_('Base Swisslog 7 (.mdb)…')), mIn), res,
     el('div', { class: 'wbtns' }, go, norm, el('button', { onclick: () => closeWin(id) }, TR_('Fermer')))), { w: 660, x: 260, y: 120 });
   normReset(); look();
 }
@@ -4530,7 +4530,7 @@ function winAdd(pre) {
   fillPre(win);
   Q.f.call.focus();
 }
-// WSJT-X / JTDX / MSHV (UDP), comme Swisslog 5 : début de QSO → Ajout de QSOs remplie (indicatif, locator, QRG, mode, report envoyé) ;
+// WSJT-X / JTDX / MSHV (UDP), comme Swisslog: début de QSO → Ajout de QSOs remplie (indicatif, locator, QRG, mode, report envoyé) ;
 // fin (RR73 / 73) → si le programme n'a pas enregistré le QSO dans les 10 s (il l'envoie lui-même quand son « log automatique » est coché), on le sauve
 function wsjtQso(d) { if (!AO().wsjtOpen) return; const md = ({ FT8: 'FT8', FT4: 'FT4', FT2: 'FT2', JT65: 'JT65', JT9: 'JT9', MSK144: 'MSK144', Q65: 'Q65', FST4: 'FST4' })[String(d.mode || '').toUpperCase()] || d.mode;
   const pre = { call: d.call, grid: d.grid, freq: d.freq || (d.dial ? Math.round((d.dial + (d.txDf || 0)) / 10) / 100 : 0), mode: md, rst: d.report || '', ws: 1 };
@@ -4697,7 +4697,7 @@ const soon = (what) => alertWin(`« ${what} » : prochaine étape. Envoyez la ca
 async function winSwl() {
   if (wins.has('swl')) return makeWin('swl');
   let st = await api('/api/swl');
-  const fname = el('input', { readonly: true, class: 'mono', 'aria-label': 'Source BD', placeholder: 'base Swisslog (.mdb) ou base convertie (.sqlite)' });
+  const fname = el('input', { readonly: true, class: 'mono', 'aria-label': 'Source BD', placeholder: 'base Swisslog 7 (.mdb) ou base convertie (.sqlite)' });
   const pick = el('input', { type: 'file', accept: '.mdb,.MDB,.sqlite,.db', hidden: true });
   const pfill = el('div', { class: 'pfill' }), ptxt = el('span', { class: 'ptxt' }, '0%');
   const pbar = el('div', { class: 'pbar big' }, pfill, ptxt);
@@ -8178,6 +8178,9 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.70'),
+    el('ul', {}, el('li', {}, 'Swisslog 7 partout : « Swisslog 5 » remplacé dans les menus et les fenêtres (ex. Outils › Reprendre DOK / JCC / JCG… (Swisslog 7 ou autre carnet), base Swisslog 7 (.mdb)), dans l’e-mail de bienvenue et sur la page de présentation. Les chemins C:\\Swisslog5\\… restent : c’est le dossier où Swisslog 7 est installé.'),
+      el('li', {}, 'Outils › Export de log vers WSJT-X / JTDX / JTDX-ON / MSHV / MSDP (même fichier wsjtx_log.adi).')),
     el('h3', {}, 'Version 4.69'),
     el('ul', {}, el('li', {}, 'Aide › Nouveautés dans Version… : la page des nouveautés de Swisslog 7 (version à trois chiffres 7.0.0, sous-points) est de nouveau lue ; le serveur la relit tout seul après la mise à jour.')),
     el('h3', {}, 'Version 4.68'),
@@ -8229,7 +8232,7 @@ function winNews() {
     el('ul', {}, ['Ajout de QSO en temps réel : l’heure de début et la date sont prises quand l’indicatif arrive, aussi quand il vient de JTDX-ON / WSJT-X (sans frappe au clavier) ou quand on passe directement à une autre station sans vider le champ. Une simple correction de l’indicatif (DK3R → DK3RW) garde l’heure.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.52'),
     el('ul', {}, ['Ajout de QSO, champ Région : pour un pays sans liste de régions, « préfixe DXCC Main Land » (ex. OH0 Main Land) s’affiche en gris dans le champ. Il n’est pas enregistré : le champ Région part dans les fichiers ADIF (STATE) vers LoTW, QRZ, HamQTH…',
-      'Options › Interface Rotor : liste complétée avec toutes les interfaces de Swisslog 5 (EA4TX ARS-USB via ARSVCOM et ARS-TCP, SARTek, WinRotor, BigBoy, M2 OR2800PDC, Prosistel D, HalloRotor, LP-Rotor, Genius Rotor…) et d’autres courantes (Alfa-Spid MD-01/02, Create RC5, Hy-Gain DCU-2/3, K3NG Arduino, EasyRotorControl ERC, Yaesu G-450…G-2800). Celles marquées (GS-232) se pilotent déjà depuis le pupitre.'].map((t) => el('li', {}, t))),
+      'Options › Interface Rotor : liste complétée avec toutes les interfaces de Swisslog(EA4TX ARS-USB via ARSVCOM et ARS-TCP, SARTek, WinRotor, BigBoy, M2 OR2800PDC, Prosistel D, HalloRotor, LP-Rotor, Genius Rotor…) et d’autres courantes (Alfa-Spid MD-01/02, Create RC5, Hy-Gain DCU-2/3, K3NG Arduino, EasyRotorControl ERC, Yaesu G-450…G-2800). Celles marquées (GS-232) se pilotent déjà depuis le pupitre.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.51'),
     el('ul', {}, ['Ajout / Edition de QSO, champ Région : quand plusieurs régions du pays sont aussi probables d’après l’indicatif (ex. Allemagne : DL et les îles DL-IS1…IS6), la partie principale du pays (« Main Land », ex. DL) est proposée par défaut au lieu de la première île.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.50'),
@@ -8260,51 +8263,51 @@ function winNews() {
     el('h3', {}, 'Version 4.39'),
     el('ul', {}, ['Ajout de QSOs : quand l’indicatif arrive tout seul (JTDX-ON, WSJT-X, clic sur un spot), la fiche QRZ.com est copiée tout de suite dans les champs vides (nom, QTH, locator…), sans passer par l’onglet Callbook — si « Copie automatique » est cochée dans Options › Callbook (c’est le réglage par défaut).', 'Quand l’indicatif change, les champs remplis automatiquement pour la station précédente (fiche QRZ, dernier QSO) sont effacés, puis remplis pour la nouvelle station ; ce que vous avez tapé vous-même reste.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.38'),
-    el('ul', {}, ['Export de log vers WSJT-X/JTDX : case « Tous les carnets » — un seul wsjtx_log.adi avec les QSO de tous vos carnets (ON6DP, OP0P, OR0L…) ; JTDX (« Utilisez l’indicatif d’appel actuel ») compte alors les QSO de l’indicatif en cours, sans changer de carnet.', 'Chaque QSO sans indicatif de station reçoit celui de son carnet dans wsjtx_log.adi : JTDX compte maintenant aussi les anciens QSO (avant : 7300 exportés, « FT8 4942 » dans JTDX).'].map((t) => el('li', {}, t))),
+    el('ul', {}, ['Export de log vers WSJT-X / JTDX / JTDX-ON / MSHV / MSDP : case « Tous les carnets » — un seul wsjtx_log.adi avec les QSO de tous vos carnets (ON6DP, OP0P, OR0L…) ; JTDX (« Utilisez l’indicatif d’appel actuel ») compte alors les QSO de l’indicatif en cours, sans changer de carnet.', 'Chaque QSO sans indicatif de station reçoit celui de son carnet dans wsjtx_log.adi : JTDX compte maintenant aussi les anciens QSO (avant : 7300 exportés, « FT8 4942 » dans JTDX).'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.37'),
-    el('ul', {}, ['Export de log vers WSJT-X/JTDX : la fenêtre montre le carnet ouvert ; « Exporter avec l’application SWISSLOG Web de ce PC » ouvre dans l’application du PC le même carnet que sur le site (avec l’indicatif et les modes choisis) — avant, l’application du PC exportait le carnet qu’elle avait ouvert, d’où « Aucun QSO à exporter ».'].map((t) => el('li', {}, t))),
+    el('ul', {}, ['Export de log vers WSJT-X / JTDX / JTDX-ON / MSHV / MSDP : la fenêtre montre le carnet ouvert ; « Exporter avec l’application SWISSLOG Web de ce PC » ouvre dans l’application du PC le même carnet que sur le site (avec l’indicatif et les modes choisis) — avant, l’application du PC exportait le carnet qu’elle avait ouvert, d’où « Aucun QSO à exporter ».'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.36'),
-    el('ul', {}, ['Application du PC › Export de log vers WSJT-X/JTDX : le fichier wsjtx_log.adi est fait directement sur le carnet ouvert de l’application (plus d’appel interne qui pouvait tomber sur un autre programme et répondre « Aucun QSO à exporter ») ; en cas de 0 QSO, le message dit quel carnet, quel indicatif et quels modes.'].map((t) => el('li', {}, t))),
+    el('ul', {}, ['Application du PC › Export de log vers WSJT-X / JTDX / JTDX-ON / MSHV / MSDP : le fichier wsjtx_log.adi est fait directement sur le carnet ouvert de l’application (plus d’appel interne qui pouvait tomber sur un autre programme et répondre « Aucun QSO à exporter ») ; en cas de 0 QSO, le message dit quel carnet, quel indicatif et quels modes.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.35'),
-    el('ul', {}, ['JTDX-ON (à partir de la version 1.0.0-rc16) : un indicatif choisi pour un QSO est envoyé tout de suite à SWISSLOG Web par Internet ; la fenêtre « Ajout de QSOs » s’ouvre remplie (indicatif, locator, QRG, mode, report), comme dans Swisslog 5 — sur le site web et dans l’application du PC.'].map((t) => el('li', {}, t))),
+    el('ul', {}, ['JTDX-ON (à partir de la version 1.0.0-rc16) : un indicatif choisi pour un QSO est envoyé tout de suite à SWISSLOG Web par Internet ; la fenêtre « Ajout de QSOs » s’ouvre remplie (indicatif, locator, QRG, mode, report), comme dans Swisslog— sur le site web et dans l’application du PC.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.34'),
-    el('ul', {}, ['Outils › Export de log vers WSJT-X/JTDX, sur le site web : bouton « Exporter avec l’application SWISSLOG Web de ce PC » — Chrome et Edge interdisent à un site d’écrire dans AppData (WSJT-X, JTDX, MSDP) ; la fenêtre d’export s’ouvre dans l’application du PC, qui écrit wsjtx_log.adi directement dans tous les répertoires.'].map((t) => el('li', {}, t))),
+    el('ul', {}, ['Outils › Export de log vers WSJT-X / JTDX / JTDX-ON / MSHV / MSDP, sur le site web : bouton « Exporter avec l’application SWISSLOG Web de ce PC » — Chrome et Edge interdisent à un site d’écrire dans AppData (WSJT-X, JTDX, MSDP) ; la fenêtre d’export s’ouvre dans l’application du PC, qui écrit wsjtx_log.adi directement dans tous les répertoires.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.33'),
-    el('ul', {}, ['Synchronisation avec Swisslog (PC) : dans les fichiers pour Swisslog 5 (Windows-1252), un caractère impossible dans cet alphabet (émoji, chinois…) devient « ? » ; la longueur de chaque champ reste juste et Swisslog ne décale plus les champs (_MODE, E…).'].map((t) => el('li', {}, t))),
+    el('ul', {}, ['Synchronisation avec Swisslog (PC) : dans les fichiers pour Swisslog(Windows-1252), un caractère impossible dans cet alphabet (émoji, chinois…) devient « ? » ; la longueur de chaque champ reste juste et Swisslog ne décale plus les champs (_MODE, E…).'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.32'),
-    el('ul', {}, ['Synchronisation avec Swisslog (PC) : les fichiers pour Swisslog 5 ne gardent plus que les champs qu’il connaît (aussi plus de SAT_MODE, statuts d’envoi aux logs en ligne, DISTANCE…).'].map((t) => el('li', {}, t))),
+    el('ul', {}, ['Synchronisation avec Swisslog (PC) : les fichiers pour Swisslogne gardent plus que les champs qu’il connaît (aussi plus de SAT_MODE, statuts d’envoi aux logs en ligne, DISTANCE…).'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.31'),
-    el('ul', {}, ['Synchronisation avec Swisslog (PC) : les fichiers à importer dans Swisslog 5 n’ont plus les champs que Swisslog ne connaît pas (HAMLOGONLINE_…, HAMLOGEU_…, HAMQTH_…, APP_…) : plus de fenêtre « Attribue les champs-Import » à l’import.'].map((t) => el('li', {}, t))),
+    el('ul', {}, ['Synchronisation avec Swisslog (PC) : les fichiers à importer dans Swisslogn’ont plus les champs que Swisslog ne connaît pas (HAMLOGONLINE_…, HAMLOGEU_…, HAMQTH_…, APP_…) : plus de fenêtre « Attribue les champs-Import » à l’import.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.30'),
-    el('ul', {}, ['Synchronisation avec Swisslog (PC) : les fichiers ADIF à importer dans Swisslog 5 n’ont plus le champ APP_SWISSLOG_LOTW_STATUS, que Swisslog ne connaît pas (il ouvrait la fenêtre « Attribue les champs-Import »).'].map((t) => el('li', {}, t))),
+    el('ul', {}, ['Synchronisation avec Swisslog (PC) : les fichiers ADIF à importer dans Swisslogn’ont plus le champ APP_SWISSLOG_LOTW_STATUS, que Swisslog ne connaît pas (il ouvrait la fenêtre « Attribue les champs-Import »).'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.29'),
     el('ul', {}, ['Indicatifs avec préfixe (MM/DL7AAA, M/LX1NO, JA/DL7AAA, ON/DL7AA, PJ4/DL7AAA, DL7AAA/EA8) : le pays DXCC est celui du préfixe, plus celui de l’indicatif (MM devant l’indicatif = Écosse ; /MM derrière = maritime mobile, ignoré).', 'Outils › Corriger le pays des indicatifs avec préfixe : liste des QSO du carnet qui avaient reçu le pays de l’indicatif de base, puis correction (pays, DXCC, continent, zones).', 'Fenêtre QSO : les champs Pays et DXCC se changent à la main, avec la liste des pays DXCC ; le numéro DXCC du QSO suit (statistiques et diplômes).', 'Nom QTH : une station qui opère depuis un autre pays (TF/DL7MDX) reçoit le nom « TF » par défaut au lieu de HomeQTH (DL7AAA/EA8 → EA8, /P → Portable, /M → Mobile) ; vous pouvez toujours taper un autre nom.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.28'),
     el('ul', {}, ['Carte de bande : bouton QO-100 — échelle de la fréquence montante 2400,000–2400,500 MHz, spots du DX-Cluster (ceux donnés en 10 489 MHz sont convertis) et du skimmer QO-100 de OK1CDJ (relu toutes les 30 s). Quand le poste est sur l’IF de la montée (432,500–433,000 MHz, ou la plage cochée dans Outils › QO-100 : fréquence IF), la QRG est montrée en 2400 MHz (432,540 → 2400,040) et la carte s’ouvre directement sur QO-100.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.27'),
-    el('ul', {}, ['Statistiques de membres (DIG, AGCW, 10-10…) : un QSO sans numéro de membre enregistré prend celui de son indicatif dans la liste des membres (aussi DL3JR/P → DL3JR), comme Swisslog 5 — les nouveaux membres d’une liste mise à jour sont donc comptés.'].map((t) => el('li', {}, t))),
+    el('ul', {}, ['Statistiques de membres (DIG, AGCW, 10-10…) : un QSO sans numéro de membre enregistré prend celui de son indicatif dans la liste des membres (aussi DL3JR/P → DL3JR), comme Swisslog— les nouveaux membres d’une liste mise à jour sont donc comptés.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.26'),
     el('ul', {}, ['Affiche › Statistique : une seule liste « Standard » ; les statistiques privées (DAI, DCS, DLI, DMI, ITA) y sont rangées par ordre alphabétique avec les autres (plus de groupe « Privé »).'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.25'),
-    el('ul', {}, ['Outils › Reprendre des références : bouton « ⇄ Uniformiser l’écriture » — réécrit les références du carnet comme dans la liste officielle (CO108 → DCI-CO108, ancienne référence AG-001 → DCI-AG001). Un 1er clic montre l’aperçu, un 2e clic applique. Swisslog 5 comptait CO108 et DCI-CO108 comme deux châteaux différents.'].map((t) => el('li', {}, t))),
+    el('ul', {}, ['Outils › Reprendre des références : bouton « ⇄ Uniformiser l’écriture » — réécrit les références du carnet comme dans la liste officielle (CO108 → DCI-CO108, ancienne référence AG-001 → DCI-AG001). Un 1er clic montre l’aperçu, un 2e clic applique. Swisslogcomptait CO108 et DCI-CO108 comme deux châteaux différents.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.24'),
-    el('ul', {}, ['Outils › Reprendre des références : ajout du DME (communes espagnoles, code INE à 5 chiffres, champ P_DIPL_4 de Swisslog 5). Repris du même QSO d’abord, sinon de la même station fixe ; jamais par indicatif pour un /P ou /M.'].map((t) => el('li', {}, t))),
+    el('ul', {}, ['Outils › Reprendre des références : ajout du DME (communes espagnoles, code INE à 5 chiffres, champ P_DIPL_4 de Swisslog). Repris du même QSO d’abord, sinon de la même station fixe ; jamais par indicatif pour un /P ou /M.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.23'),
-    el('ul', {}, ['Outils › Reprendre DOK / JCC / JCG / DCI / DLI / DFCF / ARLHS : ajout des châteaux italiens (DCI), phares italiens (DLI), châteaux français (DFCF) et phares (ARLHS) ; ces références dépendent du lieu d’activation : elles ne sont reprises que pour le même QSO (même indicatif, même jour), depuis la base Swisslog 5 ou un autre carnet.'].map((t) => el('li', {}, t))),
+    el('ul', {}, ['Outils › Reprendre DOK / JCC / JCG / DCI / DLI / DFCF / ARLHS : ajout des châteaux italiens (DCI), phares italiens (DLI), châteaux français (DFCF) et phares (ARLHS) ; ces références dépendent du lieu d’activation : elles ne sont reprises que pour le même QSO (même indicatif, même jour), depuis la base Swisslogou un autre carnet.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.22'),
-    el('ul', {}, ['Outils › Reprendre DOK / JCC / JCG (Swisslog 5 ou autre carnet)… remplace « Compléter les DOK » : choix de la référence (DOK allemands, JCC villes japonaises, JCG districts japonais) et de la source (base Swisslog 5 .mdb ou carnet) ; QSO du même jour d’abord, sinon par indicatif ; seules les valeurs des listes officielles INF_DOK / INF_JCC / INF_JCG ; aperçu avant de compléter.'].map((t) => el('li', {}, t))),
+    el('ul', {}, ['Outils › Reprendre DOK / JCC / JCG (Swisslog 7 ou autre carnet)… remplace « Compléter les DOK » : choix de la référence (DOK allemands, JCC villes japonaises, JCG districts japonais) et de la source (base Swisslog.mdb ou carnet) ; QSO du même jour d’abord, sinon par indicatif ; seules les valeurs des listes officielles INF_DOK / INF_JCC / INF_JCG ; aperçu avant de compléter.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.21'),
-    el('ul', {}, ['Outils › Compléter les DOK : bouton « 📂 Base Swisslog 5 (.mdb)… » — la base Swisslog (ex. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB) est lue sur le log en ligne (mdbtools) et ses DOK repris : d’abord le QSO du même jour, sinon le DOK de l’indicatif ; aperçu avant de compléter. Carnet : LOTW_Statut affiche « Not Used » quand la case LOTW_RX est rouge (correspondant absent de la liste LoTW) ; rien n’est enregistré : dès que la station apparaît dans la liste LoTW (mise à jour chaque jour), la case et le statut redeviennent normaux.'].map((t) => el('li', {}, t))),
+    el('ul', {}, ['Outils › Compléter les DOK : bouton « 📂 Base Swisslog 7 (.mdb)… » — la base Swisslog (ex. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB) est lue sur le log en ligne (mdbtools) et ses DOK repris : d’abord le QSO du même jour, sinon le DOK de l’indicatif ; aperçu avant de compléter. Carnet : LOTW_Statut affiche « Not Used » quand la case LOTW_RX est rouge (correspondant absent de la liste LoTW) ; rien n’est enregistré : dès que la station apparaît dans la liste LoTW (mise à jour chaque jour), la case et le statut redeviennent normaux.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.20'),
     el('ul', {}, ['LoTW automatique sur le log en ligne : Outils › Synchronisation LOTW › Configuration › case « Signer et envoyer les nouveaux QSO à LoTW automatiquement » — toutes les 30 minutes, les QSO pas encore « LOTW envoyé » (à partir de « Envoyer les QSO à partir du ») sont signés par TQSL avec le dossier TrustedQSL du compte et envoyés, carnet par carnet, même s’il n’est pas ouvert ; le dernier envoi (réussi ou non) s’affiche sous la case ; erreur → nouvel essai 6 h plus tard. Pas fait si « TQSL de mon PC » est coché.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.19'),
     el('ul', {}, ['LoTW pour les comptes inscrits : Outils › Synchronisation LOTW › Configuration › « 📤 Envoyer mon dossier TrustedQSL (.zip) » — chacun envoie son dossier TrustedQSL (certificat, clé, lieux de station), gardé seulement dans ses données (mode 600) et jamais renvoyé ; l’état (lieux de station trouvés) s’affiche. Sécurité : un compte sans son dossier n’utilise plus jamais le TQSL du service (message clair au lieu de « The selected station location could not be found »).'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.18'),
-    el('ul', {}, ['Outils › Compléter les DOK (stations allemandes) depuis un carnet… : pour les QSO allemands sans DOK du carnet ouvert, le DOK connu pour le même indicatif dans le carnet choisi (ex. ON6DP repris de Swisslog 5) est recopié ; aperçu (nombre et exemples) avant de compléter ; les QSO qui ont déjà un DOK ne sont pas touchés ; la synchronisation reporte les DOK sur les PC.'].map((t) => el('li', {}, t))),
+    el('ul', {}, ['Outils › Compléter les DOK (stations allemandes) depuis un carnet… : pour les QSO allemands sans DOK du carnet ouvert, le DOK connu pour le même indicatif dans le carnet choisi (ex. ON6DP repris de Swisslog) est recopié ; aperçu (nombre et exemples) avant de compléter ; les QSO qui ont déjà un DOK ne sont pas touchés ; la synchronisation reporte les DOK sur les PC.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.17'),
     el('ul', {}, ['Carnet, colonnes LOTW_RX et eQSL_RX : case rouge quand le correspondant n’est pas dans la liste officielle des utilisateurs LoTW (lotw-user-activity.csv) ou des membres AG d’eQSL (AGMemberList.txt), mises à jour chaque jour ; l’info-bulle l’explique ; une case confirmée reste verte et un clic marque toujours la case. CLUBLOG_RX : Club Log ne publie pas de liste de ses utilisateurs.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.16'),
-    el('ul', {}, ['WSJT-X, JTDX, JTDX-ON, MSHV (UDP), comme Swisslog 5 : au début d’un QSO, Ajout de QSOs s’ouvre avec l’indicatif, le locator, la QRG (QO-100 : montée 2400,xxx MHz), le mode et le report envoyé ; à RR73 / 73 reçu ou 73 envoyé, le QSO est sauvé si le programme ne l’a pas enregistré lui-même dans les 10 s — sinon la fenêtre se vide simplement (pas de doublon). Une saisie à la main en cours n’est pas écrasée. Options : Ajout de QSOs › Options (2 cases WSJT-X / JTDX / MSHV).'].map((t) => el('li', {}, t))),
+    el('ul', {}, ['WSJT-X, JTDX, JTDX-ON, MSHV (UDP), comme Swisslog: au début d’un QSO, Ajout de QSOs s’ouvre avec l’indicatif, le locator, la QRG (QO-100 : montée 2400,xxx MHz), le mode et le report envoyé ; à RR73 / 73 reçu ou 73 envoyé, le QSO est sauvé si le programme ne l’a pas enregistré lui-même dans les 10 s — sinon la fenêtre se vide simplement (pas de doublon). Une saisie à la main en cours n’est pas écrasée. Options : Ajout de QSOs › Options (2 cases WSJT-X / JTDX / MSHV).'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.15'),
     el('ul', {}, ['PC relié au log en ligne : Outils › HAMLOG.ONLINE › Télécharger le log ne s’arrête plus sur une erreur — le PC demande au log en ligne de faire l’envoi pour le même carnet (avec l’association faite sur le log en ligne) et affiche son journal ; les cases « envoyé » reviennent par la synchronisation. Le log en ligne doit être en 4.15 au moins.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.14'),
@@ -8312,7 +8315,7 @@ function winNews() {
     el('h3', {}, 'Version 4.13'),
     el('ul', {}, ['Fenêtres autonomes (bouton ⧉ de la barre de titre) : aussi Ajout de QSOs, Agenda, Réseau et QSL Manager (DX Cluster, Bandmap, Telnet, cartes… l’avaient déjà). Ajout de QSOs autonome : QRG et mode suivent le TRX de la fenêtre principale, un double-clic sur un spot (DX Cluster, Bandmap, eux-mêmes autonomes ou non) la remplit, et le carnet est relu après chaque QSO sauvé.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.12'),
-    el('ul', {}, ['Outils › Export de log vers WSJT-X/JTDX dans l’application Windows : SWISSLOG Web écrit lui-même wsjtx_log.adi dans les répertoires indiqués (C:\\Users\\…\\AppData\\Local\\JTDX… : les dossiers de WSJT-X, JTDX et JTDX-ON sont trouvés tout seuls), sans boîte « Enregistrer sous » ; l’ancien wsjtx_log.adi est gardé sous wsjtx_log_avant-swisslog.adi ; si rien n’est à exporter, le fichier n’est pas touché. Sur le web, rien ne change (📁 ou téléchargement).'].map((t) => el('li', {}, t))),
+    el('ul', {}, ['Outils › Export de log vers WSJT-X / JTDX / JTDX-ON / MSHV / MSDP dans l’application Windows : SWISSLOG Web écrit lui-même wsjtx_log.adi dans les répertoires indiqués (C:\\Users\\…\\AppData\\Local\\JTDX… : les dossiers de WSJT-X, JTDX et JTDX-ON sont trouvés tout seuls), sans boîte « Enregistrer sous » ; l’ancien wsjtx_log.adi est gardé sous wsjtx_log_avant-swisslog.adi ; si rien n’est à exporter, le fichier n’est pas touché. Sur le web, rien ne change (📁 ou téléchargement).'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.11'),
     el('ul', {}, ['CallBook : les QSO arrivés de MSDP, JTDX-ON, WSJT-X… dans un carnet qui n’est pas ouvert (OP0P, OR0L pendant qu’ON6DP est ouvert) sont aussi complétés par QRZ.com (nom, QTH, locator) ; avant, seuls ceux du carnet ouvert l’étaient. Nouvel outil : Outils › Compléter nom et QTH par le CallBook (QSO des 30 derniers jours), pour rattraper ceux qui sont restés vides.'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.10'),
@@ -8358,7 +8361,7 @@ function winNews() {
     el('h3', {}, 'Version 3.90'),
     el('ul', {}, ['Carnets de trafic en ligne › HAMLOG.EU : « Tester la connexion » enregistre d’abord les réglages — un mot de passe qu’on vient de taper est donc bien testé (avant, il fallait cliquer OK puis rouvrir)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.89'),
-    el('ul', {}, ['Synchronisation avec Swisslog (PC) : une synchronisation PAR CARNET — ON6DP, OP0P, ON5VL… chacun avec sa clé, sa base Swisslog (.mdb) et son dossier d’import, côte à côte sur le même PC (dossiers SWISSLOG-Web-Sync-OP0P, SWISSLOG-Web-Sync-ON5VL…) ; créer la clé d’un carnet ne désactive plus celle des autres', 'Programme du PC version 17 : un seul exemplaire par dossier, et Installer / Désinstaller ne touchent que la synchro de leur propre dossier'].map((t) => el('li', {}, t))),
+    el('ul', {}, ['Synchronisation avec Swisslog (PC) : une synchronisation PAR CARNET — ON6DP, OP0P, ON5VL… chacun avec sa clé, sa base Swisslog 7 (.mdb) et son dossier d’import, côte à côte sur le même PC (dossiers SWISSLOG-Web-Sync-OP0P, SWISSLOG-Web-Sync-ON5VL…) ; créer la clé d’un carnet ne désactive plus celle des autres', 'Programme du PC version 17 : un seul exemplaire par dossier, et Installer / Désinstaller ne touchent que la synchro de leur propre dossier'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.88'),
     el('ul', {}, ['Fonctions › Place l’indicateur « envoyé » des carnets en ligne (QSO sélectionnés / tous les QSO affichés) : coche « envoyé » pour Club Log, QRZ Logbook, HAM365 / HRDLOG, HAMLOG.EU, HAMLOG.ONLINE, HamQTH, QO-100 Dx Club, eQSL et LoTW, SANS rien renvoyer — pour les QSO envoyés autrefois (par Swisslog, un autre programme, le log complet chargé sur le site) ; date du jour ou date du QSO ; option « seulement jusqu’au … » ; les cases déjà cochées gardent leur date'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.87'),
@@ -8372,7 +8375,7 @@ function winNews() {
     el('h3', {}, 'Version 3.83'),
     el('ul', {}, ['Options › Carnets de trafic en ligne : bouton « ⬇ Reprendre les réglages du serveur » dans SWISSLOG Web sur le PC — recopie les réglages du même carnet sur le log en ligne (Club Log, eQSL, LoTW, HAMLOG, HAM365 / HRDLOG, QRZ, HamQTH, QO-100 Dx Club…), mots de passe compris, sans les afficher ; les envois automatiques restent décochés sur le PC (le serveur envoie déjà les QSO) et le chemin de TQSL du PC est gardé', 'Sécurité : le log en ligne ne donne ces réglages que pendant 10 minutes après un clic sur « 🔓 Autoriser le PC (10 min) » (même fenêtre, sur le log en ligne)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.82'),
-    el('ul', {}, ['Fichier › Exportation ADIF et synchronisation vers Swisslog (PC) : tous les champs du QSO sont maintenant exportés, au format que Swisslog 5 utilise lui-même — dates d’envoi / de réception QSL, LoTW, eQSL (QSLSDATE, LOTW_QSLRDATE…), Région / Sous-région (STATE, CNTY), envois Club Log, HAM365 / HRDLOG, QRZ, HamQTH, HAMLOG (statut + date), Action QSL, statuts LoTW / eQSL, N° de carte, références de diplômes (APP_SWISSLOG_DIPLn), WAE, WPX, SPEZ, SFI, STX / SRX, puissance…', 'La synchronisation vers le PC n’envoyait auparavant que les champs de base : les nouveaux fichiers « A-importer-de-SWISSLOG-Web » contiennent maintenant tout'].map((t) => el('li', {}, t))),
+    el('ul', {}, ['Fichier › Exportation ADIF et synchronisation vers Swisslog (PC) : tous les champs du QSO sont maintenant exportés, au format que Swisslogutilise lui-même — dates d’envoi / de réception QSL, LoTW, eQSL (QSLSDATE, LOTW_QSLRDATE…), Région / Sous-région (STATE, CNTY), envois Club Log, HAM365 / HRDLOG, QRZ, HamQTH, HAMLOG (statut + date), Action QSL, statuts LoTW / eQSL, N° de carte, références de diplômes (APP_SWISSLOG_DIPLn), WAE, WPX, SPEZ, SFI, STX / SRX, puissance…', 'La synchronisation vers le PC n’envoyait auparavant que les champs de base : les nouveaux fichiers « A-importer-de-SWISSLOG-Web » contiennent maintenant tout'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.81'),
     el('ul', {}, ['Synchronisation avec Swisslog (PC) : journal.txt et la fenêtre affichent les dates à l’européenne (17/12/2026 20:04:51) et les heures avec « : » (programme PC version 16, mise à jour automatique)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.80'),
@@ -8498,7 +8501,7 @@ function winNews() {
     el('h3', {}, 'Version 3.20'),
     el('ul', {}, ['BD SWISSLOG › Compléter les QSO existants : le compte rendu montre d’abord les champs utiles (Région, S/Région, IOTA, références de diplômes P_DIPL, heure de fin…), puis seulement le nombre de champs internes de Swisslog'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.19'),
-    el('ul', {}, ['Fenêtre QSO › Région : la liste des régions s’affiche maintenant une région par ligne (« AL — W4 Alabama, Montgomery »), plus large et plus compacte, avec un bouton ▾ ; la région déjà choisie est mise en évidence', 'Fichier › Importation QSO’s › BD SWISSLOG : nouveau bouton « 🧩 Compléter les QSO existants » — n’ajoute aucun QSO, mais remplit les champs vides des QSO déjà dans le carnet (Région, S/Région, IOTA, références de diplômes P_DIPL, dates QSL…) avec ceux de la base Swisslog (.mdb) ; utile quand le carnet a été repris d’un export ADIF qui ne contenait pas ces champs'].map((t) => el('li', {}, t))),
+    el('ul', {}, ['Fenêtre QSO › Région : la liste des régions s’affiche maintenant une région par ligne (« AL — W4 Alabama, Montgomery »), plus large et plus compacte, avec un bouton ▾ ; la région déjà choisie est mise en évidence', 'Fichier › Importation QSO’s › BD SWISSLOG : nouveau bouton « 🧩 Compléter les QSO existants » — n’ajoute aucun QSO, mais remplit les champs vides des QSO déjà dans le carnet (Région, S/Région, IOTA, références de diplômes P_DIPL, dates QSL…) avec ceux de la base Swisslog 7 (.mdb) ; utile quand le carnet a été repris d’un export ADIF qui ne contenait pas ces champs'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.18'),
     el('ul', {}, ['Callbook QRZ / HamQTH, stations américaines (USA, Alaska, Hawaï) : le comté est repris au format de Swisslog « XX-COMTÉ » (état en 2 lettres : CA-LOS ANGELES, MO-ST. CHARLES), comme la statistique US_COUNTIES ; « County », « Parish », « Saint »/« St. » sont ajustés pour retrouver le nom de la liste'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 3.17'),
@@ -8606,7 +8609,7 @@ function winNews() {
     el('h3', {}, 'Version 2.66'),
     el('ul', {}, ['Guides (Aide › Contenu) dans les 7 langues : nouveau chapitre 23 « Autres fonctions » — confirmations en ligne → Swisslog, programmes externes (API), carnets en ligne (nouvel essai, HamQTH, colonnes d’envoi, CallBook), mots de passe 👁, régions, membres de club, couleurs par fenêtre 🎨, export WSJT-X / JTDX 📁, co-administrateurs', 'Traductions (anglais, allemand, espagnol, italien, portugais, néerlandais) des fenêtres ajoutées depuis la version 2.35'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.65'),
-    el('ul', {}, ['Export de log vers WSJT-X/JTDX : bouton 📁 à côté de chaque répertoire — choisissez une fois le dossier de WSJT-X, JTDX, JTDX-ON… ; ensuite « Exporter » écrit wsjtx_log.adi directement dans tous les dossiers choisis (Chrome / Edge), sans téléchargement ni copie. Correction : la boîte « Enregistrer sous » était refusée par le navigateur après un long export (le fichier était alors téléchargé)'].map((t) => el('li', {}, t))),
+    el('ul', {}, ['Export de log vers WSJT-X / JTDX / JTDX-ON / MSHV / MSDP : bouton 📁 à côté de chaque répertoire — choisissez une fois le dossier de WSJT-X, JTDX, JTDX-ON… ; ensuite « Exporter » écrit wsjtx_log.adi directement dans tous les dossiers choisis (Chrome / Edge), sans téléchargement ni copie. Correction : la boîte « Enregistrer sous » était refusée par le navigateur après un long export (le fichier était alors téléchargé)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.64'),
     el('ul', {}, ['Couleurs par fenêtre : bouton 🎨 dans la barre de titre de chaque fenêtre (ou Options › Couleurs de la fenêtre active) — couleur de fond, couleur des caractères, avec ou sans les cadres et tableaux intérieurs, aperçu immédiat, « Appliquer à toutes les fenêtres ouvertes », « Couleurs d’origine » ; gardées pour chaque fenêtre. La police reste dans Options › Police de caractère pour la fenêtre active'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.63'),
@@ -8736,7 +8739,7 @@ function winNews() {
     el('h3', {}, 'Version 2.01'),
     el('ul', {}, ['Options › Comptes des utilisateurs : bouton « ➕ Ajouter un compte » — l’administrateur crée lui-même un compte (indicatif, nom, e-mail, locator, mot de passe proposé, langue), actif tout de suite, avec l’e-mail de bienvenue dans la langue choisie (sans le mot de passe, à communiquer soi-même)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 2.00'),
-    el('ul', {}, ['Inscriptions : e-mails dans la langue choisie à l’inscription (7 langues) — e-mail de confirmation plus complet (étapes suivantes, lien du guide) et nouvel e-mail de bienvenue quand le compte devient actif : lien de connexion, guide dans sa langue, premiers pas (import ADIF, Mon QTH, transceiver, WSJT-X/JTDX, LoTW/eQSL/Club Log, synchronisation avec Swisslog, sauvegarde)', 'Options › Comptes des utilisateurs › Réglages : « Envoyer un e-mail d’essai » envoie le texte de bienvenue, pour le relire'].map((t) => el('li', {}, t))),
+    el('ul', {}, ['Inscriptions : e-mails dans la langue choisie à l’inscription (7 langues) — e-mail de confirmation plus complet (étapes suivantes, lien du guide) et nouvel e-mail de bienvenue quand le compte devient actif : lien de connexion, guide dans sa langue, premiers pas (import ADIF, Mon QTH, transceiver, WSJT-X / JTDX / JTDX-ON / MSHV / MSDP, LoTW/eQSL/Club Log, synchronisation avec Swisslog, sauvegarde)', 'Options › Comptes des utilisateurs › Réglages : « Envoyer un e-mail d’essai » envoie le texte de bienvenue, pour le relire'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.99'),
     el('ul', {}, ['Envoi des e-mails : l’adresse IPv4 du serveur SMTP est cherchée d’abord, puis la connexion se fait directement sur elle (plus aucun passage par IPv6)'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.98'),
@@ -8903,7 +8906,7 @@ function winNews() {
     el('h3', {}, 'Version 1.17'),
     el('ul', {}, ['Outils › Club Log › Définir le DXCC à partir de Club Log : avertissement puis « Définition du DXCC à partir de Club Log » (Tous / jamais traités / fourchette de date, liste des corrections, Sauver dans le fichier) — clé API Club Log requise'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.16'),
-    el('ul', {}, ['Outils › Club Log, HAMLOG, HAMQTH, HRDLOG, QRZ › Télécharger le log : fenêtres « Télécharger vers … » (Détails, Traitement) ; seuls les QSO pas encore envoyés partent et sont marqués envoyés (comme les envois en temps réel)', 'Outils › Export de log vers WSJT-X/JTDX : indicatif, sélection des modes, enregistrement de wsjtx_log.adi dans le répertoire choisi', 'Outils › Définit les groupes de QSOs : fenêtre « Sélection d\'un groupe de QSOs »'].map((t) => el('li', {}, t))),
+    el('ul', {}, ['Outils › Club Log, HAMLOG, HAMQTH, HRDLOG, QRZ › Télécharger le log : fenêtres « Télécharger vers … » (Détails, Traitement) ; seuls les QSO pas encore envoyés partent et sont marqués envoyés (comme les envois en temps réel)', 'Outils › Export de log vers WSJT-X / JTDX / JTDX-ON / MSHV / MSDP : indicatif, sélection des modes, enregistrement de wsjtx_log.adi dans le répertoire choisi', 'Outils › Définit les groupes de QSOs : fenêtre « Sélection d\'un groupe de QSOs »'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.15'),
     el('ul', {}, ['Outils › Synchronisation LOTW : « Opérations LOTW » comme Swisslog (étapes Obtenir / Importer les QSOs LOTW, Exporter, Signer, Téléchargement vers LOTW, Statut ; onglets Configuration, Fichiers, Liste d\'erreur, Liste des QSL). Signature : TQSL sur le serveur s\'il est installé, sinon fichier à signer avec TQSL sur le PC', 'Outils › Synchronisation eQSL : Obtenir les QSLs eQSL, Téléchargement vers eQSL, Importer, Terminé ; seulement les confirmées / depuis la dernière synchronisation'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 1.14'),
@@ -9097,7 +9100,7 @@ function winNews() {
     el('h3', {}, 'Version 0.19'),
     el('ul', {}, ['Fonctions › Supprime et Place l\'indicateur QSL Envoyée : libellés de Swisslog, QSO sélectionnés ou tous les QSOs, avec « Sélectionnez Action QSL » (Buro, Direct, eQSL…)', 'Fonctions › Edite : Modifie les QSO\'s sélectionnés / Modifier tous les QSOs (traitement par lots sur la colonne cliquée) ; sélection de plusieurs QSO par Ctrl+clic et Maj+clic'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.18'),
-    el('ul', {}, ['Groupes de QSO comme Swisslog : Fonctions › Créer un groupe de QSO\'s et Source des QSO\'s › Groupe… (« Sélection d\'un groupe de QSOs »), barre « Groupe cible » du carnet (Nouv. grpe, Groupe ⬅, Groupe ⇇, Numéro, Affich. du groupe), reprise des groupes d\'un carnet Swisslog (.mdb)',
+    el('ul', {}, ['Groupes de QSO comme Swisslog : Fonctions › Créer un groupe de QSO\'s et Source des QSO\'s › Groupe… (« Sélection d\'un groupe de QSOs »), barre « Groupe cible » du carnet (Nouv. grpe, Groupe ⬅, Groupe ⇇, Numéro, Affich. du groupe), reprise des groupes d\'un carnet Swisslog 7 (.mdb)',
       'Source des QSO\'s : Carnet de trafic / Groupe …, et Imprime le rapport : les QSOs sélectionnés (Ctrl+Q) / tous les QSOs (Ctrl+P), comme Swisslog',
       'Rapports : les groupes sont des sources de données'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.17'),
@@ -9143,7 +9146,7 @@ function winNews() {
       'Fichier › Importe / Exporte Statistiques : base des statistiques (Swlstat), tables d’information depuis des fichiers texte, CSV, Excel .xls / .xlsx ou dBase, définitions .INS',
       'Le numéro de version est augmenté à chaque mise à jour : le navigateur recharge alors tout seul la nouvelle version'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 0.2'),
-    el('ul', {}, ['Menus complets dans l’ordre de Swisslog 5 (entrées grisées = prévues)', 'Plusieurs carnets : ouvre, crée, sauvegarde, restaure, compresse',
+    el('ul', {}, ['Menus complets dans l’ordre de Swisslog(entrées grisées = prévues)', 'Plusieurs carnets : ouvre, crée, sauvegarde, restaure, compresse',
       'Barres d’outils, barre de groupement, filtres ▾ par colonne, index 0…9 / A…Z et sauts 1…10000000, onglets de tri',
       'Choix et ordre des colonnes, sélection par période, export ADIF / CSV de la sélection', 'Traitements par lot : QSL envoyée, suppression, recalcul des pays',
       'Édition des bandes, des modes et du plan de bande ; table des pays consultable et mise à jour depuis le navigateur',
@@ -9698,7 +9701,7 @@ function winCwIni(k, t) {
     { w: 780, h: 470, x: 220, y: 50 });
 }
 // ---------------------------------------------------------------- Options › Interface Rotor › Rotor 1…4 : « Interface contrôle Rotor n » (port série via Web Serial)
-// liste de Swisslog 5 (EA4TX ARS-LPT/USB/ARSVCOM/TCP, HY-GAIN DCU-1/2/3 & RT-21, YAESU GS232, SARTek, WinRotor, BigBoy, RC2800, OR2800PDC, PROSISTEL D,
+// liste de Swisslog(EA4TX ARS-LPT/USB/ARSVCOM/TCP, HY-GAIN DCU-1/2/3 & RT-21, YAESU GS232, SARTek, WinRotor, BigBoy, RC2800, OR2800PDC, PROSISTEL D,
 //  HalloRotor, LP-Rotor, PstRotator, Genius, SPID) + interfaces courantes ; noms déjà enregistrés inchangés ; « (GS-232) » = protocole Yaesu GS-232 (pupitre)
 const ROT_IF = ['Aucun', ...['ARSWIN (EA4TX)', 'ARS-USB (EA4TX)', 'ARS-USB via ARSVCOM (EA4TX)', 'ARS-TCP (EA4TX)', 'BigBoy Rotor',
   // Create (RC5-x) et SPID / Alfa-Spid : tous les modèles, avec leur boîtier de commande

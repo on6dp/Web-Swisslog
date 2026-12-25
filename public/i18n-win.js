@@ -1386,7 +1386,7 @@ const I18N_WIN = {
 "Définir DCE, DCI, DCFP, DFCF, DMHP et BCA de WCA":["Set DCE, DCI, DCFP, DFCF, DMHP and BCA from WCA","DCE, DCI, DCFP, DFCF, DMHP und BCA aus WCA festlegen","Definir DCE, DCI, DCFP, DFCF, DMHP y BCA a partir de WCA","Definisci DCE, DCI, DCFP, DFCF, DMHP e BCA da WCA","Definir DCE, DCI, DCFP, DFCF, DMHP e BCA a partir de WCA","DCE, DCI, DCFP, DFCF, DMHP en BCA bepalen uit WCA"],
 "Définir WCA de DCE, DCI, DCFP, DFCF, DMHP et BCA":["Set WCA from DCE, DCI, DCFP, DFCF, DMHP and BCA","WCA aus DCE, DCI, DCFP, DFCF, DMHP und BCA festlegen","Definir WCA a partir de DCE, DCI, DCFP, DFCF, DMHP y BCA","Definisci WCA da DCE, DCI, DCFP, DFCF, DMHP e BCA","Definir WCA a partir de DCE, DCI, DCFP, DFCF, DMHP e BCA","WCA bepalen uit DCE, DCI, DCFP, DFCF, DMHP en BCA"],
 "Données QRZ copiées dans les champs vides du QSO":["QRZ data copied into the empty QSO fields","QRZ-Daten in die leeren QSO-Felder kopiert","Datos QRZ copiados en los campos vacíos del QSO","Dati QRZ copiati nei campi vuoti del QSO","Dados QRZ copiados para os campos vazios do QSO","QRZ-gegevens gekopieerd naar de lege QSO-velden"],
-"base Swisslog (.mdb) ou base convertie (.sqlite)":["Swisslog DB (.mdb) or converted DB (.sqlite)","Swisslog-DB (.mdb) oder konvertierte DB (.sqlite)","base Swisslog (.mdb) o base convertida (.sqlite)","DB Swisslog (.mdb) o DB convertito (.sqlite)","base Swisslog (.mdb) ou base convertida (.sqlite)","Swisslog-DB (.mdb) of geconverteerde DB (.sqlite)"],
+"base Swisslog 7 (.mdb) ou base convertie (.sqlite)":["Swisslog 7 DB (.mdb) or converted DB (.sqlite)","Swisslog 7-DB (.mdb) oder konvertierte DB (.sqlite)","base Swisslog 7 (.mdb) o base convertida (.sqlite)","DB Swisslog 7 (.mdb) o DB convertito (.sqlite)","base Swisslog 7 (.mdb) ou base convertida (.sqlite)","Swisslog 7-DB (.mdb) of geconverteerde DB (.sqlite)"],
 "Choisissez d’abord la base source avec recherche":["First choose the source DB with search","Zuerst die Quell-DB mit Suche wählen","Elija primero la base origen con búsqueda","Scegli prima il DB sorgente con ricerca","Escolha primeiro a base origem com pesquisa","Kies eerst de bron-DB met zoeken"],
 "automatique (AAAA-MM-JJ, AAAAMMJJ ou JJ/MM/AAAA)":["automatic (YYYY-MM-DD, YYYYMMDD or DD/MM/YYYY)","automatisch (JJJJ-MM-TT, JJJJMMTT oder TT/MM/JJJJ)","automático (AAAA-MM-DD, AAAAMMDD o DD/MM/AAAA)","automatico (AAAA-MM-GG, AAAAMMGG o GG/MM/AAAA)","automático (AAAA-MM-DD, AAAAMMDD ou DD/MM/AAAA)","automatisch (JJJJ-MM-DD, JJJJMMDD of DD/MM/JJJJ)"],
 "Indiquez au moins les colonnes Indicatif et Date":["Enter at least the Callsign and Date columns","Mindestens die Spalten Rufzeichen und Datum angeben","Indique al menos las columnas Indicativo y Fecha","Indica almeno le colonne Nominativo e Data","Indique pelo menos as colunas Indicativo e Data","Geef minstens de kolommen Roepnaam en Datum op"],
@@ -1427,7 +1427,7 @@ const I18N_WIN = {
 "le texte change partout où cette chaîne est utilisée":["the text changes wherever this string is used","der Text ändert sich überall, wo diese Zeichenkette verwendet wird","el texto cambia en todas partes donde se usa esta cadena","il testo cambia ovunque si usi questa stringa","o texto muda em todo o lado onde esta cadeia é usada","de tekst verandert overal waar deze tekenreeks gebruikt wordt"],
 "Rien à sauver : cliquez d’abord sur Edite ou Nouveau":["Nothing to save: first click Edit or New","Nichts zu speichern: zuerst Bearbeiten oder Neu","Nada que guardar: pulse primero Editar o Nuevo","Niente da salvare: clicca prima Modifica o Nuovo","Nada a gravar: clique primeiro em Editar ou Novo","Niets op te slaan: klik eerst op Bewerken of Nieuw"],
 "Commande : protocole GS-232 seulement pour l’instant":["Command: GS-232 protocol only for now","Befehl: vorerst nur GS-232-Protokoll","Comando: solo protocolo GS-232 por ahora","Comando: per ora solo protocollo GS-232","Comando: apenas protocolo GS-232 por agora","Commando: voorlopig alleen GS-232-protocol"],
-"Reprendre les groupes de votre carnet Swisslog (.mdb)":["Import the groups from your Swisslog log (.mdb)","Gruppen aus Ihrem Swisslog-Log übernehmen (.mdb)","Recuperar los grupos de su libro Swisslog (.mdb)","Riprendi i gruppi dal tuo registro Swisslog (.mdb)","Recuperar os grupos do seu diário Swisslog (.mdb)","Groepen overnemen uit uw Swisslog-logboek (.mdb)"],
+"Reprendre les groupes de votre carnet Swisslog 7 (.mdb)":["Import the groups from your Swisslog 7 log (.mdb)","Gruppen aus Ihrem Swisslog 7-Log übernehmen (.mdb)","Recuperar los grupos de su libro Swisslog 7 (.mdb)","Riprendi i gruppi dal tuo registro Swisslog 7 (.mdb)","Recuperar os grupos do seu diário Swisslog 7 (.mdb)","Groepen overnemen uit uw Swisslog 7-logboek (.mdb)"],
 "CSV (Excel, LibreOffice) — valeurs séparées par « ; »":["CSV (Excel, LibreOffice) — values separated by « ; »","CSV (Excel, LibreOffice) — Werte getrennt durch « ; »","CSV (Excel, LibreOffice) — valores separados por « ; »","CSV (Excel, LibreOffice) — valori separati da « ; »","CSV (Excel, LibreOffice) — valores separados por « ; »","CSV (Excel, LibreOffice) — waarden gescheiden door « ; »"],
 "Mise à jour des QSO’s basés sur la statistique du call":["Update QSOs based on the call statistic","QSOs anhand der Rufzeichenstatistik aktualisieren","Actualizar los QSO basados en la estadística del indicativo","Aggiorna i QSO basati sulla statistica del nominativo","Atualizar os QSO baseados na estatística do indicativo","QSO's bijwerken op basis van de roepnaamstatistiek"],
 "Grouper par IsQSLMgr (cliquer pour activer/désactiver)":["Group by IsQSLMgr (click to enable/disable)","Nach IsQSLMgr gruppieren (Klick zum Ein/Aus)","Agrupar por IsQSLMgr (pulse para activar/desactivar)","Raggruppa per IsQSLMgr (clic per attivare/disattivare)","Agrupar por IsQSLMgr (clique para ativar/desativar)","Groeperen op IsQSLMgr (klik om aan/uit te zetten)"],
@@ -1665,7 +1665,7 @@ const I18N_WIN = {
 "Synchronisation dans les deux sens entre Swisslog sur votre PC (Windows) et ce log en ligne. Un petit programme pour Windows, à télécharger ici, tourne sur le PC toutes les X minutes":["Two-way synchronisation between Swisslog on your PC (Windows) and this online log. A small Windows program, downloaded here, runs on the PC every X minutes", "Synchronisation in beide Richtungen zwischen Swisslog auf Ihrem PC (Windows) und diesem Online-Log. Ein kleines Windows-Programm, hier herunterzuladen, läuft auf dem PC alle X Minuten", "Sincronización en ambos sentidos entre Swisslog en su PC (Windows) y este log en línea. Un pequeño programa para Windows, que se descarga aquí, funciona en el PC cada X minutos", "Sincronizzazione nei due sensi tra Swisslog sul vostro PC (Windows) e questo log online. Un piccolo programma per Windows, da scaricare qui, gira sul PC ogni X minuti", "Sincronização nos dois sentidos entre o Swisslog no seu PC (Windows) e este log online. Um pequeno programa para Windows, a descarregar aqui, funciona no PC a cada X minutos", "Synchronisatie in beide richtingen tussen Swisslog op uw pc (Windows) en deze online log. Een klein Windows-programma, hier te downloaden, draait op de pc elke X minuten"],
 "PC → en ligne":["PC → online", "PC → online", "PC → en línea", "PC → online", "PC → online", "pc → online"],
 "en ligne → PC":["online → PC", "online → PC", "en línea → PC", "online → PC", "online → PC", "online → pc"],
-"les nouveaux QSO de votre base Swisslog (.mdb) sont ajoutés ici, sans doublon":["new QSOs from your Swisslog database (.mdb) are added here, without duplicates", "neue QSOs Ihrer Swisslog-Datenbank (.mdb) werden hier ohne Doppel hinzugefügt", "los QSO nuevos de su base Swisslog (.mdb) se añaden aquí, sin duplicados", "i nuovi QSO del vostro database Swisslog (.mdb) vengono aggiunti qui, senza doppioni", "os QSO novos da sua base Swisslog (.mdb) são acrescentados aqui, sem duplicados", "nieuwe QSO's uit uw Swisslog-databank (.mdb) worden hier toegevoegd, zonder dubbels"],
+"les nouveaux QSO de votre base Swisslog 7 (.mdb) sont ajoutés ici, sans doublon":["new QSOs from your Swisslog 7 database (.mdb) are added here, without duplicates", "neue QSOs Ihrer Swisslog 7-Datenbank (.mdb) werden hier ohne Doppel hinzugefügt", "los QSO nuevos de su base Swisslog 7 (.mdb) se añaden aquí, sin duplicados", "i nuovi QSO del vostro database Swisslog 7 (.mdb) vengono aggiunti qui, senza doppioni", "os QSO novos da sua base Swisslog 7 (.mdb) são acrescentados aqui, sem duplicados", "nieuwe QSO's uit uw Swisslog 7-databank (.mdb) worden hier toegevoegd, zonder dubbels"],
 "les QSO faits ici (ou reçus de WSJT-X, N1MM…) arrivent dans un fichier ADIF sur le PC, à importer dans Swisslog (Fichier › Importation › ADIF) ; une bulle Windows prévient":["QSOs made here (or received from WSJT-X, N1MM…) arrive in an ADIF file on the PC, to import into Swisslog (File › Import › ADIF); a Windows balloon tells you", "hier gemachte (oder von WSJT-X, N1MM… empfangene) QSOs kommen als ADIF-Datei auf den PC, zum Import in Swisslog (Datei › Import › ADIF); eine Windows-Sprechblase meldet es", "los QSO hechos aquí (o recibidos de WSJT-X, N1MM…) llegan en un archivo ADIF al PC, para importar en Swisslog (Archivo › Importación › ADIF); un globo de Windows avisa", "i QSO fatti qui (o ricevuti da WSJT-X, N1MM…) arrivano in un file ADIF sul PC, da importare in Swisslog (File › Importazione › ADIF); un fumetto di Windows avvisa", "os QSO feitos aqui (ou recebidos do WSJT-X, N1MM…) chegam num ficheiro ADIF no PC, para importar no Swisslog (Ficheiro › Importação › ADIF); um balão do Windows avisa", "QSO's die hier gemaakt zijn (of ontvangen van WSJT-X, N1MM…) komen in een ADIF-bestand op de pc, te importeren in Swisslog (Bestand › Importeren › ADIF); een Windows-ballon meldt het"],
 "fichier .mdb de votre carnet Swisslog":[".mdb file of your Swisslog logbook", ".mdb-Datei Ihres Swisslog-Logbuchs", "archivo .mdb de su libro Swisslog", "file .mdb del vostro registro Swisslog", "ficheiro .mdb do seu livro Swisslog", ".mdb-bestand van uw Swisslog-logboek"],
 "Fichiers ADIF à importer":["ADIF files to import", "Zu importierende ADIF-Dateien", "Archivos ADIF a importar", "File ADIF da importare", "Ficheiros ADIF a importar", "Te importeren ADIF-bestanden"],
@@ -2656,21 +2656,21 @@ Object.assign(I18N_WIN, {
   "A enviar e ler a base Swisslog…",
   "Swisslog-database wordt verzonden en gelezen…"
  ],
- "Base Swisslog 5 (.mdb)…": [
-  "Swisslog 5 database (.mdb)…",
-  "Swisslog-5-Datenbank (.mdb)…",
-  "Base Swisslog 5 (.mdb)…",
-  "Database Swisslog 5 (.mdb)…",
-  "Base Swisslog 5 (.mdb)…",
-  "Swisslog 5-database (.mdb)…"
+ "Base Swisslog 7 (.mdb)…": [
+  "Swisslog 7 database (.mdb)…",
+  "Swisslog 7-Datenbank (.mdb)…",
+  "Base Swisslog 7 (.mdb)…",
+  "Database Swisslog 7 (.mdb)…",
+  "Base Swisslog 7 (.mdb)…",
+  "Swisslog 7-database (.mdb)…"
  ],
- "Prendre les DOK dans une base Swisslog 5 (.mdb), ex. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB": [
-  "Take the DOKs from a Swisslog 5 database (.mdb), e.g. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB",
-  "DOKs aus einer Swisslog-5-Datenbank (.mdb) nehmen, z. B. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB",
-  "Tomar los DOK de una base Swisslog 5 (.mdb), p. ej. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB",
-  "Prendere i DOK da un database Swisslog 5 (.mdb), es. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB",
-  "Tirar os DOK de uma base Swisslog 5 (.mdb), ex. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB",
-  "DOK’s nemen uit een Swisslog 5-database (.mdb), bv. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB"
+ "Prendre les DOK dans une base Swisslog 7 (.mdb), ex. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB": [
+  "Take the DOKs from a Swisslog 7 database (.mdb), e.g. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB",
+  "DOKs aus einer Swisslog 7-Datenbank (.mdb) nehmen, z. B. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB",
+  "Tomar los DOK de una base Swisslog 7 (.mdb), p. ej. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB",
+  "Prendere i DOK da un database Swisslog 7 (.mdb), es. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB",
+  "Tirar os DOK de uma base Swisslog 7 (.mdb), ex. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB",
+  "DOK’s nemen uit een Swisslog 7-database (.mdb), bv. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB"
  ],
  "retrouvés au même jour": [
   "matched on the same day",
@@ -2682,13 +2682,13 @@ Object.assign(I18N_WIN, {
  ]
 });
 Object.assign(I18N_WIN, {
- "Reprendre DOK / JCC / JCG (Swisslog 5 ou autre carnet)…": [
-  "Take DOK / JCC / JCG (Swisslog 5 or another logbook)…",
-  "DOK / JCC / JCG übernehmen (Swisslog 5 oder anderes Logbuch)…",
-  "Tomar DOK / JCC / JCG (Swisslog 5 u otro libro)…",
-  "Riprendi DOK / JCC / JCG (Swisslog 5 o altro registro)…",
-  "Retomar DOK / JCC / JCG (Swisslog 5 ou outro diário)…",
-  "DOK / JCC / JCG overnemen (Swisslog 5 of ander logboek)…"
+ "Reprendre DOK / JCC / JCG (Swisslog 7 ou autre carnet)…": [
+  "Take DOK / JCC / JCG (Swisslog 7 or another logbook)…",
+  "DOK / JCC / JCG übernehmen (Swisslog 7 oder anderes Logbuch)…",
+  "Tomar DOK / JCC / JCG (Swisslog 7 u otro libro)…",
+  "Riprendi DOK / JCC / JCG (Swisslog 7 o altro registro)…",
+  "Retomar DOK / JCC / JCG (Swisslog 7 ou outro diário)…",
+  "DOK / JCC / JCG overnemen (Swisslog 7 of ander logboek)…"
  ],
  "Reprendre DOK / JCC / JCG": [
   "Take DOK / JCC / JCG",
@@ -2786,21 +2786,21 @@ Object.assign(I18N_WIN, {
   "Retomar de",
   "Overnemen uit"
  ],
- "Prendre les références dans une base Swisslog 5 (.mdb), ex. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB": [
-  "Take the references from a Swisslog 5 database (.mdb), e.g. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB",
-  "Referenzen aus einer Swisslog-5-Datenbank (.mdb) nehmen, z. B. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB",
-  "Tomar las referencias de una base Swisslog 5 (.mdb), p. ej. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB",
-  "Prendere i riferimenti da un database Swisslog 5 (.mdb), es. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB",
-  "Tirar as referências de uma base Swisslog 5 (.mdb), ex. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB",
-  "Referenties nemen uit een Swisslog 5-database (.mdb), bv. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB"
+ "Prendre les références dans une base Swisslog 7 (.mdb), ex. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB": [
+  "Take the references from a Swisslog 7 database (.mdb), e.g. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB",
+  "Referenzen aus einer Swisslog 7-Datenbank (.mdb) nehmen, z. B. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB",
+  "Tomar las referencias de una base Swisslog 7 (.mdb), p. ej. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB",
+  "Prendere i riferimenti da un database Swisslog 7 (.mdb), es. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB",
+  "Tirar as referências de uma base Swisslog 7 (.mdb), ex. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB",
+  "Referenties nemen uit een Swisslog 7-database (.mdb), bv. C:\\Swisslog5\\DB\\op0p\\OP0P.MDB"
  ],
- "Pour chaque QSO du carnet ouvert qui n’a pas la référence choisie, la valeur connue pour le même indicatif est recopiée depuis la base Swisslog 5 (même jour si possible) ou depuis le carnet choisi. Seules les valeurs de la liste officielle (DOK, JCC, JCG) sont reprises ; les QSO qui en ont déjà une ne sont pas touchés. Ensuite : Affiche › Statistique.": [
-  "For each QSO of the open logbook without the chosen reference, the value known for the same callsign is copied from the Swisslog 5 database (same day when possible) or from the chosen logbook. Only values from the official list (DOK, JCC, JCG) are taken; QSOs that already have one are not touched. Then: View › Statistics.",
-  "Für jedes QSO des geöffneten Logbuchs ohne die gewählte Referenz wird der für dasselbe Rufzeichen bekannte Wert aus der Swisslog-5-Datenbank (möglichst vom selben Tag) oder aus dem gewählten Logbuch übernommen. Nur Werte der offiziellen Liste (DOK, JCC, JCG); QSOs mit Wert bleiben unverändert. Danach: Anzeige › Statistik.",
-  "Para cada QSO del libro abierto sin la referencia elegida, se copia el valor conocido para el mismo indicativo desde la base Swisslog 5 (mismo día si es posible) o desde el libro elegido. Solo se toman valores de la lista oficial (DOK, JCC, JCG); los QSO que ya tienen uno no se tocan. Después: Ver › Estadística.",
-  "Per ogni QSO del registro aperto senza il riferimento scelto, il valore noto per lo stesso nominativo viene copiato dal database Swisslog 5 (stesso giorno se possibile) o dal registro scelto. Solo i valori dell’elenco ufficiale (DOK, JCC, JCG); i QSO che ne hanno già uno non vengono toccati. Poi: Mostra › Statistica.",
-  "Para cada QSO do diário aberto sem a referência escolhida, o valor conhecido para o mesmo indicativo é copiado da base Swisslog 5 (mesmo dia se possível) ou do diário escolhido. Só valores da lista oficial (DOK, JCC, JCG); os QSO que já têm um não são alterados. Depois: Mostrar › Estatística.",
-  "Voor elk QSO van het geopende logboek zonder de gekozen referentie wordt de waarde die voor dezelfde roepnaam bekend is overgenomen uit de Swisslog 5-database (zelfde dag indien mogelijk) of uit het gekozen logboek. Alleen waarden uit de officiële lijst (DOK, JCC, JCG); QSO’s die er al een hebben blijven ongewijzigd. Daarna: Toon › Statistiek."
+ "Pour chaque QSO du carnet ouvert qui n’a pas la référence choisie, la valeur connue pour le même indicatif est recopiée depuis la base Swisslog 7 (même jour si possible) ou depuis le carnet choisi. Seules les valeurs de la liste officielle (DOK, JCC, JCG) sont reprises ; les QSO qui en ont déjà une ne sont pas touchés. Ensuite : Affiche › Statistique.": [
+  "For each QSO of the open logbook without the chosen reference, the value known for the same callsign is copied from the Swisslog 7 database (same day when possible) or from the chosen logbook. Only values from the official list (DOK, JCC, JCG) are taken; QSOs that already have one are not touched. Then: View › Statistics.",
+  "Für jedes QSO des geöffneten Logbuchs ohne die gewählte Referenz wird der für dasselbe Rufzeichen bekannte Wert aus der Swisslog 7-Datenbank (möglichst vom selben Tag) oder aus dem gewählten Logbuch übernommen. Nur Werte der offiziellen Liste (DOK, JCC, JCG); QSOs mit Wert bleiben unverändert. Danach: Anzeige › Statistik.",
+  "Para cada QSO del libro abierto sin la referencia elegida, se copia el valor conocido para el mismo indicativo desde la base Swisslog 7 (mismo día si es posible) o desde el libro elegido. Solo se toman valores de la lista oficial (DOK, JCC, JCG); los QSO que ya tienen uno no se tocan. Después: Ver › Estadística.",
+  "Per ogni QSO del registro aperto senza il riferimento scelto, il valore noto per lo stesso nominativo viene copiato dal database Swisslog 7 (stesso giorno se possibile) o dal registro scelto. Solo i valori dell’elenco ufficiale (DOK, JCC, JCG); i QSO che ne hanno già uno non vengono toccati. Poi: Mostra › Statistica.",
+  "Para cada QSO do diário aberto sem a referência escolhida, o valor conhecido para o mesmo indicativo é copiado da base Swisslog 7 (mesmo dia se possível) ou do diário escolhido. Só valores da lista oficial (DOK, JCC, JCG); os QSO que já têm um não são alterados. Depois: Mostrar › Estatística.",
+  "Voor elk QSO van het geopende logboek zonder de gekozen referentie wordt de waarde die voor dezelfde roepnaam bekend is overgenomen uit de Swisslog 7-database (zelfde dag indien mogelijk) of uit het gekozen logboek. Alleen waarden uit de officiële lijst (DOK, JCC, JCG); QSO’s die er al een hebben blijven ongewijzigd. Daarna: Toon › Statistiek."
  ]
 });
 Object.assign(I18N_WIN, {
@@ -2836,13 +2836,13 @@ Object.assign(I18N_WIN, {
   "faróis do mundo",
   "vuurtorens van de wereld"
  ],
- "Reprendre DOK / JCC / JCG / DCI / DLI / DFCF / ARLHS (Swisslog 5 ou autre carnet)…": [
-  "Take DOK / JCC / JCG / DCI / DLI / DFCF / ARLHS (Swisslog 5 or another logbook)…",
-  "DOK / JCC / JCG / DCI / DLI / DFCF / ARLHS übernehmen (Swisslog 5 oder anderes Logbuch)…",
-  "Tomar DOK / JCC / JCG / DCI / DLI / DFCF / ARLHS (Swisslog 5 u otro libro)…",
-  "Riprendi DOK / JCC / JCG / DCI / DLI / DFCF / ARLHS (Swisslog 5 o altro registro)…",
-  "Retomar DOK / JCC / JCG / DCI / DLI / DFCF / ARLHS (Swisslog 5 ou outro diário)…",
-  "DOK / JCC / JCG / DCI / DLI / DFCF / ARLHS overnemen (Swisslog 5 of ander logboek)…"
+ "Reprendre DOK / JCC / JCG / DCI / DLI / DFCF / ARLHS (Swisslog 7 ou autre carnet)…": [
+  "Take DOK / JCC / JCG / DCI / DLI / DFCF / ARLHS (Swisslog 7 or another logbook)…",
+  "DOK / JCC / JCG / DCI / DLI / DFCF / ARLHS übernehmen (Swisslog 7 oder anderes Logbuch)…",
+  "Tomar DOK / JCC / JCG / DCI / DLI / DFCF / ARLHS (Swisslog 7 u otro libro)…",
+  "Riprendi DOK / JCC / JCG / DCI / DLI / DFCF / ARLHS (Swisslog 7 o altro registro)…",
+  "Retomar DOK / JCC / JCG / DCI / DLI / DFCF / ARLHS (Swisslog 7 ou outro diário)…",
+  "DOK / JCC / JCG / DCI / DLI / DFCF / ARLHS overnemen (Swisslog 7 of ander logboek)…"
  ],
  "Reprendre des références de diplômes": [
   "Take award references",
@@ -2870,13 +2870,13 @@ Object.assign(I18N_WIN, {
   "municípios espanhóis",
   "Spaanse gemeenten"
  ],
- "Reprendre DOK / JCC / JCG / DME / DCI / DLI / DFCF / ARLHS (Swisslog 5 ou autre carnet)…": [
-  "Take DOK / JCC / JCG / DME / DCI / DLI / DFCF / ARLHS (Swisslog 5 or another logbook)…",
-  "DOK / JCC / JCG / DME / DCI / DLI / DFCF / ARLHS übernehmen (Swisslog 5 oder anderes Logbuch)…",
-  "Tomar DOK / JCC / JCG / DME / DCI / DLI / DFCF / ARLHS (Swisslog 5 u otro libro)…",
-  "Riprendi DOK / JCC / JCG / DME / DCI / DLI / DFCF / ARLHS (Swisslog 5 o altro registro)…",
-  "Retomar DOK / JCC / JCG / DME / DCI / DLI / DFCF / ARLHS (Swisslog 5 ou outro diário)…",
-  "DOK / JCC / JCG / DME / DCI / DLI / DFCF / ARLHS overnemen (Swisslog 5 of ander logboek)…"
+ "Reprendre DOK / JCC / JCG / DME / DCI / DLI / DFCF / ARLHS (Swisslog 7 ou autre carnet)…": [
+  "Take DOK / JCC / JCG / DME / DCI / DLI / DFCF / ARLHS (Swisslog 7 or another logbook)…",
+  "DOK / JCC / JCG / DME / DCI / DLI / DFCF / ARLHS übernehmen (Swisslog 7 oder anderes Logbuch)…",
+  "Tomar DOK / JCC / JCG / DME / DCI / DLI / DFCF / ARLHS (Swisslog 7 u otro libro)…",
+  "Riprendi DOK / JCC / JCG / DME / DCI / DLI / DFCF / ARLHS (Swisslog 7 o altro registro)…",
+  "Retomar DOK / JCC / JCG / DME / DCI / DLI / DFCF / ARLHS (Swisslog 7 ou outro diário)…",
+  "DOK / JCC / JCG / DME / DCI / DLI / DFCF / ARLHS overnemen (Swisslog 7 of ander logboek)…"
  ],
  "DME : code de la commune espagnole ; repris par indicatif seulement pour une station fixe (sans /P, /M…).": [
   "DME: code of the Spanish municipality; taken per callsign only for a fixed station (no /P, /M…).",
@@ -3080,13 +3080,13 @@ Object.assign(I18N_WIN, {
   "A partir do site, o navegador não pode escrever em AppData: use «Exportar com a aplicação SWISSLOG Web deste PC».",
   "Vanaf de website kan de browser niet in AppData schrijven: gebruik „Exporteren met de SWISSLOG Web-toepassing van deze pc”."
  ],
- "Export de log vers WSJT-X/JTDX": [
-  "Log export to WSJT-X/JTDX",
-  "Log-Export nach WSJT-X/JTDX",
-  "Exportar log a WSJT-X/JTDX",
-  "Esporta log verso WSJT-X/JTDX",
-  "Exportar log para WSJT-X/JTDX",
-  "Log exporteren naar WSJT-X/JTDX"
+ "Export de log vers WSJT-X / JTDX / JTDX-ON / MSHV / MSDP": [
+  "Log export to WSJT-X / JTDX / JTDX-ON / MSHV / MSDP",
+  "Log-Export nach WSJT-X / JTDX / JTDX-ON / MSHV / MSDP",
+  "Exportar log a WSJT-X / JTDX / JTDX-ON / MSHV / MSDP",
+  "Esporta log verso WSJT-X / JTDX / JTDX-ON / MSHV / MSDP",
+  "Exportar log para WSJT-X / JTDX / JTDX-ON / MSHV / MSDP",
+  "Log exporteren naar WSJT-X / JTDX / JTDX-ON / MSHV / MSDP"
  ]
 });
 Object.assign(I18N_WIN, {
