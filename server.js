@@ -42,8 +42,8 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '4.65'; // à augmenter à chaque mise à jour publiée
-const VERSION_DATE = '2026-12-18'; // date de la version (Aide › Information…)
+const VERSION = '4.66'; // à augmenter à chaque mise à jour publiée
+const VERSION_DATE = '2026-12-25'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
 // ---------------------------------------------------------------- base de données (plusieurs carnets possibles)
@@ -2321,7 +2321,7 @@ label{font-weight:800;font-size:14px;display:flex;flex-direction:column;gap:3px}
 .lg{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:0 auto 12px;max-width:560px}.lg a{font:800 13px Arial;color:#00007f;background:#cfe0f5;border:1px solid #6f93c7;border-radius:9px;padding:4px 9px;text-decoration:none}.lg a.on{background:#00007f;color:#fff}#u,#rc{text-transform:uppercase}.cs{font:600 11px Arial;color:#475569}</style></head><body><div class="sp">
 <h1>${T('SWISSLOG Web')}</h1><div class="v">${T('Version')} ${VERSION}</div>
 <div class="c">© Copyright 1987-${y} Walter Baur, HB9BJS</div><div class="c">${T('Développeur actuel')}: Jordi Quintero, EA3GCV</div><div class="c">${T('Version Web')} : ON6DP</div>
-<img src="/splash.png" alt="">
+<img src="/splash.png?v=${VERSION}" alt="SWISSLOG Web">
 <div class="lg" role="group" aria-label="${T('Langue :')}">${LANGS.map(([c, n]) => `<a href="#" data-l="${c}" class="${c === lang ? 'on' : ''}" lang="${c}">${n}</a>`).join('')}</div>
 ${reg ? `<div class="tb" role="tablist"><button type="button" class="on" id="t1" role="tab">${T('Se connecter')}</button><button type="button" id="t2" role="tab">${T('S’inscrire')}</button></div>` : ''}
 <form id="f"><label>${T('Indicatif')} <span class="cs">${T('(en majuscules, ex. ON6DP)')}</span><input type="text" id="u" autocomplete="username" autocapitalize="characters" spellcheck="false" required></label>
