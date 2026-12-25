@@ -625,6 +625,10 @@ Object.assign(I18N, {
 Object.assign(I18N, {
   "TRX réglé sur": ["TRX set to", "TRX eingestellt auf", "TRX ajustado en", "TRX impostato su", "TRX ajustado para", "TRX ingesteld op", "TRX ajustat a"],
 });
+// 4.94
+Object.assign(I18N, {
+  "exemple": ["example", "Beispiel", "ejemplo", "esempio", "exemplo", "voorbeeld", "exemple"],
+});
 // t('texte français') → texte dans la langue choisie (ou le français s'il n'est pas encore traduit)
 function t(s) { const c = langCode(); if (c === 'fr' || typeof s !== 'string') return s; const ix = LANG_IX[c], d = trIx(I18N[s], ix); if (d) return d;
   for (const k of ['Nouveautés dans Version', 'Nouveautés du log web (version']) if (s.startsWith(k + ' ') && I18N[k]) return (trIx(I18N[k], ix) || k) + s.slice(k.length); return s; }

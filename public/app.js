@@ -3167,7 +3167,8 @@ async function winCluster() {
   const optRow = el('div', { class: 'clfrow' }, el('b', {}, TR_('Options') + ' :'), el('label', { class: 'chk', title: TR_('Le dernier message DX est en haut de la liste') }, cNew, ' ' + TR_('Plus récent en haut')), el('label', { class: 'chk', title: TR_('Colore toute la ligne selon l’état DXCC du spot') }, cCol, ' ' + TR_('Couleurs')), colBox,
     el('button', { class: 'clf', title: TR_('Efface tous les filtres (modes, bandes, colonnes, DXCC, continent, zone)'), onclick: () => { fm.clear(); fb.clear(); store.set('clModes', []); store.set('clBands', []); for (const k of Object.keys(cf)) { cf[k] = ''; if (cfIn[k]) cfIn[k].value = ''; } store.set('clColF', cf); geo.clear(true); drawF(); draw(); } }, '✖ ' + TR_('Tous les filtres')));
   fbar.append(fmb, geo.row, optRow);
-  const cfIn = {}, CFI = (k, ph) => { const i = (cfIn[k] = el('input', { value: cf[k], placeholder: ph || '*', 'aria-label': TR_('Filtre de la colonne'), title: TR_('Filtre de la colonne : jokers * et ? ; plusieurs motifs séparés par des virgules ; ! devant = exclure'), class: 'clcf' }));
+  // champ vide = pas de filtre (plus d'exemple grisé dans le champ, qu'on prenait pour un filtre actif) ; l'exemple est dans l'infobulle
+  const cfIn = {}, CFI = (k, ph) => { const i = (cfIn[k] = el('input', { value: cf[k], placeholder: '', 'aria-label': TR_('Filtre de la colonne'), title: TR_('Filtre de la colonne : jokers * et ? ; plusieurs motifs séparés par des virgules ; ! devant = exclure') + (ph ? ` — ${TR_('exemple')} : ${ph}` : ''), class: 'clcf' }));
     i.addEventListener('input', () => { cf[k] = i.value; store.set('clColF', cf); draw(); }); return el('th', {}, i); };
   const rowCls = (s) => (s.st === 'N' ? 'N' : s.bst === 'N' ? 'B' : s.st === 'W' || s.bst === 'W' ? 'W' : '');
   const row = (s) => el('tr', { 'data-id': s.id, class: s === cur ? 'cur' : '', style: colors && rowCls(s) ? `background:${COL[rowCls(s)]}` : '', title: `${s.call}${s.country ? ' — ' + s.country : ''}${s.band ? ' — ' + s.band : ''}${s.mode ? ' ' + s.mode : ''}${s.bst ? ' — sur cette bande : ' + ({ C: 'confirmé', W: 'contacté', N: 'nouvelle bande' })[s.bst] : ''}`,
@@ -3207,7 +3208,9 @@ async function winCluster() {
     catch (e) { st.textContent = '🛰 QO-100 : ' + e.message; } };
   const qoSet = (on) => { qo = on; store.set('clQo100', on); bQo.classList.toggle('on', on); clearInterval(qoT); qoT = null;
     if (on) { if (!clSaved) clSaved = spots; spots = []; draw(); st.textContent = '🛰 …'; qoLoad(); qoT = setInterval(qoLoad, 30000); }
-    else { spots = clSaved || []; clSaved = null; draw(); scrollEnd(); st.textContent = ''; } };
+    else { spots = clSaved || []; clSaved = null; draw(); scrollEnd(); st.textContent = '';
+      // retour au DX Cluster : la liste est relue sur le serveur (les spots arrivés pendant le skimmer QO-100 compris)
+      api('/api/cluster/spots?n=' + (conf.maxRows || 300)).then((r) => { if (qo) return; spots = []; r.spots.forEach(add); draw(); scrollEnd(); st.textContent = r.state || ''; }).catch(() => {}); } };
   const bQo = el('button', { class: 'clqo', title: TR_('Spots QO-100 du skimmer de OK1CDJ (qo100.ok1cdj.com) : FT8, FT4 et CW décodés sur le transpondeur, mis à jour toutes les 30 s. QRG = fréquence montante (2400,xxx MHz). Recliquer pour revenir au DX Cluster.'), onclick: () => qoSet(!qo) }, '🛰 QO-100');
   makeWin(id, 'Messages DX DXCluster', el('div', { class: 'clwin' },
     el('div', { class: 'sttools' },
@@ -8283,6 +8286,7 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.94'), el('p', {}, 'Messages DX : les champs de filtre sous les titres sont vides (plus d’exemple grisé « 14* », « DL* », « *FT8* » pris pour un filtre) ; l’exemple est dans l’infobulle. Retour du skimmer QO-100 : la liste du DX Cluster est relue sur le serveur.'),
     el('h3', {}, 'Version 4.93'), el('p', {}, 'Messages DX : cliquer une bande (autre que 13cm) quitte le skimmer QO-100 ; une bande + FT8 ou FT4 choisis (ex. 20 + FT4) : le TRX connecté va sur la fréquence d’appel (14 080 kHz).'),
     el('h3', {}, 'Version 4.92'), el('p', {}, 'Messages DX : colonne GMT (heure du spot, hh:mm) à gauche, triable et filtrable.'),
     el('h3', {}, 'Version 4.91'), el('ul', {}, ['Options › Recherche des activateurs : chaque programme (BOTA, IOTA, LLOTA, POTA, SOTA, WWFF) se coche ou se décoche seul, plus « Tous les programmes » (correction de Swisslog 7.0.0)', 'Messages DX › double-clic sur un spot : IOTA, WWFF, POTA, SOTA, LLOTA, DME, DOK… du spot repris dans l’Ajout de QSO (correction de Swisslog 7.0.0)', 'eQSL-Statut « Not Used » quand la case eQSL_RX est rouge (station absente de la liste eQSL), comme LOTW_Statut', 'FlexRadio : S-mètre lu (mesures UDP VITA-49)', 'WSJT-X / JTDX-ON (1.0.0-rc18) : un QSO fait avec l’indicatif d’un autre carnet (OP0P alors que ON6DP est ouvert) n’ouvre plus la fenêtre Ajout de QSOs ; le QSO va dans le carnet OP0P'].map((t) => el('li', {}, t))),
