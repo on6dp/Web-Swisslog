@@ -8244,6 +8244,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.80'),
+    el('ul', {}, el('li', {}, 'Guide de l’utilisateur (Aide › Contenu), dans les 7 langues : nouvelle section « Menus et icônes (comme Swisslog 7) » — chaque menu avec ses entrées, ses sous-menus et leurs icônes, pour comparer d’un coup d’œil avec Swisslog 7.')),
     el('h3', {}, 'Version 4.79'),
     el('ul', {}, el('li', {}, 'Fichier › Importation QSO’s › Importe fichiers Texte : icône « liste » au lieu de « LoTW ».')),
     el('h3', {}, 'Version 4.78'),
