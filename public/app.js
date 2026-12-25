@@ -3148,7 +3148,14 @@ async function winCluster() {
   const ok = (s) => (!fm.size || fm.has(FMODES.includes(s.mode) ? s.mode : '*')) && (!fb.size || fb.has(s.band)) && geo.ok(s) && Object.keys(CFT).every((k) => wildOk(cf[k], CFT[k](s)));
   const anyF = () => fm.size || fb.size || geo.on() || cfOn();
   const fbar = el('div', { class: 'clfilt' }), fmb = el('div', { class: 'clfilt' }), fcnt = el('span', { class: 'gmsg' });
-  const drawF = () => { const tg = (set, key, v, label, tip) => el('button', { class: 'clf' + (set.has(v) ? ' on' : ''), title: tip || '', onclick: () => { set.has(v) ? set.delete(v) : set.add(v); store.set(key, [...set]); drawF(); draw(); } }, label);
+  // une bande (autre que 13cm) choisie : on quitte le skimmer QO-100 pour revenir au DX Cluster ; une seule bande + un seul mode FT8 / FT4 :
+  //  le TRX (s'il est connecté) va sur la fréquence d'appel de ce mode dans cette bande (20m + FT4 → 14 080 kHz)
+  const FT4_QRG = { '80m': 3575.5, '40m': 7047.5, '30m': 10140, '20m': 14080, '17m': 18104, '15m': 21140, '12m': 24919, '10m': 28180, '6m': 50318, '2m': 144170 };
+  const bandMode = (set, v) => { const added = set.has(v);
+    if (set === fb && added && v !== '13cm' && qo) qoSet(false);
+    if (!added || fb.size !== 1 || fm.size !== 1) return; const b = [...fb][0], m = [...fm][0], khz = m === 'FT8' ? TRX_FT8[b] : m === 'FT4' ? FT4_QRG[b] : 0;
+    if (!khz) return; if (TRX.ok) { trxTune(khz, m); st.textContent = `${TR_('TRX réglé sur')} ${b} ${m} : ${khz.toLocaleString('fr-BE')} kHz`; } };
+  const drawF = () => { const tg = (set, key, v, label, tip) => el('button', { class: 'clf' + (set.has(v) ? ' on' : ''), title: tip || '', onclick: () => { set.has(v) ? set.delete(v) : set.add(v); store.set(key, [...set]); bandMode(set, v); drawF(); draw(); } }, label);
     const all = (set, key, label) => el('button', { class: 'clf all' + (set.size ? '' : ' on'), title: TR_('Tout afficher'), onclick: () => { set.clear(); store.set(key, []); drawF(); draw(); } }, label);
     fmb.replaceChildren(el('div', { class: 'clfrow' }, el('b', {}, TR_('Modes') + ' :'), all(fm, 'clModes', TR_('Tous')), ...FMODES.map((m) => tg(fm, 'clModes', m, m)), tg(fm, 'clModes', '*', TR_('Autres'), TR_('Autres modes, ou mode inconnu'))),
       el('div', { class: 'clfrow' }, el('b', {}, TR_('Bandes') + ' :'), all(fb, 'clBands', TR_('Toutes')), ...FBANDS.map((b) => tg(fb, 'clBands', b, b.replace(/^(\d+)m$/, '$1'), b)), fcnt)); };
@@ -8276,6 +8283,7 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.93'), el('p', {}, 'Messages DX : cliquer une bande (autre que 13cm) quitte le skimmer QO-100 ; une bande + FT8 ou FT4 choisis (ex. 20 + FT4) : le TRX connecté va sur la fréquence d’appel (14 080 kHz).'),
     el('h3', {}, 'Version 4.92'), el('p', {}, 'Messages DX : colonne GMT (heure du spot, hh:mm) à gauche, triable et filtrable.'),
     el('h3', {}, 'Version 4.91'), el('ul', {}, ['Options › Recherche des activateurs : chaque programme (BOTA, IOTA, LLOTA, POTA, SOTA, WWFF) se coche ou se décoche seul, plus « Tous les programmes » (correction de Swisslog 7.0.0)', 'Messages DX › double-clic sur un spot : IOTA, WWFF, POTA, SOTA, LLOTA, DME, DOK… du spot repris dans l’Ajout de QSO (correction de Swisslog 7.0.0)', 'eQSL-Statut « Not Used » quand la case eQSL_RX est rouge (station absente de la liste eQSL), comme LOTW_Statut', 'FlexRadio : S-mètre lu (mesures UDP VITA-49)', 'WSJT-X / JTDX-ON (1.0.0-rc18) : un QSO fait avec l’indicatif d’un autre carnet (OP0P alors que ON6DP est ouvert) n’ouvre plus la fenêtre Ajout de QSOs ; le QSO va dans le carnet OP0P'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.90'), el('p', {}, 'DME (communes espagnoles) : code toujours à 5 chiffres avec les zéros en tête, comme Swisslog 7 (3456 → 03456) — à la saisie, à l’import ADIF, à la synchronisation et pour les QSO déjà dans le carnet (corrigés à son ouverture).'),

@@ -621,6 +621,10 @@ Object.assign(I18N, {
   "Heure du spot en GMT (UTC) — trier par heure (croissant, décroissant, ordre d’arrivée)": ["Spot time in GMT (UTC) — sort by time (ascending, descending, arrival order)", "Spot-Zeit in GMT (UTC) — nach Zeit sortieren (aufsteigend, absteigend, Eingangsreihenfolge)", "Hora del spot en GMT (UTC) — ordenar por hora (ascendente, descendente, orden de llegada)", "Ora dello spot in GMT (UTC) — ordina per ora (crescente, decrescente, ordine di arrivo)", "Hora do spot em GMT (UTC) — ordenar por hora (crescente, decrescente, ordem de chegada)", "Spottijd in GMT (UTC) — sorteren op tijd (oplopend, aflopend, volgorde van aankomst)", "Hora de l’spot en GMT (UTC) — ordena per hora (ascendent, descendent, ordre d’arribada)"],
   "Heure du spot en GMT (UTC)": ["Spot time in GMT (UTC)", "Spot-Zeit in GMT (UTC)", "Hora del spot en GMT (UTC)", "Ora dello spot in GMT (UTC)", "Hora do spot em GMT (UTC)", "Spottijd in GMT (UTC)", "Hora de l’spot en GMT (UTC)"],
 });
+// 4.93
+Object.assign(I18N, {
+  "TRX réglé sur": ["TRX set to", "TRX eingestellt auf", "TRX ajustado en", "TRX impostato su", "TRX ajustado para", "TRX ingesteld op", "TRX ajustat a"],
+});
 // t('texte français') → texte dans la langue choisie (ou le français s'il n'est pas encore traduit)
 function t(s) { const c = langCode(); if (c === 'fr' || typeof s !== 'string') return s; const ix = LANG_IX[c], d = trIx(I18N[s], ix); if (d) return d;
   for (const k of ['Nouveautés dans Version', 'Nouveautés du log web (version']) if (s.startsWith(k + ' ') && I18N[k]) return (trIx(I18N[k], ix) || k) + s.slice(k.length); return s; }
