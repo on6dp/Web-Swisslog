@@ -1025,3 +1025,16 @@ table.inflk tbody tr{cursor:pointer}table.inflk tbody tr.sel td{background:#1d4e
 .drop button .chk.mic.on{background-color:#bfdbfe;outline:2px solid #2563eb;outline-offset:1px}
 .drop button .chk.mic.on::after{content:'✓';position:absolute;right:-6px;bottom:-6px;width:13px;height:13px;border-radius:50%;background:#16a34a;color:#fff;font:900 10px/13px Arial,sans-serif;text-align:center;box-shadow:0 0 0 1.5px #fff}
 .drop button .chk.on:not(.mic){background-color:#bfdbfe;outline:2px solid #2563eb;border-radius:4px}
+/* 4.82 — Assistance › Création Table de relations croisées (assistant comme Swisslog 7) */
+.pvwiz{display:flex;flex-direction:column;gap:8px;height:100%;min-height:0}.pvwbody{flex:1;min-height:0;overflow:auto}
+.pvwhead p{margin:4px 0 8px;font-weight:600}.pvwinfo{background:#dbeafe;border:1px solid #93c5fd;border-radius:10px;padding:8px 10px;margin:6px 0 10px;font-weight:600}
+.pvwrow{display:flex;gap:10px;align-items:flex-start}.pvwcol{display:flex;flex-direction:column;gap:4px}.pvwlist{min-width:180px;border-radius:8px;font-weight:600}
+.pvwbtns{display:flex;flex-direction:column;gap:6px;padding-top:22px}.pvwb{min-width:38px;font-weight:800}
+.pvwhelp{width:210px;font-weight:600;line-height:1.35;padding-top:4px}
+.pvwtext{background:#f0f9ff;border:1px solid #93c5fd;border-radius:10px;padding:10px 12px;font-weight:600;line-height:1.35}
+.pvwfns .pvwfn{display:flex;align-items:center;gap:12px;margin:10px 0}.pvwfb{min-width:240px;display:inline-flex;align-items:center;gap:8px;font-weight:700}
+.pvwfb .mic{display:inline-block;width:24px;height:24px;background:url(menuicons.png?v=476) no-repeat}
+.pvwselg{display:grid;grid-template-columns:auto auto auto auto auto auto;gap:6px 10px;align-items:center;margin:4px 0 10px}
+.pvwsel4{gap:8px}.pvwsel4 .pvwcol{flex:1;min-width:0}
+.pvwck{height:220px;overflow:auto;border:1px solid #94a3b8;border-radius:8px;background:#f8fafc;padding:2px 4px;display:flex;flex-direction:column}
+.pvwck label{font-weight:600;padding:1px 4px;border-radius:4px;white-space:nowrap}.pvwck label.on{background:#2563eb;color:#fff}

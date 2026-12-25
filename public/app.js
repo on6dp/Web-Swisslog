@@ -330,7 +330,7 @@ const MENUS = () => ({
   ],
   'Assistance': [
     ['Imprime les Cartes QSL', () => winQslPrint()],
-    ['Création Table de relations croisées', NA],
+    ['Création Table de relations croisées', () => pivotWizardAsk()],
   ],
   'Outils': [
     ['Enregistre les cartes QSL', () => qslRec(!QR.on), { chkFn: () => QR.on }],
@@ -8244,6 +8244,9 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.82'),
+    el('ul', {}, el('li', {}, 'Assistance › Création Table de relations croisées : l’assistant de Swisslog 7 — d’abord la proposition de trier les QSOs dans l’ordre date / heure, puis les étapes Groupe de champs (avec l’onglet Information), champ d’évaluation, champ de calcul et fonction, champs de totaux, et enfin Fonctions (Définit la sélection d’un QSO — dates, QSL / LOTW / eQSL reçue ou envoyée, Mon QTH, Action QSL, Mode, Bande —, Sauve les définitions, Charge les définitions) avec l’onglet Table de relations croisées ; « Fin » ouvre le résultat dans Affiche › Table de relations croisées.'),
+      el('li', {}, 'Les 7 exemples de Swisslog (Reports › Pivot Tables : First Call and Nr confirmed DXCC by Band, One day WAC…) sont livrés : « Charge les définitions » les propose ; après le chargement d’un exemple, « Continue » va directement au résultat, comme dans Swisslog 7.')),
     el('h3', {}, 'Version 4.81'),
     el('ul', {}, el('li', {}, 'Menus : une option activée se voit mieux — son icône est encadrée en bleu, avec un petit ✓ vert ; une option désactivée garde son icône sans cadre. L’infobulle de l’entrée dit aussi « activé » ou « désactivé ».')),
     el('h3', {}, 'Version 4.80'),
@@ -9270,10 +9273,11 @@ function winLang() {
   draw();
 }
 // ---------------------------------------------------------------- Affiche › Table de relations croisées (Ctrl+K) : définitions .PVT de Swisslog
-async function winPivot() {
-  const id = 'pivot'; if (wins.has(id)) return makeWin(id);
+async function winPivot(init) {
+  const id = 'pivot'; if (wins.has(id) && !init) return makeWin(id); if (wins.has(id)) closeWin(id, true);
   let meta = await api('/api/pivots').catch(() => ({ list: [], funcs: [], fields: [], bands: [] }));
   let def = { fields: ['DXCC'], pivot: 'BAND', calc: 'CALL', func: 1, sums: [['CALL', 0], ['QSLR', 3]], statistic: 'DXCC', statField: 'DXCC', bandList: [] }, name = store.get('pivotName', ''), res = null;
+  if (init && init.def) { def = init.def; name = init.name || ''; } // venant de l'assistant (Assistance › Création Table de relations croisées)
   const sel = el('select', { 'aria-label': 'Définition' }), body = el('div', { class: 'pvbody swgrid' }), st = el('span', { class: 'gmsg' });
   const fillSel = () => sel.replaceChildren(el('option', { value: '' }, '(nouvelle définition)'), ...meta.list.map((n) => el('option', { value: n, selected: n === name }, n.replace(/\.pvt$/i, ''))));
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -9326,7 +9330,167 @@ async function winPivot() {
       el('button', { title: 'Supprime la définition', onclick: () => { if (!name) return; confirmWin(`Supprimer la définition « ${name} » ?`, 'Supprimer', async () => { await fetch('/api/pivot?name=' + encodeURIComponent(name), { method: 'DELETE' }); meta = await api('/api/pivots'); name = ''; fillSel(); res = null; draw(); }); } }, '➖'),
       el('button', { title: 'Recalcule', onclick: runIt }, '⟳'), el('button', { title: 'Imprime', onclick: printIt }, '🖶'), el('button', { title: 'Exporte en CSV (Excel)', onclick: exportCsv }, '⇩ CSV'), st), body),
     { w: Math.min(1300, $('#desk').clientWidth - 20), h: Math.min(700, $('#desk').clientHeight - 20), x: 10, y: 4 });
-  if (name && meta.list.includes(name)) openDef(name); else st.textContent = meta.list.length ? 'Choisissez une définition' : 'Aucune définition : « 📂 .PVT de Swisslog » ou « 📝 Définition »';
+  if (init && init.def) runIt();
+  else if (name && meta.list.includes(name)) openDef(name); else st.textContent = meta.list.length ? 'Choisissez une définition' : 'Aucune définition : « 📂 .PVT de Swisslog » ou « 📝 Définition »';
+}
+// ---------------------------------------------------------------- Assistance › Création Table de relations croisées : assistant en 5 étapes, comme Swisslog 7
+//  (avant : proposition de trier les QSOs dans l'ordre date / heure, nécessaire aux fonctions « Premier » / « Dernier »)
+function pivotWizardAsk() {
+  const id = 'pvwask'; if (wins.has(id)) closeWin(id, true);
+  const go = async (sort) => { closeWin(id);
+    if (sort) { const pid = 'pvwsort', bar = el('div', { class: 'qsbar sgbar' }, el('div')), pct = el('div', { class: 'uplpct' }, '0%');
+      let r; try { r = await jpost('/api/resequence', {}); } catch (e) { return alertWin(e.message); }
+      makeWin(pid, 'Les QSOs sont à nouveau séquencés', el('div', { class: 'qsw statupd' }, el('div', { class: 'uplbar' }, bar, pct)), { w: 520, x: 320, y: 140 });
+      await new Promise((done) => { let busy = false; const t = setInterval(async () => { if (busy) return; busy = true; const j = await api('/api/resequence').catch(() => null); busy = false; if (!j) return;
+        const p = j.phase === 'copie' ? Math.round((j.pct || 0) * 0.5) : j.phase === 'tri' ? 50 + Math.round((j.pct || 0) / 2) : 100; bar.firstChild.style.width = p + '%'; pct.textContent = p + '%';
+        if (j.done) { clearInterval(t); closeWin(pid); if (j.error) alertWin('Erreur : ' + j.error); done(j); } }, 700); }).then((j) => new Promise((ok) => {
+        if (j && j.error) return ok(); // comme Swisslog : « La table du Carnet de trafic a été triée avec succès ! », puis l'assistant
+        const mid = 'pvwsorted'; makeWin(mid, 'Information', el('div', { class: 'qsw' }, el('div', { class: 'olr', style: 'align-items:center;gap:14px;padding:8px 6px' }, el('span', { style: 'font-size:34px;line-height:1' }, 'ℹ️'), el('span', {}, TR_('La table du Carnet de trafic a été triée avec succès !'))),
+          el('div', { class: 'wbtns', style: 'justify-content:center' }, el('button', { class: 'ok', onclick: () => { closeWin(mid); ok(); } }, 'OK'))), { w: 440, x: 380, y: 180 }); }));
+      void r; S.page = 0; load(); }
+    winPivotWizard(); };
+  makeWin(id, 'Information', el('div', { class: 'qsw' }, el('div', { class: 'olr', style: 'align-items:flex-start;gap:14px;padding:8px 6px' }, el('span', { style: 'font-size:34px;line-height:1' }, 'ℹ️'),
+    el('div', {}, el('p', { style: 'margin:4px 0 10px' }, TR_('Pour obtenir des résultats corrects, les QSOs doivent être triés dans l’ordre date/heure.')), el('p', { style: 'margin:0' }, TR_('Voulez-vous faire cela maintenant ?')))),
+    el('div', { class: 'wbtns', style: 'justify-content:center' }, el('button', { class: 'ok', onclick: () => go(true) }, TR_('Oui')), el('button', { onclick: () => go(false) }, TR_('Non')))), { w: 520, x: 340, y: 160 });
+}
+async function winPivotWizard() {
+  const id = 'pvwiz'; if (wins.has(id)) closeWin(id, true);
+  let meta = await api('/api/pivots').catch(() => ({ list: [], funcs: [], fields: [], bands: [] }));
+  const F = meta.fields, lab = (k) => (F.find((x) => x[0] === k) || [k, k])[1];
+  let d = { fields: [], pivot: 'BAND', calc: 'CALL', func: 0, sums: [], statistic: '', statField: '', bandList: [] }, step = 1, name = '', res = null;
+  const box = el('div', { class: 'pvwbody' }), title = el('div', { class: 'pvwhead' }), st = el('span', { class: 'gmsg' });
+  let selPage = false, collectSel = null; // étape 5 : page « Définit la sélection d'un QSO » (Retour / Continue y ramènent aux fonctions)
+  const back = el('button', { onclick: () => { if (step === 5 && selPage) { selPage = false; show(5); } else show(step - 1); } }, '⬅ ' + TR_('Retour'));
+  const next = el('button', { class: 'ok', onclick: () => { if (step === 5 && selPage) { if (collectSel) collectSel(); selPage = false; show(5); } else if (step < 5) show(step === 1 && loaded ? 5 : step + 1); else finish(); } }, '');
+  const STEPS = ['Sélection d’un groupe de champs', 'Sélection du champ d’évaluation', 'Sélection du champ de calcul', 'Sélection des champs de totaux', 'Affiche le résultat et la sélection des QSO’s'];
+  let loaded = false; // une définition chargée à l'étape 1 : « Continue » mène directement au résultat (comme Swisslog 7)
+  const loadBtn = el('button', { onclick: () => loadDef() }, '📂 ' + TR_('Charge les définitions'));
+  // listes « Champs disponibles » → « choisis », avec > < >> << et ▲ ▼ comme Swisslog
+  const lists = (chosen, max, onChange) => {
+    const L = (cls) => el('select', { size: 12, class: 'pvwlist ' + cls });
+    const src = L('src'), dst = L('dst'), fill = () => { src.replaceChildren(...F.filter(([k]) => !chosen.includes(k)).map(([k, t]) => el('option', { value: k }, t))); dst.replaceChildren(...chosen.map((k) => el('option', { value: k }, lab(k)))); onChange && onChange(); };
+    const add = (all) => { for (const o of all ? [...src.options] : [...src.selectedOptions]) if (chosen.length < max) chosen.push(o.value); fill(); };
+    const rem = (all) => { const s = all ? [...dst.options].map((o) => o.value) : [...dst.selectedOptions].map((o) => o.value); for (const v of s) chosen.splice(chosen.indexOf(v), 1); fill(); };
+    const mv = (dir) => { const v = dst.value, i = chosen.indexOf(v), j = i + dir; if (i < 0 || j < 0 || j >= chosen.length) return; [chosen[i], chosen[j]] = [chosen[j], chosen[i]]; fill(); dst.value = v; };
+    src.addEventListener('dblclick', () => add(false)); dst.addEventListener('dblclick', () => rem(false)); fill();
+    const B = (t, f, tip) => el('button', { class: 'pvwb', title: tip || '', onclick: f }, t);
+    return { src, dst, btns: el('div', { class: 'pvwbtns' }, B('>', () => add(false)), ...(max > 1 ? [B('>>', () => add(true))] : []), B('<', () => rem(false)), ...(max > 1 ? [B('<<', () => rem(true)), B('▲', () => mv(-1), TR_('Monter')), B('▼', () => mv(1), TR_('Descendre'))] : [])) };
+  };
+  const col = (h, e) => el('div', { class: 'pvwcol' }, el('b', {}, h), e);
+  const fnList = (v, onPick) => { const s = el('select', { size: 8, class: 'pvwlist' }, ...meta.funcs.map((t, i) => el('option', { value: i, selected: i === +v }, TR_(t)))); s.addEventListener('change', () => onPick(+s.value)); return s; };
+  // comme Swisslog : « Charge les définitions d'une Table de relations croisées » — les .PVT du serveur (exemples de Swisslog compris), ou un .PVT pris sur le PC
+  const loadDef = () => { const wid = 'pvwload'; if (wins.has(wid)) closeWin(wid, true);
+    const s = el('select', { size: 12, class: 'pvwlist', style: 'width:100%' }), fname = el('input', { style: 'flex:1', 'aria-label': TR_('Nom du fichier') });
+    const fill = () => s.replaceChildren(...meta.list.map((n) => el('option', { value: n }, n)));
+    s.addEventListener('change', () => { fname.value = s.value; });
+    const ok = async () => { const n = fname.value.trim() || s.value; if (!n) return; try { d = (await api('/api/pivot?name=' + encodeURIComponent(n))).def; name = n; loaded = true; closeWin(wid); show(step); } catch (e) { alertWin(e.message); } };
+    s.addEventListener('dblclick', ok); fname.addEventListener('keydown', (e) => { if (e.key === 'Enter') ok(); });
+    const up = el('input', { type: 'file', hidden: true, multiple: true, accept: '.pvt,.PVT', onchange: async () => { for (const f of up.files) { try { await jpost('/api/pivot', { name: f.name, text: await f.text() }, 'PUT'); } catch (_) {} } up.value = '';
+      meta = await api('/api/pivots').catch(() => meta); fill(); } });
+    fill();
+    makeWin(wid, TR_('Charge les définitions d’une Table de relations croisées'), el('div', { class: 'qsw' }, el('b', {}, TR_('Définitions Table de relations croisées') + ' (.PVT)'), s,
+      el('div', { class: 'olr', style: 'gap:6px' }, el('b', {}, TR_('Nom du fichier :')), fname),
+      el('div', { class: 'wbtns' }, el('button', { title: TR_('Reprendre des fichiers .PVT de Swisslog (dossier Reports)'), onclick: () => up.click() }, '📂 ' + TR_('Depuis le PC…')), up, el('span', { style: 'flex:1' }),
+        el('button', { class: 'ok', onclick: ok }, TR_('Ouvrir')), el('button', { onclick: () => closeWin(wid) }, TR_('Annuler')))), { w: 560, x: 400, y: 100 }); };
+  const saveDef = () => { const wid = 'pvwsave'; if (wins.has(wid)) closeWin(wid, true); const nm = el('input', { value: name.replace(/\.pvt$/i, ''), placeholder: TR_('nom'), style: 'width:100%' });
+    const ok = async () => { const n = nm.value.trim(); if (!n) return nm.focus(); try { const r = await jpost('/api/pivot', { name: n, def: d }, 'PUT'); name = r.name; store.set('pivotName', name); closeWin(wid); st.textContent = TR_('Définition enregistrée') + ' : ' + name.replace(/\.pvt$/i, ''); } catch (e) { alertWin(e.message); } };
+    nm.addEventListener('keydown', (e) => { if (e.key === 'Enter') ok(); });
+    makeWin(wid, TR_('Sauver les définitions'), el('div', { class: 'qsw' }, el('label', { class: 'agl' }, el('span', {}, TR_('Nom de la définition') + ' :'), nm), el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: ok }, '💾 ' + TR_('Enregistrer')), el('button', { onclick: () => closeWin(wid) }, TR_('Annuler')))), { w: 440, x: 420, y: 140 }); };
+  const STATS = [['', 'Aucune'], ['DXCC', 'DXCC'], ['GRIDSQUARE', 'GRIDSQUARE (locator à 4 caractères)'], ['IOTA', 'IOTA']];
+  function show(n) {
+    step = Math.max(1, Math.min(5, n)); back.disabled = step === 1; next.textContent = step < 5 || selPage ? TR_('Continue') + ' ➜' : TR_('Fin') + ' ➜'; st.textContent = `${TR_('Étape')} ${step} / 5`;
+    const w = wins.get(id); if (w) w.setTitle(TR_('Assistant Table de relations croisées') + ': ' + TR_(STEPS[step - 1]));
+    loadBtn.style.visibility = step === 1 ? '' : 'hidden'; back.style.visibility = step === 1 ? 'hidden' : '';
+    if (step === 1) {
+      // comme Swisslog 7 : onglets « Définitions de champs » et « Information »
+      const l = lists(d.fields, 3);
+      const stat = el('select', { title: TR_('Une statistique peut servir de modèle pour les critères de sélection des QSO'), style: 'flex:1' }, ...STATS.map(([k, t]) => el('option', { value: k, selected: k === String(d.statistic).toUpperCase() }, TR_(t))));
+      stat.addEventListener('change', () => { d.statistic = stat.value; d.statField = stat.value === 'GRIDSQUARE' ? 'QTHLOCATOR' : stat.value; });
+      const tabs = [el('button', { class: 'tab on' }, TR_('Définitions de champs')), el('button', { class: 'tab' }, TR_('Information'))];
+      const defPane = el('div', {}, el('div', { class: 'pvwinfo' }, TR_('Les Tables de relations croisées sont des rapports de totaux. Vous pouvez grouper des QSOs basés sur des critères différents et calculer les valeurs par groupe. Sélectionnez « Information » pour plus de détails ou utilisez « Charge les définitions » pour charger un exemple.')),
+        el('div', { class: 'pvwrow' }, el('div', { class: 'pvwhelp' }, TR_('Les groupes de champs définissent comment les QSOs sont groupés.'), el('br'), el('br'), TR_('Exemple :'), el('br'), TR_('DXCC = un groupe par DXCC'), el('br'), TR_('DXCC et Mode = pour chaque DXCC un groupe par Mode'), el('br'), TR_('Mode et DXCC = pour chaque Mode un groupe par DXCC')),
+          col(TR_('Champs disponibles :'), l.src), l.btns, col(TR_('Groupe de champs :'), l.dst)),
+        el('div', { class: 'pvwrow', style: 'margin-top:8px;align-items:center' }, el('b', { style: 'min-width:190px;text-align:right' }, TR_('Exemple de statistique :')), stat));
+      const infoPane = el('div', { class: 'pvwtext' }, ...[
+        'Exemple : Affiche le premier QSO de chaque Bande par DXCC et Mode.', '', 'Voici les définitions nécessaires :', '',
+        'Groupe de champs : DXCC, Mode', 'Définit le groupe qui est affiché par ligne, la séquence des champs définit l’ordre de sortie.', '',
+        'Champ évaluation : Bande', 'Définit les colonnes pour lesquelles les valeurs sont calculées.', '', 'Le champ calcul est évalué par Bande pour chaque groupe DXCC / Mode.', '',
+        'Champ calcul : Indicatif', 'Champ utilisé pour calculer les valeurs affichées au point de croisement entre les groupes de lignes et les colonnes d’évaluation.', '',
+        'Fonction : Premier = premier indicatif du groupe', '', 'Champs somme :', 'Définit la somme des colonnes. La valeur de la somme des colonnes est calculée pour tous les QSOs dans un groupe.', '',
+        'Champs : Indicatif, Fonction : compte le nombre de QSOs dans le groupe', 'QSL reçue, Fonction : Nombre de « oui », nombre de QSOs confirmés dans le groupe'].map((x) => (x ? el('div', {}, TR_(x)) : el('div', { style: 'height:10px' }))));
+      const pane = el('div', {}, defPane), tab = (i) => { tabs.forEach((b, j) => b.classList.toggle('on', i === j)); pane.replaceChildren(i ? infoPane : defPane); };
+      tabs.forEach((b, i) => b.addEventListener('click', () => tab(i)));
+      title.replaceChildren(); box.replaceChildren(el('div', { class: 'tabs' }, ...tabs), pane);
+    } else if (step === 2) {
+      const one = d.pivot ? [d.pivot] : [];
+      const bands = meta.bands.filter((b) => b[3] !== undefined && b[3] !== null);
+      const bandBox = el('div', { class: 'pvbands' }, ...bands.map((b) => { const c = el('input', { type: 'checkbox', value: b[3], checked: d.bandList.includes(+b[3]) }); c.addEventListener('change', () => { d.bandList = [...bandBox.querySelectorAll('input:checked')].map((x) => +x.value); }); return el('label', { class: 'chk' }, c, ' ' + b[0]); }));
+      const bandFs = el('fieldset', { class: 'srfs' }, el('legend', {}, TR_('Bandes (aucune cochée = toutes)')), bandBox);
+      const l = lists(one, 1, () => { d.pivot = one[0] || ''; bandFs.style.display = d.pivot === 'BAND' ? '' : 'none'; });
+      title.replaceChildren(el('b', {}, TR_('Étape 2 : champ d’évaluation (colonnes)')), el('p', {}, TR_('Le champ d’évaluation donne les colonnes affichées. Par exemple, avec Bande ici et DXCC comme champ de regroupement, chaque pays a une ligne avec une colonne par bande.')));
+      box.replaceChildren(el('div', { class: 'pvwrow' }, col(TR_('Champs disponibles :'), l.src), l.btns, col(TR_('Champ d’évaluation :'), l.dst)), bandFs);
+    } else if (step === 3) {
+      const one = d.calc ? [d.calc] : [];
+      const l = lists(one, 1, () => { d.calc = one[0] || ''; });
+      title.replaceChildren(el('b', {}, TR_('Étape 3 : champ de calcul et fonction (cases)')), el('p', {}, TR_('Le champ de calcul sert à calculer la valeur affichée au croisement d’une ligne et d’une colonne, avec la fonction choisie : par exemple Indicatif et « Premier » montre le premier indicatif contacté ; QSL reçue et « Nombre de « oui » » compte les QSL reçues.')));
+      box.replaceChildren(el('div', { class: 'pvwrow' }, col(TR_('Champs disponibles :'), l.src), l.btns, col(TR_('Champ de calcul :'), l.dst), col(TR_('Fonction :'), fnList(d.func, (v) => { d.func = v; }))));
+    } else if (step === 4) {
+      const chosen = d.sums.map((s) => s[0]), fns = Object.fromEntries(d.sums.map(([f, s]) => [f, s]));
+      let fl; const sync = () => { d.sums = chosen.map((f) => [f, fns[f] ?? 0]); if (fl) { const v = l.dst.value; fl.disabled = !v; if (v) fl.value = String(fns[v] ?? 0); } };
+      const l = lists(chosen, 8, sync);
+      fl = fnList(0, (v) => { const f = l.dst.value; if (f) { fns[f] = v; sync(); } }); l.dst.addEventListener('change', sync); sync();
+      title.replaceChildren(el('b', {}, TR_('Étape 4 : champs de totaux (colonnes à droite)')), el('p', {}, TR_('Facultatif : les champs de totaux ajoutent des colonnes à droite, une par champ, avec leur fonction. Cliquez un champ choisi puis sa fonction. Par exemple Indicatif / Nombre donne le nombre de QSO de chaque ligne.')));
+      box.replaceChildren(el('div', { class: 'pvwrow' }, col(TR_('Champs disponibles :'), l.src), l.btns, col(TR_('Champs de totaux :'), l.dst), col(TR_('Fonction :'), fl)));
+    } else {
+      const tabs = [el('button', { class: 'tab on' }, TR_('Fonctions')), el('button', { class: 'tab' }, TR_('Table de relations croisées'))], pane = el('div');
+      const tab = (i) => { tabs.forEach((b, j) => b.classList.toggle('on', i === j)); if (i === 0) pane.replaceChildren(fpane); else { pane.replaceChildren(rpane); calc(); } };
+      tabs.forEach((b, i) => b.addEventListener('click', () => tab(i)));
+      const R = (b, t) => el('div', { class: 'pvwfn' }, b, el('span', {}, t));
+      const B = (ico, t, f) => el('button', { class: 'pvwfb', onclick: f }, el('span', { class: 'mic', style: `background-position:-${(ico % 4) * 24}px -${Math.floor(ico / 4) * 24}px` }), TR_(t));
+      // comme Swisslog 7 : « Définit la sélection d'un QSO » (statistique servant de modèle, bandes), « Sauve les définitions », « Charge les définitions »
+      const selQso = () => { selPage = true; show(5); };
+      if (selPage) { // page « Définissez les critères de sélection… » de Swisslog 7 : dates, QSL / LoTW / eQSL, Mon QTH, Action QSL, Mode, Bande
+        const s = d.sel || {}; let opts = null;
+        const dIn = (v) => el('input', { type: 'date', value: v || '', style: 'width:150px' }), from = dIn(s.from), to = dIn(s.to);
+        const yn = (k) => { const o = s[k] || {}, a = el('input', { type: 'checkbox', checked: !!o.oui }), b = el('input', { type: 'checkbox', checked: !!o.non });
+          return { el: el('span', { class: 'olr', style: 'gap:6px' }, el('label', { class: 'chk' }, a, ' ' + TR_('Oui')), el('label', { class: 'chk' }, b, ' ' + TR_('Non'))), get: () => (a.checked || b.checked ? { oui: a.checked, non: b.checked } : undefined) }; };
+        const Y = { qslr: yn('qslr'), qsls: yn('qsls'), lotwr: yn('lotwr'), eqslr: yn('eqslr') };
+        const clist = (vals, on) => { const box = el('div', { class: 'pvwck' }, ...vals.map((v) => el('label', { class: 'chk' + (on.includes(v) ? ' on' : '') }, el('input', { type: 'checkbox', value: v, checked: on.includes(v), onchange: (e) => e.target.parentNode.classList.toggle('on', e.target.checked) }), ' ' + (v || '\u00a0')))); box.get = () => [...box.querySelectorAll('input:checked')].map((x) => x.value); return box; };
+        const lq = el('div'), la = el('div'), lm = el('div'), lb = el('div'); const lists = {};
+        api('/api/pivot/selopts').then((o) => { opts = o; lists.myqth = clist(o.myqth, s.myqth || []); lists.action = clist(o.actions, s.action || []); lists.modes = clist(o.modes, s.modes || []); lists.bands = clist(o.bands, s.bands || []);
+          lq.replaceChildren(lists.myqth); la.replaceChildren(lists.action); lm.replaceChildren(lists.modes); lb.replaceChildren(lists.bands); }).catch((e) => { st.textContent = e.message; });
+        collectSel = () => { const o = { from: from.value, to: to.value }; for (const [k, v] of Object.entries(Y)) { const g = v.get(); if (g) o[k] = g; }
+          if (opts) for (const k of ['myqth', 'action', 'modes', 'bands']) { const g = lists[k].get(); if (g.length) o[k] = g; }
+          for (const k of Object.keys(o)) if (o[k] === '' || o[k] === undefined) delete o[k]; d.sel = Object.keys(o).length ? o : null; };
+        const L = (t) => el('b', { style: 'white-space:nowrap' }, TR_(t));
+        title.replaceChildren(); box.replaceChildren(el('div', { class: 'pvwinfo' }, TR_('Définissez les critères de sélection pour les QSOs à inclure dans le rapport de la table de relations croisées')),
+          el('div', { class: 'pvwselg' }, L('Date début :'), from, L('QSL reçue :'), Y.qslr.el, L('LOTW reçue :'), Y.lotwr.el, L('jusqu’au :'), to, L('QSL envoyée :'), Y.qsls.el, L('eQSL reçue :'), Y.eqslr.el),
+          el('div', { class: 'pvwrow pvwsel4' }, col(TR_('Mon QTH :'), lq), col(TR_('Action QSL :'), la), col(TR_('Mode :'), lm), col(TR_('Bande :'), lb)));
+        return;
+      }
+      const fpane = el('div', { class: 'pvwfns' }, el('div', { class: 'pvwinfo' }, el('div', {}, TR_('La table de relations croisées est maintenant définie ! Sélectionnez Table de relations croisées pour vérifier le résultat.')),
+          el('div', {}, TR_('Vous pouvez maintenant exécuter les fonctions suivantes :')), el('div', { style: 'padding-left:22px' }, '- ' + TR_('définit les critères de sélection pour sélectionner les QSO’s à inclure dans le rapport')),
+          el('div', { style: 'padding-left:22px' }, '- ' + TR_('Sauve les définitions de la table de relations croisées pour l’utilisation de l’affichage de la Table Pivot')),
+          el('div', { style: 'padding-left:22px' }, '- ' + TR_('Charge les définitions existantes de la table de relations croisées pour modifications'))),
+        R(B(30, 'Définit la sélection d’un QSO', selQso), TR_('définit les critères de sélection pour sélectionner les QSO’s à inclure dans le rapport')),
+        R(B(1, 'Sauve les définitions', saveDef), TR_('Sauve les définitions de la Table de relations croisées pour les utiliser à l’affichage')),
+        R(B(0, 'Charge les définitions', loadDef), TR_('Charge les définitions d’une Table de relations croisées depuis un fichier')));
+      const rbody = el('div', { class: 'pvbody swgrid', style: 'max-height:300px' }), rpane = el('div', {}, rbody);
+      const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+      const calc = async () => { rbody.innerHTML = ''; st.textContent = TR_('Calcul en cours…');
+        try { res = await jpost('/api/pivot/run', { def: d });
+          rbody.innerHTML = `<table class="pvt"><thead><tr>${d.fields.map((f) => `<th class="pvk">${esc(lab(f))}</th>`).join('')}${res.cols.map((c) => `<th>${esc(c)}</th>`).join('')}${res.sumHeads.map((s) => `<th class="pvs">${esc(s)}</th>`).join('')}</tr></thead><tbody>`
+            + res.rows.slice(0, 500).map((r) => `<tr>${r.keys.map((k) => `<td class="pvk">${esc(k)}</td>`).join('')}${r.cells.map((v) => `<td${v === null ? ' class="pve"' : ''}>${esc(v)}</td>`).join('')}${r.sums.map((v) => `<td class="pvs">${esc(v)}</td>`).join('')}</tr>`).join('') + '</tbody></table>';
+          st.textContent = `${res.rows.length.toLocaleString('fr-BE')} ${TR_('lignes')} × ${res.cols.length} ${TR_('colonnes')} — ${res.qsos.toLocaleString('fr-BE')} QSO`; } catch (e) { st.textContent = TR_('Erreur') + ' : ' + e.message; } };
+      title.replaceChildren();
+      box.replaceChildren(el('div', { class: 'tabs' }, ...tabs), pane); tab(0);
+    }
+  }
+  const finish = () => { if (!d.fields.length) { show(1); return alertWin(TR_('Choisissez au moins un champ de regroupement.')); } if (!d.calc) { show(3); return alertWin(TR_('Choisissez le champ de calcul.')); }
+    closeWin(id); winPivot({ def: d, name }); };
+  makeWin(id, TR_('Assistant de table de relations croisées'), el('div', { class: 'pvwiz' }, title, box,
+    el('div', { class: 'wbtns' }, loadBtn, st, el('span', { style: 'flex:1' }), back, next, el('button', { onclick: () => closeWin(id) }, '✖ ' + TR_('Annuler')), el('button', { onclick: () => winHelp('stats') }, '❓ ' + TR_('Aide')))), { w: 760, h: 560, x: 220, y: 30 });
+  show(1);
 }
 // ---------------------------------------------------------------- Affiche › Carte du Monde (« Mappemonde ») : projection sphérique ou autre, jour / nuit, DXCC et locators contactés, spots, chemin
 let d3Loading = null, worldTopo = null;

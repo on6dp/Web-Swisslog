@@ -1,0 +1,12 @@
+FieldCount=1
+Field1=IOTA
+PivotField=BAND
+CalcField=CALL
+CalcFunction=1
+SumCount=3
+SumField1=CALL,0
+SumField2=QSLR,3
+SumField3=QSONR,1
+Statistic=IOTA
+StatisticField=IOTA
+Field2=IOTA

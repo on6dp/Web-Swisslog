@@ -1,0 +1,10 @@
+Statistic=GRIDSQUARE
+StatisticField=QTHLOCATOR
+FieldCount=1
+Field1=QTHLOCATOR
+PivotField=BAND
+CalcField=CALL
+CalcFunction=1
+SumCount=2
+SumField1=CALL,0
+SumField2=QSLR,3

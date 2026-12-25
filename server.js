@@ -43,7 +43,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '4.81'; // à augmenter à chaque mise à jour publiée
+const VERSION = '4.82'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-25'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -707,6 +707,17 @@ function ensureBundledQueries() {
       try { if (!fs.existsSync(y)) { fs.mkdirSync(path.dirname(y), { recursive: true }); fs.copyFileSync(x, y); added.push(r); } seen.add(r); } catch (_) {} } } };
   try { fs.mkdirSync(QUERIES, { recursive: true }); walk(src, ''); fs.writeFileSync(markF, JSON.stringify([...seen])); if (added.length) console.log(`Recherches ajoutées : ${added.join(', ')}`); } catch (e) { console.log('recherches livrées : ' + e.message); }
 }
+// exemples de tables de relations croisées de Swisslog (dossier Reports\\Pivot Tables, .PVT) livrés dans pivots/ : copiés une fois dans DATA/pivots,
+// sans jamais écraser ; un exemple supprimé par l'utilisateur ne revient pas (liste dans DATA/pivots/.livrees.json)
+function ensureBundledPivots() {
+  const src = path.join(__dirname, 'pivots'), dst = path.join(DATA, 'pivots'); if (!fs.existsSync(src)) return;
+  const markF = path.join(dst, '.livrees.json'); let done = []; try { done = JSON.parse(fs.readFileSync(markF, 'utf8')); } catch (_) {}
+  const seen = new Set(done), added = [];
+  try { fs.mkdirSync(dst, { recursive: true });
+    for (const n of fs.readdirSync(src)) { if (!/\.pvt$/i.test(n) || seen.has(n)) continue; const y = path.join(dst, n);
+      try { if (!fs.readdirSync(dst).some((x) => x.toLowerCase() === n.toLowerCase())) { fs.copyFileSync(path.join(src, n), y); added.push(n); } seen.add(n); } catch (_) {} }
+    fs.writeFileSync(markF, JSON.stringify([...seen])); if (added.length) console.log(`Tables de relations croisées ajoutées : ${added.join(', ')}`); } catch (e) { console.log('Exemples .PVT : ' + e.message); }
+}
 // log d'un inscrit : à la première ouverture, reprendre comme modèles les recherches (.spq, Affiche › Visualisation du log)
 // et les rapports de l'administrateur — sauf les fichiers qui portent son indicatif — sans jamais écraser un fichier de l'inscrit
 function seedModels() {
@@ -729,6 +740,7 @@ function seedModels() {
 }
 seedModels();
 ensureBundledQueries(); // après la reprise des modèles (log d’un inscrit)
+ensureBundledPivots();
 // noms permis : ceux de Windows (sans \\ / : * ? " < > | ni caractères de contrôle), pas de nom commençant par un point
 const REP_RE = /^[^\\/:*?"<>|\x00-\x1f]+\.(spq|rpt|rtm)$/i;
 const SEG_RE = /^[^\\/:*?"<>|\x00-\x1f]{1,120}$/;
@@ -4265,11 +4277,18 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'DELETE') { try { fs.unlinkSync(f); } catch (_) {} return send(res, 200, { ok: true }); }
       fs.writeFileSync(f, b.text !== undefined ? String(b.text).slice(0, 20000) : pivot.writePvt(b.def), 'latin1'); return send(res, 200, { name: n });
     }
+    // Assistant Table de relations croisées › Définit la sélection d'un QSO : listes Mon QTH, Action QSL, modes, bandes (comme Swisslog 7)
+    if (p === '/api/pivot/selopts' && req.method === 'GET') {
+      const X = (k) => `IFNULL(json_extract(CASE WHEN json_valid(extra) THEN extra END, '$.${k}'), '')`, dist = (e) => db.prepare(`SELECT DISTINCT ${e} v FROM qso`).all().map((r) => String(r.v || '')).filter(Boolean);
+      const STD = ['Buro', 'Direct', 'Electronic', 'eQSL', 'EURAO', 'LOTW', 'LOTW+eQSL', 'Via'];
+      return send(res, 200, { myqth: [...new Set(dist(X('my_qth')))].sort((a, b) => a.localeCompare(b, 'fr')), actions: ['', ...[...new Set([...STD, ...dist(X('app_swisslog_qsl_action'))])].sort((a, b) => a.localeCompare(b, 'fr'))],
+        modes: cfg().modes.map((m) => m[0]), bands: cfg().bands.map((b) => b[0]) });
+    }
     if (p === '/api/pivot/run' && req.method === 'POST') {
       const b = JSON.parse((await readBody(req)).toString('utf8')), d = b.def || {};
       if (!Array.isArray(d.fields) || !d.fields.length) return send(res, 400, { error: 'choisissez au moins un champ pour les lignes' });
       try { return send(res, 200, pivot.run({ db, swlctry, lookupCty, cfg: cfg(), def: { fields: d.fields.slice(0, 4).map(String), pivot: String(d.pivot || ''), calc: String(d.calc || 'CALL'), func: +d.func || 0,
-        sums: (d.sums || []).slice(0, 8).map((s) => [String(s[0]), +s[1] || 0]), statistic: String(d.statistic || ''), statField: String(d.statField || ''), bandList: (d.bandList || []).map(Number) } })); }
+        sums: (d.sums || []).slice(0, 8).map((s) => [String(s[0]), +s[1] || 0]), statistic: String(d.statistic || ''), statField: String(d.statField || ''), bandList: (d.bandList || []).map(Number) }, where: d.sel && typeof d.sel === 'object' ? qslprintWhere(d.sel) : null })); }
       catch (e) { return send(res, 400, { error: e.message }); }
     }
     if (p === '/api/quickinfo' && req.method === 'GET') {

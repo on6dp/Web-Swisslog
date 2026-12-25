@@ -1,0 +1,7 @@
+FieldCount=1
+Field1=L_DATE
+PivotField=P_CONTINENT
+CalcField=L_CALL
+CalcFunction=1
+SumCount=1
+SumField1=CONTINENT,0

@@ -1,0 +1,13 @@
+FieldCount=2
+Field1=DXCC
+Field2=MODE
+PivotField=BAND
+CalcField=CALL
+CalcFunction=1
+SumCount=2
+SumField1=CALL,0
+SumField2=QSLR,3
+BandList=9,7,5,3,2
+FromPRT1=Y
+Statistic=DXCC
+StatisticField=DXCC

@@ -34,6 +34,7 @@ if [ ! -s "$APP/public/vendor/countries-50m.json" ]; then
 fi
 sudo mkdir -p "$APP/reports" && sudo cp -r "$SRC/reports/." "$APP/reports/"
 sudo mkdir -p "$APP/queries" && sudo cp -r "$SRC/queries/." "$APP/queries/"  # recherches livrées (QTH-Locator de Swisslog 7…)
+sudo mkdir -p "$APP/pivots" && sudo cp -r "$SRC/pivots/." "$APP/pivots/"  # exemples de tables de relations croisées (Reports\Pivot Tables de Swisslog)
 
 # 3. table des pays (cty.dat de AD1C) : country-files.com bloque les téléchargements hors navigateur,
 #    on reprend donc une copie déjà présente sur le VPS (Remote Station, DXSpider...)

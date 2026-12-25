@@ -1,0 +1,7 @@
+FieldCount=1
+Field1=BAND
+PivotField=MODE
+CalcField=QSLR
+CalcFunction=3
+SumCount=1
+SumField1=QSLR,0
