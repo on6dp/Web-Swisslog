@@ -415,19 +415,57 @@ function windowList() {
   for (const [id, w] of wins) list.push([`${i++} ${w.getAttribute('aria-label')}`, () => { w.classList.remove('mini'); front(w); }, { chkFn: () => w.classList.contains('front') }]);
   return list;
 }
-function buildItems(items, drop) {
+// icônes des menus de Swisslog 7 (liste d'images « ImageListMenus » de Swisslog.exe, 24 × 24, 4 par ligne dans public/menuicons.png)
+// clé : « menu|libellé français » ; les entrées propres à SWISSLOG Web reçoivent l'icône Swisslog la plus proche
+const MENU_ICONS = {
+  Fichier: { 'Ouvre la base de données du Carnet de trafic': 0, 'Sauvegarde...': 1, 'Restaure...': 2, 'Crée une nouvelle base de données carnet de trafic': 3, 'Compresse la base de données': 4,
+    "Importation QSO's ...": 5, 'Importe / Exporte...Statistiques': 6, 'Synchroniser avec Swisslog (PC)…': 138, 'Synchroniser avec Ultimate Remote…': 137, 'Synchroniser avec un SWISSLOG Web en ligne…': 101,
+    'Programmes externes (API)…': 59, 'Prévisualise...': 7, "Configuration de l'imprimante...": 8, 'Aperçu': 9, 'Ferme': 10, 'Quitte': 11 },
+  Edite: { 'Ajoute / Edite les Bandes': 12, 'Modifier le plan de bande': 13, 'Ajoute / Edite les Modes': 14, 'Table des pays': 15, 'Définit les Statistiques': 16, 'Editer les règles de tri': 17,
+    'Editition QSL Pse/Tnx': 18, 'Coupe': 19, 'Copie': 20, 'Insère': 21 },
+  Fonctions: { "Source des QSO's...": 129, "Créer un groupe de QSO's...": 131, 'Exporte les données...': 128, 'Modifier les critères de recherche / sélection des champs': 130, 'Rafraîchit la liste': 132,
+    'Charge de nouvelles définitions': 127, 'Imprime le rapport': 125, 'Imprime le tableau': 135, 'Edite': 126, 'Supprime': 142, "Place l'indicateur QSL Envoyée": 136,
+    "Place l'indicateur « envoyé » des carnets en ligne": 60, 'Rafraîchit les QSOs depuis les données de la Table des Pays et/ou de QRZ.COM': 137 },
+  Affiche: { 'Ajout de QSOs': 22, 'Bandeau DX News (expéditions annoncées)': 115, 'Tour de Table': 23, 'Affichage du Log (dernier)': 24, 'Visualisation du log (sélection)': 25, 'Rapports': 26, 'Groupe de QSOs': 27,
+    'Callbook': 28, 'QSL Manager': 29, 'Agenda / Rendez-vous / DX Alertes': 30, 'Statistique (nouveau)': 31, 'Couleur des statistiques': 32, 'Statistique': 33, 'Affichage rapide des statistiques': 34,
+    'Infos statistique rapide': 35, 'Prédiction de propagation': 36, 'Table de relations croisées': 37, 'Vue du Callbook': 38, 'Messages DX-Cluster': 39, 'Carte de bande': 40,
+    'Carte de bande WSJTX / JTDX / MSHV / MSDP': 41, 'Fenêtre de contrôle Telnet': 42, 'Carte azimutale (direction depuis mon locator)': 123, 'Indicateur de direction (Azimut)': 44, 'Interface Rotor': 45,
+    'Interface Transceiver': 46, 'K1EL WinKeyer': 47, 'Carte du Monde': 48, 'S-Meter': 49 },
+  Options: { 'Options pour la fenêtre active': 50, 'Langue': 51, 'Imprime / Affichage le 0 barré...': 52, 'Définir les polices de caractères pour toutes les fenêtres': 53, 'Callbook CD / Bases de donnés Internet': 54,
+    'Définitions QSL-Manager': 55, 'Interface Rotor': 56, 'Interface Transceiver': 57, 'Interface CW': 58, 'Interface Modes Numériques': 59, 'Synchronisation listes (IOTA, WWFF, POTA, BOTA, LLOTA, SOTA)': 81,
+    'Carnets de trafic en ligne': 60, 'Sauve les propriétés des fenêtres...': 62, "Couleur de fond d'écran": 63, 'Couleurs Windows': 64, 'Police de caractère pour la fenêtre active': 65,
+    'Couleurs de la fenêtre active (fond et caractères)': 106, 'Sauve le bureau...': 66, 'Rappelle le bureau...': 67, 'Statistiques actives': 68, 'Comptes des utilisateurs (inscriptions)': 27 },
+  Assistance: { 'Imprime les Cartes QSL': 69, 'Création Table de relations croisées': 70 },
+  Outils: { 'Enregistre les cartes QSL': 71, 'Synchronisation LOTW': 72, 'Synchronisation eQSL': 73, 'Club Log': 74, 'HAMLOG.EU': 75, 'HAMLOG.ONLINE': 75, 'HAMQTH': 76, 'HAM365 / HRDLOG': 77, 'QRZ': 78,
+    'Export de log vers WSJT-X / JTDX / JTDX-ON / MSHV / MSDP': 79, 'Définit les groupes de QSOs': 80, "Mise à jour des QSO's basés sur la statistique du call": 81, 'Table Information': 82,
+    'Mettre à jour information de diplômes (internet)…': 83, 'Mise à jour de la base de données statistiques': 84, 'Mise à jour de la table des pays': 85, 'Administration des diplômes': 86,
+    'Créer / Modifier définitions de diplôme': 87, 'Diplômes des Châteaux': 88, 'Séquencer à nouveau les QSOs': 89, 'Mise à zéro du compteur de BD': 90, 'Rafraîchit la connexion de la base de données': 91,
+    'Simulation Date / Heure': 92, 'Pour experts seulement': 93, 'Résoudre les conflits de champ de statistique': 94, 'QO-100 Dx Club': 123 },
+  Fenêtre: { 'Cascade': 95, 'Mosaïque': 96, 'Réorganise les icônes': 97, 'Réduit tout': 98 },
+  Aide: { 'Contenu': 99, 'Guide de l’utilisateur': 104, 'Nouveautés dans Version': 100, 'Nouveautés du log web': 100, 'Home Page SWISSLOG': 101, 'Forum SWISSLOG': 102, 'Information...': 103 },
+};
+function menuIcon(menu, lab) {
+  const find = (m) => { if (!m) return undefined; if (m[lab] !== undefined) return m[lab]; const k = Object.keys(m).find((x) => lab.startsWith(x + ' ') || lab.startsWith(x + ' (')); return k ? m[k] : undefined; };
+  let i = find(MENU_ICONS[menu]); if (i === undefined && !menu) for (const m of Object.values(MENU_ICONS)) if ((i = find(m)) !== undefined) break;
+  return i;
+}
+function buildItems(items, drop, menu) {
   for (const it of items) {
     if (it === SEP) { drop.append(el('hr')); continue; }
     const [lab, fn, o = {}] = it;
     if (o.hideFn && o.hideFn()) continue;
-    const label = t(typeof lab === 'function' ? lab() : lab);
+    const fr = typeof lab === 'function' ? lab() : lab, label = t(fr);
     const checked = o.chk ? !!prefs[o.chk] : o.chkFn ? o.chkFn() : false; const sub = o.subFn ? o.subFn() : o.sub;
+    // Swisslog 7 : icône devant l'entrée ; une entrée cochée sans icône montre ✓ dans un carré gris
+    const ic = typeof fr === 'string' && drop.classList.contains('subdrop') ? undefined : menuIcon(menu, String(fr));
+    const chk = ic !== undefined ? el('span', { class: 'chk mic' + (checked ? ' on' : ''), style: `background-position:-${(ic % 4) * 24}px -${Math.floor(ic / 4) * 24}px` })
+      : el('span', { class: 'chk' + (checked ? ' on' : '') }, checked ? '✓' : '');
     const b = el('button', { role: 'menuitem', class: (o.hdr ? 'hdr ' : '') + (sub ? 'hassub' : ''), disabled: !fn && !sub,
       title: !fn && !sub && !o.hdr ? 'Prévu dans une prochaine version' : null },
-      el('span', { class: 'chk' }, checked ? '✓' : ''), el('span', { class: 'lab' }, label), el('span', { class: 'key' }, o.k || (sub ? '›' : '')));
+      chk, el('span', { class: 'lab' }, label), el('span', { class: 'key' }, o.k || (sub ? '›' : '')));
     if (sub) {
       const sd = el('div', { class: 'drop subdrop', role: 'menu' });
-      buildItems(sub, sd);
+      buildItems(sub, sd, menu);
       const wrap = el('div', { class: 'subwrap' }, b, sd);
       // le sous-menu est placé par rapport à l'écran : il n'est jamais coupé par le défilement du menu parent
       const place = () => {
@@ -454,7 +492,7 @@ function buildMenus() {
   for (const name of Object.keys(MENUS())) {
     const drop = el('div', { class: 'drop', role: 'menu' });
     const m = el('div', { class: 'menu' });
-    const open = () => { drop.replaceChildren(); buildItems(MENUS()[name], drop); m.classList.add('open'); };
+    const open = () => { drop.replaceChildren(); buildItems(MENUS()[name], drop, name); m.classList.add('open'); };
     drop.addEventListener('scroll', () => drop.querySelectorAll('.subwrap.open').forEach((x) => x.classList.remove('open')));
     m.dataset.m = name;
     m.append(el('button', { 'aria-haspopup': 'true', onclick: (e) => { e.stopPropagation(); const was = m.classList.contains('open'); closeMenus(); if (!was) open(); },
@@ -8178,6 +8216,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.71'),
+    el('ul', {}, el('li', {}, 'Menus avec icônes, comme Swisslog 7 : les icônes de Swisslog 7 elles-mêmes (reprises de Swisslog.exe) devant chaque entrée des menus Fichier, Edite, Fonctions, Affiche, Options, Assistance, Outils, Fenêtre et Aide ; une entrée cochée montre son icône (ou ✓) dans un carré gris.')),
     el('h3', {}, 'Version 4.70'),
     el('ul', {}, el('li', {}, 'Swisslog 7 partout : « Swisslog 5 » remplacé dans les menus et les fenêtres (ex. Outils › Reprendre DOK / JCC / JCG… (Swisslog 7 ou autre carnet), base Swisslog 7 (.mdb)), dans l’e-mail de bienvenue et sur la page de présentation. Les chemins C:\\Swisslog5\\… restent : c’est le dossier où Swisslog 7 est installé.'),
       el('li', {}, 'Outils › Export de log vers WSJT-X / JTDX / JTDX-ON / MSHV / MSDP (même fichier wsjtx_log.adi).')),
