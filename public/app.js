@@ -8286,6 +8286,7 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.99'), el('p', {}, 'Champ Région : provinces italiennes (diplôme WAIP) ajoutées — Sardaigne IS (CA, CI, NU, OG, OR, OT, SS, SU, VS, MD) et provinces manquantes d’Italie I / IT9 (Sicile AG, CL, CT, EN, ME, PA, RG, SR, TP ; BZ, TN, MB, BT, RM…).'),
     el('h3', {}, 'Version 4.98'), el('p', {}, 'HAMLOG.EU : le formulaire « UPLOAD MY LOG » est trouvé même sans enctype multipart ou dans un HTML mal fermé ; page relue sans redirection si besoin, 2e essai avec une nouvelle session ; sinon la page reçue est gardée dans hamlog-eu-debug.txt.'),
     el('h3', {}, 'Version 4.97'), el('p', {}, 'DX-Cluster (Telnet) : quand aucune invite « login: » n’est reconnue, l’indicatif est envoyé après 3 s (le cluster OP0P ne recevait jamais l’indicatif : connecté mais aucun spot) ; négociation telnet ignorée ; « *** déconnecté : nouveaux réglages » écrit avant chaque reconnexion.'),
     el('h3', {}, 'Version 4.96'), el('p', {}, 'Messages DX : la liste déroulante des DX-Clusters de la 4.95 est retirée — le DX-Cluster se choisit dans les paramètres de la fenêtre (⚙).'),
