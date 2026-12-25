@@ -392,6 +392,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li><b>Principal</b>: marque <b>Ativo</b>, porta <b>2237</b>. No WSJT-X / JTDX: Settings → Reporting → UDP Server = <b>swisslog.on6dp.be</b>, porta 2237. As descodificações vão para o mapa de banda WSJT e <b>cada QSO registado chega diretamente ao livro</b> (duplicados ignorados). <b>Reencaminhamento</b> envia uma cópia dos pacotes para outro programa (GridTracker…).</li>
 <li><b>APENAS os pedidos de registo de QSO</b>: 5 posições para outros programas (2.ª instância, JS8Call, ADIF «Secondary UDP server»); a 1.ª pode ser TCP.</li>
 <li><b>Digital Master 780 / N1MM</b>: QSO recebidos em XML na porta <b>12060</b>. Se a porta já estiver ocupada, um aviso indica-o.</li>
+<li><b>Vários indicativos</b>: um programa que opera com o indicativo de outro livro (p. ex. OP0P enquanto o livro ON6DP está aberto) não preenche a janela Adicionar QSOs do livro aberto; os seus QSO são guardados no livro desse indicativo (OP0P).</li>
 </ul>
 <p class="note">No VPS, abra as portas usadas, ex. <code>sudo ufw allow 2237/udp</code> e <code>sudo ufw allow 12060/udp</code>.</p>
 <p>HamScope, MixW, TrueTTY, FLDIGI, MultiPSK: as suas opções (localização do programa…) são mantidas; estes programas Windows não podem ser iniciados a partir do servidor.</p>
@@ -933,6 +934,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li>Versão 4.63: uma única linha «Procurar ativadores» para os seis programas</li>
 <li>Versão 4.64: Completar referências — número de QSO e de referências do log de origem</li>
 <li><b>4.65</b> — Ver › <b>Mapa azimutal</b> centrado no locator do log (rumo, distância, caminho longo), segue a janela Adicionar QSO, rumo do rotor a vermelho, botão «Rodar o rotor». <b>Rotores</b>: novos protocolos GS-232A/B, Hy-Gain DCU-1, SPID Rot1Prog / Rot2Prog, Prosistel C/D, EasyComm II, M2 RC2800, e em rede Hamlib rotctld, PstRotator, N1MM Rotor (aplicação PC).</li>
+<li><b>4.88</b> — Guias: secções Região (Main Land por omissão) e WSJT-X / JTDX-ON (vários indicativos, um livro por indicativo) atualizadas.</li>
 <li><b>4.87</b> — Um programa (WSJT-X, JTDX-ON, MSHV…) que opera com o indicativo de outro livro (OP0P enquanto ON6DP está aberto) já não preenche a janela Adicionar QSOs do livro aberto; os seus QSO continuam a ir para o próprio livro.</li>
 <li><b>4.86</b> — Campo Região: «Main Land» do país por omissão (como no Swisslog), sempre no topo da lista de regiões; a região real substitui Main Land ao copiar a ficha QRZ ou ao escolhê-la. Main Land não é enviado como STATE para LoTW, QRZ, etc.</li>
 <li><b>4.85</b> — Importação ADIF: correspondência automática dos campos próprios do HRD Deluxe, N1MM Logger+, Logger32 e DXLab DXKeeper com os campos do Swisslog (ex. APP_N1MM_EXCHANGE1 → SRX_STRING, APP_DXKEEPER_DOK → DOK, APP_DXKEEPER_MY_QTHID → Meu QTH), sem atribuição manual; um campo já preenchido nunca é substituído</li>
@@ -960,7 +962,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <p>Uma senha ou chave guardada nunca é enviada ao navegador. O botão <b>👁</b> num campo vazio «(guardada)» pede a sua <b>senha de acesso ao SWISSLOG Web</b> e depois mostra o valor guardado. 5 erros: 15 minutos de espera.</p>
 <h3>Janela de QSO</h3>
 <ul>
-<li><b>Região</b>: lista das regiões do país DXCC do indicativo (tabela de países do Swisslog), p. ex. ZS1 = Western Cape; um QSO novo recebe a região deduzida do indicativo.</li>
+<li><b>Região</b>: lista das regiões do país DXCC do indicativo (tabela de países do Swisslog), p. ex. ZS1 = Western Cape; um QSO novo recebe por omissão «Main Land» (a parte principal do país, primeira linha da lista, como no Swisslog); é substituída pela região real ao copiar a ficha QRZ ou ao escolher uma. Main Land não é enviado como STATE para LoTW, QRZ, eQSL…</li>
 <li>Separador <b>Estação</b>: um clique no nome de um clube (AGCW, CWOPS…) abre a sua lista de membros (tabela de informação INF_…); OK põe o n.º de membro na caixa.</li>
 <li><b>QO-100</b>: frequência ao kHz, sem decimais (2400042).</li>
 </ul>

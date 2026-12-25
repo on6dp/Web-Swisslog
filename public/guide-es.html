@@ -392,6 +392,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li><b>Principal</b>: marque <b>Activo</b>, puerto <b>2237</b>. En WSJT-X / JTDX: Settings → Reporting → UDP Server = <b>swisslog.on6dp.be</b>, puerto 2237. Las decodificaciones van al mapa de banda WSJT y <b>cada QSO registrado llega directamente al libro</b> (duplicados ignorados). <b>Redirección</b> envía una copia de los paquetes a otro programa (GridTracker…).</li>
 <li><b>SOLO las peticiones de registro de QSO</b>: 5 posiciones para otros programas (2.ª instancia, JS8Call, «Secondary UDP server» ADIF); la 1.ª puede ser TCP.</li>
 <li><b>Digital Master 780 / N1MM</b>: QSO recibidos en XML en el puerto <b>12060</b>. Si el puerto ya está ocupado, un aviso lo indica.</li>
+<li><b>Varios indicativos</b>: un programa que opera con el indicativo de otro libro (p. ej. OP0P mientras el libro ON6DP está abierto) no rellena la ventana Añadir QSOs del libro abierto; sus QSO se guardan en el libro de ese indicativo (OP0P).</li>
 </ul>
 <p class="note">En el VPS, abra los puertos usados, p. ej. <code>sudo ufw allow 2237/udp</code> y <code>sudo ufw allow 12060/udp</code>.</p>
 <p>HamScope, MixW, TrueTTY, FLDIGI, MultiPSK: sus opciones (ubicación del programa…) se conservan; estos programas de Windows no pueden lanzarse desde el servidor.</p>
@@ -933,6 +934,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li>Versión 4.63: una sola línea «Buscar activadores» para los seis programas</li>
 <li>Versión 4.64: Completar referencias — número de QSO y de referencias del libro de origen</li>
 <li><b>4.65</b> — Ver › <b>Mapa azimutal</b> centrado en el locator del libro (rumbo, distancia, camino largo), sigue la ventana Añadir QSO, rumbo del rotor en rojo, botón «Girar el rotor». <b>Rotores</b>: nuevos protocolos GS-232A/B, Hy-Gain DCU-1, SPID Rot1Prog / Rot2Prog, Prosistel C/D, EasyComm II, M2 RC2800, y en red Hamlib rotctld, PstRotator, N1MM Rotor (aplicación PC).</li>
+<li><b>4.88</b> — Guías: apartados Región (Main Land por defecto) y WSJT-X / JTDX-ON (varios indicativos, un libro por indicativo) actualizados.</li>
 <li><b>4.87</b> — Un programa (WSJT-X, JTDX-ON, MSHV…) que opera con el indicativo de otro libro (OP0P mientras ON6DP está abierto) ya no rellena la ventana Añadir QSOs del libro abierto; sus QSO siguen yendo a su propio libro.</li>
 <li><b>4.86</b> — Campo Región: «Main Land» del país por defecto (como en Swisslog), siempre al principio de la lista de regiones; la región real sustituye a Main Land al copiar la ficha QRZ o al elegirla. Main Land no se envía como STATE a LoTW, QRZ, etc.</li>
 <li><b>4.85</b> — Importación ADIF: correspondencia automática de los campos propios de HRD Deluxe, N1MM Logger+, Logger32 y DXLab DXKeeper con los campos de Swisslog (p. ej. APP_N1MM_EXCHANGE1 → SRX_STRING, APP_DXKEEPER_DOK → DOK, APP_DXKEEPER_MY_QTHID → Mi QTH), sin asignación manual; un campo ya relleno nunca se sobrescribe</li>
@@ -960,7 +962,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <p>Una contraseña o clave guardada nunca se envía al navegador. El botón <b>👁</b> en un campo vacío «(guardada)» pide su <b>contraseña de acceso a SWISSLOG Web</b> y luego muestra el valor guardado. 5 errores: 15 minutos de espera.</p>
 <h3>Ventana de QSO</h3>
 <ul>
-<li><b>Región</b>: lista de las regiones del país DXCC del indicativo (tabla de países de Swisslog), p. ej. ZS1 = Western Cape; un QSO nuevo recibe la región deducida del indicativo.</li>
+<li><b>Región</b>: lista de las regiones del país DXCC del indicativo (tabla de países de Swisslog), p. ej. ZS1 = Western Cape; un QSO nuevo recibe por defecto «Main Land» (la parte principal del país, primera línea de la lista, como en Swisslog); se sustituye por la región real al copiar la ficha QRZ o al elegir una. Main Land no se envía como STATE a LoTW, QRZ, eQSL…</li>
 <li>Pestaña <b>Estación</b>: un clic en el nombre de un club (AGCW, CWOPS…) abre su lista de miembros (tabla de información INF_…); OK pone el n.º de miembro en la casilla.</li>
 <li><b>QO-100</b>: frecuencia al kHz, sin decimales (2400042).</li>
 </ul>

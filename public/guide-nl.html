@@ -392,6 +392,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li><b>Hoofd</b>: vink <b>Actief</b> aan, poort <b>2237</b>. In WSJT-X / JTDX: Settings → Reporting → UDP Server = <b>swisslog.on6dp.be</b>, poort 2237. De decoderingen gaan naar de WSJT-bandkaart en <b>elk gelogd QSO komt rechtstreeks in het logboek</b> (dubbels overgeslagen). <b>Doorsturen</b> stuurt een kopie van de pakketten naar een ander programma (GridTracker…).</li>
 <li><b>ALLEEN QSO-logverzoeken</b>: 5 plaatsen voor andere programma's (2e instantie, JS8Call, ADIF „Secondary UDP server”); de 1e kan TCP zijn.</li>
 <li><b>Digital Master 780 / N1MM</b>: QSO's ontvangen in XML op poort <b>12060</b>. Is de poort al bezet, dan verschijnt een waarschuwing.</li>
+<li><b>Meerdere roepnamen</b>: een programma dat werkt met de roepnaam van een ander logboek (bv. OP0P terwijl logboek ON6DP open is) vult het venster QSO toevoegen van het open logboek niet in; zijn QSO's worden opgeslagen in het logboek van die roepnaam (OP0P).</li>
 </ul>
 <p class="note">Open op de VPS de gebruikte poorten, bv. <code>sudo ufw allow 2237/udp</code> en <code>sudo ufw allow 12060/udp</code>.</p>
 <p>HamScope, MixW, TrueTTY, FLDIGI, MultiPSK: hun opties (programmalocatie…) blijven bewaard; deze Windows-programma's kunnen niet vanaf de server gestart worden.</p>
@@ -933,6 +934,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li>Versie 4.63: één regel „Activators zoeken” voor de zes programma’s</li>
 <li>Versie 4.64: Referenties aanvullen — aantal QSO’s en referenties van het bronlogboek</li>
 <li><b>4.65</b> — Weergave › <b>Azimutale kaart</b> rond de locator van het logboek (richting, afstand, lange weg), volgt het venster QSO’s toevoegen, rotorrichting in rood, knop „Rotor draaien”. <b>Rotors</b>: nieuwe protocollen GS-232A/B, Hy-Gain DCU-1, SPID Rot1Prog / Rot2Prog, Prosistel C/D, EasyComm II, M2 RC2800, en via het netwerk Hamlib rotctld, PstRotator, N1MM Rotor (pc-app).</li>
+<li><b>4.88</b> — Handleidingen: delen Regio (standaard Main Land) en WSJT-X / JTDX-ON (meerdere roepnamen, één logboek per roepnaam) bijgewerkt.</li>
 <li><b>4.87</b> — Een programma (WSJT-X, JTDX-ON, MSHV…) dat werkt met de roepnaam van een ander logboek (OP0P terwijl ON6DP open is) vult het venster QSO toevoegen van het open logboek niet meer in; zijn QSO's gaan nog steeds naar hun eigen logboek.</li>
 <li><b>4.86</b> — Veld Regio: standaard „Main Land” van het land (zoals in Swisslog), altijd bovenaan de regiolijst; de echte regio vervangt Main Land wanneer de QRZ-fiche wordt gekopieerd of wanneer u ze kiest. Main Land wordt niet als STATE naar LoTW, QRZ enz. gestuurd.</li>
 <li><b>4.85</b> — ADIF-import: automatische koppeling van de eigen velden van HRD Deluxe, N1MM Logger+, Logger32 en DXLab DXKeeper aan de Swisslog-velden (bv. APP_N1MM_EXCHANGE1 → SRX_STRING, APP_DXKEEPER_DOK → DOK, APP_DXKEEPER_MY_QTHID → Mijn QTH), zonder handmatige toewijzing; een al ingevuld veld wordt nooit overschreven</li>
@@ -960,7 +962,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <p>Een opgeslagen wachtwoord of sleutel wordt nooit naar de browser gestuurd. De knop <b>👁</b> op een leeg veld „(opgeslagen)” vraagt uw <b>SWISSLOG Web-aanmeldwachtwoord</b> en toont daarna de opgeslagen waarde. 5 fouten: 15 minuten wachten.</p>
 <h3>QSO-venster</h3>
 <ul>
-<li><b>Regio</b>: lijst van de regio's van het DXCC-land van de roepnaam (landentabel van Swisslog), bv. ZS1 = Western Cape; een nieuw QSO krijgt de regio die uit de roepnaam volgt.</li>
+<li><b>Regio</b>: lijst van de regio's van het DXCC-land van de roepnaam (landentabel van Swisslog), bv. ZS1 = Western Cape; een nieuw QSO krijgt standaard „Main Land” (het hoofddeel van het land, eerste regel van de lijst, zoals in Swisslog); dit wordt vervangen door de echte regio wanneer de QRZ-fiche wordt gekopieerd of wanneer u een regio kiest. Main Land wordt niet als STATE naar LoTW, QRZ, eQSL… gestuurd.</li>
 <li>Tabblad <b>Station</b>: een klik op de naam van een club (AGCW, CWOPS…) opent de ledenlijst (informatietabel INF_…); OK zet het lidnummer in het vakje.</li>
 <li><b>QO-100</b>: frequentie tot op de kHz, zonder decimalen (2400042).</li>
 </ul>

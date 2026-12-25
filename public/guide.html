@@ -392,6 +392,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li><b>Principale</b> : cochez <b>Actif</b>, port <b>2237</b>. Dans WSJT-X / JTDX : Réglages → Compte rendu → Serveur UDP = <b>swisslog.on6dp.be</b>, port 2237. Les décodages vont dans la carte de bande WSJT et <b>chaque QSO mis en log arrive directement dans le carnet</b> (doublons ignorés). <b>Redirection</b> renvoie une copie des paquets à un autre programme (GridTracker…).</li>
 <li><b>SEULEMENT les requêtes de mise en log de QSO</b> : 5 emplacements pour d'autres programmes (2ᵉ instance, JS8Call, « Secondary UDP server » ADIF) ; le 1er peut être en TCP.</li>
 <li><b>Digital Master 780 / N1MM</b> : QSO reçus en XML sur le port <b>12060</b>. Si le port est déjà pris, un avertissement l'indique.</li>
+<li><b>Plusieurs indicatifs</b> : un programme qui trafique avec l’indicatif d’un autre carnet (par ex. OP0P alors que le carnet ON6DP est ouvert) ne remplit pas la fenêtre Ajout de QSOs du carnet ouvert ; ses QSO sont enregistrés dans le carnet de cet indicatif (OP0P).</li>
 </ul>
 <p class="note">Sur le VPS, ouvrez les ports utilisés, par ex. <code>sudo ufw allow 2237/udp</code> et <code>sudo ufw allow 12060/udp</code>.</p>
 <p>HamScope, MixW, TrueTTY, FLDIGI, MultiPSK : leurs options (Empl. du Programme…) sont gardées ; ces programmes Windows ne peuvent pas être lancés depuis le serveur.</p>
@@ -934,6 +935,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li>Version 4.63 : une seule ligne « Recherche des activateurs » pour les six programmes</li>
 <li>Version 4.64 : Compléter les références — nombre de QSO et de références du carnet source</li>
 <li><b>4.65</b> — Affiche › <b>Carte azimutale</b> : carte centrée sur le locator du carnet (direction, distance, chemin long), suit la fenêtre Ajout de QSOs, cap du rotor en rouge, bouton « Tourner le rotor ». <b>Rotors</b> : nouveaux protocoles GS-232A/B, Hy-Gain DCU-1 (RotorEZ, RT-21, SARTek), SPID Rot1Prog / Rot2Prog (MD-01/02/03, SPX), Prosistel C/D, EasyComm II, M2 RC2800, et en réseau Hamlib rotctld, PstRotator, N1MM Rotor (application PC).</li>
+<li><b>4.88</b> — Guides : chapitres Région (Main Land par défaut) et WSJT-X / JTDX-ON (plusieurs indicatifs, un carnet par indicatif) mis à jour.</li>
 <li><b>4.87</b> — Un programme (WSJT-X, JTDX-ON, MSHV…) qui trafique avec l'indicatif d'un autre carnet (OP0P alors que ON6DP est ouvert) ne remplit plus la fenêtre Ajout de QSOs du carnet ouvert ; ses QSO vont toujours dans leur propre carnet.</li>
 <li><b>4.86</b> — Champ Région : « Main Land » du pays par défaut (comme Swisslog), toujours en tête de la liste des régions ; la vraie région remplace Main Land quand la fiche QRZ est copiée ou quand vous la choisissez. Main Land n'est pas envoyé comme STATE à LoTW, QRZ, etc.</li>
 <li><b>4.85</b> — Import ADIF : concordance automatique des champs propres à HRD Deluxe, N1MM Logger+, Logger32 et DXLab DXKeeper avec les champs Swisslog (ex. APP_N1MM_EXCHANGE1 → SRX_STRING, APP_DXKEEPER_DOK → DOK, APP_DXKEEPER_MY_QTHID → Mon QTH), sans attribution manuelle ; un champ déjà rempli n’est jamais écrasé</li>
@@ -961,7 +963,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <p>Un mot de passe ou une clé déjà enregistré(e) n’est jamais envoyé(e) au navigateur. Le bouton <b>👁</b> sur un champ vide « (enregistré) » demande votre <b>mot de passe de connexion à SWISSLOG Web</b>, puis affiche la valeur enregistrée. 5 erreurs : 15 minutes d’attente.</p>
 <h3>Fenêtre QSO</h3>
 <ul>
-<li><b>Région</b> : liste des régions du pays DXCC de l’indicatif (table des pays de Swisslog), par ex. ZS1 = Western Cape ; un nouveau QSO reçoit la région déduite de l’indicatif.</li>
+<li><b>Région</b> : liste des régions du pays DXCC de l’indicatif (table des pays de Swisslog), par ex. ZS1 = Western Cape ; un nouveau QSO reçoit d’office « Main Land » (la partie principale du pays, première ligne de la liste, comme Swisslog) ; elle est remplacée par la vraie région quand la fiche QRZ est copiée ou quand vous en choisissez une. Main Land n’est pas envoyé comme STATE à LoTW, QRZ, eQSL…</li>
 <li>Onglet <b>Station</b> : un clic sur le nom d’un club (AGCW, CWOPS…) ouvre la liste de ses membres (table d’information INF_…) ; OK met le n° de membre dans la case.</li>
 <li><b>QO-100</b> : fréquence au kHz près, sans décimales (2400042).</li>
 </ul>

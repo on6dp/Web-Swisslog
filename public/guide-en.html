@@ -392,6 +392,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li><b>Main</b>: tick <b>Active</b>, port <b>2237</b>. In WSJT-X / JTDX: Settings → Reporting → UDP server = <b>swisslog.on6dp.be</b>, port 2237. Decodes go to the WSJT band map and <b>every logged QSO arrives directly in the logbook</b> (duplicates skipped). <b>Forwarding</b> sends a copy of the packets to another program (GridTracker…).</li>
 <li><b>ONLY QSO logging requests</b>: 5 slots for other programs (2nd instance, JS8Call, ADIF “Secondary UDP server”); the 1st can use TCP.</li>
 <li><b>Digital Master 780 / N1MM</b>: QSOs received as XML on port <b>12060</b>. If the port is already in use, a warning says so.</li>
+<li><b>Several callsigns</b>: a program operating with the callsign of another logbook (e.g. OP0P while the ON6DP logbook is open) does not fill the Add QSOs window of the open logbook; its QSOs are saved in that callsign’s logbook (OP0P).</li>
 </ul>
 <p class="note">On the VPS, open the ports used, e.g. <code>sudo ufw allow 2237/udp</code> and <code>sudo ufw allow 12060/udp</code>.</p>
 <p>HamScope, MixW, TrueTTY, FLDIGI, MultiPSK: their options (program location…) are kept; these Windows programs cannot be started from the server.</p>
@@ -933,6 +934,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li>Version 4.63: a single “Search for activators” line for the six programmes</li>
 <li>Version 4.64: Complete references — number of QSOs and references of the source logbook</li>
 <li><b>4.65</b> — View › <b>Azimuthal map</b> centred on the log's locator (bearing, distance, long path), follows the Add QSOs window, rotator heading in red, “Turn the rotator” button. <b>Rotators</b>: new protocols GS-232A/B, Hy-Gain DCU-1 (RotorEZ, RT-21, SARTek), SPID Rot1Prog / Rot2Prog (MD-01/02/03, SPX), Prosistel C/D, EasyComm II, M2 RC2800, and over the network Hamlib rotctld, PstRotator, N1MM Rotor (PC app).</li>
+<li><b>4.88</b> — Guides: Region (Main Land by default) and WSJT-X / JTDX-ON (several callsigns, one logbook per callsign) sections updated.</li>
 <li><b>4.87</b> — A program (WSJT-X, JTDX-ON, MSHV…) operating with the callsign of another logbook (OP0P while ON6DP is open) no longer fills the Add QSOs window of the open logbook; its QSOs still go to their own logbook.</li>
 <li><b>4.86</b> — Region field: the country's “Main Land” by default (as in Swisslog), always first in the region list; the real region replaces Main Land when the QRZ record is copied or when you choose it. Main Land is not sent as STATE to LoTW, QRZ, etc.</li>
 <li><b>4.85</b> — ADIF import: automatic mapping of HRD Deluxe, N1MM Logger+, Logger32 and DXLab DXKeeper specific fields to Swisslog fields (e.g. APP_N1MM_EXCHANGE1 → SRX_STRING, APP_DXKEEPER_DOK → DOK, APP_DXKEEPER_MY_QTHID → My QTH), no manual assignment; a field already filled is never overwritten</li>
@@ -960,7 +962,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <p>A saved password or key is never sent to the browser. The <b>👁</b> button on an empty “(saved)” field asks for your <b>SWISSLOG Web login password</b>, then shows the saved value. 5 errors: 15 minutes wait.</p>
 <h3>QSO window</h3>
 <ul>
-<li><b>Region</b>: list of the regions of the callsign’s DXCC country (Swisslog country table), e.g. ZS1 = Western Cape; a new QSO gets the region deduced from the callsign.</li>
+<li><b>Region</b>: list of the regions of the callsign’s DXCC country (Swisslog country table), e.g. ZS1 = Western Cape; a new QSO gets “Main Land” by default (the main part of the country, first line of the list, as in Swisslog); it is replaced by the real region when the QRZ record is copied or when you choose one. Main Land is not sent as STATE to LoTW, QRZ, eQSL…</li>
 <li><b>Station</b> tab: a click on a club name (AGCW, CWOPS…) opens its member list (information table INF_…); OK puts the member number in the box.</li>
 <li><b>QO-100</b>: frequency to the kHz, without decimals (2400042).</li>
 </ul>

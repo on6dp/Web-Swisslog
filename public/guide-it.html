@@ -392,6 +392,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li><b>Principale</b>: spuntate <b>Attivo</b>, porta <b>2237</b>. In WSJT-X / JTDX: Settings → Reporting → UDP Server = <b>swisslog.on6dp.be</b>, porta 2237. Le decodifiche vanno nella mappa di banda WSJT e <b>ogni QSO registrato arriva direttamente nel registro</b> (doppioni ignorati). <b>Reindirizzamento</b> invia una copia dei pacchetti a un altro programma (GridTracker…).</li>
 <li><b>SOLO le richieste di registrazione di QSO</b>: 5 posizioni per altri programmi (2ª istanza, JS8Call, ADIF «Secondary UDP server»); la 1ª può essere TCP.</li>
 <li><b>Digital Master 780 / N1MM</b>: QSO ricevuti in XML sulla porta <b>12060</b>. Se la porta è già occupata, un avviso lo segnala.</li>
+<li><b>Più nominativi</b>: un programma che opera con il nominativo di un altro registro (es. OP0P mentre il registro ON6DP è aperto) non riempie la finestra Aggiunta QSO del registro aperto; i suoi QSO vengono salvati nel registro di quel nominativo (OP0P).</li>
 </ul>
 <p class="note">Sul VPS aprite le porte usate, es. <code>sudo ufw allow 2237/udp</code> e <code>sudo ufw allow 12060/udp</code>.</p>
 <p>HamScope, MixW, TrueTTY, FLDIGI, MultiPSK: le loro opzioni (percorso del programma…) sono conservate; questi programmi Windows non possono essere avviati dal server.</p>
@@ -933,6 +934,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <li>Versione 4.63: una sola riga «Cerca attivatori» per i sei programmi</li>
 <li>Versione 4.64: Completa riferimenti — numero di QSO e di riferimenti del log di origine</li>
 <li><b>4.65</b> — Visualizza › <b>Mappa azimutale</b> centrata sul locatore del log (direzione, distanza, percorso lungo), segue la finestra Aggiungi QSO, direzione del rotore in rosso, pulsante «Gira il rotore». <b>Rotori</b>: nuovi protocolli GS-232A/B, Hy-Gain DCU-1, SPID Rot1Prog / Rot2Prog, Prosistel C/D, EasyComm II, M2 RC2800, e in rete Hamlib rotctld, PstRotator, N1MM Rotor (app PC).</li>
+<li><b>4.88</b> — Guide: sezioni Regione (Main Land predefinito) e WSJT-X / JTDX-ON (più nominativi, un registro per nominativo) aggiornate.</li>
 <li><b>4.87</b> — Un programma (WSJT-X, JTDX-ON, MSHV…) che opera con il nominativo di un altro registro (OP0P mentre ON6DP è aperto) non riempie più la finestra Aggiunta QSO del registro aperto; i suoi QSO vanno sempre nel proprio registro.</li>
 <li><b>4.86</b> — Campo Regione: «Main Land» del paese per impostazione predefinita (come in Swisslog), sempre in cima all'elenco delle regioni; la regione reale sostituisce Main Land quando si copia la scheda QRZ o la si sceglie. Main Land non viene inviato come STATE a LoTW, QRZ, ecc.</li>
 <li><b>4.85</b> — Importazione ADIF: corrispondenza automatica dei campi propri di HRD Deluxe, N1MM Logger+, Logger32 e DXLab DXKeeper con i campi di Swisslog (es. APP_N1MM_EXCHANGE1 → SRX_STRING, APP_DXKEEPER_DOK → DOK, APP_DXKEEPER_MY_QTHID → Mio QTH), senza assegnazione manuale; un campo già compilato non viene mai sovrascritto</li>
@@ -960,7 +962,7 @@ code,pre{font:700 13px Consolas,monospace;background:var(--clair);border-radius:
 <p>Una password o una chiave salvata non viene mai inviata al browser. Il pulsante <b>👁</b> su un campo vuoto «(salvata)» chiede la <b>password di accesso a SWISSLOG Web</b>, poi mostra il valore salvato. 5 errori: 15 minuti di attesa.</p>
 <h3>Finestra QSO</h3>
 <ul>
-<li><b>Regione</b>: elenco delle regioni del paese DXCC del nominativo (tabella paesi di Swisslog), es. ZS1 = Western Cape; un nuovo QSO riceve la regione dedotta dal nominativo.</li>
+<li><b>Regione</b>: elenco delle regioni del paese DXCC del nominativo (tabella paesi di Swisslog), es. ZS1 = Western Cape; un nuovo QSO riceve per impostazione predefinita «Main Land» (la parte principale del paese, prima riga dell'elenco, come in Swisslog); viene sostituita dalla regione reale quando si copia la scheda QRZ o se ne sceglie una. Main Land non viene inviato come STATE a LoTW, QRZ, eQSL…</li>
 <li>Scheda <b>Stazione</b>: un clic sul nome di un club (AGCW, CWOPS…) apre l’elenco dei suoi membri (tabella informazioni INF_…); OK mette il n. di socio nella casella.</li>
 <li><b>QO-100</b>: frequenza al kHz, senza decimali (2400042).</li>
 </ul>

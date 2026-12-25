@@ -8246,6 +8246,7 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.88'), el('p', {}, 'Guides (7 langues) : chapitres Région (Main Land par défaut) et WSJT-X / JTDX-ON (plusieurs indicatifs, un carnet par indicatif) mis à jour.'),
     el('h3', {}, 'Version 4.87'), el('p', {}, 'Un programme (WSJT-X, JTDX-ON, MSHV…) qui trafique avec l’indicatif d’un autre carnet (OP0P alors que ON6DP est ouvert) ne remplit plus la fenêtre Ajout de QSOs du carnet ouvert ; ses QSO vont toujours dans leur propre carnet.'),
     el('h3', {}, 'Version 4.86'), el('p', {}, 'Champ Région : « Main Land » du pays par défaut (comme Swisslog), toujours en tête de la liste des régions ; la vraie région remplace Main Land quand la fiche QRZ est copiée ou quand vous la choisissez. Main Land n’est pas envoyé comme STATE à LoTW, QRZ, etc.'),
     el('h3', {}, 'Version 4.85'),
