@@ -3214,7 +3214,7 @@ async function winCluster() {
   // A− / A+ : taille des caractères de la liste (11 à 22 px, gardée), les colonnes s'élargissent d'autant
   let clTable = null, clCols = [];
   const clFsLab = el('span', { class: 'clfslab', title: TR_('Taille des caractères de la liste') });
-  const clFont = (d) => { const fs = Math.max(11, Math.min(22, (+store.get('clFont2', 12) || 12) + (d || 0))); store.set('clFont2', fs); clFsLab.textContent = fs + ' px'; if (!clTable) return;
+  const clFont = (d) => { const fs = Math.max(11, Math.min(22, (+store.get('clFont3', 14) || 14) + (d || 0))); store.set('clFont3', fs); clFsLab.textContent = fs + ' px'; if (!clTable) return;
     clTable.style.fontSize = fs + 'px'; const k = fs / 13; clCols.forEach((c) => { const w = +c.dataset.w; if (w > 20) c.style.width = Math.round(w * k) + 'px'; else if (w) c.style.width = Math.round(20 * Math.max(1, k)) + 'px'; });
     if (clTable.parentNode) clTable.parentNode.style.setProperty('--clfs', fs + 'px'); };
   const bQo = el('button', { class: 'clqo', title: TR_('Spots QO-100 du skimmer de OK1CDJ (qo100.ok1cdj.com) : FT8, FT4 et CW décodés sur le transpondeur, mis à jour toutes les 30 s. QRG = fréquence montante (2400,xxx MHz). Recliquer pour revenir au DX Cluster.'), onclick: () => qoSet(!qo) }, '🛰 QO-100');
@@ -8293,6 +8293,7 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 5.02'), el('p', {}, 'Messages DX : taille des caractères 14 px par défaut (A− / A+ pour changer).'),
     el('h3', {}, 'Version 5.01'), el('p', {}, 'Messages DX : taille des caractères 12 px par défaut, affichée entre A− et A+.'),
     el('h3', {}, 'Version 5.00'), el('p', {}, 'Messages DX : boutons A− / A+ pour la taille des caractères de la liste (11 à 22 px, gardée) ; les colonnes s’élargissent d’autant.'),
     el('h3', {}, 'Version 4.99'), el('p', {}, 'Champ Région : provinces italiennes (diplôme WAIP) ajoutées — Sardaigne IS (CA, CI, NU, OG, OR, OT, SS, SU, VS, MD) et provinces manquantes d’Italie I / IT9 (Sicile AG, CL, CT, EN, ME, PA, RG, SR, TP ; BZ, TN, MB, BT, RM…).'),
