@@ -45,7 +45,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '4.89'; // à augmenter à chaque mise à jour publiée
+const VERSION = '4.90'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-25'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -402,6 +402,22 @@ function whoReq(req) { const ua = String(req.headers['user-agent'] || ''), ip = 
   const br = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'navigateur';
   const os = /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iPhone / iPad' : /Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : '';
   return { br, os, ip, local: !!WINPC && /^(127\.|::1$|localhost)/.test(ip) }; }
+// DME (communes espagnoles) : code INE à 5 chiffres, avec ses zéros en tête (3456 → 03456), comme Swisslog 7 et la liste officielle (INF_DME).
+// Champ de la statistique DME dans la base des statistiques (P_DIPL_4 d'habitude). Des déclencheurs SQLite corrigent chaque QSO enregistré
+// (saisie, import ADIF, synchronisation, reprise d'une base Swisslog) ; les QSO déjà dans le carnet sont corrigés à l'ouverture.
+let DME_KEY = null;
+function dmeKey() { if (DME_KEY) return DME_KEY; let k = 'app_swisslog_p_dipl_4';
+  try { const s = sdbOpen(); for (const t of ['PRIV_STAT', 'STD_STAT']) { let r = null; try { r = s.prepare(`SELECT FIELD FROM ${t} WHERE UPPER(DESCTABLE) = 'INF_DME'`).get(); } catch (_) {} const m = r && String(r.FIELD || '').replace(/^.*\./, '').toUpperCase().match(/^P_DIPL_(\d+)$/); if (m) { k = 'app_swisslog_p_dipl_' + m[1]; break; } } DME_KEY = k; } catch (_) {}
+  return k; }
+function dmeFix(d) {
+  const k = dmeKey(), P = `'$.${k}'`, short = (e) => `json_valid(${e}) AND (json_type(${e}, ${P}) = 'integer' OR (json_type(${e}, ${P}) = 'text' AND length(json_extract(${e}, ${P})) BETWEEN 1 AND 4 AND json_extract(${e}, ${P}) NOT GLOB '*[^0-9]*'))`;
+  const set = `json_set(extra, ${P}, substr('00000' || json_extract(extra, ${P}), -5))`;
+  d.exec(`DROP TRIGGER IF EXISTS qso_dme_ins; DROP TRIGGER IF EXISTS qso_dme_upd;
+    CREATE TRIGGER qso_dme_ins AFTER INSERT ON qso WHEN ${short('NEW.extra')} BEGIN UPDATE qso SET extra = ${set} WHERE id = NEW.id; END;
+    CREATE TRIGGER qso_dme_upd AFTER UPDATE OF extra ON qso WHEN ${short('NEW.extra')} BEGIN UPDATE qso SET extra = ${set} WHERE id = NEW.id; END;`);
+  const n = d.prepare(`UPDATE qso SET extra = ${set} WHERE ${short('extra')}`).run().changes; if (n) console.log(`DME : ${n} QSO corrigé(s) (zéros en tête, 5 chiffres)`);
+  return n;
+}
 function openDb(name) {
   if (!NAME_RE.test(name)) throw new Error('Nom de carnet invalide (lettres, chiffres, - et _ seulement)');
   const d = new DatabaseSync(dbFile(name));
@@ -413,6 +429,7 @@ function openDb(name) {
   insertStmt = db.prepare(`INSERT INTO qso (${cols}) VALUES (${FIELDS.map((f) => ':' + f).join(',')})`);
   try { ensureUids(db); } catch (e) { console.log('identifiants des QSO : ' + e.message); }
   setTimeout(() => { if (dbName === name) try { dxccUpperFix(db); } catch (_) {} }, 0);
+  setTimeout(() => { if (dbName === name) try { dmeFix(db); } catch (e) { console.log('DME : ' + e.message); } }, 0);
   setTimeout(() => { if (dbName === name) try { convert5118(db); } catch (e) { console.log('Swisslog 5.118 (DEE / LLOTA) : ' + e.message); } }, 0); // après le démarrage (base des statistiques prête)
   fs.writeFileSync(CURRENT, name);
   try { sse('carnet', { name, pending: pendingCount(), by: OPEN_BY, at: new Date().toISOString() }); } catch (_) {} OPEN_BY = null; // toutes les pages ouvertes (autres onglets, autres appareils) suivent le changement de carnet
@@ -2508,7 +2525,7 @@ const REFK = {
   arlhs: { label: 'ARLHS', x: 'app_swisslog_p_dipl_11', mdb: 'P_DIPL_11', inf: ['INF_ARLHS', 'ARLHSreference'], any: true, bad: /^(0|-|\?)$/, qso: true },
 };
 const REFMDB = new Map(), REFSET = new Map();
-function refOk(k, v) { const K = REFK[k]; v = String(v || '').trim().toUpperCase(); if (!v || K.bad.test(v)) return '';
+function refOk(k, v) { const K = REFK[k]; v = String(v || '').trim().toUpperCase(); if (k === 'dme' && /^\d{1,4}$/.test(v)) v = v.padStart(5, '0'); if (!v || K.bad.test(v)) return '';
   if (K.qso) return /^[A-Z0-9][A-Z0-9 /._-]{0,29}$/.test(v) ? v : ''; // valeur du même QSO : recopiée telle quelle
   if (!/^[A-Z0-9]{1,10}$/.test(v)) return '';
   let c = REFSET.get(k); if (!c || Date.now() - c.at > 3600e3) { c = { at: Date.now(), set: null }; try { const t = sdbOpen().prepare(`SELECT [${K.inf[1]}] v FROM [${K.inf[0]}]`).all(); if (t.length > 100) c.set = new Set(t.map((r) => String(r.v || '').trim().toUpperCase())); } catch (_) {} REFSET.set(k, c); }

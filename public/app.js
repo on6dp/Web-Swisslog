@@ -8246,6 +8246,7 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.90'), el('p', {}, 'DME (communes espagnoles) : code toujours à 5 chiffres avec les zéros en tête, comme Swisslog 7 (3456 → 03456) — à la saisie, à l’import ADIF, à la synchronisation et pour les QSO déjà dans le carnet (corrigés à son ouverture).'),
     el('h3', {}, 'Version 4.89'), el('ul', {}, ['Assistant Table de relations croisées et fenêtre OQRS Club Log traduits dans les 7 langues', 'Interface Transceiver : 16 mémoires de fréquences (comme Swisslog 7) — clic : rappel ; mémoire vide : enregistre la QRG du TRX ; clic droit : enregistrer, nommer, effacer', 'Interface Transceiver › 🌐 TCI / Flex : pilotage TCI (ExpertSDR / SunSDR, Thetis, MSDR…) et FlexRadio SmartSDR, en plus du câble USB (CAT Yaesu)', 'Export vers WSJT-X : « Redémarrez WSJT-X / JTDX / JTDX-ON / MSHV / MSDP »'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.88'), el('p', {}, 'Guides (7 langues) : chapitres Région (Main Land par défaut) et WSJT-X / JTDX-ON (plusieurs indicatifs, un carnet par indicatif) mis à jour.'),
     el('h3', {}, 'Version 4.87'), el('p', {}, 'Un programme (WSJT-X, JTDX-ON, MSHV…) qui trafique avec l’indicatif d’un autre carnet (OP0P alors que ON6DP est ouvert) ne remplit plus la fenêtre Ajout de QSOs du carnet ouvert ; ses QSO vont toujours dans leur propre carnet.'),
