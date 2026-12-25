@@ -4206,7 +4206,7 @@ function qsoForm(mode, data = {}) {
   const cbCopy = (all, cp, auto) => { const d = cbData; if (!d) return; const on = (k) => !cp || cp[k] !== false; const put = (fe, v) => { if (fe && v !== undefined && v !== null && String(v) !== '' && (all || !fe.value)) { fe.value = String(v); if (auto) AUTOF.set(fe, fe.value); } };
     if (on('first')) put(f.name, d.nick || d.first); if (on('qth')) put(f.qth, d.qth); if (on('geo') && d.grid) { const g = String(d.grid).toUpperCase().trim(), cur = f.gridsquare.value.toUpperCase().trim();
       // locator : le CallBook le donne souvent plus précis (KO84 → KO84UF) : on prend le locator entier s'il prolonge celui du QSO
-      if (all || !cur || (g.length > cur.length && g.startsWith(cur))) { f.gridsquare.value = g; if (auto) AUTOF.set(f.gridsquare, g); } } if (on('iota')) put(f.iota, d.iota); put(f.cqz, d.cqz); put(f.ituz, d.ituz); if (on('state')) put(f['x:state'], d.state); if (on('county')) put(f['x:cnty'], d.county);
+      if (all || !cur || (g.length > cur.length && g.startsWith(cur))) { f.gridsquare.value = g; if (auto) AUTOF.set(f.gridsquare, g); } } if (on('iota')) put(f.iota, d.iota); put(f.cqz, d.cqz); put(f.ituz, d.ituz); if (on('state')) { const st = f['x:state']; if (d.state && st.value && (st.value === st._main || st.value === st._auto)) st.value = ''; put(st, d.state); } if (on('county')) put(f['x:cnty'], d.county);
     if (on('qslmgr') && d.qslmgr && d.qslmgr.length <= 15 && /^[A-Z0-9/]+$/i.test(d.qslmgr)) put(f.qsl_via, d.qslmgr.toUpperCase());
     cbAddr(d, all);
     if (f.gridsquare.value) lookup(); cbMsg.textContent = all ? 'Toutes les données QRZ copiées dans le QSO' : 'Données QRZ copiées dans les champs vides du QSO'; };
@@ -4341,7 +4341,9 @@ function qsoForm(mode, data = {}) {
         { const lb = RG_LABELS[String(e.pfx || '').toUpperCase()] || []; if (rgLab) rgLab.textContent = (lb[0] || 'Région') + ':'; if (subLab) subLab.textContent = (lb[1] || 'S/Région') + ':'; }
       }
       rgItems = r.regions || [];
-      if (mode === 'add' && r.region && !f['x:state'].value) f['x:state'].value = r.region;
+      // Région : « Main Land » du pays par défaut (comme Swisslog), remplacée par la région QRZ ou par l'opérateur ; un autre indicatif tapé
+      //  remet la valeur par défaut de son pays tant que la région n'a pas été changée (valeur mise d'office = _auto)
+      { const st = f['x:state']; if (mode === 'add' && r.region && (!st.value || st.value === st._auto)) { st.value = r.region; st._auto = r.region; } st._main = r.region || ''; }
       // pays sans liste de régions : « préfixe DXCC Main Land » affiché en gris dans le champ (comme Swisslog), sans être enregistré
       //  (le champ Région part dans les fichiers ADIF comme STATE : LoTW, QRZ, HamQTH… n'y attendent pas de texte)
       { const px = String((r.entity && r.entity.pfx) || out.dxcc.value || '').toUpperCase(); f['x:state'].placeholder = !rgItems.length && !r.region && px ? px + ' Main Land' : ''; }
@@ -8244,6 +8246,7 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.86'), el('p', {}, 'Champ Région : « Main Land » du pays par défaut (comme Swisslog), toujours en tête de la liste des régions ; la vraie région remplace Main Land quand la fiche QRZ est copiée ou quand vous la choisissez. Main Land n’est pas envoyé comme STATE à LoTW, QRZ, etc.'),
     el('h3', {}, 'Version 4.85'),
     el('ul', {}, el('li', {}, 'Import ADIF : concordance automatique des champs propres à HRD Deluxe, N1MM Logger+, Logger32, DXLab DXKeeper (et LoTW, Log4OM) avec les champs Swisslog — par exemple APP_N1MM_EXCHANGE1 → échange reçu (SRX_STRING), APP_DXKEEPER_DOK → DOK, APP_DXKEEPER_MY_QTHID → Mon QTH, APP_HAMRADIODELUXE_ISLAND → nom de l’île IOTA, APP_<logiciel>_STATE → Région… Plus de champ à attribuer à la main comme dans Swisslog ; un champ déjà rempli n’est jamais écrasé, et les champs sans équivalent restent gardés tels quels. Vaut aussi pour les QSO reçus par UDP, l’API et la synchronisation.')),
     el('h3', {}, 'Version 4.84'),

@@ -43,7 +43,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '4.85'; // à augmenter à chaque mise à jour publiée
+const VERSION = '4.86'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-25'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -334,7 +334,8 @@ function rowToAdif(q, opt = {}) {
   // fichiers pour Swisslog 5 (synchro PC) : pas de APP_SWISSLOG_LOTW_STATUS / EQSL_STATUS, que Swisslog ne connaît pas (fenêtre « Attribue les champs-Import ») ; LOTW_QSL_SENT/RCVD suffisent
   //  ni les champs inconnus de Swisslog 5 : HAMLOGONLINE_*, HAMLOGEU_*, HAMQTH_* (statuts d'envoi aux logs en ligne) et APP_* d'autres programmes
   if (opt.swl) { if (!opt.swl5) s += f('APP_SWISSLOG_LOTW_STATUS', q.lotw_status) + f('APP_SWISSLOG_EQSL_STATUS', q.eqsl_status); if (q.extra) { try { for (const [k, v] of Object.entries(JSON.parse(q.extra))) { const t = swlAdifTag(k); if (t && (!opt.swl5 || SWL5_OK.has(t))) s += f(t, /DATE$/.test(t) ? adifDay(v) : v); } } catch (_) {} } }
-  else if (q.extra) { try { for (const [k, v] of Object.entries(JSON.parse(q.extra))) { const t = k.toUpperCase(); if (!opt.keep || opt.keep.has(t)) s += f(t, v); } } catch (_) {} }
+  // Région « Main Land » (valeur par défaut, OZ, W, F…) : pas envoyée comme STATE aux autres programmes et logs en ligne (LoTW, QRZ… attendent un vrai état)
+  else if (q.extra) { try { for (const [k, v] of Object.entries(JSON.parse(q.extra))) { const t = k.toUpperCase(); if (t === 'STATE' && String(v || '').trim() && isMainLand(q.dxcc, v)) continue; if (!opt.keep || opt.keep.has(t)) s += f(t, v); } } catch (_) {} }
   // Swisslog 7 : DOK des stations allemandes aussi dans DARC_DOK (champ ADIF officiel)
   if (!opt.swl5 && (!opt.keep || opt.keep.has('DARC_DOK')) && +q.dxcc === 230 && q.extra && !/<DARC_DOK:/i.test(s)) { try { const c = String(JSON.parse(q.extra).cnty || '').trim().toUpperCase(); if (/^[A-Z]\d{2}$|^[A-Z0-9]{2,6}$/.test(c)) s += f('DARC_DOK', c); } catch (_) {} }
   return s + '<EOR>\n';
@@ -369,12 +370,19 @@ function ddfmField() { // champ du QSO qui contient le n° DDFM (définition de 
   ddfmKey = { t: Date.now(), v }; return v;
 }
 // renvoie le nouvel extra (texte JSON) si la région a été remplie, sinon undefined
+// la région vaut-elle « Main Land » (valeur par défaut du champ Région, la première de la liste du pays) ? Elle peut alors être remplacée par la vraie
+function isMainLand(code, v) {
+  v = String(v || '').trim(); if (!v) return true; if (/^main\s*land$/i.test(v)) return true;
+  try { if (swlctry.ok && +code) { const g = swlctry.regionsOf(+code)[0]; return !!(g && g.abbr === v && /main\s*land/i.test(g.name || '')); } } catch (_) {}
+  return false;
+}
 function frRegionFill(q) {
   const code = +q.dxcc || 0; let cty = code;
   if (!cty) { const e = lookupCty(q.call); if (!e || !/^(F|TK)$/.test(String(e.pfx || '').toUpperCase())) return undefined; cty = /^TK/.test(e.pfx) ? 214 : 227; }
   if (cty !== 227 && cty !== 214) return undefined;
   let x = {}; try { x = q.extra ? JSON.parse(q.extra) : {}; } catch (_) { return undefined; }
-  if (!x || typeof x !== 'object' || String(x.state || '').trim()) return undefined; // région déjà remplie : on n'y touche pas
+  const st = String((x && x.state) || '').trim(); // région déjà remplie : on n'y touche pas — sauf « Main Land » (F, TK : valeur par défaut)
+  if (!x || typeof x !== 'object' || (st && !/^(F|TK|MAIN\s*LAND)$/i.test(st))) return undefined;
   const def = ddfmField(), raw = def ? String(x[def.k] ?? '') : String(x.cnty ?? '');
   let v = def && def.start ? raw.substr(def.start - 1, def.len || undefined) : raw;
   const m = String(v).toUpperCase().match(/(?:^|[^0-9A-Z])(2[AB]|\d{1,2})(?:[^0-9]|$)/) || String(v).toUpperCase().match(/^(2[AB]|\d{1,2})/);
@@ -1695,7 +1703,7 @@ async function cbRun() {
       const it = cbQueue.shift(), id = it.id, open = it.carnet === dbName; let D = db;
       if (!open) { if (!it.carnet || !fs.existsSync(dbFile(it.carnet))) continue; try { D = new DatabaseSync(dbFile(it.carnet)); D.exec('PRAGMA busy_timeout = 10000'); } catch (e) { console.error('CallBook (carnet ' + it.carnet + ') :', e.message); continue; } }
       try {
-      const q = D.prepare('SELECT id, call, name, qth, iota, qsl_via, gridsquare, extra FROM qso WHERE id = ?').get(id); if (!q) continue;
+      const q = D.prepare('SELECT id, call, dxcc, name, qth, iota, qsl_via, gridsquare, extra FROM qso WHERE id = ?').get(id); if (!q) continue;
       let c = null; try { c = await qrz.lookup(String(q.call).split('/').sort((a, b) => b.length - a.length)[0]); } catch (e) { console.error('CallBook (QSO ' + id + ') :', e.message); continue; }
       if (!c) continue;
       // carnet fermé ou changé pendant la recherche : on rouvre son fichier
@@ -1708,7 +1716,7 @@ async function cbRun() {
       if (C.geo !== false && /^[A-R]{2}\d{2}([A-X]{2}(\d{2})?)?$/.test(g) && (!cur || (g.length > cur.length && g.startsWith(cur)))) q.gridsquare = g;
       if (C.first && emp(q.name) && (c.nick || c.first)) q.name = c.nick || c.first;
       if (C.qth && emp(q.qth) && c.qth) q.qth = c.qth;
-      if (C.state && emp(x.state) && c.state) x.state = c.state;
+      if (C.state && c.state && (emp(x.state) || isMainLand(q.dxcc, x.state))) x.state = c.state; // « Main Land » par défaut : remplacé par la région QRZ
       if (C.county && emp(x.cnty) && c.county) x.cnty = c.county;
       if (C.iota && emp(q.iota) && c.iota) q.iota = c.iota;
       if (C.qslmgr && emp(q.qsl_via) && c.qslmgr && c.qslmgr.length <= 15 && /^[A-Z0-9/]+$/i.test(c.qslmgr)) q.qsl_via = c.qslmgr.toUpperCase();
@@ -1832,7 +1840,10 @@ async function runRefresh(job, ids, F, CB = {}) {
         if (F.dxcc) { put('dxcc', q.country, e.name, (v) => { q.country = v; }); put('dxcc', q.dxcc, e.code, (v) => { q.dxcc = +v; }); }
         if (F.itu) put('itu', q.ituz, e.itu, (v) => { q.ituz = +v; });
         if (F.waz) put('waz', q.cqz, e.waz, (v) => { q.cqz = +v; });
-        if (F.region) put('region', x.state, e.region, (v) => { x.state = v; });
+        // Région : « Main Land » par défaut, seulement si le champ est vide — ou, en mode remplacer, si la valeur actuelle n'est pas une région de ce pays ;
+        //  une vraie région (QRZ, opérateur) n'est jamais écrasée par Main Land
+        if (F.region && e.region) { let bad = false; if (F.region === 'replace' && !emp(x.state) && e.code) { try { bad = !swlctry.regionsOf(e.code).some((g) => g.abbr === String(x.state).trim()); } catch (_) {} }
+          if (emp(x.state) || bad) x.state = e.region; }
         if (F.tz) put('tz', x.app_swisslog_p_timediff, e.utc, (v) => { x.app_swisslog_p_timediff = String(v); });
         if (F.wae) put('wae', x.app_swisslog_p_wae, e.wae, (v) => { x.app_swisslog_p_wae = v; });
         if (F.wpx) put('wpx', x.pfx, wpxPrefix(q.call), (v) => { x.pfx = v; });
@@ -1867,7 +1878,7 @@ async function runRefresh(job, ids, F, CB = {}) {
         const nm = [CB.first ? c.first : '', CB.middle ? c.middle : '', CB.last ? c.last : ''].filter(Boolean).join(' ');
         if (nm && (CB.nameReplace || emp(q.name))) q.name = nm;
       }
-      put('qth', q.qth, c.qth, (v) => { q.qth = v; }); put('state', x.state, c.state, (v) => { x.state = v; }); put('cnty', x.cnty, c.county, (v) => { x.cnty = v; });
+      put('qth', q.qth, c.qth, (v) => { q.qth = v; }); put('state', isMainLand(q.dxcc, x.state) ? '' : x.state, c.state, (v) => { x.state = v; }); put('cnty', x.cnty, c.county, (v) => { x.cnty = v; });
       put('tz', x.app_swisslog_p_timediff, c.utc === null ? null : String(c.utc), (v) => { x.app_swisslog_p_timediff = v; });
       if (CB.coord && Number.isFinite(c.lat) && Number.isFinite(c.lon)) put('coord', x.lat, adifLat(c.lat), () => { x.lat = adifLat(c.lat); x.lon = adifLon(c.lon); });
       put('waz', q.cqz, c.cqz, (v) => { q.cqz = v; }); put('itu', q.ituz, c.ituz, (v) => { q.ituz = v; }); put('iota', q.iota, c.iota, (v) => { q.iota = v; }); put('via', q.qsl_via, c.qslmgr, (v) => { q.qsl_via = v; });
