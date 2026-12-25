@@ -403,7 +403,7 @@ const MENUS = () => ({
   'Aide': [
     ['Contenu', () => winHelp()],
     ['Guide de l’utilisateur', () => window.open('/guide?lang=' + langCode(), '_blank', 'noopener')],
-    [`Nouveautés dans Version ${(SWV.latest && SWV.latest.version) || SWV.base || '5.118'}`, () => winSwNews()], [`Nouveautés du log web (version ${S.info.version || ''})`, () => winNews()], SEP,
+    [`Nouveautés dans Version ${swvShown()}`, () => winSwNews()], [`Nouveautés du log web (version ${S.info.version || ''})`, () => winNews()], SEP,
     ['Home Page SWISSLOG', () => window.open('https://swisslogforwindows.com', '_blank', 'noopener')],
     ['Forum SWISSLOG', () => window.open('https://www.swisslogforwindows.com/forum/', '_blank', 'noopener')], SEP,
     ['Information...', () => winAbout()],
@@ -2686,6 +2686,7 @@ async function winJtMap() {
   const id = 'jtmap'; if (wins.has(id)) return makeWin(id);
   let info = { instances: [], decodes: [], conf: {} }; try { info = await api('/api/wsjtx'); } catch (_) {}
   let inst = info.instances, decodes = info.decodes, cur = store.get('jtInst', inst[0] ? inst[0].id : 'WSJT-X'), pph = store.get('jtZoom', 0.9), age = store.get('jtAge', 30);
+  { const c0 = inst.find((x) => x.id === cur), a = inst.find((x) => x.active); if (!(c0 && c0.active) && a) cur = a.id; } // ouvre sur le programme qui transmet
   const svgNS = 'http://www.w3.org/2000/svg', S2 = (t, at = {}, ...k) => { const e = document.createElementNS(svgNS, t); for (const [x, v] of Object.entries(at)) e.setAttribute(x, v); e.append(...k); return e; };
   const box = el('div', { class: 'bmscroll jtscroll' }), st = el('span', { class: 'gmsg' }), sel = el('select', { 'aria-label': 'Programme' });
   const ageSel = el('select', { 'aria-label': 'Âge des décodages' }, ...[15, 30, 60, 120, 300].map((s) => el('option', { value: s, selected: s === age }, s < 60 ? s + ' s' : s / 60 + ' min')));
@@ -2693,7 +2694,9 @@ async function winJtMap() {
   sel.addEventListener('change', () => { cur = sel.value; store.set('jtInst', cur); draw(true); });
   const I = () => inst.find((x) => x.id === cur);
   const title = () => { const i = I(); return `${cur}: ${TR_(i && i.active ? 'Actif' : 'Inactif')}`; };
-  const fillSel = () => { const ids = [...new Set([cur, ...inst.map((x) => x.id)])]; sel.replaceChildren(...ids.map((x) => { const i = inst.find((y) => y.id === x); return el('option', { value: x, selected: x === cur }, `${x}: ${i && i.active ? 'Actif' : 'Inactif'}`); })); };
+  // la liste propose toujours les programmes courants (WSJT-X, JTDX, JTDX-ON, MSHV, MSDP), plus ceux qui ont déjà envoyé des données (autre nom d'instance…)
+  const JT_PROGS = ['WSJT-X', 'JTDX', 'JTDX-ON', 'MSHV', 'MSDP'];
+  const fillSel = () => { const ids = [...new Set([...inst.map((x) => x.id), ...JT_PROGS, cur])]; sel.replaceChildren(...ids.map((x) => { const i = inst.find((y) => y.id === x); return el('option', { value: x, selected: x === cur }, `${x}: ${i && i.active ? 'Actif' : 'Inactif'}`); })); };
   const COLOR = (d) => (d.st === 'N' ? '#dc2626' : d.bst === 'N' ? '#c2410c' : d.st === 'W' || d.bst === 'W' ? '#1d4ed8' : '#111827');
   function draw(scroll) {
     const i = I(), now = Date.now(), LO = 0, HI = 3200, TOP = 12, yOf = (f) => TOP + (f - LO) * pph, H = Math.round((HI - LO) * pph) + TOP * 2, X0 = 62, LBL = 92, LH = 15;
@@ -2728,8 +2731,10 @@ async function winJtMap() {
   box.addEventListener('wheel', (e) => { if (e.ctrlKey) { e.preventDefault(); zoom(e.deltaY < 0 ? 1.25 : 0.8); } }, { passive: false });
   let pend = null; const later = () => { if (!pend) pend = setTimeout(() => { pend = null; draw(false); }, 300); };
   const sub = (ev, d) => {
-    if (ev === 'wsjtx') { decodes.push(d); if (decodes.length > 2000) decodes.splice(0, decodes.length - 2000); if (!inst.some((x) => x.id === d.id)) inst.push({ id: d.id, active: true }); if (d.id === cur) later(); }
-    else if (ev === 'wsjtxst') { inst = d; if (!inst.some((x) => x.id === cur) && inst[0]) { cur = inst[0].id; } later(); }
+    // le programme choisi ne transmet pas et un autre (JTDX, MSHV, MSDP…) envoie des décodages : la carte passe sur celui-ci
+    const follow = (nid) => { const i = I(); if (nid && nid !== cur && !(i && i.active)) { cur = nid; store.set('jtInst', cur); return true; } return false; };
+    if (ev === 'wsjtx') { decodes.push(d); if (decodes.length > 2000) decodes.splice(0, decodes.length - 2000); if (!inst.some((x) => x.id === d.id)) inst.push({ id: d.id, active: true }); if (follow(d.id) || d.id === cur) later(); }
+    else if (ev === 'wsjtxst') { inst = d; const a = inst.find((x) => x.active); if (a) follow(a.id); later(); }
     else if (ev === 'wsjtxclr' && d === cur) { decodes = decodes.filter((x) => x.id !== cur); later(); }
   };
   const tick = setInterval(() => draw(false), 5000);
@@ -8138,6 +8143,9 @@ function winHelp(anchor) {
 // Aide › Nouveautés dans Version 5.xxx : « Nouvelles et historique » de SWISSLOG pour Windows, lues chaque jour sur swisslogforwindows.com par le VPS.
 // Les versions plus récentes que celle reproduite (base) sont signalées « à ajouter au log web » ; « Marquer comme reproduite » avance la base.
 let SWV = { base: '7.0.0' };
+// version montrée dans Aide › Nouveautés dans Version… : la plus haute entre la dernière publiée lue sur le site et celle reproduite (Swisslog 7 : 7.0.0)
+const swvNum = (v) => String(v || '0').split('.').map(Number).reduce((a, x, i) => a + (x || 0) / Math.pow(1000, i), 0);
+function swvShown() { const a = (SWV.latest && SWV.latest.version) || '', b = SWV.base || '7.0.0'; return swvNum(a) > swvNum(b) ? a : b; }
 const swvLoad = async (refresh) => { try { SWV = await api('/api/swisslog-releases' + (refresh ? '?refresh=1' : '')); } catch (_) {} return SWV; };
 setTimeout(async () => { const s = await swvLoad(); if (s.newer && s.newer.length && store.get('swvSeen', '') !== s.newer[0].version) { store.set('swvSeen', s.newer[0].version);
   const st = $('#st-right'); if (st) st.textContent = `Nouvelle version de SWISSLOG : ${s.newer[0].version} (Aide › Nouveautés)`; alertWin(`SWISSLOG pour Windows ${s.newer[0].version} est publié (${s.newer[0].date}).\nVoir Aide › Nouveautés dans Version… pour la liste des nouveautés à ajouter au log web.`); } }, 4000);
@@ -8169,6 +8177,10 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.68'),
+    el('ul', {}, el('li', {}, 'Catalan complet : toutes les fenêtres sont maintenant traduites en catalan (Options › Langue › Catalan).'),
+      el('li', {}, 'Aide › Nouveautés dans Version… montre la version de Swisslog 7 (7.0.0, ou une plus récente dès qu’elle est publiée).'),
+      el('li', {}, 'Carte de bande WSJTX / JTDX / MSHV / MSDP : la liste propose toujours WSJT-X, JTDX, JTDX-ON, MSHV et MSDP ; si le programme choisi ne transmet pas, la carte passe toute seule sur celui qui envoie des décodages.')),
     el('h3', {}, 'Version 4.67'),
     el('ul', {}, el('li', {}, 'Nouveautés de Swisslog 7 (7.0.0) : fenêtre Messages DX DXCluster — filtre sous chaque colonne (DX de, QRG, Station DX, Commentaires, Heure) avec jokers * et ?, plusieurs motifs séparés par des virgules, « ! » devant pour exclure ; filtres DXCC (préfixe ou nom du pays), continents et zones CQ ; option « Plus récent en haut » ; option « Couleurs » (ligne colorée : nouveau DXCC, nouvelle bande, pas encore confirmé, couleurs au choix) ; bouton « Tous les filtres » pour tout effacer.'),
       el('li', {}, 'Carte de bande : bouton 🌍 — filtres DXCC, continents et zones CQ, comme dans Swisslog 7.'),
