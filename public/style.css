@@ -1047,3 +1047,4 @@ table.inflk tbody tr{cursor:pointer}table.inflk tbody tr.sel td{background:#1d4e
 .trxmemb.set{color:#00007f}.trxmemb.on{background:linear-gradient(#7dd3fc,#0284c7);color:#fff;border-color:#0369a1}
 /* 4.92 : Messages DX — colonne GMT à gauche */
 .clgrid td.cltime{font-weight:800;color:#00007f;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
+.clfslab{font-weight:800;font-size:12px;min-width:38px;text-align:center;align-self:center}
