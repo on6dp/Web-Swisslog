@@ -336,7 +336,7 @@ const MENUS = () => ({
     ['Enregistre les cartes QSL', () => qslRec(!QR.on), { chkFn: () => QR.on }],
     ['Synchronisation LOTW', () => winQslSync('lotw')],
     ['Synchronisation eQSL', () => winQslSync('eqsl')], SEP,
-    ['Club Log', null, { sub: [['Obtenir les confirmations Club Log (CLUBLOG_RX)', async () => { try { const r = await jpost('/api/clublog-matches', {}); jobWin('Confirmations Club Log', r.id); } catch (e) { alertWin(e.message); } }], ['Obtenir les confirmations Club Log — tout l’historique', async () => { try { const r = await jpost('/api/clublog-matches', { all: true }); jobWin('Confirmations Club Log', r.id); } catch (e) { alertWin(e.message); } }], ['Définir le DXCC à partir de Club Log', () => clublogDxccAsk()], ['Télécharger le log', () => winUploadLog('clublog')], ['Traiter le fichier ADIF OQRS', NA]] }], SEP,
+    ['Club Log', null, { sub: [['Obtenir les confirmations Club Log (CLUBLOG_RX)', async () => { try { const r = await jpost('/api/clublog-matches', {}); jobWin('Confirmations Club Log', r.id); } catch (e) { alertWin(e.message); } }], ['Obtenir les confirmations Club Log — tout l’historique', async () => { try { const r = await jpost('/api/clublog-matches', { all: true }); jobWin('Confirmations Club Log', r.id); } catch (e) { alertWin(e.message); } }], ['Définir le DXCC à partir de Club Log', () => clublogDxccAsk()], ['Télécharger le log', () => winUploadLog('clublog')], ['Traiter le fichier ADIF OQRS', () => winOqrs()]] }], SEP,
     ['HAMLOG.EU', null, { sub: [['Télécharger le log', () => winUploadLog('hamlog')]] }], SEP,
     ['HAMLOG.ONLINE', null, { sub: [['Télécharger le log', () => winUploadLog('hamlogon')]] }], SEP,
     ['HAMQTH', null, { sub: [['Télécharger le log', () => winUploadLog('hamqth')]] }], SEP,
@@ -8244,6 +8244,8 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.84'),
+    el('ul', {}, el('li', {}, 'Outils › Club Log › Traiter le fichier ADIF OQRS, comme Swisslog 7 : fichier OQRS pris sur le PC, ou TÉLÉCHARGER avec l’indicatif (e-mail et mot de passe d’application Club Log dans Options › Carnets de trafic en ligne) ; page « Presser Fin pour lancer l’importation » ; les QSL demandées (QSL_SENT = Q) reçoivent l’Action QSL OQRSBureau ou OQRSDirect, les QSL marquées envoyées dans Club Log cochent « QSL envoyée » ; rapport détaillé et liste des QSO introuvables.')),
     el('h3', {}, 'Version 4.83'),
     el('ul', {}, el('li', {}, 'Assistant Table de relations croisées › Sauve les définitions : fenêtre comme Swisslog 7 — liste des définitions existantes (un clic reprend le nom), nom du fichier, demande avant de remplacer un fichier existant ; case « Télécharger aussi le fichier .PVT sur ce PC » pour le reprendre dans Swisslog.')),
     el('h3', {}, 'Version 4.82'),
@@ -9334,6 +9336,49 @@ async function winPivot(init) {
     { w: Math.min(1300, $('#desk').clientWidth - 20), h: Math.min(700, $('#desk').clientHeight - 20), x: 10, y: 4 });
   if (init && init.def) runIt();
   else if (name && meta.list.includes(name)) openDef(name); else st.textContent = meta.list.length ? 'Choisissez une définition' : 'Aucune définition : « 📂 .PVT de Swisslog » ou « 📝 Définition »';
+}
+// ---------------------------------------------------------------- Outils › Club Log › Traiter le fichier ADIF OQRS (comme Swisslog 7)
+//  1. fichier OQRS (chargé depuis le PC, ou TÉLÉCHARGER avec l'indicatif) ; 2. Continue : QSL demandées → Action QSL OQRSBureau / OQRSDirect, QSL envoyées → « QSL envoyée » ; rapport
+async function winOqrs() {
+  const id = 'oqrs'; if (wins.has(id)) return makeWin(id);
+  let file = null, srvName = '';
+  const fname = el('input', { readOnly: true, style: 'flex:1', 'aria-label': TR_('Nom du fichier d’entrée') }), msg = el('span', { class: 'gmsg' });
+  const pick = el('input', { type: 'file', hidden: true, accept: '.adi,.adif,.ADI,.ADIF,.txt', onchange: () => { file = pick.files[0] || null; srvName = ''; fname.value = file ? file.name : ''; } });
+  const calls = el('select', { style: 'min-width:150px', 'aria-label': TR_('Indicatif') }, el('option', { value: '' }, ''));
+  try { const r = await api('/api/distinct?field=station_callsign&limit=50'); for (const x of r.rows || []) calls.append(el('option', { value: x.v }, x.v)); } catch (_) {}
+  const dl = el('button', { disabled: true, onclick: async () => { dl.disabled = true; msg.textContent = TR_('Téléchargement du fichier ADIF OQRS…');
+    try { const r = await jpost('/api/clublog/oqrs/download', { call: calls.value }); srvName = r.name; file = null; fname.value = r.name; msg.textContent = `${r.n} ${TR_('QSO dans le fichier OQRS')}`; } catch (e) { msg.textContent = ''; alertWin(e.message); } dl.disabled = !calls.value; } }, '✔ ' + TR_('TÉLÉCHARGER'));
+  calls.addEventListener('change', () => { dl.disabled = !calls.value; });
+  const run = async () => { msg2.textContent = TR_('Traitement…'); let r; try { r = await jpost('/api/clublog/oqrs/process', file ? { text: await file.text() } : { name: srvName }); } catch (e) { msg2.textContent = ''; return alertWin(e.message); }
+    closeWin(id); oqrsReport(r); if (typeof load === 'function') load(); };
+  // page 2, comme Swisslog : « Importation de QSO's Conversion » — Presser « Fin » pour lancer l'importation
+  const msg2 = el('span', { class: 'gmsg' }), RO = (t, v) => el('div', { class: 'olr oqrsro' }, el('span', {}, TR_(t)), el('div', { class: 'oqrsv' }, v));
+  const page2 = () => { const w = wins.get(id); if (w) w.setTitle(TR_('Importation de QSO’s Conversion'));
+    body.replaceChildren(el('div', { class: 'qsw oqrsw' }, el('h3', { class: 'oqrsh' }, TR_('Presser « Fin » pour lancer l’importation. Les données suivantes sont utilisées pour l’importation :')),
+      RO('Fonction Import :', TR_('Traiter le fichier OQRS de Club Log pour SWISSLOG Web')), RO('Base de donnée :', S.info.db || ''), RO('Nom du fichier d’entrée :', fname.value), msg2,
+      el('div', { class: 'wbtns' }, el('button', { onclick: () => { const w2 = wins.get(id); if (w2) w2.setTitle(TR_('Traiter le fichier OQRS de Club Log pour SWISSLOG Web')); body.replaceChildren(page1); } }, '⬅ ' + TR_('Retour')),
+        el('button', { class: 'ok', onclick: run }, TR_('Fin') + ' ➜'), el('button', { onclick: () => closeWin(id) }, '✖ ' + TR_('Annuler')), el('button', { onclick: () => winHelp('enligne') }, '❓ ' + TR_('Aide'))))); };
+  const go = () => { if (!file && !srvName) return alertWin(TR_('Choisissez d’abord le fichier OQRS (📂) ou téléchargez-le avec l’indicatif.')); page2(); };
+  const body = el('div'), page1 = el('div', { class: 'qsw oqrsw' },
+    el('p', { class: 'oqrsi' }, TR_('SVP spécifiez le nom du fichier contenant les données OQRS à traiter. Sélectionnez l’indicatif et cliquez sur le bouton Téléchargement pour télécharger automatiquement le fichier ADIF de QSL OQRS et attendre que le champ de saisie du fichier soit rempli pour continuer.')),
+    el('b', {}, TR_('Nom du fichier d’entrée :')), el('div', { class: 'olr', style: 'gap:4px' }, fname, el('button', { title: TR_('Ouvrir un fichier ADI'), onclick: () => pick.click() }, '📂'), pick),
+    el('fieldset', { class: 'srfs' }, el('legend', {}, TR_('A N’UTILISER QUE pour télécharger le fichier ADIF OQRS automatiquement')), el('div', { class: 'olr', style: 'justify-content:center;gap:24px' }, calls, dl)), msg,
+    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: go }, TR_('Continue') + ' ➜'), el('button', { onclick: () => closeWin(id) }, '✖ ' + TR_('Annuler')), el('button', { onclick: () => winHelp('enligne') }, '❓ ' + TR_('Aide'))));
+  body.append(page1);
+  makeWin(id, TR_('Traiter le fichier OQRS de Club Log pour SWISSLOG Web'), body, { w: 600, x: 300, y: 80 });
+}
+function oqrsReport(r) {
+  const id = 'oqrsrep'; if (wins.has(id)) closeWin(id, true);
+  const fd = (d) => String(d || '').replace(/^(\d{4})-?(\d\d)-?(\d\d).*/, '$3/$2/$1');
+  const T = (cols, rows) => el('table', { class: 'mini-table' }, el('thead', {}, el('tr', {}, ...cols.map((c) => el('th', {}, TR_(c))))), el('tbody', {}, ...rows));
+  const ch = r.changed.map((x) => el('tr', {}, el('td', {}, el('b', {}, x.call)), el('td', {}, fd(x.date)), el('td', {}, String(x.time || '').slice(0, 5)), el('td', {}, x.band || ''), el('td', {}, x.mode || ''),
+    el('td', {}, x.action !== x.old ? el('b', {}, x.action) : x.action), el('td', {}, x.old || '—'), el('td', {}, x.sent !== x.sentOld ? el('b', {}, x.sent) : x.sent || '')));
+  makeWin(id, TR_('Traitement du fichier OQRS de Club Log'), el('div', { class: 'qsw' },
+    el('p', {}, `${r.read} ${TR_('QSO dans le fichier')} — ${r.changed.length} ${TR_('QSO modifiés')}${r.lost.length ? ` — ${r.lost.length} ${TR_('introuvables dans le carnet')}` : ''}`),
+    r.changed.length ? T(['Indicatif', 'Date', 'Heure', 'Bande', 'Mode', 'Action QSL', 'Action QSL précédente', 'QSL envoyée'], ch) : el('p', { class: 'hint' }, TR_('Aucune nouvelle demande de QSL.')),
+    r.lost.length ? el('details', {}, el('summary', {}, TR_('QSO introuvables dans le carnet')), T(['Indicatif', 'Date', 'Heure', 'Bande', 'Mode'], r.lost.map((x) => el('tr', {}, el('td', {}, x.call), el('td', {}, fd(x.date)), el('td', {}, String(x.time || '').slice(0, 4)), el('td', {}, x.band), el('td', {}, x.mode))))) : '',
+    el('p', { class: 'hint' }, TR_('Ensuite : imprimez les QSL des QSO dont l’Action QSL est OQRSBureau ou OQRSDirect (Assistance › Imprime les Cartes QSL, liste Action QSL), et marquez-les « QSL envoyée ». Si vous les marquez envoyées dans Club Log, retéléchargez le fichier et traitez-le à nouveau : « QSL envoyée » sera coché ici.')),
+    el('div', { class: 'wbtns' }, el('button', { class: 'ok', onclick: () => closeWin(id) }, TR_('Fermer')))), { w: 820, h: 560, x: 200, y: 40 });
 }
 // ---------------------------------------------------------------- Assistance › Création Table de relations croisées : assistant en 5 étapes, comme Swisslog 7
 //  (avant : proposition de trier les QSOs dans l'ordre date / heure, nécessaire aux fonctions « Premier » / « Dernier »)

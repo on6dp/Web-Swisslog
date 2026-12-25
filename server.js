@@ -43,7 +43,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '4.83'; // à augmenter à chaque mise à jour publiée
+const VERSION = '4.84'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-25'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -4160,6 +4160,46 @@ const server = http.createServer(async (req, res) => {
       lines.push(lines.some((l) => l.startsWith('✖') && /HTTP 5\d\d/.test(l)) ? '→ Une erreur « HTTP 5xx » vient du serveur de Club Log (panne de leur côté) : signalez-la à leur helpdesk avec ces lignes.' : lines.some((l) => /HTTP 40[13]/.test(l)) ? '→ Token refusé, ou indicatif pas rattaché à ce compte Club Log.' : '→ Tout répond.');
       return send(res, 200, { lines });
     }
+    // Outils › Club Log › Traiter le fichier ADIF OQRS (comme Swisslog 7) : téléchargement du fichier OQRS (getadif.php, type=dxqsl) et traitement.
+    //  QSL_SENT = Q : QSL demandée pas encore envoyée → Action QSL = OQRSBureau (QSL_SENT_VIA contient B) ou OQRSDirect (D) ; QSL_SENT = Y : « QSL envoyée » cochée
+    if (p === '/api/clublog/oqrs/download' && req.method === 'POST') {
+      const b = JSON.parse((await readBody(req, 2000)).toString('utf8') || '{}'), call = String(b.call || '').toUpperCase().trim();
+      if (!/^[A-Z0-9/]{3,15}$/.test(call)) return send(res, 400, { error: 'Choisissez l’indicatif' });
+      if (!dbName) return send(res, 400, { error: 'Ouvrez d’abord un carnet' });
+      const c = OL(dbName).conf().clublog || {};
+      if (!c.email || !c.password) return send(res, 400, { error: 'Club Log : pour télécharger le fichier OQRS, remplissez l’e-mail et le mot de passe d’application Club Log dans Options › Carnets de trafic en ligne › CLUBLOG (ou chargez le fichier OQRS téléchargé depuis Club Log).' });
+      const body = new URLSearchParams({ email: c.email, password: c.password, call, type: 'dxqsl', adifmode: '0' }); if (c.apikey) body.set('api', c.apikey);
+      let r, tx; try { r = await fetch('https://clublog.org/getadif.php', { method: 'POST', body, headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': `SWISSLOG-Web/${VERSION}` }, signal: AbortSignal.timeout(60000) }); tx = await r.text(); }
+      catch (e) { return send(res, 502, { error: 'Club Log : ' + e.message }); }
+      if (!r.ok || !/<eoh>|<eor>/i.test(tx)) return send(res, 502, { error: 'Club Log : ' + (r.ok ? (tx.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200) || 'aucune donnée') : clublogErr(r.status, tx)) });
+      const dir = path.join(DATA, 'clublog'); fs.mkdirSync(dir, { recursive: true });
+      const n = `${call.replace(/\//g, '-')}_OQRSQSL_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.adi`; fs.writeFileSync(path.join(dir, n), tx);
+      return send(res, 200, { name: n, n: (tx.match(/<eor>/gi) || []).length });
+    }
+    if (p === '/api/clublog/oqrs/process' && req.method === 'POST') {
+      if (!db) return send(res, 400, { error: 'Ouvrez d’abord un carnet' });
+      const b = JSON.parse((await readBody(req, 30e6)).toString('utf8') || '{}');
+      let txt = String(b.text || ''); if (!txt && b.name) { const f = path.join(DATA, 'clublog', path.basename(String(b.name))); if (!fs.existsSync(f)) return send(res, 404, { error: 'fichier introuvable' }); txt = fs.readFileSync(f, 'utf8'); }
+      const recs = parseAdif(txt); if (!recs.length) return send(res, 400, { error: 'Aucun QSO dans ce fichier : est-ce bien un fichier ADIF OQRS de Club Log ?' });
+      const secs = (t) => { const d = String(t || '').replace(/\D/g, '').padEnd(6, '0'); return +d.slice(0, 2) * 3600 + +d.slice(2, 4) * 60 + +d.slice(4, 6); };
+      const st = db.prepare("SELECT id, call, qso_date, time_on, band, mode, qsl_sent, extra FROM qso WHERE call = ? AND REPLACE(qso_date, '-', '') = ?");
+      const today = new Date().toISOString().slice(0, 10), rows = [], lost = [];
+      db.exec('BEGIN');
+      try {
+        for (const r of recs) {
+          const call = String(r.call || '').toUpperCase(), dd = String(r.qso_date || '').replace(/\D/g, '').slice(0, 8), band = String(r.band || '').toLowerCase(), tt = String(r.time_on || '');
+          let best = null, bd = 1e9; for (const q of st.all(call, dd)) { if (band && String(q.band || '').toLowerCase() !== band) continue; const d = Math.abs(secs(q.time_on) - secs(tt)); if (d < bd) { bd = d; best = q; } }
+          const sent = String(r.qsl_sent || '').toUpperCase(), via = String(r.qsl_sent_via || '').toUpperCase();
+          if (!best || (tt && bd > 1800)) { lost.push({ call, date: dd, time: tt, band, mode: r.mode || '' }); continue; }
+          let x = {}; try { x = JSON.parse(best.extra || '{}') || {}; } catch (_) {}
+          const old = x.app_swisslog_qsl_action || '', row = { id: best.id, call, date: best.qso_date, time: best.time_on, band: best.band, mode: best.mode, old, action: old, sentOld: best.qsl_sent || '', sent: best.qsl_sent || '' };
+          if (sent === 'Q') { const act = via.includes('D') ? 'OQRSDirect' : via.includes('B') ? 'OQRSBureau' : old; if (act && act !== old) { x.app_swisslog_qsl_action = act; db.prepare('UPDATE qso SET extra = ? WHERE id = ?').run(JSON.stringify(x), best.id); row.action = act; rows.push(row); } }
+          else if (sent === 'Y' && best.qsl_sent !== 'Y') { x.qslsdate = x.qslsdate || today; db.prepare("UPDATE qso SET qsl_sent = 'Y', extra = ? WHERE id = ?").run(JSON.stringify(x), best.id); row.sent = 'Y'; rows.push(row); }
+        }
+        db.exec('COMMIT');
+      } catch (e) { db.exec('ROLLBACK'); throw e; }
+      return send(res, 200, { read: recs.length, changed: rows, lost });
+    }
     if (p === '/api/clublog-matches' && req.method === 'POST') { let b = {}; try { b = JSON.parse((await readBody(req, 2000)).toString('utf8') || '{}'); } catch (_) {} try { return send(res, 200, { id: clublogMatches({ all: !!b.all }).id }); } catch (e) { return send(res, 409, { error: e.message }); } }
     if (p === '/api/clublog-dxcc' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8')); try { return send(res, 200, { id: clublogDxcc(b).id }); } catch (e) { return send(res, 409, { error: e.message }); } }
     if (p === '/api/upload-log' && req.method === 'POST') { const b = JSON.parse((await readBody(req)).toString('utf8'));
@@ -4286,7 +4326,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/pivot/selopts' && req.method === 'GET') {
       const X = (k) => `IFNULL(json_extract(CASE WHEN json_valid(extra) THEN extra END, '$.${k}'), '')`, dist = (e) => db.prepare(`SELECT DISTINCT ${e} v FROM qso`).all().map((r) => String(r.v || '')).filter(Boolean);
-      const STD = ['Buro', 'Direct', 'Electronic', 'eQSL', 'EURAO', 'LOTW', 'LOTW+eQSL', 'Via'];
+      const STD = ['Buro', 'Direct', 'Electronic', 'eQSL', 'EURAO', 'LOTW', 'LOTW+eQSL', 'OQRSBureau', 'OQRSDirect', 'Via'];
       return send(res, 200, { myqth: [...new Set(dist(X('my_qth')))].sort((a, b) => a.localeCompare(b, 'fr')), actions: ['', ...[...new Set([...STD, ...dist(X('app_swisslog_qsl_action'))])].sort((a, b) => a.localeCompare(b, 'fr'))],
         modes: cfg().modes.map((m) => m[0]), bands: cfg().bands.map((b) => b[0]) });
     }
