@@ -3211,13 +3211,20 @@ async function winCluster() {
     else { spots = clSaved || []; clSaved = null; draw(); scrollEnd(); st.textContent = '';
       // retour au DX Cluster : la liste est relue sur le serveur (les spots arrivés pendant le skimmer QO-100 compris)
       api('/api/cluster/spots?n=' + (conf.maxRows || 300)).then((r) => { if (qo) return; spots = []; r.spots.forEach(add); draw(); scrollEnd(); st.textContent = r.state || ''; }).catch(() => {}); } };
+  // choix rapide du DX-Cluster dans la liste des serveurs (⚙ › liste) : la connexion du log passe sur celui-ci tout de suite
+  const nodeSel = el('select', { class: 'clnode', title: TR_('DX-Cluster : choisissez-en un dans la liste (la liste se règle dans ⚙)'), 'aria-label': TR_('DX-Cluster') });
+  api('/api/cluster/conf').then((c) => { const cur = `${c.host}:${c.port}`, list = (c.servers || []).filter((r) => r.host);
+    const opts = list.map((r) => el('option', { value: `${r.host}:${r.port}`, selected: `${r.host}:${r.port}` === cur }, `${r.name} — ${r.host}:${r.port}`));
+    if (!list.some((r) => `${r.host}:${r.port}` === cur)) opts.unshift(el('option', { value: cur, selected: true }, cur));
+    nodeSel.replaceChildren(...opts); }).catch(() => {});
+  nodeSel.addEventListener('change', async () => { const [h, p] = nodeSel.value.split(':'); try { await jpost('/api/cluster/conf', { host: h, port: +p || 7300, enabled: true }, 'PUT'); st.textContent = `${TR_('Connexion à')} ${nodeSel.value}…`; } catch (e) { st.textContent = e.message; } });
   const bQo = el('button', { class: 'clqo', title: TR_('Spots QO-100 du skimmer de OK1CDJ (qo100.ok1cdj.com) : FT8, FT4 et CW décodés sur le transpondeur, mis à jour toutes les 30 s. QRG = fréquence montante (2400,xxx MHz). Recliquer pour revenir au DX Cluster.'), onclick: () => qoSet(!qo) }, '🛰 QO-100');
   makeWin(id, 'Messages DX DXCluster', el('div', { class: 'clwin' },
     el('div', { class: 'sttools' },
       el('button', { title: 'Paramètres du DX-Cluster', onclick: () => winClusterConf() }, '⚙'),
       el('button', { title: 'Fenêtre de contrôle Telnet', onclick: () => winTelnet() }, '🖥'),
       el('button', { title: 'Efface la liste', onclick: () => { spots = []; if (qo) clSaved = []; draw(); } }, '🧹'),
-      el('button', { title: 'Ajout de QSO avec le spot sélectionné', onclick: () => cur && clusterToQso(cur) }, '➕ QSO'), bPause, bMute, bQo, st), fbar,
+      el('button', { title: 'Ajout de QSO avec le spot sélectionné', onclick: () => cur && clusterToQso(cur) }, '➕ QSO'), bPause, bMute, bQo, nodeSel, st), fbar,
     el('div', { class: 'clgrid swgrid' }, el('table', {}, el('colgroup', {}, ...[62, 92, 90, 100, 0, 20, 20, 20].map((w) => el('col', { style: w ? `width:${w}px` : '' }))), el('thead', {}, el('tr', {}, TH('time', 'GMT', TR_('Heure du spot en GMT (UTC) — trier par heure (croissant, décroissant, ordre d’arrivée)')), TH('de', 'DX de'), TH('qrg', 'QRG'), TH('call', 'Station DX'), TH('mode', 'Commentaires', 'Trier par mode (FT8, CW…) puis QRG — croissant, décroissant, ordre d\'arrivée'), ...['LoTW', 'eQSL', 'DXCC'].map((t) => el('th', { class: 'vt' }, el('span', {}, t)))),
       el('tr', { class: 'clcfrow' }, CFI('time', '14*'), CFI('de'), CFI('qrg', '14*'), CFI('call', 'DL*'), CFI('cm', '*FT8*'), el('th'), el('th'), el('th'))), tb)),
     el('div', { class: 'cllegend' }, el('span', { class: 'fl l' }, 'L'), ' utilisateur LoTW  ', el('span', { class: 'fl e' }, 'E'), ' membre eQSL AG  ', el('span', { class: 'fl dxC' }, 'C'), ' DXCC confirmé  ', el('span', { class: 'fl dxW' }, 'W'), ' contacté  ', el('span', { class: 'fl dxN' }, '\u00a0\u00a0'), ' nouveau DXCC')),
@@ -8286,6 +8293,7 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.95'), el('p', {}, 'Messages DX : liste déroulante des DX-Clusters (ceux de ⚙) en haut de la fenêtre — choisir un cluster y connecte le log tout de suite.'),
     el('h3', {}, 'Version 4.94'), el('p', {}, 'Messages DX : les champs de filtre sous les titres sont vides (plus d’exemple grisé « 14* », « DL* », « *FT8* » pris pour un filtre) ; l’exemple est dans l’infobulle. Retour du skimmer QO-100 : la liste du DX Cluster est relue sur le serveur.'),
     el('h3', {}, 'Version 4.93'), el('p', {}, 'Messages DX : cliquer une bande (autre que 13cm) quitte le skimmer QO-100 ; une bande + FT8 ou FT4 choisis (ex. 20 + FT4) : le TRX connecté va sur la fréquence d’appel (14 080 kHz).'),
     el('h3', {}, 'Version 4.92'), el('p', {}, 'Messages DX : colonne GMT (heure du spot, hh:mm) à gauche, triable et filtrable.'),

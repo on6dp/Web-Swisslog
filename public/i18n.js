@@ -629,6 +629,12 @@ Object.assign(I18N, {
 Object.assign(I18N, {
   "exemple": ["example", "Beispiel", "ejemplo", "esempio", "exemplo", "voorbeeld", "exemple"],
 });
+// 4.95
+Object.assign(I18N, {
+  "DX-Cluster : choisissez-en un dans la liste (la liste se règle dans ⚙)": ["DX cluster: choose one in the list (the list is set in ⚙)", "DX-Cluster: einen aus der Liste wählen (die Liste wird unter ⚙ eingestellt)", "DX-Cluster: elija uno de la lista (la lista se ajusta en ⚙)", "DX-Cluster: sceglietene uno dall’elenco (l’elenco si imposta in ⚙)", "DX-Cluster: escolha um na lista (a lista ajusta-se em ⚙)", "DX-Cluster: kies er een uit de lijst (de lijst stelt u in onder ⚙)", "DX-Cluster: trieu-ne un de la llista (la llista es configura a ⚙)"],
+  "DX-Cluster": ["DX cluster", "DX-Cluster", "DX-Cluster", "DX-Cluster", "DX-Cluster", "DX-Cluster", "DX-Cluster"],
+  "Connexion à": ["Connecting to", "Verbindung mit", "Conectando con", "Connessione a", "A ligar a", "Verbinden met", "Connectant amb"],
+});
 // t('texte français') → texte dans la langue choisie (ou le français s'il n'est pas encore traduit)
 function t(s) { const c = langCode(); if (c === 'fr' || typeof s !== 'string') return s; const ix = LANG_IX[c], d = trIx(I18N[s], ix); if (d) return d;
   for (const k of ['Nouveautés dans Version', 'Nouveautés du log web (version']) if (s.startsWith(k + ' ') && I18N[k]) return (trIx(I18N[k], ix) || k) + s.slice(k.length); return s; }
