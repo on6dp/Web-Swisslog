@@ -440,7 +440,11 @@ const MENU_ICONS = {
     'Export de log vers WSJT-X / JTDX / JTDX-ON / MSHV / MSDP': 79, 'Définit les groupes de QSOs': 80, "Mise à jour des QSO's basés sur la statistique du call": 81, 'Table Information': 82,
     'Mettre à jour information de diplômes (internet)…': 83, 'Mise à jour de la base de données statistiques': 84, 'Mise à jour de la table des pays': 85, 'Administration des diplômes': 86,
     'Créer / Modifier définitions de diplôme': 87, 'Diplômes des Châteaux': 88, 'Séquencer à nouveau les QSOs': 89, 'Mise à zéro du compteur de BD': 90, 'Rafraîchit la connexion de la base de données': 91,
-    'Simulation Date / Heure': 92, 'Pour experts seulement': 93, 'Résoudre les conflits de champ de statistique': 94, 'QO-100 Dx Club': 123 },
+    'Simulation Date / Heure': 92, 'Pour experts seulement': 93, 'Résoudre les conflits de champ de statistique': 94, 'QO-100 Dx Club': 123,
+    // entrées propres à SWISSLOG Web
+    'Compléter les QSO QO-100 (QRG ≥ 2 400 000 : SAT / QO-100)': 56, 'Corriger le pays des indicatifs avec préfixe (MM/DL7AAA = Écosse…)': 15,
+    'Compléter nom et QTH par le CallBook (QSO des 30 derniers jours)': 28, 'Reprendre DOK / JCC / JCG / DME / DCI / DLI / DFCF / ARLHS (Swisslog 7 ou autre carnet)…': 83,
+    'QO-100 : fréquence IF du transverter → fréquence montante…': 57 },
   // menu propre à SWISSLOG Web : icônes de Swisslog 7 les plus proches
   Contest: { 'Nouveau log de contest…': 3, 'Ouvrir un log de contest…': 0, 'Fenêtre de saisie du contest': 22, 'Score du contest': 109, 'Configuration du log de contest…': 50,
     'Règlement du contest': 24, 'Générer le fichier Cabrillo / EDI': 110, 'Copier les QSO du contest dans le carnet de trafic': 20, 'Importer un contest N1MM (.udc)…': 5 },
@@ -8220,7 +8224,8 @@ async function winSwNews() {
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
     el('h3', {}, 'Version 4.76'),
-    el('ul', {}, el('li', {}, 'Menu Fenêtre : icônes aussi pour Carnet : plein écran, moitié gauche et deux tiers à gauche (dessinées dans le style des icônes de Swisslog 7).')),
+    el('ul', {}, el('li', {}, 'Menu Fenêtre : icônes aussi pour Carnet : plein écran, moitié gauche et deux tiers à gauche (dessinées dans le style des icônes de Swisslog 7).'),
+      el('li', {}, 'Menu Outils : icônes aussi pour Compléter les QSO QO-100, Corriger le pays des indicatifs avec préfixe, Compléter nom et QTH par le CallBook, Reprendre DOK / JCC / JCG… et QO-100 : fréquence IF du transverter.')),
     el('h3', {}, 'Version 4.75'),
     el('ul', {}, el('li', {}, 'Menu Contest : icônes (de Swisslog 7) devant chaque entrée, comme les autres menus.')),
     el('h3', {}, 'Version 4.74'),
