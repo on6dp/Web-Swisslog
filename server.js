@@ -43,7 +43,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '4.86'; // à augmenter à chaque mise à jour publiée
+const VERSION = '4.87'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-25'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1750,11 +1750,15 @@ wsjtx.on('status', (I) => { try { const call = String(I.dxCall || '').toUpperCas
 wsjtx.on('decode', (d) => { try { const I = wsjtx.inst.get(d.id), q = I && WQ.get(d.id); if (!q || !I) return; const w = String(d.msg || '').toUpperCase().trim().split(/\s+/);
   if (w.length >= 3 && wqBase(w[1]) === wqBase(q.call) && (!I.deCall || wqBase(w[0]) === wqBase(I.deCall)) && /^(RR73|RRR|73)$/.test(w[w.length - 1])) wqEnd(I, q.call, 'rx ' + w[w.length - 1]); } catch (_) {} });
 wsjtx.on('decode', (d) => sse('wsjtx', enrichDecode(d)));
-wsjtx.on('status', () => sse('wsjtxst', wsjtx.list()));
+// programme (WSJT-X, JTDX-ON, MSHV…) qui trafique avec l'indicatif d'un AUTRE carnet (OP0P alors que ON6DP est ouvert) : son indicatif DX n'est pas
+//  envoyé aux fenêtres du carnet ouvert (Ajout de QSOs, etc.) — dxCall vide, otherLog = carnet de cet indicatif, dxCallOther = l'indicatif DX
+function wsList() { return wsjtx.list().map((i) => { let o = ''; try { o = i.deCall ? carnetForCall(i.deCall) : ''; } catch (_) {}
+  return o ? { ...i, otherLog: o, dxCallOther: i.dxCall, dxCall: '', dxGrid: '' } : i; }); }
+wsjtx.on('status', () => sse('wsjtxst', wsList()));
 wsjtx.on('clear', (i) => sse('wsjtxclr', i.id));
 wsjtx.on('adif', (t) => { for (const r of parseAdif(t)) logRealtime(adifToRow(r), 'wsjtx'); });
 wsjtx.on('row', (q) => logRealtime(adifToRow(q), 'wsjtx'));
-wsjtx.on('state', () => sse('wsjtxst', wsjtx.list()));
+wsjtx.on('state', () => sse('wsjtxst', wsList()));
 cluster.on('line', (l) => sse('line', l));
 cluster.on('state', (s) => sse('state', s));
 
@@ -4074,7 +4078,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/cluster/lines' && req.method === 'GET') return send(res, 200, { state: cluster.state, lines: cluster.lines.slice(-500) });
     if (p === '/api/wsjtx' && req.method === 'GET') {
       const since = Date.now() - 5 * 60e3;
-      return send(res, 200, { conf: wsjtxConf(), port: wsjtx.port, error: wsjtx.error, logState: udplog.state, n1mm: n1mmConf(), instances: wsjtx.list(), decodes: [...wsjtx.inst.values()].flatMap((i) => i.decodes.filter((d) => d.at > since)).map(enrichDecode) });
+      return send(res, 200, { conf: wsjtxConf(), port: wsjtx.port, error: wsjtx.error, logState: udplog.state, n1mm: n1mmConf(), instances: wsList(), decodes: [...wsjtx.inst.values()].flatMap((i) => i.decodes.filter((d) => d.at > since)).map(enrichDecode) });
     }
     if (p === '/api/wsjtx/conf' && req.method === 'PUT') {
       const b = JSON.parse((await readBody(req)).toString('utf8')), o = wsjtxConf(), pt = (x, d) => Math.max(1024, Math.min(65535, +x || d)), s = (x) => String(x ?? '').trim().slice(0, 200);
