@@ -160,7 +160,8 @@ const COLS = [
   ['clublog_rcvd', 'CLUBLOG_RX', (q) => yn(xf(q, 'clublog_qsl_rcvd')), 'c'],
   ['eqsl_sent', 'eQSL_TX', (q) => yn(q.eqsl_sent), 'c'],
   ['eqsl_rcvd', 'eQSL_RX', (q) => yn(q.eqsl_rcvd), 'c'],
-  ['eqsl_status', 'eQSL-Statut', (q) => q.eqsl_status, 't'],
+  // correspondant absent de la liste des membres eQSL (case eQSL_RX rouge) : « Not Used », comme pour LOTW_Statut (la valeur enregistrée ne change pas)
+  ['eqsl_status', 'eQSL-Statut', (q) => (q._eu === 0 && q.eqsl_rcvd !== 'Y' && pref('noUserRed') !== false ? 'Not Used' : q.eqsl_status), 't'],
   ['cont', 'Continent', (q) => q.cont],
   ['qsl_via', 'QSL Manager', (q) => q.qsl_via, 't'],
   ['gridsquare', 'QTH-Locator', (q) => q.gridsquare],
@@ -312,7 +313,10 @@ const MENUS = () => ({
     ["Rechercher l'état américain dans la base de données FCC pour les fenêtres de message DX et de cartes de bande", () => togglePref('fcc'), { chk: 'fcc' }],
     // activateurs : badge (ex. POTA US-1234) dans Messages DX quand la station spotée est en activation (programmes lus toutes les minutes ; IOTA : référence du commentaire du spot)
     //  une seule ligne (4.63) : les six programmes ensemble (une seule lecture côté serveur de toute façon)
-    ['Recherche des activateurs (BOTA, IOTA, LLOTA, POTA, SOTA, WWFF)', () => { const on = !XACT_ALL.every((k) => prefs[k]); XACT_ALL.forEach((k) => { prefs[k] = on; }); setPref('pota', on); XACT.at = 0; }, { chkFn: () => XACT_ALL.every((k) => prefs[k]) }], SEP,
+    // Swisslog 7.0.0 (correction) : chaque programme se coche ou se décoche seul — LLOTA sans toucher à POTA, etc. ; « Tous les programmes » coche / décoche les six
+    ['Recherche des activateurs (BOTA, IOTA, LLOTA, POTA, SOTA, WWFF)', null, { subFn: () => [
+      ['Tous les programmes', () => { const on = !XACT_ALL.every((k) => prefs[k]); XACT_ALL.forEach((k) => { prefs[k] = on; }); setPref('pota', on); XACT.at = 0; }, { chkFn: () => XACT_ALL.every((k) => prefs[k]) }], SEP,
+      ...XACT_ALL.map((k) => [`Recherche des activateurs ${k.toUpperCase()}`, () => { togglePref(k); XACT.at = 0; XACT.map = new Map(); }, { chkFn: () => !!prefs[k] }])] }], SEP,
     ['Synchronisation listes (IOTA, WWFF, POTA, BOTA, LLOTA, SOTA)', () => winRefLists()], SEP,
     ['Carnets de trafic en ligne', () => winOnlineLogs()],
     ['Transférer les nouveaux QSO vers QSOMAP.COM', () => togglePref('qsomap'), { chk: 'qsomap' }], SEP,
@@ -3252,11 +3256,37 @@ async function winRefLists() {
     el('div', { class: 'wbtns' }, bu, msg, el('button', { onclick: () => closeWin(id) }, TR_('Fermer')))), { w: 600, x: 200, y: 80 });
   wins.get(id).onclose = () => clearInterval(t); load();
 }
+// références de diplômes d'un spot (Swisslog 7.0.0, correction : un double-clic sur un spot avec WWFF, SOTA, DME… remplit ces champs dans l'Ajout de QSO)
+// activations en cours (POTA, WWFF, SOTA, LLOTA, BOTA : Recherche des activateurs) et références lues dans le commentaire du spot
+function spotRefs(s) {
+  const out = new Map(), put = (p, r) => { if (p && r && !out.has(p)) out.set(p, r); }, c = ' ' + String(s.comment || '').toUpperCase() + ' ';
+  for (const a of XACT.map.get(xBase(s.call)) || []) put(String(a.prog || '').toUpperCase(), String(a.ref || '').toUpperCase());
+  let m;
+  if ((m = c.match(/\b(AF|AN|AS|EU|NA|OC|SA)[- ]?(\d{3})\b/))) put('IOTA', `${m[1]}-${m[2]}`);
+  if ((m = c.match(/\b([A-Z0-9]{1,4}FF-\d{4})\b/))) put('WWFF', m[1]);
+  if ((m = c.match(/\b([A-Z0-9]{1,4}\/[A-Z]{2}-\d{3})\b/))) put('SOTA', m[1]);
+  if ((m = c.match(/\bPOTA[\s:#]*([A-Z0-9]{1,4}-\d{4,5})\b/) || c.match(/\b((?:US|K|VE|DA|DL|F|G|ON|EA|I|JA|VK|ZL|PA|OE|HB|SP|OK|LA|SM|OH|CT|PY|LU)-\d{4,5})\b/))) put('POTA', m[1]);
+  if ((m = c.match(/\bLLOTA[\s:#]*([A-Z]{2,4}-\d{4})\b/) || c.match(/\b(LL[A-Z]{2}-\d{4})\b/))) put('LLOTA', m[1]);
+  if ((m = c.match(/\bDME[\s:#-]*(\d{4,5})\b/))) put('DME', m[1].padStart(5, '0'));
+  if ((m = c.match(/\bDOK[\s:#-]*([A-Z]\d{2}|[A-Z0-9]{2,6})\b/))) put('DOK', m[1]);
+  return out;
+}
+// remplit les champs de la fenêtre Ajout de QSO : IOTA, WWFF, S/Région (DOK) et les statistiques du pays (POTA, SOTA, DME…), créées après la recherche de l'indicatif
+function qsoFillRefs(w, refs) {
+  if (!w || !refs || !refs.size) return; let tries = 0;
+  const one = () => { let left = 0;
+    for (const [p, r] of refs) { const sel = p === 'IOTA' ? 'input[data-k="iota"]' : p === 'WWFF' ? 'input[data-k="wwff"]' : p === 'DOK' ? 'input[data-k="cnty"]' : `input[data-stat="${p}"]`;
+      const i = w.querySelector(sel);
+      if (!i) { left++; continue; } if (!i.value.trim()) { i.value = r; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); } }
+    if (left && ++tries < 12) setTimeout(one, 400); };
+  setTimeout(one, 300);
+}
 function clusterToQso(s) {
   if (WINBUS && WINONLY !== 'add' && (WINONLY || ADD_DETACHED)) return winAdd({ call: s.call, freq: s.qrg, mode: s.mode });
   winAdd({ call: s.call });
   setTimeout(() => { const w = wins.get('add'); if (!w) return; const f = w.querySelector('input[aria-label="QRG en kHz"]'); if (f) { f.value = String(s.qrg); f.dispatchEvent(new Event('input', { bubbles: true })); f.dispatchEvent(new Event('change', { bubbles: true })); }
-    const m = w.querySelector('[aria-label="Mode"]'); if (m && s.mode) { m.value = s.mode; m.dispatchEvent(new Event('change', { bubbles: true })); } }, 60);
+    const m = w.querySelector('[aria-label="Mode"]'); if (m && s.mode) { m.value = s.mode; m.dispatchEvent(new Event('change', { bubbles: true })); }
+    qsoFillRefs(w, spotRefs(s)); }, 60);
 }
 async function winClusterConf() {
   const id = 'clusterconf'; if (wins.has(id)) return makeWin(id);
@@ -3986,7 +4016,7 @@ function qsoForm(mode, data = {}) {
   // libellés Région / S/Région selon le pays (préfixe DXCC), comme Swisslog
   const RG_LABELS = { K: ['State', 'County'], KL: ['State', 'County'], KH6: ['State', 'County'], JA: [null, 'JCC#'], F: [null, 'Dept'], TK: [null, 'Dept'], EA: ['Province'], EA6: ['Province'], EA8: ['Province'], EA9: ['Province'], VE: ['Province'], DL: [null, 'DOK'], ON: [null, 'Province'] };
   let rgLab = null, subLab = null; // libellés Région / S/Région : « State » / « County » pour les USA, « JCC# » pour le Japon (comme Swisslog) — : « JCC# » pour le Japon, « County » pour les USA (comme Swisslog)
-  const subRg = () => { const i = xin('cnty', { 'aria-label': 'Sous-région', title: TR_('Sous-région : tapez (liste dès 2 caractères) ou cliquez sur ▾') }); refPicker(i, TR_('S/Région'), () => (out.dxcc && out.dxcc.value) || '', subSrc);
+  const subRg = () => { const i = xin('cnty', { 'data-k': 'cnty', 'aria-label': 'Sous-région', title: TR_('Sous-région : tapez (liste dès 2 caractères) ou cliquez sur ▾') }); refPicker(i, TR_('S/Région'), () => (out.dxcc && out.dxcc.value) || '', subSrc);
     return el('div', { class: 'refcell' }, i, el('button', { class: 'refbtn', type: 'button', title: TR_('Liste des sous-régions du pays'), 'aria-label': TR_('Liste des sous-régions du pays'), onclick: (e) => { e.stopPropagation(); refPopup(i, TR_('S/Région'), (out.dxcc && out.dxcc.value) || '', false, subSrc); } }, '▾')); };
   const sel = (k, opts, v, a = {}) => (f[k] = el('select', { 'aria-label': a['aria-label'] || k, ...a }, opts.map((o) => el('option', { value: o, selected: o === v }, o))));
   const ro = (k, a = {}) => (out[k] = el('input', { type: 'text', readonly: true, class: 'ro', 'aria-label': a['aria-label'] || k, ...a }));
@@ -4031,8 +4061,8 @@ function qsoForm(mode, data = {}) {
     L('Dif. Heure:'), ro('utc', { 'aria-label': 'Différence horaire' }), L('DXCC:'), ro('dxcc', { 'aria-label': 'Préfixe DXCC', list: 'dxla-' + mode, title: TR_('Préfixe DXCC : vous pouvez le changer (MM = Écosse, M = Angleterre…) ; le pays suit') }),
     (rgLab = L('Région:')), rgField(), (subLab = L('S/Région:')), subRg(),
     // IOTA : liste des groupes d'îles (table INF_IOTA de Swisslog : référence, nom), ceux du pays du QSO d'abord, avec recherche
-    L('IOTA:'), el('div', { class: 'refcell' }, inp('iota', { class: 'up', 'aria-label': 'IOTA' }), el('button', { class: 'refbtn', type: 'button', title: TR_('Liste des références IOTA (îles) — celles du pays du QSO, ou recherche par référence ou par nom'), 'aria-label': TR_('Liste des références IOTA'),
-      onclick: (e) => { e.stopPropagation(); refPopup(f.iota, 'IOTA', out.dxcc.value); } }, '▾')), L('WWFF:'), inp('wwff', { class: 'up', 'aria-label': 'WWFF' }),
+    L('IOTA:'), el('div', { class: 'refcell' }, inp('iota', { class: 'up', 'data-k': 'iota', 'aria-label': 'IOTA' }), el('button', { class: 'refbtn', type: 'button', title: TR_('Liste des références IOTA (îles) — celles du pays du QSO, ou recherche par référence ou par nom'), 'aria-label': TR_('Liste des références IOTA'),
+      onclick: (e) => { e.stopPropagation(); refPopup(f.iota, 'IOTA', out.dxcc.value); } }, '▾')), L('WWFF:'), inp('wwff', { class: 'up', 'data-k': 'wwff', 'aria-label': 'WWFF' }),
     L('ITU:'), el('div', { class: 'pair' }, inp('ituz', { class: 'num', 'aria-label': 'Zone ITU' }), L('WAZ:'), inp('cqz', { class: 'num', 'aria-label': 'Zone WAZ' })),
     L('WAE:'), el('div', { class: 'pair' }, ro('wae', { 'aria-label': 'WAE' }), L('WPX:'), ro('wpx', { 'aria-label': 'WPX' }), L('Incomplet'), inc),
     L('QSL-Manager:'), inp('qsl_via', { class: 'up', 'aria-label': 'QSL-Manager' }), el('span'), el('span'),
@@ -4054,7 +4084,7 @@ function qsoForm(mode, data = {}) {
     // on garde aussi les statistiques déjà remplies pour ce QSO
     for (const k of statKeys) if (!defs.some((d) => d.key === k)) { const i = f['x:' + k]; if (i && i.value.trim()) { const lab = i.getAttribute('aria-label'); defs.push({ name: lab, key: k }); } else delete f['x:' + k]; }
     defs.sort((x, y) => x.name.localeCompare(y.name, 'fr', { numeric: true })); statKeys = defs.map((d) => d.key);
-    statBody.replaceChildren(...defs.map((d) => { let i = f['x:' + d.key]; if (!i) { i = xin(d.key, { 'aria-label': d.name, class: 'cell up' }); const o = OLDK[d.name]; if (!i.value && o && o !== d.key && extra[o]) i.value = extra[o]; }
+    statBody.replaceChildren(...defs.map((d) => { let i = f['x:' + d.key]; if (!i) { i = xin(d.key, { 'aria-label': d.name, 'data-stat': String(d.name || '').toUpperCase(), class: 'cell up' }); const o = OLDK[d.name]; if (!i.value && o && o !== d.key && extra[o]) i.value = extra[o]; }
       if (d.refs && !i._refs) { i._refs = true; refPicker(i, d.name, () => out.dxcc.value); }
       return el('tr', {}, el('td', { title: d.name }, d.name + ':'), el('td', {}, el('div', { class: 'refcell' }, i, d.refs ? el('button', { class: 'refbtn', type: 'button', title: `Liste des références ${d.name}`, 'aria-label': `Liste des références ${d.name}`, onclick: (e) => { e.stopPropagation(); refPopup(i, d.name, out.dxcc.value); } }, '▾') : ''))); }));
   };
@@ -8246,6 +8276,7 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 4.91'), el('ul', {}, ['Options › Recherche des activateurs : chaque programme (BOTA, IOTA, LLOTA, POTA, SOTA, WWFF) se coche ou se décoche seul, plus « Tous les programmes » (correction de Swisslog 7.0.0)', 'Messages DX › double-clic sur un spot : IOTA, WWFF, POTA, SOTA, LLOTA, DME, DOK… du spot repris dans l’Ajout de QSO (correction de Swisslog 7.0.0)', 'eQSL-Statut « Not Used » quand la case eQSL_RX est rouge (station absente de la liste eQSL), comme LOTW_Statut', 'FlexRadio : S-mètre lu (mesures UDP VITA-49)', 'WSJT-X / JTDX-ON (1.0.0-rc18) : un QSO fait avec l’indicatif d’un autre carnet (OP0P alors que ON6DP est ouvert) n’ouvre plus la fenêtre Ajout de QSOs ; le QSO va dans le carnet OP0P'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.90'), el('p', {}, 'DME (communes espagnoles) : code toujours à 5 chiffres avec les zéros en tête, comme Swisslog 7 (3456 → 03456) — à la saisie, à l’import ADIF, à la synchronisation et pour les QSO déjà dans le carnet (corrigés à son ouverture).'),
     el('h3', {}, 'Version 4.89'), el('ul', {}, ['Assistant Table de relations croisées et fenêtre OQRS Club Log traduits dans les 7 langues', 'Interface Transceiver : 16 mémoires de fréquences (comme Swisslog 7) — clic : rappel ; mémoire vide : enregistre la QRG du TRX ; clic droit : enregistrer, nommer, effacer', 'Interface Transceiver › 🌐 TCI / Flex : pilotage TCI (ExpertSDR / SunSDR, Thetis, MSDR…) et FlexRadio SmartSDR, en plus du câble USB (CAT Yaesu)', 'Export vers WSJT-X : « Redémarrez WSJT-X / JTDX / JTDX-ON / MSHV / MSDP »'].map((t) => el('li', {}, t))),
     el('h3', {}, 'Version 4.88'), el('p', {}, 'Guides (7 langues) : chapitres Région (Main Land par défaut) et WSJT-X / JTDX-ON (plusieurs indicatifs, un carnet par indicatif) mis à jour.'),
@@ -9962,7 +9993,7 @@ function trxConnectNet(auto, c) {
   (async () => {
     try { await jpost('/api/flex/connect', { host, port: +c.port || 4992 }); } catch (e) { return fail('FlexRadio : ' + e.message); }
     let alive = true, t0 = Date.now(), seen = false;
-    const pull = async () => { if (!alive) return; try { const r = await api('/api/flex/state'); if (r.ok && r.a) { seen = true; st.f[0] = r.a.hz; st.m[0] = NET_TO_Y[r.a.mode] || ''; st.f[1] = r.b ? r.b.hz : 0; st.m[1] = r.b ? NET_TO_Y[r.b.mode] || '' : ''; st.tx = r.b && r.b.tx ? 1 : 0; }
+    const pull = async () => { if (!alive) return; try { const r = await api('/api/flex/state'); if (r.ok && r.a) { seen = true; st.f[0] = r.a.hz; st.m[0] = NET_TO_Y[r.a.mode] || ''; st.f[1] = r.b ? r.b.hz : 0; st.m[1] = r.b ? NET_TO_Y[r.b.mode] || '' : ''; st.tx = r.b && r.b.tx ? 1 : 0; st.s[0] = r.a.dbm != null ? dbmToY(r.a.dbm) : 0; st.s[1] = r.b && r.b.dbm != null ? dbmToY(r.b.dbm) : 0; }
         else if (!seen && Date.now() - t0 > 8000) { alive = false; return fail(`FlexRadio ${host} : ${r.err || TR_('pas de réponse (radio allumée, SmartSDR lancé, même réseau que ce serveur ?)')}`); } } catch (_) {} };
     const iv = setInterval(pull, Math.max(250, +c.poll || 400)); await pull();
     const post = (b) => jpost('/api/flex/set', b).catch(() => {});
@@ -9979,7 +10010,7 @@ function winTrxNet() {
   const hint = el('div', { class: 'hint', style: 'white-space:pre-line' });
   const upd = () => { const v = link.value; host.disabled = port.disabled = !v; port.placeholder = v === 'flex' ? '4992' : '40001'; host.placeholder = v === 'flex' ? '192.168.1.50' : '127.0.0.1';
     hint.textContent = v === 'tci' ? TR_('Activez le serveur TCI dans le programme SDR (ExpertSDR : Options › TCI, port 40001 par défaut). Le navigateur s’y connecte directement : programme SDR sur ce PC = 127.0.0.1. Depuis le log en ligne (https), seule l’adresse 127.0.0.1 est possible ; pour une autre machine du réseau, utilisez SWISSLOG Web pour Windows.')
-      : v === 'flex' ? TR_('La connexion à la radio (port TCP 4992) est faite par le serveur SWISSLOG Web : il doit être sur le même réseau que la radio — SWISSLOG Web pour Windows sur le PC de la station. Slice A = VFO 1, slice B = VFO 2. Le S-mètre n’est pas lu (la radio l’envoie en UDP VITA-49).')
+      : v === 'flex' ? TR_('La connexion à la radio (port TCP 4992) est faite par le serveur SWISSLOG Web : il doit être sur le même réseau que la radio — SWISSLOG Web pour Windows sur le PC de la station. Slice A = VFO 1, slice B = VFO 2. S-mètre : mesures UDP (VITA-49) de la radio — le pare-feu du PC doit laisser entrer l’UDP venant de la radio.')
       : TR_('Le navigateur (Chrome / Edge) parle au transceiver par le câble USB (Web Serial), avec le protocole CAT Yaesu. Vitesse et port : bouton ⚙.'); };
   link.addEventListener('change', upd); upd();
   const L = (t, e) => el('div', { class: 'olr', style: 'gap:8px;align-items:center' }, el('b', { style: 'min-width:110px;text-align:right' }, t), e);

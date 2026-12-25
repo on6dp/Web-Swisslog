@@ -45,7 +45,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '4.90'; // à augmenter à chaque mise à jour publiée
+const VERSION = '4.91'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-25'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1760,7 +1760,11 @@ const wqFreq = (dial, txDf) => { let fk = dial ? (+dial + (+txDf || 0)) / 1000 :
 // événements « en direct » (début de QSO de JTDX-ON par Internet) : aussi relayés au SWISSLOG Web du PC qui attend sur /api/ext/wait
 const LIVE = { seq: 0, list: [] };
 function liveEv(ev, d) { sse(ev, d); LIVE.list.push({ seq: ++LIVE.seq, t: Date.now(), ev, d }); if (LIVE.list.length > 30) LIVE.list.shift(); }
-wsjtx.on('status', (I) => { try { const call = String(I.dxCall || '').toUpperCase().trim(), q = WQ.get(I.id);
+// indicatif de trafic du programme qui appartient à un AUTRE carnet (OP0P alors que ON6DP est ouvert) : rien n'est envoyé à la fenêtre Ajout de QSOs du carnet ouvert
+//  (le QSO, lui, est enregistré dans le carnet de cet indicatif) ; une fenêtre déjà remplie pour ce programme est vidée
+const wqOther = (de) => { try { return de ? carnetForCall(de) : ''; } catch (_) { return ''; } };
+wsjtx.on('status', (I) => { try { if (wqOther(I.deCall)) { const q0 = WQ.get(I.id); if (q0) { WQ.delete(I.id); if (!q0.end) sse('wsjtxdxclr', { id: I.id, call: q0.call }); } return; }
+  const call = String(I.dxCall || '').toUpperCase().trim(), q = WQ.get(I.id);
   if (call && (!q || q.call !== call)) { WQ.set(I.id, { call, end: '' });
     sse('wsjtxqso', { id: I.id, call, grid: String(I.dxGrid || '').toUpperCase(), dial: I.dial, txDf: I.txDf, freq: wqFreq(I.dial, I.txDf), mode: I.mode, report: I.report || '' }); }
   else if (!call && q) { WQ.delete(I.id); if (!q.end) sse('wsjtxdxclr', { id: I.id, call: q.call }); } // « Effacer » dans le programme : fenêtre Ajout de QSOs vidée
@@ -2805,6 +2809,7 @@ const server = http.createServer(async (req, res) => {
         const call = String(b.call || '').toUpperCase().replace(/[<>]/g, '').trim(), id = String(b.id || ua.split('/')[0] || 'prog').slice(0, 30);
         if (!call) { const q = WQ.get(id); WQ.delete(id); if (q && !q.end) liveEv('wsjtxdxclr', { id, call: q.call }); return send(res, 200, { ok: true, cleared: !!q }); } // « Effacer » dans JTDX-ON
         if (!/^[A-Z0-9/]{3,20}$/.test(call)) return send(res, 400, { error: 'indicatif invalide' });
+        { const de = String(b.de || '').toUpperCase().replace(/[^A-Z0-9/]/g, '').slice(0, 20); if (de && wqOther(de)) { const q0 = WQ.get(id); if (q0) { WQ.delete(id); if (!q0.end) liveEv('wsjtxdxclr', { id, call: q0.call }); } return send(res, 200, { ok: true, otherLog: wqOther(de) }); } }
         WQ.set(id, { call, end: '' });
         liveEv('wsjtxqso', { id, call, grid: String(b.grid || '').toUpperCase().slice(0, 8), dial: +b.dial || 0, txDf: +b.txDf || 0, freq: wqFreq(b.dial, b.txDf), mode: String(b.mode || '').slice(0, 10), report: String(b.report || '').slice(0, 6) });
         return send(res, 200, { ok: true }); }

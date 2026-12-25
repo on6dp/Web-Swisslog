@@ -48,7 +48,7 @@ const M = [
     ['Interface Transceiver', 57, [['Afficher / connecter le transceiver', 46], ['Transceiver 1 … 8', 57]]], ['Interface CW', 58, [['CWType, K1EL WinKeyer, CWGet, CW Skimmer, MRP40, SDC Skimmer', 58]]],
     ['Interface Modes Numériques', 59, [['HamScope, MixW, TrueTTY, FLDIGI, MultiPSK, Digital Master 780 / N1MM, JT65-HF, WSJT-X / JTDX / JTDX-ON / MSHV / MSDP / JS8Call', 59]]],
     ['Activer la liaison vers DX Atlas', 48], ["Rechercher l'état américain dans la base de données FCC pour les fenêtres de message DX et de cartes de bande", 153],
-    ['Recherche des activateurs (BOTA, IOTA, LLOTA, POTA, SOTA, WWFF)', 112], ['Synchronisation listes (IOTA, WWFF, POTA, BOTA, LLOTA, SOTA)', 81], ['Carnets de trafic en ligne', 60],
+    ['Recherche des activateurs (BOTA, IOTA, LLOTA, POTA, SOTA, WWFF)', 112, [['Tous les programmes', 112], ['BOTA, IOTA, LLOTA, POTA, SOTA, WWFF (un par un)', 112]]], ['Synchronisation listes (IOTA, WWFF, POTA, BOTA, LLOTA, SOTA)', 81], ['Carnets de trafic en ligne', 60],
     ['Transférer les nouveaux QSO vers QSOMAP.COM', 36], ['Sauve les propriétés des fenêtres...', 62], ["Couleur de fond d'écran", 63], ['Couleurs Windows', 64],
     ['Police de caractère pour la fenêtre active', 65], ['Couleurs de la fenêtre active (fond et caractères)', 106], ['Sauve le bureau en quittant', 62], ['Sauve le bureau...', 66],
     ['Rappelle le bureau...', 67], ['Statistiques actives', 68], ['Activer le réseau', 151], ['Comptes des utilisateurs (inscriptions)', 27]]],
