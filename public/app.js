@@ -8293,6 +8293,7 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
+    el('h3', {}, 'Version 5.03'), el('p', {}, 'HAMLOG.ONLINE (gros envoi) : quand tous les QSO sont traités (ex. 42297 / 42297) mais que le statut reste « processing », l’envoi est considéré comme terminé après 3 lectures identiques — les QSO sont marqués envoyés et le bilan s’affiche (avant : attente jusqu’à 60 minutes).'),
     el('h3', {}, 'Version 5.02'), el('p', {}, 'Messages DX : taille des caractères 14 px par défaut (A− / A+ pour changer).'),
     el('h3', {}, 'Version 5.01'), el('p', {}, 'Messages DX : taille des caractères 12 px par défaut, affichée entre A− et A+.'),
     el('h3', {}, 'Version 5.00'), el('p', {}, 'Messages DX : boutons A− / A+ pour la taille des caractères de la liste (11 à 22 px, gardée) ; les colonnes s’élargissent d’autant.'),
