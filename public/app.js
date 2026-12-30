@@ -8293,7 +8293,9 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
-    el('h3', {}, 'Version 5.04'), el('p', {}, 'HAMLOG.ONLINE : retour au fonctionnement d’avant la 5.03 — l’envoi attend le statut « terminé » de HAMLOG.ONLINE (quelques minutes après « 42297 / 42297 ») pour avoir le bilan complet (ajoutés, complétés, déjà présents, refusés).'),
+    el('h3', {}, 'Version 5.05'),
+      el('ul', {}, el('li', {}, TR_('WSJT-X / JTDX-ON : la date du message « QSO enregistré » était lue 12 h trop tard — un QSO arrivait deux fois et n’était pas reconnu comme doublon'))),
+      el('h3', {}, 'Version 5.04'), el('p', {}, 'HAMLOG.ONLINE : retour au fonctionnement d’avant la 5.03 — l’envoi attend le statut « terminé » de HAMLOG.ONLINE (quelques minutes après « 42297 / 42297 ») pour avoir le bilan complet (ajoutés, complétés, déjà présents, refusés).'),
     el('h3', {}, 'Version 5.03'), el('p', {}, 'HAMLOG.ONLINE (gros envoi) : quand tous les QSO sont traités (ex. 42297 / 42297) mais que le statut reste « processing », l’envoi est considéré comme terminé après 3 lectures identiques — les QSO sont marqués envoyés et le bilan s’affiche (avant : attente jusqu’à 60 minutes).'),
     el('h3', {}, 'Version 5.02'), el('p', {}, 'Messages DX : taille des caractères 14 px par défaut (A− / A+ pour changer).'),
     el('h3', {}, 'Version 5.01'), el('p', {}, 'Messages DX : taille des caractères 12 px par défaut, affichée entre A− et A+.'),

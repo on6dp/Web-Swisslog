@@ -644,6 +644,9 @@ Object.assign(I18N, {
 Object.assign(I18N, {
   "Taille des caractères de la liste": ["Character size of the list", "Schriftgröße der Liste", "Tamaño de los caracteres de la lista", "Dimensione dei caratteri dell’elenco", "Tamanho dos caracteres da lista", "Tekengrootte van de lijst", "Mida dels caràcters de la llista"],
 });
+Object.assign(I18N, {
+  "WSJT-X / JTDX-ON : la date du message « QSO enregistré » était lue 12 h trop tard — un QSO arrivait deux fois et n’était pas reconnu comme doublon": ["WSJT-X / JTDX-ON: the date of the “QSO Logged” message was read 12 h too late — a QSO arrived twice and was not recognised as a duplicate", "WSJT-X / JTDX-ON: das Datum der Meldung „QSO Logged“ wurde 12 h zu spät gelesen — ein QSO kam doppelt an und wurde nicht als Duplikat erkannt", "WSJT-X / JTDX-ON: la fecha del mensaje «QSO Logged» se leía 12 h tarde — un QSO llegaba dos veces y no se reconocía como duplicado", "WSJT-X / JTDX-ON: la data del messaggio «QSO Logged» veniva letta 12 h in ritardo — un QSO arrivava due volte e non era riconosciuto come doppione", "WSJT-X / JTDX-ON: a data da mensagem «QSO Logged» era lida 12 h atrasada — um QSO chegava duas vezes e não era reconhecido como duplicado", "WSJT-X / JTDX-ON: de datum van het bericht „QSO Logged” werd 12 u te laat gelezen — een QSO kwam twee keer binnen en werd niet als dubbel herkend", "WSJT-X / JTDX-ON: la data del missatge «QSO Logged» es llegia 12 h tard — un QSO arribava dues vegades i no es reconeixia com a duplicat"],
+});
 // t('texte français') → texte dans la langue choisie (ou le français s'il n'est pas encore traduit)
 function t(s) { const c = langCode(); if (c === 'fr' || typeof s !== 'string') return s; const ix = LANG_IX[c], d = trIx(I18N[s], ix); if (d) return d;
   for (const k of ['Nouveautés dans Version', 'Nouveautés du log web (version']) if (s.startsWith(k + ' ') && I18N[k]) return (trIx(I18N[k], ix) || k) + s.slice(k.length); return s; }
