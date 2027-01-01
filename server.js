@@ -45,7 +45,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '5.05'; // à augmenter à chaque mise à jour publiée
+const VERSION = '5.06'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-25'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -1694,9 +1694,10 @@ function logRealtime(q, src, o = {}) {
     if (!o.d && !dbName) { fs.appendFileSync(PENDING, rowToAdif(q) + '\n'); sse('pending', { n: pendingCount(), call: q.call }); return { pending: true }; } // aucun carnet ouvert : mis en attente
     const D = o.d || db, ins = o.ins || insertStmt; // o.d / o.ins : un autre carnet que celui qui est ouvert (synchronisation)
     // doublon : même indicatif, date, bande ET mode (FT8 puis FT4 à la même minute = 2 QSO), à 2 minutes près ; MFSK ou mode vide = n'importe quel mode
-    const near = D.prepare("SELECT time_on, mode, extra, iota FROM qso WHERE call=? AND qso_date=? AND IFNULL(band,'')=?").all(q.call, q.qso_date, q.band || '').filter((r) => Math.abs(s(String(r.time_on || '').replace(/:/g, '')) - s(q.time_on)) <= 120 && sameMode(r.mode, q.mode));
+    const near = D.prepare("SELECT id, time_on, time_off, mode, extra, iota, rst_sent, rst_rcvd, gridsquare FROM qso WHERE call=? AND qso_date=? AND IFNULL(band,'')=?").all(q.call, q.qso_date, q.band || '').filter((r) => Math.abs(s(String(r.time_on || '').replace(/:/g, '')) - s(q.time_on)) <= 120 && sameMode(r.mode, q.mode));
     const dup = o.occ ? near.length >= o.occ : near.some((r) => sameRefs(r, q)); // o.occ : rang « par exemplaire » transmis par la synchronisation
-    if (dup) return { dup: true };
+    if (dup) { const upd = (src !== 'mirror' && src !== 'attente' && src !== 'contest' && !o.mark && !o.occ) ? progMerge(D, q, near, s) : 0;
+      if (upd && !o.quiet && D === db) sse('udplog', { id: upd, call: q.call, src: 'update' }); return { dup: true, updated: upd || undefined }; }
     // marques de la synchronisation posées dès l'insertion (une mise à jour juste après compterait comme une « modification » à recopier)
     if (o.mark || o.from) { let x = {}; try { x = q.extra ? (typeof q.extra === 'string' ? JSON.parse(q.extra) : q.extra) || {} : {}; } catch (_) { x = {}; }
       if (o.mark) x.app_swl_src = o.mark; if (o.from) x.app_swl_from = o.from; else if (o.mark) delete x.app_swl_from; q.extra = JSON.stringify(x); } // app_swl_from : clé (PC) qui a envoyé ce QSO
@@ -1708,6 +1709,24 @@ function logRealtime(q, src, o = {}) {
       if (sc && cb && sc !== cb) sse('callmismatch', { id, call: q.call, station: String(q.station_callsign).toUpperCase(), carnet: cn, carnetCall: cb, to: sc !== cn.toUpperCase() && NAME_RE.test(sc) && fs.existsSync(dbFile(sc)) ? sc : '' }); } catch (_) {} } if (!o.noUpload && D === db) { onlineUpload(id, undefined, 0, dbName, src === 'mirror'); cbFillLater(id); } else if (!o.noUpload && o.carnet) setImmediate(() => { onlineUpload(id, undefined, 0, o.carnet, src === 'mirror'); cbFillLater(id, o.carnet); }); // après la fin de la transaction de l'appelant
     return { id };
   } catch (e) { console.error('enregistrement temps réel :', e.message); return { error: e.message }; }
+}
+// QSO d'un programme (WSJT-X, JTDX-ON, MSHV, N1MM…) déjà dans le carnet : en général sauvé 10 s après le RR73 par la fenêtre Ajout de QSOs,
+// avec les reports par défaut du mode (-10 / -10) parce que le programme n'avait pas encore enregistré le QSO (il le fait au 73 reçu).
+// Les vrais reports du programme remplacent alors ces valeurs par défaut (ou vides) ; un locator plus précis et l'heure de fin vide sont complétés.
+// La modification part ensuite vers le PC par la synchronisation (déclencheur t_qso_mod).
+const RST_DEF = new Set(['', '-10', '-15', '59', '599', '595', '5NN']);
+function progMerge(D, q, near, s) {
+  try {
+    const r = near.filter((x) => sameMode(x.mode, q.mode)).sort((x, y) => Math.abs(s(String(x.time_on || '')) - s(q.time_on)) - Math.abs(s(String(y.time_on || '')) - s(q.time_on)))[0]; if (!r || !r.id) return 0;
+    const set = {}, v = (x) => String(x ?? '').trim();
+    for (const k of ['rst_sent', 'rst_rcvd']) if (v(q[k]) && v(q[k]) !== v(r[k]) && RST_DEF.has(v(r[k]).toUpperCase())) set[k] = v(q[k]);
+    const g = v(q.gridsquare).toUpperCase(), cur = v(r.gridsquare).toUpperCase();
+    if (/^[A-R]{2}\d{2}/.test(g) && (!cur || (g.length > cur.length && g.startsWith(cur)))) set.gridsquare = g;
+    if (v(q.time_off) && !v(r.time_off)) set.time_off = v(q.time_off);
+    const ks = Object.keys(set); if (!ks.length) return 0;
+    D.prepare(`UPDATE qso SET ${ks.map((k) => k + ' = ?').join(', ')} WHERE id = ?`).run(...ks.map((k) => set[k]), r.id);
+    return r.id;
+  } catch (e) { console.error('QSO du programme (mise à jour) :', e.message); return 0; }
 }
 // QSO venu d'un programme (WSJT-X, JTDX, N1MM, Ultimate Remote, API) : comme la copie automatique de la fenêtre Ajout de QSO, la fiche du CallBook
 // (QRZ.com, QRZCQ ou HamQTH) remplit les champs VIDES choisis dans Options › Callbook (Instruction de copie des champs) : nom, QTH, état, comté, IOTA, QSL-Manager.
