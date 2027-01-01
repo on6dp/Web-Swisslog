@@ -144,7 +144,7 @@ const COLS = [
   ['time_on', 'Heure', (q) => (q.time_on || '').slice(0, 5)],
   ['call', 'Indicatif', (q) => q.call, 'call'],
   ['band', 'Bande', (q) => q.band],
-  ['freq', 'Frequ', (q) => fmtFreq(q.freq)],
+  ['freq', 'Frequ', (q) => (q.freq ? String(Math.round(q.freq)) : '')], // carnet : kHz sans décimales (la valeur enregistrée garde sa précision)
   ['mode', 'Mode', (q) => q.mode],
   ['rst_sent', 'RST envoyé', (q) => q.rst_sent],
   ['rst_rcvd', 'RST reçu', (q) => q.rst_rcvd],
@@ -8293,7 +8293,9 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
-    el('h3', {}, 'Version 5.07'),
+    el('h3', {}, 'Version 5.08'),
+      el('ul', {}, el('li', {}, TR_('Carnet de trafic : la colonne Frequ affiche les kHz sans décimales (3575 au lieu de 3575.352) ; la fréquence enregistrée garde toute sa précision'))),
+      el('h3', {}, 'Version 5.07'),
       el('ul', {}, el('li', {}, TR_('Synchroniser avec un SWISSLOG Web en ligne : « Synchroniser maintenant » pendant un passage automatique attend sa fin puis repasse, au lieu d’afficher « Synchronisation déjà en cours »'))),
       el('h3', {}, 'Version 5.06'),
       el('ul', {}, el('li', {}, TR_('WSJT-X / JTDX-ON / MSDP : quand la fenêtre Ajout de QSOs a déjà sauvé le QSO avec les reports par défaut (-10 / -10), les vrais reports du programme les remplacent à son arrivée (et le locator précis, l’heure de fin)'))),
