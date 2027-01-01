@@ -8293,7 +8293,9 @@ async function winSwNews() {
 }
 function winNews() {
   makeWin('news', `${TR_('Nouveautés du log web — version')} ${S.info.version}`, el('div', { class: 'msg helptext' },
-    el('h3', {}, 'Version 5.06'),
+    el('h3', {}, 'Version 5.07'),
+      el('ul', {}, el('li', {}, TR_('Synchroniser avec un SWISSLOG Web en ligne : « Synchroniser maintenant » pendant un passage automatique attend sa fin puis repasse, au lieu d’afficher « Synchronisation déjà en cours »'))),
+      el('h3', {}, 'Version 5.06'),
       el('ul', {}, el('li', {}, TR_('WSJT-X / JTDX-ON / MSDP : quand la fenêtre Ajout de QSOs a déjà sauvé le QSO avec les reports par défaut (-10 / -10), les vrais reports du programme les remplacent à son arrivée (et le locator précis, l’heure de fin)'))),
       el('h3', {}, 'Version 5.05'),
       el('ul', {}, el('li', {}, TR_('WSJT-X / JTDX-ON : la date du message « QSO enregistré » était lue 12 h trop tard — un QSO arrivait deux fois et n’était pas reconnu comme doublon'))),

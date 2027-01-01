@@ -45,7 +45,7 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const MY_CALL = process.env.MY_CALL || 'ON6DP';
 const MY_GRID = process.env.MY_GRID || 'JO20SM';
 const TENANT = process.env.SWL_TENANT || ''; // log d'un compte inscrit (processus lancé par le log principal)
-const VERSION = '5.06'; // à augmenter à chaque mise à jour publiée
+const VERSION = '5.07'; // à augmenter à chaque mise à jour publiée
 const VERSION_DATE = '2026-12-25'; // date de la version (Aide › Information…)
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -2886,7 +2886,9 @@ const server = http.createServer(async (req, res) => {
       if (key) n.key = key; if (url !== c.url || (key && key !== c.key)) delete n.lastError;
       mirrorSave(n); mirrorSchedule(); const { key: _k, ...pub } = n; return send(res, 200, { ...pub, hasKey: !!n.key });
     }
-    if (p === '/api/mirror/run' && req.method === 'POST') { if (mirrorBusy) return send(res, 409, { error: 'Synchronisation déjà en cours' }); const r = await mirrorRun('manuel'); return r ? send(res, 200, r) : send(res, 400, { error: 'Adresse ou clé manquante' }); }
+    if (p === '/api/mirror/run' && req.method === 'POST') { // un passage automatique en cours : on attend sa fin (5 min au plus), puis « maintenant » repasse normalement
+      for (let i = 0; mirrorBusy && i < 600; i++) await new Promise((ok) => setTimeout(ok, 500));
+      if (mirrorBusy) return send(res, 409, { error: 'Un passage automatique est en cours : il se termine tout seul, inutile de relancer.' }); const r = await mirrorRun('manuel'); return r ? send(res, 200, r) : send(res, 400, { error: 'Adresse ou clé manquante' }); }
     if (p === '/api/mirror/test' && req.method === 'POST') { const c = mirrorConf(); if (!c.url || !c.key) return send(res, 400, { error: 'Adresse ou clé manquante' });
       try { const j = await mirrorFetch(c, '/api/ext/ping'); if (j.instance && j.instance === INSTANCE_ID) return send(res, 200, { error: 'Cette adresse est ce log-ci : la synchronisation se règle dans le SWISSLOG Web du PC (http://localhost:9100), pas sur le log en ligne.' });
         // chaque carnet : existe-t-il en ligne (sinon il sera créé au premier passage) ?
