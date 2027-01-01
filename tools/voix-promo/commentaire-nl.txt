@@ -1,0 +1,62 @@
+# SWISSLOG Web — YouTube-presentatievideo (12 tot 14 minuten). Eén regel = één passage: scène-passage|voorgelezen tekst
+01-01|Welkom bij SWISSLOG Web, het radioamateur-logboek dat Swisslog naar uw webbrowser brengt.
+01-02|Dezelfde menu's, dezelfde vensters, dezelfde gewoontes. Maar uw log gaat nu overal met u mee: op de P C, op de tablet en zelfs op uw telefoon.
+01-03|In enkele minuten overlopen we alles wat het kan.
+02-01|Dit is het hoofdscherm. Bovenaan de menu's, precies zoals in Swisslog: Bestand, Bewerken, Functies, Beeld, Opties, Extra, Contest.
+02-02|In het midden het logboek. Eén regel per Q S O, met de kolommen die u kiest.
+02-03|Klik op een kolomkop om te sorteren. Sleep een kolom naar de grijze balk, en het log wordt gegroepeerd per band, per mode of per land.
+02-04|De vakjes Q S L, L o T W, e Q S L en Club Log vinkt u met één klik aan, zonder het Q S O te openen.
+02-05|En de interface spreekt zeven talen: Nederlands, Engels, Frans, Duits, Spaans, Italiaans en Portugees.
+03-01|Om een Q S O toe te voegen, één klik op plus Q S O.
+03-02|Typ de roepnaam. Meteen vullen het land, het continent, de zones, de afstand en het azimut zichzelf in.
+03-03|Met uw Q R Z of Ham Q T H abonnement komen ook de naam, het Q T H en de locator erbij.
+03-04|Net daaronder staan uw vorige Q S O's met dat station, zodat u meteen weet of het een nieuw land of een nieuwe band is.
+03-05|De diplomareferenties, I O T A, W W F F, P O T A, kastelen of vuurtorens, hebben elk hun eigen vak.
+03-06|Eén klik op Bewaar, en het Q S O staat in het logboek.
+04-01|SWISSLOG Web stuurt ook uw transceiver, rechtstreeks vanuit de browser, via de U S B kabel.
+04-02|De frequentie en de mode staan groot in beeld, met de S-meter, en het Q S O neemt zelf de juiste band over.
+04-03|Wissel van band of mode met één klik, en bewaar uw favoriete frequenties in zestien geheugens.
+04-04|Ook software-radio's doen mee, met besturing via T C I en FlexRadio.
+04-05|En hebt u een WinKeyer of een rotor, dan stuurt SWISSLOG Web die ook aan.
+05-01|Dit is de D X Cluster. De spots komen live binnen, de nieuwste bovenaan, met het G M T uur.
+05-02|De kleuren vertellen wat u nog mist: rood, een nieuw land; oranje, een nieuwe band; geel, een nieuwe mode.
+05-03|Filter per band, per mode of per continent, en maak de tekst groter als u wilt.
+05-04|Een dubbelklik op een spot zet de transceiver op de frequentie, en bereidt het Q S O voor met de roepnaam en de referenties.
+05-05|De bandkaart toont dezelfde stations langs de band, en de nieuwe springen meteen in het oog.
+06-01|In de digitale modes werkt SWISSLOG Web hand in hand met W S J T X, J T D X, J T D X O N, M S H V en M S D P.
+06-02|Zodra u een station roept, opent het venster Q S O toevoegen zich, al ingevuld.
+06-03|Aan het einde van het Q S O komt het in het juiste logboek, met de echte rapporten, het juiste U T C uur en zonder dubbel.
+06-04|Werkt u met meerdere roepnamen? Elk Q S O gaat naar het logboek van de gebruikte roepnaam, ook als het niet open staat.
+06-05|Zelfs de satelliet Q O 100 is voorzien, met de frequentie van uw transverter automatisch omgerekend.
+07-01|Uw zoekopdrachten uit Swisslog werken hier ook. Kies een zoekopdracht, en het log toont enkel de Q S O's die erbij passen.
+07-02|Bijvoorbeeld de locators bevestigd via L o T W, of de Q S O's die nog niet bevestigd zijn.
+07-03|De rapporten drukken die lijsten af of exporteren ze, net als in Swisslog.
+07-04|En de assistent voor kruistabellen bouwt in enkele klikken een tabel land per band, of mode per jaar.
+07-05|Alles wordt bewaard, en u kunt uw mappen met zoekopdrachten en rapporten vanaf uw P C opladen.
+08-01|De statistieken beantwoorden de vraag van elke radioamateur: waar sta ik?
+08-02|D X C C, W A Z, I O T A, locators en vele andere diploma's, per band en per mode, gewerkt en bevestigd.
+08-03|De wereldkaart kleurt de gewerkte en bevestigde landen, en de locators die u al hebt.
+08-04|De azimutale kaart, gecentreerd op uw locator, geeft de richting naar elk station, en kan zelfs uw antenne draaien.
+08-05|En de ledenlijsten van clubs, zoals de A G C W of C W Ops, worden bijgehouden voor uw diploma's.
+09-01|Nu de bevestigingen. SWISSLOG Web stuurt uw Q S O's vanzelf naar uw online logboeken.
+09-02|L o T W, e Q S L, Club Log, Q R Z, Ham Q T H, HAMLOG, en zelfs de Q O 100 D X Club.
+09-03|Voor L o T W gebeurt het ondertekenen op de server: u hoeft T Q S L niet meer zelf te starten.
+09-04|Ook de bevestigingen komen terug, en de vakjes worden in uw log aangevinkt.
+09-05|Voor papieren kaarten bereidt de afdrukassistent uw Q S L kaarten en etiketten voor.
+09-06|En met O Q R S kunnen uw correspondenten hun kaart online aanvragen.
+10-01|Houdt u van contests? SWISSLOG Web heeft een eigen contestmodule, naar het voorbeeld van N1MM.
+10-02|Alle bekende contests staan klaar: volgnummer, multipliers en score worden live berekend.
+10-03|Snelle invoer met het toetsenbord, dubbelcontrole, en WinKeyer-macro's.
+10-04|Op het einde is het Cabrillo-bestand klaar om in te sturen, en de Q S O's komen in uw gewone logboek.
+11-01|U houdt Swisslog op uw P C? Geen probleem.
+11-02|Uw Swisslog-log wordt in één keer ingelezen, met uw zoekopdrachten, rapporten en diploma's.
+11-03|Daarna houdt de synchronisatie alles bij, in beide richtingen: een Q S O thuis verschijnt online, en omgekeerd.
+11-04|Er is ook een Windows-versie, met één klik geïnstalleerd, die op uw P C draait, zelfs zonder internet.
+11-05|Uw logboeken worden elke dag bewaard, en u kunt ze altijd als A D I F exporteren.
+12-01|Meerdere roepnamen? Elk logboek houdt zijn eigen instellingen: uw eigen roepnaam, het clubstation, een DXpeditie.
+12-02|Eén klik op de naam van het logboek, en u wisselt van het ene naar het andere.
+12-03|Uw account is beschermd met een wachtwoord, en uw persoonlijke sleutels blijven op de server, nooit in de browser.
+12-04|En de volledige handleiding, in de zeven talen, is altijd bij de hand in het menu Help.
+13-01|SWISSLOG Web: Swisslog, overal met u mee.
+13-02|Ga naar swisslogweb punt org om uw account aan te maken, of om de Windows-versie te downloaden.
+13-03|Bedankt voor het kijken, en tot op de band. Drieënzeventig van O N 6 D P.

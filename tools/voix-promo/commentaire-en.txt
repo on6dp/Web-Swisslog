@@ -1,0 +1,62 @@
+# SWISSLOG Web — YouTube presentation video (12 to 14 minutes). One line = one passage: scene-passage|text read
+01-01|Welcome to SWISSLOG Web, the amateur radio logbook that brings Swisslog to your web browser.
+01-02|The same menus, the same windows, the same habits. But your log now goes everywhere with you: on the P C, on the tablet, and even on your phone.
+01-03|In a few minutes, let's take a tour of everything it can do.
+02-01|This is the main screen. At the top, the menus, exactly as in Swisslog: File, Edit, Functions, View, Options, Tools, Contest.
+02-02|In the centre, the logbook. One line per Q S O, with the columns you choose.
+02-03|Click a header to sort. Drag a column into the grey bar, and the log is grouped by band, by mode or by country.
+02-04|The Q S L, L o T W, e Q S L and Club Log boxes are ticked with a single click, without opening the Q S O.
+02-05|And the interface speaks seven languages: English, French, German, Spanish, Italian, Portuguese and Dutch.
+03-01|To add a Q S O, one click on plus Q S O.
+03-02|Type the callsign. Straight away, the country, the continent, the zones, the distance and the azimuth fill in by themselves.
+03-03|With your Q R Z or Ham Q T H subscription, the name, the Q T H and the locator arrive too.
+03-04|Just below, your previous Q S Os with that station are listed, so you know at once if it is a new country or a new band.
+03-05|Award references, I O T A, W W F F, P O T A, castles or lighthouses, each have their own field.
+03-06|One click on Save, and the Q S O takes its place in the log.
+04-01|SWISSLOG Web also controls your transceiver, straight from the browser, over the U S B cable.
+04-02|The frequency and the mode are shown in large figures, with the S-meter, and the Q S O picks up the right band by itself.
+04-03|Change band or mode with a click, and keep your favourite frequencies in sixteen memories.
+04-04|Software defined radios are welcome too, with T C I and FlexRadio control.
+04-05|And if you have a WinKeyer or a rotator, SWISSLOG Web controls them as well.
+05-01|Here is the D X Cluster. Spots arrive live, newest first, with the G M T time.
+05-02|The colours tell you what you still need: red, a new country; orange, a new band; yellow, a new mode.
+05-03|Filter by band, by mode or by continent, and make the text bigger if you like.
+05-04|A double click on a spot tunes the transceiver to the frequency, and prepares the Q S O with the callsign and its references.
+05-05|The band map shows the same stations placed along the band, and the new ones stand out at a glance.
+06-01|On the digital modes, SWISSLOG Web works hand in hand with W S J T X, J T D X, J T D X O N, M S H V and M S D P.
+06-02|As soon as you call a station, the Add Q S O window opens already filled in.
+06-03|At the end of the Q S O, it lands in the right log, with the real reports, the right U T C time, and no duplicate.
+06-04|Working with several callsigns? Each Q S O goes to the log of the callsign you used, even if that log is not open.
+06-05|Even the Q O 100 satellite is covered, with your transverter frequency converted automatically.
+07-01|Your Swisslog queries work here too. Pick a query, and the log shows only the Q S Os that match it.
+07-02|For example, the locators confirmed on L o T W, or the Q S Os that are not confirmed yet.
+07-03|Reports print or export these lists, just like in Swisslog.
+07-04|And the pivot table wizard builds a country by band, or mode by year table, in a few clicks.
+07-05|Everything is saved for next time, and you can upload your query and report folders from your P C.
+08-01|The statistics answer every radio amateur's question: where do I stand?
+08-02|D X C C, W A Z, I O T A, locators and many other awards, by band and by mode, worked and confirmed.
+08-03|The world map colours the countries worked and confirmed, and the locators you have already logged.
+08-04|The azimuthal map, centred on your locator, gives the heading to every station, and can even turn your antenna.
+08-05|And club membership lists, such as the A G C W or C W Ops, are kept up to date for your awards.
+09-01|Now, confirmations. SWISSLOG Web uploads your Q S Os to your online logbooks by itself.
+09-02|L o T W, e Q S L, Club Log, Q R Z, Ham Q T H, HAMLOG, and even the Q O 100 D X Club.
+09-03|For L o T W, signing is done on the server: no more starting T Q S L by hand.
+09-04|Confirmations come back as well, and the boxes are ticked in your log.
+09-05|For paper cards, the printing wizard prepares your Q S L cards and labels.
+09-06|And with O Q R S, your contacts can request their card online.
+10-01|Do you enjoy contests? SWISSLOG Web has its own contest module, inspired by N1MM.
+10-02|All the well-known contests are ready: serial numbers, multipliers and score are worked out live.
+10-03|Fast keyboard entry, duplicate checking, and WinKeyer macros.
+10-04|At the end, the Cabrillo file is ready to send, and the Q S Os join your main logbook.
+11-01|Keeping Swisslog on your P C? No problem at all.
+11-02|Your Swisslog log is imported in one go, together with your queries, reports and awards.
+11-03|After that, synchronisation keeps everything up to date, both ways: a Q S O made at home appears online, and the other way round.
+11-04|There is also a Windows version, installed in one click, which runs on your P C, even without Internet.
+11-05|Your logs are backed up every day, and you can export them as A D I F at any time.
+12-01|Several callsigns? Each logbook keeps its own settings: your own call, the club station, a DXpedition.
+12-02|One click on the log name, and you switch from one to the other.
+12-03|Your account is protected by a password, and your personal keys stay on the server, never in the browser.
+12-04|And the complete guide, in all seven languages, is always at hand in the Help menu.
+13-01|SWISSLOG Web: Swisslog, wherever you are.
+13-02|Go to swisslogweb dot org to create your account, or to download the Windows version.
+13-03|Thank you for watching, and see you on the air. Seventy-three from O N 6 D P.

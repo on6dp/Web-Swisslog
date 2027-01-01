@@ -1,0 +1,62 @@
+# SWISSLOG Web — YouTube-Vorstellungsvideo (12 bis 14 Minuten). Eine Zeile = ein Abschnitt: Szene-Abschnitt|gelesener Text
+01-01|Willkommen bei SWISSLOG Web, dem Funkamateur-Logbuch, das Swisslog in Ihren Browser bringt.
+01-02|Dieselben Menüs, dieselben Fenster, dieselben Gewohnheiten. Aber Ihr Log begleitet Sie jetzt überall hin: am P C, auf dem Tablet und sogar auf dem Handy.
+01-03|In wenigen Minuten zeigen wir Ihnen alles, was es kann.
+02-01|Das ist der Hauptbildschirm. Oben die Menüs, genau wie in Swisslog: Datei, Bearbeiten, Funktionen, Ansicht, Optionen, Extras, Contest.
+02-02|In der Mitte das Logbuch. Eine Zeile pro Q S O, mit den Spalten, die Sie wählen.
+02-03|Ein Klick auf eine Überschrift sortiert. Ziehen Sie eine Spalte in die graue Leiste, und das Log wird nach Band, Betriebsart oder Land gruppiert.
+02-04|Die Felder Q S L, L o T W, e Q S L und Club Log werden mit einem einzigen Klick abgehakt, ohne das Q S O zu öffnen.
+02-05|Und die Oberfläche spricht sieben Sprachen: Deutsch, Englisch, Französisch, Spanisch, Italienisch, Portugiesisch und Niederländisch.
+03-01|Um ein Q S O einzutragen, ein Klick auf plus Q S O.
+03-02|Tippen Sie das Rufzeichen ein. Sofort füllen sich Land, Kontinent, Zonen, Entfernung und Azimut von selbst.
+03-03|Mit Ihrem Q R Z oder Ham Q T H Abonnement kommen auch Name, Q T H und Locator dazu.
+03-04|Gleich darunter erscheinen Ihre früheren Q S Os mit dieser Station, so wissen Sie sofort, ob es ein neues Land oder ein neues Band ist.
+03-05|Die Diplom-Referenzen, I O T A, W W F F, P O T A, Burgen oder Leuchttürme, haben jeweils ihr eigenes Feld.
+03-06|Ein Klick auf Speichern, und das Q S O steht im Logbuch.
+04-01|SWISSLOG Web steuert auch Ihren Transceiver, direkt aus dem Browser, über das U S B Kabel.
+04-02|Frequenz und Betriebsart werden groß angezeigt, mit dem S-Meter, und das Q S O übernimmt das richtige Band von selbst.
+04-03|Wechseln Sie Band oder Betriebsart mit einem Klick, und speichern Sie Ihre Lieblingsfrequenzen in sechzehn Speichern.
+04-04|Auch Software-Radios sind dabei, mit der Steuerung über T C I und FlexRadio.
+04-05|Und wenn Sie einen WinKeyer oder einen Rotor haben, steuert SWISSLOG Web auch diese.
+05-01|Hier ist der D X Cluster. Die Spots kommen live an, die neuesten oben, mit der G M T Zeit.
+05-02|Die Farben sagen Ihnen, was Ihnen noch fehlt: rot, ein neues Land; orange, ein neues Band; gelb, eine neue Betriebsart.
+05-03|Filtern Sie nach Band, Betriebsart oder Kontinent, und vergrößern Sie die Schrift, wenn Sie möchten.
+05-04|Ein Doppelklick auf einen Spot stellt den Transceiver auf die Frequenz und bereitet das Q S O mit Rufzeichen und Referenzen vor.
+05-05|Die Bandkarte zeigt dieselben Stationen entlang des Bandes, und die neuen fallen sofort ins Auge.
+06-01|In den digitalen Betriebsarten arbeitet SWISSLOG Web Hand in Hand mit W S J T X, J T D X, J T D X O N, M S H V und M S D P.
+06-02|Sobald Sie eine Station anrufen, öffnet sich das Fenster Q S O hinzufügen, schon ausgefüllt.
+06-03|Am Ende des Q S O landet es im richtigen Logbuch, mit den echten Rapporten, der richtigen U T C Zeit und ohne Duplikat.
+06-04|Sie funken mit mehreren Rufzeichen? Jedes Q S O kommt in das Logbuch des verwendeten Rufzeichens, auch wenn es nicht geöffnet ist.
+06-05|Sogar der Satellit Q O 100 ist vorgesehen, mit der Frequenz Ihres Transverters automatisch umgerechnet.
+07-01|Ihre Swisslog-Abfragen funktionieren hier auch. Wählen Sie eine Abfrage, und das Log zeigt nur die passenden Q S Os.
+07-02|Zum Beispiel die über L o T W bestätigten Locator, oder die noch nicht bestätigten Q S Os.
+07-03|Die Berichte drucken oder exportieren diese Listen, wie in Swisslog.
+07-04|Und der Assistent für Kreuztabellen baut in wenigen Klicks eine Tabelle Land pro Band, oder Betriebsart pro Jahr.
+07-05|Alles wird gespeichert, und Sie können Ihre Ordner mit Abfragen und Berichten von Ihrem P C hochladen.
+08-01|Die Statistik beantwortet die Frage jedes Funkamateurs: wo stehe ich?
+08-02|D X C C, W A Z, I O T A, Locator und viele andere Diplome, nach Band und Betriebsart, gearbeitet und bestätigt.
+08-03|Die Weltkarte färbt die gearbeiteten und bestätigten Länder, und die Locator, die Sie schon haben.
+08-04|Die Azimutalkarte, auf Ihren Locator zentriert, zeigt die Richtung zu jeder Station und kann sogar Ihre Antenne drehen.
+08-05|Und die Mitgliederlisten der Clubs, wie A G C W oder C W Ops, werden für Ihre Diplome aktuell gehalten.
+09-01|Nun zu den Bestätigungen. SWISSLOG Web lädt Ihre Q S Os von selbst in Ihre Online-Logbücher hoch.
+09-02|L o T W, e Q S L, Club Log, Q R Z, Ham Q T H, HAMLOG und sogar der Q O 100 D X Club.
+09-03|Für L o T W wird auf dem Server signiert: Sie müssen T Q S L nicht mehr von Hand starten.
+09-04|Auch die Bestätigungen kommen zurück, und die Felder werden in Ihrem Log abgehakt.
+09-05|Für Papierkarten bereitet der Druckassistent Ihre Q S L Karten und Etiketten vor.
+09-06|Und mit O Q R S können Ihre Funkpartner ihre Karte online anfordern.
+10-01|Sie mögen Contests? SWISSLOG Web hat ein eigenes Contest-Modul, nach dem Vorbild von N1MM.
+10-02|Alle bekannten Contests sind vorbereitet: laufende Nummer, Multiplikatoren und Punktestand werden live berechnet.
+10-03|Schnelle Eingabe über die Tastatur, Doppelprüfung und WinKeyer-Makros.
+10-04|Am Ende ist die Cabrillo-Datei bereit zum Einsenden, und die Q S Os kommen in Ihr Hauptlogbuch.
+11-01|Sie behalten Swisslog auf Ihrem P C? Kein Problem.
+11-02|Ihr Swisslog-Log wird in einem Zug importiert, mit Ihren Abfragen, Berichten und Diplomen.
+11-03|Danach hält die Synchronisation alles aktuell, in beide Richtungen: ein Q S O von zu Hause erscheint online, und umgekehrt.
+11-04|Es gibt auch eine Windows-Version, mit einem Klick installiert, die auf Ihrem P C läuft, sogar ohne Internet.
+11-05|Ihre Logbücher werden täglich gesichert, und Sie können sie jederzeit als A D I F exportieren.
+12-01|Mehrere Rufzeichen? Jedes Logbuch behält seine eigenen Einstellungen: Ihr eigenes Rufzeichen, die Clubstation, eine DXpedition.
+12-02|Ein Klick auf den Namen des Logbuchs, und Sie wechseln von einem zum anderen.
+12-03|Ihr Konto ist durch ein Passwort geschützt, und Ihre persönlichen Schlüssel bleiben auf dem Server, nie im Browser.
+12-04|Und die vollständige Anleitung, in allen sieben Sprachen, ist immer im Menü Hilfe zur Hand.
+13-01|SWISSLOG Web: Swisslog, überall mit Ihnen.
+13-02|Besuchen Sie swisslogweb Punkt org, um Ihr Konto anzulegen oder die Windows-Version herunterzuladen.
+13-03|Vielen Dank fürs Zuschauen, und bis bald auf dem Band. Dreiundsiebzig von O N 6 D P.
